@@ -1,0 +1,20 @@
+{
+  "name": "planes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node build.js",
+    "test": "node tests/game.test.js",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@fontsource-variable/figtree": "5.2.8",
+    "@fontsource/barlow-condensed": "5.2.6"
+  },
+  "devDependencies": {
+    "vite": "7.3.7",
+    "playwright": "1.62.0"
+  }
+}

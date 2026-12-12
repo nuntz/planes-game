@@ -1,0 +1,197 @@
+export const TAU = Math.PI * 2
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const mix = (a, b, t) => a + (b - a) * t
+export const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y)
+export const bearing = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
+export function random(seed) {
+  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+}
+const rng = random(9876),
+  noise = Array.from({ length: 65536 }, () => rng() * 2 - 1)
+const at = (x, z) => noise[(x & 255) + ((z & 255) << 8)]
+function n(x, z, s) {
+  x /= s
+  z /= s
+  let i = Math.floor(x),
+    j = Math.floor(z)
+  x -= i
+  z -= j
+  return mix(mix(at(i, j), at(i + 1, j), x), mix(at(i, j + 1), at(i + 1, j + 1), x), z)
+}
+export const regions = [
+  ['Azure Bay', 0, 0, '#9dd852', '#29875d'],
+  ['Sunset Keys', 1, 0, '#ffd061', '#bb6741'],
+  ['Emerald Reach', 1, 1, '#8adf69', '#196466'],
+  ['Palm Atoll', 0, 1, '#ccdf66', '#1e9e79'],
+  ['Copper Canyon', -1, 1, '#fcad62', '#b24e3b'],
+  ['Mist Isles', -1, 0, '#a9ce99', '#386c76'],
+  ['Polar Sound', -1, -1, '#fcffff', '#81b5d0'],
+  ['Alpine Peaks', 0, -1, '#8bc570', '#345977'],
+  ['Lavender Cape', 1, -1, '#d198cf', '#5f5490'],
+].map(([name, x, z, grass, rock], id) => ({ name, x: x * 6000, z: z * 6000, grass, rock, id }))
+export function regionAt(x, z) {
+  return regions.find((r) => Math.abs(x - r.x) <= 3000 && Math.abs(z - r.z) <= 3000) || regions[0]
+}
+const islands = [],
+  fields = []
+for (let r of regions) {
+  const add = (x, z, w, d, h) => islands.push([r.x + x, r.z + z, w, d, h])
+  const a = r.id * 1.947
+  let count = [0, 8, 6, 11, 6, 9, 5, 5, 9][r.id]
+  if (!count) {
+    add(-1050, -470, 707, 1090, 455)
+    add(-650, 520, 478, 880, 130)
+    add(1010, -170, 667, 990, 460)
+    add(710, 670, 461, 460, 125)
+    add(1380, -930, 645, 920, 680)
+    add(-400, -2320, 860, 520, 360)
+    add(1800, 1700, 910, 760, 410)
+    add(-1290, 2080, 760, 590, 370)
+    add(-2270, -1650, 600, 910, 690)
+    add(540, -1820, 340, 320, 115)
+  } else {
+    for (let j = 0; j < count; j++) {
+      let t = a + (j * TAU) / count,
+        rad = 1270 + rng() * 650
+      add(
+        Math.sin(t) * rad,
+        Math.cos(t) * rad,
+        460 + rng() * 550,
+        550 + rng() * 640,
+        (200 + 620 * rng()) * [1, 0.5, 0.84, 0.28, 1, 0.87, 0.65, 1.38, 0.62][r.id],
+      )
+    }
+    if (r.id !== 3) add(0, 0, 800, 730, r.id === 7 ? 1230 : 120 + rng() * 420)
+  }
+  fields.push({ x: r.x + (r.id ? 1000 : -440), z: r.z + (r.id ? 910 : 540) })
+}
+export { fields }
+export function height(x, z) {
+  let f = 1e5
+  for (let p of fields) {
+    let u = Math.abs(x - p.x),
+      v = Math.abs(z - p.z)
+    if (u < 400 && v < 850) f = Math.min(f, Math.max(u - 98, v - 480))
+  }
+  if (f <= 0) return 18
+  let a = x + 85 * n(x, z, 295) + 26 * n(z, x, 90),
+    b = z + 103 * n(z, x, 370) + 32 * n(x, z, 95),
+    h = -110
+  for (let i of islands) {
+    let dx = (a - i[0]) / i[2]
+    if (Math.abs(dx) > 1.35) continue
+    let dz = (b - i[1]) / i[3],
+      k = 1 - Math.sqrt(dx * dx + dz * dz)
+    if (k > -0.35) h = Math.max(h, k * (i[4] + 80) - 34)
+  }
+  if (h > -110) {
+    h += (n(x, z, 175) * 65 + n(x, z, 67) * 25 + n(z, x, 30) * 10) * clamp((h + 100) / 150)
+    if (h > 20 && h < 410) h += 12 * Math.sin((h - 20) / 30) * clamp((410 - h) / 110)
+  }
+  return Math.max(mix(18, h, clamp(f / 150)), 18 - f * 0.41)
+}
+export const types = [
+  ['Circuit', 'Fly through the gold rings', 'Rings'],
+  ['Roundup', 'Catch each plane to grow your formation', 'Planes'],
+  ['Airshow', 'Roll through pink rings with Q or E', 'Rings'],
+  ['Pursuit', 'Stay within 180 m of the lead plane', 'Seconds'],
+  ['Sprint', 'Boost through blue rings with Shift', 'Rings'],
+  ['Grand tour', 'Mix rolls and boosts on a long circuit', 'Rings'],
+]
+const titles = [
+  ['First Flight', 'Bay Patrol', 'Sky Dancers', 'Slipstream', 'Cove Rush', 'Azure Classic'],
+  ['Trade Winds', 'Golden Flock', 'Sun Spiral', 'Sun Chaser', 'Sand Skimmer', 'Sunset Special'],
+  ['Canopy Run', 'Parrot Parade', 'Jungle Gym', 'Green Ghost', 'Fern Express', 'Emerald Cup'],
+  ['Coral Circuit', 'Island Hoppers', 'Palm Twist', 'Tropic Trail', 'Reef Rocket', 'Lagoon Loop'],
+  ['Canyon Carve', 'Dust Devils', 'Copper Coil', 'Wild Goose', 'Redline', 'Mesa Marathon'],
+  ['Fog Cutter', 'Sea Scouts', 'Cloud Ballet', 'Silhouette', 'Mist Runner', 'Silver Lining'],
+  ['Ice Floes', 'Snow Geese', 'Cold Snap', 'White Shadow', 'Glacier Dash', 'Polar Night'],
+  ['Summit Run', 'Peak Patrol', 'High Wire', 'Air Thin', 'Snow Streak', 'Alpine Crown'],
+  ['Lilac Laps', 'Purple Martins', 'Violet Spin', 'Afterglow', 'Cape Escape', 'Plane Perfection'],
+]
+export const missions = regions.flatMap((region, i) =>
+  types.map(([type, description, unit], kind) => {
+    let id = i * 6 + kind,
+      route = []
+    if (!id) {
+      route = [
+        [0, 280, 785],
+        [-45, 261, 425],
+        [-128, 236, 36],
+        [-140, 224, -410],
+        [18, 245, -818],
+        [345, 321, -1110],
+        [791, 410, -1260],
+        [1170, 551, -1120],
+      ].map(([x, y, z]) => ({ x, y, z }))
+    } else {
+      const count = [21, 16, 22, 26, 23, 32][kind],
+        radius = [2040, 1850, 1940, 1900, 2100, 2440][kind]
+      for (let j = 0; j < count; j++) {
+        let t = (j / count) * TAU * (id % 2 ? -1 : 1),
+          a = t + id * 1.187
+        let rad = radius + Math.sin(t * 3 + id) * [320, 370, 240, 160, 300, 280][kind]
+        let x = region.x + Math.cos(a) * rad,
+          z = region.z + Math.sin(a) * rad * (kind === 5 ? 1 : 0.89)
+        let y = kind === 3 ? 520 : 140 + 80 * Math.sin(4 * a) + [0, 80, 255, 0, 35, 90][kind]
+        route.push({ x, y, z })
+      }
+    }
+    const first = route[0],
+      hd = id ? bearing(first, route[1]) : 0
+    const start = { x: first.x - Math.sin(hd) * 315, y: first.y, z: first.z + Math.cos(hd) * 315 }
+    // Build a climb envelope from ridges between gates, then propagate in both directions.
+    const path = [start, ...route]
+    if (kind === 3) path.push(first)
+    for (let j = 1; j < path.length; j++) {
+      const a = path[j - 1],
+        b = path[j]
+      for (let k = 0; k <= 16; k++) {
+        let x = mix(a.x, b.x, k / 16),
+          z = mix(a.z, b.z, k / 16)
+        const floor =
+          Math.max(height(x, z), height(x + 65, z), height(x - 65, z), height(x, z + 65), height(x, z - 65)) +
+          (kind === 1 ? 185 : 133)
+        a.y = Math.max(a.y, floor - 7 * k)
+        b.y = Math.max(b.y, floor - 7 * (16 - k))
+      }
+    }
+    for (let pass = 0; pass < 4; pass++) {
+      for (let j = 1; j < path.length; j++) {
+        let a = path[j - 1],
+          b = path[j],
+          d = Math.hypot(a.x - b.x, a.z - b.z) * 0.29
+        b.y = Math.max(b.y, a.y - d)
+        a.y = Math.max(a.y, b.y - d)
+      }
+      path.reverse()
+    }
+    if (kind === 3) path.pop()
+    const length = route.reduce((l, p, j) => l + dist(path[j], p), 0)
+    route.forEach((p, j) => {
+      p.heading = bearing(path[j], route[j + 1] || p)
+      p.action =
+        (kind === 2 || kind === 5) && j % 3 === 1
+          ? 'roll'
+          : (kind === 4 || kind === 5) && j % 3 === 2
+            ? 'boost'
+            : ''
+    })
+    return {
+      name: titles[i][kind],
+      id,
+      kind,
+      region,
+      type,
+      unit,
+      description,
+      route,
+      start,
+      hd,
+      length,
+      radius: kind === 1 ? 78 : id === 0 ? 52 : Math.max(49, 78 - i * 3),
+      goal: kind === 3 ? 90 + i * 8 : route.length,
+    }
+  }),
+)

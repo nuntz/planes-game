@@ -1,0 +1,293 @@
+import './style.css'
+import { setupHUD, updateHUD, $, icon, toast } from './hud.js'
+import { launch, park, advance, resetLeg, freeFlight, flyby, score } from './flight.js'
+import { fleet } from './planes.js'
+import { clamp, missions } from './world.js'
+import { createView } from './view.js'
+import { menu, unlocked } from './menus.js'
+import { motor, wake, sound } from './audio.js'
+
+setupHUD()
+const storageKey = 'planes.airclub.v1'
+let save = { plane: 0, records: {}, visited: [], audio: true }
+try {
+  Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
+} catch {}
+const view = createView($('world'))
+const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
+let s = save.flight || launch(firstUnfinished(), save.plane)
+let ready = true,
+  mode = 0,
+  panel = '',
+  selection = 0,
+  earned = false,
+  orbit = 0,
+  drag = null,
+  axis = null
+let keys = new Set(),
+  stick = { x: 0, y: 0 }
+const beep = (notes) => {
+  if (save.audio) sound(notes)
+}
+function persist() {
+  save.flight = s.done ? null : s
+  save.plane = s.plane
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(save))
+  } catch {
+    toast('Progress could not be saved on this device')
+  }
+}
+function setSound(toggle = false) {
+  if (toggle) save.audio = !save.audio
+  $('sound').innerHTML = icon(save.audio ? 'sound' : 'mute')
+  $('sound').setAttribute('aria-pressed', String(save.audio))
+  if (toggle) {
+    persist()
+    beep([523, 659])
+  }
+}
+setSound()
+function clear() {
+  keys.clear()
+  drag = null
+  axis = null
+  stick = { x: 0, y: 0 }
+  $('stick').firstChild.style.transform = ''
+}
+function open(name, index) {
+  clear()
+  if (!name && s.done) {
+    s = freeFlight(s)
+    ready = true
+  }
+  panel = name
+  selection = index ?? (name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
+  menu(panel, s, save, selection, earned)
+  if (panel) motor(s, false)
+  persist()
+}
+function start(id, plane = s.plane) {
+  s = launch(id, plane)
+  ready = true
+  orbit = 0
+  open('')
+  toast('Steer or press Enter to fly')
+}
+function retry() {
+  resetLeg(s)
+  open('')
+  ready = true
+  toast('Ready · Steer to fly')
+}
+function go() {
+  if (ready) {
+    ready = false
+    $('toast').textContent = ''
+    beep([440, 660])
+  }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) {
+    if (e.target === $('overlay')) open('')
+    return
+  }
+  const data = b.dataset
+  b.blur()
+  if (b.id === 'sound') setSound(true)
+  if ('panel' in data) open(data.panel)
+  if ('select' in data) open('hangar', +data.select)
+  if ('map' in data) open('map', +data.map)
+  if ('launch' in data) start(+data.launch)
+  if ('retry' in data) retry()
+  if ('park' in data) {
+    s = park(s, +data.park)
+    open('')
+    ready = false
+  }
+  if ('free' in data) {
+    s = freeFlight(s, +data.free)
+    open('')
+    ready = true
+    toast('Fly over a runway below 110 m to earn a plane')
+  }
+  if ('plane' in data && unlocked(+data.plane, save)) {
+    s.plane = +data.plane
+    if (!s.parked && !s.takeoff) s.speed = fleet[s.plane].speed
+    open('')
+    toast('Now flying · ' + fleet[s.plane].name)
+  }
+  if ('finish' in data) {
+    const reward = s.id + 3
+    s = freeFlight(s)
+    s.plane = reward
+    open('')
+    ready = true
+  }
+  if ('next' in data) {
+    const next = missions.find((m) => m.id > s.id && !save.records[m.id])?.id ?? firstUnfinished()
+    start(next, s.id + 3)
+  }
+})
+const flyKeys = [
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'KeyW',
+  'KeyS',
+  'KeyA',
+  'KeyD',
+  'Space',
+  'ShiftLeft',
+  'ShiftRight',
+  'KeyQ',
+  'KeyE',
+  'Enter',
+]
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  const k = e.code
+  if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
+  if (flyKeys.includes(k)) e.preventDefault()
+  if (e.repeat) return
+  wake()
+  if (k === 'KeyF') setSound(true)
+  if (k === 'Escape' || k === 'KeyP') {
+    open(panel ? '' : 'pause')
+    return
+  }
+  if (k === 'KeyM' || k === 'KeyH') {
+    const next = k === 'KeyM' ? 'map' : 'hangar'
+    open(panel === next ? '' : next)
+    return
+  }
+  if (panel) return
+  if (k === 'KeyC') {
+    mode = (mode + 1) % 3
+    toast(['Chase', 'Wide', 'Overhead'][mode])
+  }
+  if (k === 'KeyR') retry()
+  if (flyKeys.includes(k)) {
+    keys.add(k)
+    go()
+  }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('pointerdown', (e) => {
+  wake()
+  if (panel) return
+  let key = e.target.closest('[data-key]')
+  if (key) {
+    keys.add(key.dataset.key)
+    key.setPointerCapture(e.pointerId)
+    go()
+  } else if (e.target.closest('#stick')) {
+    axis = e.pointerId
+    $('stick').setPointerCapture(e.pointerId)
+    go()
+    move(e)
+  } else if (e.target === $('world')) {
+    drag = { id: e.pointerId, x: e.clientX }
+    go()
+  }
+})
+function move(e) {
+  if (drag?.id === e.pointerId) orbit = ((e.clientX - drag.x) * 5) / innerWidth
+  if (e.pointerId === axis) {
+    const box = $('stick').getBoundingClientRect()
+    let dx = e.clientX - box.left - box.width / 2,
+      dy = e.clientY - box.top - box.height / 2,
+      len = Math.max(39, Math.hypot(dx, dy))
+    stick = { x: dx / len, y: -dy / len }
+    $('stick').firstChild.style.transform = 'translate(' + stick.x * 39 + 'px,' + -stick.y * 39 + 'px)'
+  }
+}
+addEventListener('pointermove', move)
+function release(e) {
+  if (drag?.id === e.pointerId) drag = null
+  if (e.pointerId === axis) {
+    axis = null
+    stick.x = stick.y = 0
+    $('stick').firstChild.style.transform = ''
+  }
+  if (e.target?.dataset?.key) keys.delete(e.target.dataset.key)
+}
+addEventListener('pointerup', release)
+addEventListener('pointercancel', release)
+addEventListener('pagehide', persist)
+addEventListener('blur', () => {
+  clear()
+  if (!ready && !panel) open('pause')
+})
+function input() {
+  const held = (...codes) => +codes.some((k) => keys.has(k))
+  return {
+    steer: stick.x || held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+    lift: stick.y || held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'),
+    boost: held('ShiftLeft', 'ShiftRight'),
+    brake: held('Space'),
+    roll: held('KeyE') - held('KeyQ'),
+  }
+}
+let elapsed = 0,
+  last = performance.now(),
+  saveAt = 0,
+  painted = false
+function frame(t) {
+  let dt = clamp((t - last) / 1000, 0, 0.2)
+  last = t
+  if (!panel || !painted) {
+    elapsed += dt
+    if (!drag) orbit *= Math.exp(-dt * 7)
+    if (!ready && !panel) {
+      const cmd = input()
+      for (let left = dt; left > 0 && !panel; left -= 1 / 60) {
+        const event = advance(s, cmd, Math.min(left, 1 / 60))
+        if (event === 'landed') {
+          beep([392, 523, 659])
+          persist()
+        }
+        if (event === 'pass') {
+          beep([523, 659, 784])
+          persist()
+          $('ping').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' })
+          $('count').animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 360 })
+        } else if (event === 'crash') {
+          beep([185, 131, 98])
+          toast(s.id === -1 ? 'Back in the air' : 'Recovered · Retry leg +4s')
+          clear()
+          ready = true
+          break
+        } else if (event === 'complete') {
+          const record = score(s)
+          earned = !save.records[s.id]
+          if (earned || save.records[s.id].time > record.time) save.records[s.id] = record
+          beep([523, 659, 784, 1047, 1319])
+          open('complete')
+        }
+        let field = flyby(s, save.visited)
+        if (field !== undefined) {
+          beep([523, 784, 1047, 1319])
+          toast(
+            save.visited.length + Object.keys(save.records).length === 63
+              ? 'Fleet complete · 66 planes!'
+              : 'Unlocked · ' + fleet[57 + field].name + ' · H for Hangar',
+          )
+          persist()
+        }
+      }
+      if (t > saveAt) {
+        persist()
+        saveAt = t + 5000
+      }
+    }
+    motor(s, save.audio && !ready && !panel && !s.parked)
+    const active = view.render(s, elapsed, dt, ready, mode, orbit, save.visited)
+    updateHUD(s, active, save, ready)
+    painted = true
+  }
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
