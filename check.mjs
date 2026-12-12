@@ -1,9 +1,12 @@
-import { chromium } from 'playwright'
+import { chromium, webkit, devices } from 'playwright'
 import assert from 'node:assert/strict'
-const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const ipad = process.argv.includes('ipad')
+const b = ipad ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   const errors = []
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } })
+  const p = await b.newPage(
+    ipad ? devices['iPad Pro 11 landscape'] : { viewport: { width: 1440, height: 900 } },
+  )
   p.on('pageerror', (e) => {
     errors.push(e)
     console.log(e)
@@ -15,8 +18,18 @@ try {
     }
   })
   const local = process.argv.includes('dev')
-  if (!local) await p.context().setOffline(true)
-  const r = await p.goto(local ? 'http://localhost:5173' : new URL('dist/Planes.html', import.meta.url).href)
+  const live = process.argv.includes('live')
+  if (ipad && !local && !live) {
+    await p.route('https://game.test/', (route) => route.fulfill({ path: 'dist/Planes.html' }))
+  } else if (!local && !live) await p.context().setOffline(true)
+  const url = live
+    ? 'https://planes-game.spring-bread-17b4.workers.dev/'
+    : local
+      ? 'http://localhost:5173'
+      : ipad
+        ? 'https://game.test/'
+        : new URL('dist/Planes.html', import.meta.url).href
+  const r = await p.goto(url)
   assert.ok(r.ok())
   await p.waitForSelector('#count:text("0 / 8")')
   const shot = async (name) => {
@@ -24,6 +37,7 @@ try {
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
   }
   await shot('game')
+  if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
   if (process.argv.includes('reward')) await (await import('./tests/reward.js')).default(p, shot)
   assert.deepEqual(errors, [])

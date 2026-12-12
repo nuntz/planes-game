@@ -6,6 +6,7 @@ import { clamp, missions } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
 import { motor, wake, sound } from './audio.js'
+import { keyName, flightKeys } from './keyboard.js'
 
 setupHUD()
 const storageKey = 'planes.airclub.v1'
@@ -24,8 +25,10 @@ let ready = true,
   orbit = 0,
   drag = null,
   axis = null
-let keys = new Set(),
-  stick = { x: 0, y: 0 }
+const keys = flightKeys()
+const touchKeys = new Map()
+let stick = { x: 0, y: 0 }
+const focusFlight = () => $('world').focus({ preventScroll: true })
 const beep = (notes) => {
   if (save.audio) sound(notes)
 }
@@ -50,6 +53,7 @@ function setSound(toggle = false) {
 setSound()
 function clear() {
   keys.clear()
+  touchKeys.clear()
   drag = null
   axis = null
   stick = { x: 0, y: 0 }
@@ -65,6 +69,7 @@ function open(name, index) {
   selection = index ?? (name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
   menu(panel, s, save, selection, earned)
   if (panel) motor(s, false)
+  else focusFlight()
   persist()
 }
 function start(id, plane = s.plane) {
@@ -146,41 +151,50 @@ const flyKeys = [
   'KeyE',
   'Enter',
 ]
-addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return
-  const k = e.code
-  if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
-  if (flyKeys.includes(k)) e.preventDefault()
-  if (e.repeat) return
-  wake()
-  if (k === 'KeyF') setSound(true)
-  if (k === 'Escape' || k === 'KeyP') {
-    open(panel ? '' : 'pause')
-    return
-  }
-  if (k === 'KeyM' || k === 'KeyH') {
-    const next = k === 'KeyM' ? 'map' : 'hangar'
-    open(panel === next ? '' : next)
-    return
-  }
-  if (panel) return
-  if (k === 'KeyC') {
-    mode = (mode + 1) % 3
-    toast(['Chase', 'Wide', 'Overhead'][mode])
-  }
-  if (k === 'KeyR') retry()
-  if (flyKeys.includes(k)) {
-    keys.add(k)
-    go()
-  }
-})
-addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener(
+  'keydown',
+  (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const k = keyName(e)
+    if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
+    const fly = flyKeys.includes(k)
+    if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyC', 'KeyR'].includes(k)) return
+    if (!panel || !fly) e.preventDefault()
+    if (e.repeat) return
+    if (!touchKeys.size && axis === null) document.body.classList.add('keyboard')
+    wake()
+    if (k === 'KeyF') setSound(true)
+    if (k === 'Escape' || k === 'KeyP') {
+      open(panel ? '' : 'pause')
+      return
+    }
+    if (k === 'KeyM' || k === 'KeyH') {
+      const next = k === 'KeyM' ? 'map' : 'hangar'
+      open(panel === next ? '' : next)
+      return
+    }
+    if (panel) return
+    if (k === 'KeyC') {
+      mode = (mode + 1) % 3
+      toast(['Chase', 'Wide', 'Overhead'][mode])
+    }
+    if (k === 'KeyR') retry()
+    if (fly) {
+      focusFlight()
+      keys.press(k)
+      go()
+    }
+  },
+  { capture: true },
+)
+addEventListener('keyup', (e) => keys.release(keyName(e)), { capture: true })
 addEventListener('pointerdown', (e) => {
   wake()
   if (panel) return
+  if (e.pointerType === 'touch' && !touchKeys.size) document.body.classList.remove('keyboard')
   let key = e.target.closest('[data-key]')
   if (key) {
-    keys.add(key.dataset.key)
+    touchKeys.set(e.pointerId, key.dataset.key)
     key.setPointerCapture(e.pointerId)
     go()
   } else if (e.target.closest('#stick')) {
@@ -189,6 +203,7 @@ addEventListener('pointerdown', (e) => {
     go()
     move(e)
   } else if (e.target === $('world')) {
+    focusFlight()
     drag = { id: e.pointerId, x: e.clientX }
     go()
   }
@@ -212,7 +227,7 @@ function release(e) {
     stick.x = stick.y = 0
     $('stick').firstChild.style.transform = ''
   }
-  if (e.target?.dataset?.key) keys.delete(e.target.dataset.key)
+  touchKeys.delete(e.pointerId)
 }
 addEventListener('pointerup', release)
 addEventListener('pointercancel', release)
@@ -222,7 +237,8 @@ addEventListener('blur', () => {
   if (!ready && !panel) open('pause')
 })
 function input() {
-  const held = (...codes) => +codes.some((k) => keys.has(k))
+  const held = (...codes) =>
+    +codes.some((k) => keys.active(k) || (touchKeys.size && [...touchKeys.values()].includes(k)))
   return {
     steer: stick.x || held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
     lift: stick.y || held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'),
@@ -242,9 +258,10 @@ function frame(t) {
     elapsed += dt
     if (!drag) orbit *= Math.exp(-dt * 7)
     if (!ready && !panel) {
-      const cmd = input()
       for (let left = dt; left > 0 && !panel; left -= 1 / 60) {
-        const event = advance(s, cmd, Math.min(left, 1 / 60))
+        const step = Math.min(left, 1 / 60)
+        const event = advance(s, input(), step)
+        keys.step(step)
         if (event === 'landed') {
           beep([392, 523, 659])
           persist()

@@ -756,11 +756,22 @@ p {
   display: none;
 }
 @media (pointer: coarse) {
-  .keys {
+  body:not(.keyboard) .keys {
     display: none;
   }
-  .touchHelp {
+  body:not(.keyboard) .touchHelp {
     display: block;
+  }
+}
+@media (pointer: coarse) and (min-width: 721px) {
+  .keyboard #controls {
+    display: flex;
+  }
+  .keyboard #touch {
+    display: none;
+  }
+  .keyboard #radar, .keyboard .instruments {
+    bottom: var(--edge);
   }
 }
 @media (max-width: 800px) {

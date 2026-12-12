@@ -1,8 +1,19 @@
 let ctx, engine, master, filtered
+let unavailable = false
 export function wake() {
+  if (unavailable) return
+  try {
+    initialize()
+  } catch {
+    // A browser may deny audio access. Steering still needs to work.
+    unavailable = true
+    ctx = null
+  }
+}
+function initialize() {
   if (!window.AudioContext) return
   if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume()
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
     return
   }
   ctx = new AudioContext()

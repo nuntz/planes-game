@@ -4,9 +4,13 @@ A single-player arcade flying game across nine islands and archipelagos. You sta
 
 ## Play
 
+Play [PLANES! on Cloudflare](https://planes-game.spring-bread-17b4.workers.dev/).
+
 Open **dist/Planes.html** in a WebGL 2 browser. This file contains the entire game and works offline. You can also run the development server with `npm ci` and `npm run dev` using Node 22.12 or newer. Run `npm run build` to regenerate the standalone file and the static website in `dist`.
 
 Press **Enter** or tap the sky to start straight and level. Tap the direction keys gently to line up with a ring. Releasing the keys levels the plane. On touchscreens, drag the stick and use the brake, roll and boost buttons.
+
+On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD or the arrows. Press **P** to pause or resume without an Escape key. Tap the sky again to switch back to touch controls.
 
 | Control | Action |
 | --- | --- |
@@ -38,5 +42,8 @@ Progress, best times, aircraft, sound settings and your active flight save in lo
 
 ## Verification
 
+Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
+
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings and recovery.
+- `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.
 - After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, map, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.
