@@ -1,3 +1,4 @@
+import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { goldTime, landingZone } from './flight.js'
 import { missions, regions, regionAt, height, bearing, clamp, turn, TAU, fields } from './world.js'
 import { chartColor } from './land.js'
@@ -98,7 +99,7 @@ function circle(c, x, y, r, fill, stroke, w = 2) {
     c.stroke()
   }
 }
-function radar(s, g) {
+function radar(s, g, traffic) {
   let c = $('mini').getContext('2d')
   c.save()
   c.clearRect(0, 0, 400, 400)
@@ -115,6 +116,11 @@ function radar(s, g) {
   for (let p of fields) {
     c.fillStyle = '#f5ffff'
     c.fillRect(x(p) - 4, y(p) - 45, 8, 90)
+  }
+  for (const plane of traffic) {
+    const p = plane.position
+    if (plane.visible && Math.abs(p.y - s.y) < 120 && plane.position.distanceToSquared(s) < 1200 ** 2)
+      circle(c, x(p), y(p), 7, '#ff6950', navy, 2)
   }
   const m = missions[s.id]
   if (g) {
@@ -195,38 +201,58 @@ export function toast(t) {
   timer = setTimeout(() => ($('toast').textContent = ''), 2200)
 }
 let old = ''
-export function updateHUD(s, active, save, ready) {
+export function updateHUD(s, active, save, ready, crash, traffic) {
   const m = missions[s.id],
     g = active?.g
-  const key = [s.id, s.progress | 0, s.miss, s.near, s.done, s.parked, g?.field].join('/')
+  const key = [
+    s.id,
+    s.run,
+    s.nearMisses,
+    save.nearMisses,
+    s.progress | 0,
+    s.miss,
+    s.near,
+    s.done,
+    s.parked,
+    g?.field,
+  ].join('/')
   if (old !== key) {
     old = key
-    $('title').textContent = m?.name || (s.parked ? 'On runway' : 'Free flight')
-    $('count').textContent = m ? Math.floor(s.progress) + ' / ' + m.goal : save.visited.length + ' / 9'
+    $('title').textContent = s.run ? 'Flyby Run' : m?.name || (s.parked ? 'On runway' : 'Free flight')
+    $('count').textContent = s.run
+      ? save.nearMisses >= flybyGoal
+        ? '× ' + s.nearMisses
+        : save.nearMisses + ' / ' + flybyGoal
+      : m
+        ? Math.floor(s.progress) + ' / ' + m.goal
+        : save.visited.length + ' / 9'
     const action = g?.action
-    $('hint').textContent = s.parked
-      ? 'Push up or boost to take off'
-      : s.miss ||
-        (action === 'boost'
-          ? 'Hold Shift through the blue ring'
-          : action === 'roll'
-            ? 'Roll through the ring · Q / E'
-            : m?.kind === 3
-              ? s.near
-                ? 'In formation · Match throttle'
-                : 'Catch the leader · Stay within 180 m'
-              : m?.description ||
-                (g
-                  ? 'Fly over ' + regions[g.field].name + ' runway below 110 m'
-                  : 'All nine airfields discovered'))
-    $('segments').innerHTML = m
-      ? Array.from(
-          { length: m.goal },
-          (_, j) => '<i class="' + (s.progress > j ? 'gold' : '') + '"></i>',
-        ).join('')
-      : ''
+    $('hint').textContent = s.run
+      ? 'Near misses · Pass within 10 m'
+      : s.parked
+        ? 'Push up or boost to take off'
+        : s.miss ||
+          (action === 'boost'
+            ? 'Hold Shift through the blue ring'
+            : action === 'roll'
+              ? 'Roll through the ring · Q / E'
+              : m?.kind === 3
+                ? s.near
+                  ? 'In formation · Match throttle'
+                  : 'Catch the leader · Stay within 180 m'
+                : m?.description ||
+                  (g
+                    ? 'Fly over ' + regions[g.field].name + ' runway below 110 m'
+                    : 'All nine airfields discovered'))
+    $('segments').innerHTML =
+      m || s.run
+        ? Array.from(
+            { length: s.run ? flybyGoal : m.goal },
+            (_, j) => '<i class="' + ((s.run ? save.nearMisses : s.progress) > j ? 'gold' : '') + '"></i>',
+          ).join('')
+        : ''
   }
-  $('total').textContent = Object.keys(save.records).length + save.visited.length + 3 + ' / 66'
+  $('total').textContent = fleetSize(save) + ' / ' + fleet.length
   $('location').textContent = regionAt(s.x, s.z).name
   $('speed').textContent = Math.round(s.speed * 3.6)
   $('alt').textContent = Math.round(s.y)
@@ -240,7 +266,7 @@ export function updateHUD(s, active, save, ready) {
     $('aim').style.left = active.aim.x + 'px'
   }
   compass(s)
-  radar(s, g)
+  radar(s, g, traffic)
   const marker = $('marker')
   marker.hidden = !active || s.parked || s.takeoff
   let alert = ''
@@ -286,5 +312,7 @@ export function updateHUD(s, active, save, ready) {
             ? 'Hold brake to land'
             : 'Clear to land · Descend'
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = 'Edge of the archipelago · Turn back'
+  if (!ready && s.shield > 0 && !alert) alert = 'Traffic shield · ' + Math.ceil(s.shield) + ' s'
+  if (crash) alert = (crash.midair ? 'Midair collision' : 'Crash') + (m ? ' · +4 s' : '')
   $('notice').textContent = alert
 }

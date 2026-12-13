@@ -1,4 +1,7 @@
-let ctx, engine, master, filtered
+import { fleet } from './planes.js'
+import { topSpeed } from './flight.js'
+
+let ctx, master, prop, jet, wind, noiseBuffer
 let unavailable = false
 export function wake() {
   if (unavailable) return
@@ -17,37 +20,96 @@ function initialize() {
     return
   }
   ctx = new AudioContext()
-  master = ctx.createGain()
-  master.gain.value = 0
-  master.connect(ctx.destination)
-  filtered = ctx.createBiquadFilter()
-  filtered.type = 'lowpass'
-  filtered.frequency.value = 220
-  filtered.connect(master)
-  engine = [1, 1.017, 2.02].map((ratio) => {
-    const o = ctx.createOscillator()
-    o.type = 'sawtooth'
-    o.connect(filtered)
-    o.start()
-    return { o, ratio }
-  })
-  const n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
-  const data = n.getChannelData(0)
+  master = gain(ctx.destination, 0)
+
+  // Reuse one noise source for the airflow, exhaust rumble and turbine hiss.
+  noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+  const data = noiseBuffer.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  const wind = ctx.createBufferSource()
-  wind.buffer = n
-  wind.loop = true
-  wind.connect(filtered)
-  wind.start()
+  const noise = ctx.createBufferSource()
+  noise.buffer = noiseBuffer
+  noise.loop = true
+  noise.start()
+  wind = gain(master, 0)
+  noise.connect(filter(wind, 'bandpass', 620))
+
+  // Modulate the piston harmonics together to give the prop a distinct beat.
+  const propBus = gain(master, 0)
+  const blades = gain(propBus, 1)
+  const cowling = filter(blades, 'lowpass', 450)
+  prop = {
+    level: propBus.gain,
+    cutoff: cowling.frequency,
+    pulse: tone(blades.gain, 'sine', 0.35),
+    piston: tone(cowling, 'sawtooth', 0.72),
+    exhaust: tone(cowling, 'sawtooth', 0.44),
+    harmonic: tone(cowling, 'triangle', 0.28),
+  }
+
+  // Broad exhaust noise under a quieter pair of turbine tones.
+  const jetBus = gain(master, 0)
+  const rumble = filter(gain(jetBus, 3.8), 'lowpass', 220)
+  const hiss = filter(gain(jetBus, 1.45), 'bandpass', 1400)
+  noise.connect(rumble)
+  noise.connect(hiss)
+  jet = {
+    level: jetBus.gain,
+    hiss: hiss.frequency,
+    turbine: tone(jetBus, 'sine', 0.065),
+    overtone: tone(jetBus, 'sine', 0.026),
+  }
 }
+
+function gain(output, level) {
+  const node = ctx.createGain()
+  node.gain.value = level
+  node.connect(output)
+  return node
+}
+
+function filter(output, type, frequency) {
+  const node = ctx.createBiquadFilter()
+  node.type = type
+  node.frequency.value = frequency
+  node.Q.value = 0.8
+  node.connect(output)
+  return node
+}
+
+function tone(output, type, level) {
+  const node = ctx.createOscillator()
+  node.type = type
+  node.connect(gain(output, level))
+  node.start()
+  return node.frequency
+}
+
 export function motor(s, audible) {
   if (!ctx) return
+  const { propulsion, frame } = fleet[s.plane]
   const t = ctx.currentTime
-  master.gain.setTargetAtTime(audible ? 0.028 : 0, t, 0.1)
-  filtered.frequency.setTargetAtTime(160 + 3 * s.speed + (s.boost ? 270 : 0), t, 0.2)
-  for (let { o, ratio } of engine)
-    o.frequency.setTargetAtTime((32 + s.speed * 0.65 + (s.plane % 5) * 3) * ratio, t, 0.09)
+  const power = s.speed / topSpeed + (s.boost ? 0.16 : 0)
+  master.gain.setTargetAtTime(audible ? 0.05 : 0, t, 0.08)
+  wind.gain.setTargetAtTime(0.25 + s.speed / 95, t, 0.15)
+
+  // Crossfade the engine buses when changing planes. Gliders keep only the wind.
+  prop.level.setTargetAtTime(propulsion === 'prop' ? 0.8 + power * 0.3 : 0, t, 0.07)
+  jet.level.setTargetAtTime(propulsion === 'jet' ? 0.55 + power * 0.65 : 0, t, 0.07)
+  if (propulsion === 'prop') {
+    const fundamental = 38 + power * 65 + (frame % 5) * 3
+    prop.cutoff.setTargetAtTime(270 + 440 * power, t, 0.12)
+    prop.pulse.setTargetAtTime(fundamental / 4, t, 0.09)
+    prop.piston.setTargetAtTime(fundamental, t, 0.09)
+    prop.exhaust.setTargetAtTime(fundamental * 1.014, t, 0.09)
+    prop.harmonic.setTargetAtTime(fundamental * 2, t, 0.09)
+  } else if (propulsion === 'jet') {
+    const pitch = (280 + 460 * power) * (frame === 7 ? 0.76 : 1)
+    jet.hiss.setTargetAtTime(750 + 1450 * power, t, 0.24)
+    jet.turbine.setTargetAtTime(pitch, t, 0.36)
+    jet.overtone.setTargetAtTime(pitch * 2.03, t, 0.4)
+  }
 }
+
 export function sound(notes) {
   if (!ctx) return
   notes.forEach((f, i) => {
@@ -64,4 +126,18 @@ export function sound(notes) {
     o.start(t)
     o.stop(t + 0.57)
   })
+}
+
+export function impactSound() {
+  if (!ctx) return
+  const t = ctx.currentTime,
+    source = ctx.createBufferSource()
+  source.buffer = noiseBuffer
+  const volume = gain(ctx.destination, 0.24)
+  volume.gain.exponentialRampToValueAtTime(0.0001, t + 1.2)
+  const rumble = filter(volume, 'lowpass', 2500)
+  rumble.frequency.exponentialRampToValueAtTime(95, t + 0.54)
+  source.connect(rumble)
+  source.start(t)
+  source.stop(t + 1.2)
 }

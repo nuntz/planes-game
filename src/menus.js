@@ -1,10 +1,11 @@
 import * as T from 'three'
-import { fleet, airplane } from './planes.js'
+import { fleet, fleetSize, flybyPrize, flybyGoal, airplane } from './planes.js'
 import { regions, missions } from './world.js'
 import { score } from './flight.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export function unlocked(id, save) {
+  if (id === flybyPrize) return save.nearMisses >= flybyGoal
   return id < 3 || (id >= 57 ? save.visited.includes(id - 57) : !!save.records[id - 3])
 }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
@@ -99,7 +100,8 @@ export function menu(panel, s, save, selection, earned) {
     host.innerHTML = ''
     return
   }
-  const total = Object.keys(save.records).length + 3 + save.visited.length
+  const total = fleetSize(save)
+  const progress = Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal + ' near misses'
   const head = (title, sub) => `<header><div><label>Azure Air Club</label><h1>${title}</h1></div><b>${sub}</b>
  <button aria-label="Close" data-panel="">${icon('close')}</button></header>`
   let html = ''
@@ -134,14 +136,14 @@ export function menu(panel, s, save, selection, earned) {
       secret = a.id >= 57
     const path = secret ? regions[a.id - 57] : missions[a.id - 3]
     html =
-      head('Hangar', total + ' / 66 planes') +
+      head('Hangar', total + ' / ' + fleet.length + ' planes') +
       `
    <div class="columns">
    <div class="details">
     <div id="showroom"></div>
     <label>${a.type} · No. ${a.number}</label><h2>${a.name}</h2>
     <div class="stats"><div>Cruise<b>${Math.round(a.speed * 3.6)} km/h</b></div><div>Agility<b>${Math.round(a.handling * 100)}</b></div><div>Boost<b>${a.boost} sec</b></div></div>
-    ${own ? `<button class="primary" data-plane="${a.id}">Fly ${a.name} ${icon('plane')}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? 'Track runway at ' : 'Fly '}${path.name} to unlock</button>`}
+    ${own ? `<button class="primary" data-plane="${a.id}">Fly ${a.name} ${icon('plane')}</button>` : a.id === flybyPrize ? `<button class="primary" data-run>Flyby Run · ${progress}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? 'Track runway at ' : 'Fly '}${path.name} to unlock</button>`}
    </div>
    <div id="fleet">${fleet.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${p.type}</small></span>${p.id === s.plane ? icon('check') : unlocked(p.id, save) ? '' : icon('lock')}</button>`).join('')}</div>
    </div>`
@@ -151,8 +153,8 @@ export function menu(panel, s, save, selection, earned) {
     const finale = Object.keys(save.records).length === missions.length && earned
     html =
       head(
-        finale ? (total === 66 ? 'Fleet complete' : 'Tour complete') : 'Flight complete',
-        total + ' / 66 planes',
+        finale ? (total === fleet.length ? 'Fleet complete' : 'Tour complete') : 'Flight complete',
+        total + ' / ' + fleet.length + ' planes',
       ) +
       `
    <div class="reward">
@@ -166,15 +168,15 @@ export function menu(panel, s, save, selection, earned) {
       head('Paused', fmt(s.time + s.penalty)) +
       `
   <div class="pause">
-  <h2>${fleet[s.plane].name} · ${missions[s.id]?.name || 'Free flight'}</h2>
-  <p>${missions[s.id]?.description || 'Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake while descending over the first half.'}</p>
+  <h2>${fleet[s.plane].name} · ${s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight'}</h2>
+  <p>${s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : missions[s.id]?.description || 'Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake while descending over the first half.'}</p>
   <div class="keys">${[
     ['W / S', 'Climb / dive'],
     ['A / D', 'Turn left / right'],
     ['Shift', 'Boost'],
     ['Space', 'Brake'],
     ['Q / E', 'Roll'],
-    ['R', 'Retry leg +4s'],
+    ['R', s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s'],
     ['C', 'Camera'],
     ['Drag', 'Look around'],
     ['M', 'Flight map'],
@@ -185,7 +187,8 @@ export function menu(panel, s, save, selection, earned) {
   <p class="touchHelp">Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.</p>
   <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>
   <div class="pair"><button class="secondary" data-panel="hangar">Hangar</button><button class="secondary" data-panel="map">Flight map</button></div>
-  <div class="pair"><button class="secondary" data-free="-1">Free flight</button><button class="secondary" data-retry="1">Retry leg</button></div>
+  <div class="pair"><button class="secondary" data-free="-1">Free flight</button><button class="secondary" data-retry="1">${s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg'}</button></div>
+  ${s.run ? '' : `<button class="secondary" data-run>Flyby Run · ${save.nearMisses >= flybyGoal ? save.nearMisses + ' near misses' : progress + ' for Sundog'}</button>`}
   </div>`
   }
   const scroll = $('fleet')?.scrollTop

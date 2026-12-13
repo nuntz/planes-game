@@ -1,23 +1,24 @@
 import './style.css'
 import { setupHUD, updateHUD, $, icon, toast } from './hud.js'
-import { launch, park, advance, resetLeg, freeFlight, flyby, score } from './flight.js'
-import { fleet } from './planes.js'
+import { launch, park, advance, resetLeg, freeFlight, flybyRun, flyby, score } from './flight.js'
+import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
-import { motor, wake, sound } from './audio.js'
+import { motor, wake, sound, impactSound } from './audio.js'
 import { keyName, flightKeys } from './keyboard.js'
 
 setupHUD()
 const storageKey = 'planes.airclub.v1'
-let save = { plane: 0, records: {}, visited: [], audio: true }
+let save = { plane: 0, records: {}, visited: [], nearMisses: 0, audio: true }
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
 } catch {}
 const view = createView($('world'))
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.flight || launch(firstUnfinished(), save.plane)
-let ready = true,
+let crash = null,
+  ready = true,
   mode = 0,
   panel = '',
   selection = 0,
@@ -65,6 +66,7 @@ function open(name, index) {
     s = freeFlight(s)
     ready = true
   }
+  if (crash && crash.owner !== s) crash = null
   panel = name
   selection = index ?? (name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
   menu(panel, s, save, selection, earned)
@@ -79,8 +81,18 @@ function start(id, plane = s.plane) {
   open('')
   toast('Steer or press Enter to fly')
 }
+function startRun() {
+  s = flybyRun(s)
+  ready = true
+  orbit = 0
+  open('')
+  toast('Skim past the planes · Tap the sky or press Enter')
+}
 function retry() {
+  if (s.run) return startRun()
+  crash = null
   resetLeg(s)
+  view.traffic.reset(s)
   open('')
   ready = true
   toast('Ready · Steer to fly')
@@ -106,6 +118,7 @@ document.addEventListener('click', (e) => {
   if ('map' in data) open('map', +data.map)
   if ('launch' in data) start(+data.launch)
   if ('retry' in data) retry()
+  if ('run' in data) startRun()
   if ('park' in data) {
     s = park(s, +data.park)
     open('')
@@ -173,7 +186,7 @@ addEventListener(
       open(panel === next ? '' : next)
       return
     }
-    if (panel) return
+    if (panel || crash) return
     if (k === 'KeyC') {
       mode = (mode + 1) % 3
       toast(['Chase', 'Wide', 'Overhead'][mode])
@@ -190,7 +203,7 @@ addEventListener(
 addEventListener('keyup', (e) => keys.release(keyName(e)), { capture: true })
 addEventListener('pointerdown', (e) => {
   wake()
-  if (panel) return
+  if (panel || crash) return
   if (e.pointerType === 'touch' && !touchKeys.size) document.body.classList.remove('keyboard')
   let key = e.target.closest('[data-key]')
   if (key) {
@@ -257,10 +270,27 @@ function frame(t) {
   if (!panel || !painted) {
     elapsed += dt
     if (!drag) orbit *= Math.exp(-dt * 7)
-    if (!ready && !panel) {
+    if (crash && !panel) {
+      crash.age += dt
+      if (crash.age >= 1.35) crash = null
+    } else if (!ready && !panel) {
       for (let left = dt; left > 0 && !panel; left -= 1 / 60) {
         const step = Math.min(left, 1 / 60)
-        const event = advance(s, input(), step)
+        const previous = s.nearMisses || 0
+        const event = advance(s, input(), step, view.traffic)
+        if (s.nearMisses > previous) {
+          const n = ++save.nearMisses
+          if (n === flybyGoal) {
+            beep([523, 659, 784, 1047, 1319])
+            toast('Sundog unlocked · Open the hangar')
+          } else {
+            beep([784, 1047])
+            toast(
+              'Near miss · +50% boost' + (n < flybyGoal ? ' · ' + n + '/' + flybyGoal + ' for Sundog' : ''),
+            )
+          }
+          persist()
+        }
         keys.step(step)
         if (event === 'landed') {
           beep([392, 523, 659])
@@ -271,11 +301,11 @@ function frame(t) {
           persist()
           $('ping').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' })
           $('count').animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 360 })
-        } else if (event === 'crash') {
-          beep([185, 131, 98])
-          toast(s.id === -1 ? 'Back in the air' : 'Recovered · Retry leg +4s')
+        } else if (event === 'crash' || event === 'collision') {
+          if (save.audio) impactSound()
+          crash = { pose: view.traffic.impact, age: 0, owner: s, midair: event === 'collision' }
           clear()
-          ready = true
+          persist()
           break
         } else if (event === 'complete') {
           const record = score(s)
@@ -284,12 +314,17 @@ function frame(t) {
           beep([523, 659, 784, 1047, 1319])
           open('complete')
         }
+        if (s.run && view.traffic.course.at(-1).position.z > s.z + 70) {
+          s = freeFlight(s)
+          toast('Flyby Run complete · Pause to fly again')
+          persist()
+        }
         let field = flyby(s, save.visited)
         if (field !== undefined) {
           beep([523, 784, 1047, 1319])
           toast(
-            save.visited.length + Object.keys(save.records).length === 63
-              ? 'Fleet complete · 66 planes!'
+            fleetSize(save) === fleet.length
+              ? 'Fleet complete · ' + fleet.length + ' planes!'
               : 'Unlocked · ' + fleet[57 + field].name + ' · H for Hangar',
           )
           persist()
@@ -300,9 +335,10 @@ function frame(t) {
         saveAt = t + 5000
       }
     }
-    motor(s, save.audio && !ready && !panel && !s.parked)
-    const active = view.render(s, elapsed, dt, ready, mode, orbit, save.visited)
-    updateHUD(s, active, save, ready)
+    motor(s, save.audio && !ready && !panel && !s.parked && !crash)
+    const pose = crash?.pose || s
+    const active = view.render(pose, elapsed, dt, ready, mode, orbit, save.visited, crash)
+    updateHUD(pose, active, save, ready, crash, view.traffic.all)
     painted = true
   }
   requestAnimationFrame(frame)

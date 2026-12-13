@@ -7,6 +7,9 @@ try {
   const p = await b.newPage(
     ipad ? devices['iPad Pro 11 landscape'] : { viewport: { width: 1440, height: 900 } },
   )
+  p.on('response', (r) => {
+    if (r.status() >= 400) console.log(r.status(), r.url())
+  })
   p.on('pageerror', (e) => {
     errors.push(e)
     console.log(e)
@@ -37,9 +40,11 @@ try {
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
   }
   await shot('game')
+  if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
   if (process.argv.includes('reward')) await (await import('./tests/reward.js')).default(p, shot)
+  if (process.argv.includes('collision')) await (await import('./tests/collisions.js')).default(p, shot)
   assert.deepEqual(errors, [])
   console.log('Browser checks passed')
 } finally {

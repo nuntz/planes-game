@@ -47,6 +47,7 @@ export const fleet = names.map((name, i) => {
   return {
     name,
     frame,
+    propulsion: [3, 7, 8, 10].includes(frame) ? 'jet' : frame === 4 ? 'glider' : 'prop',
     paint,
     type: frames[frame],
     id: i,
@@ -56,6 +57,22 @@ export const fleet = names.map((name, i) => {
     boost: 5 + ((i * 7) % 5),
   }
 })
+export const flybyGoal = 5
+export const flybyPrize = fleet.length
+fleet.push({
+  ...fleet[8],
+  id: flybyPrize,
+  name: 'Sundog',
+  number: '73',
+  paint: '#262452',
+  speed: 81,
+  handling: 1.18,
+  boost: 9,
+})
+
+export function fleetSize(save) {
+  return 3 + Object.keys(save.records).length + save.visited.length + Number(save.nearMisses >= flybyGoal)
+}
 const white = '#fffbee',
   ink = '#172438',
   metal = '#829aad'
@@ -97,11 +114,14 @@ export function airplane(id = 0, simple = false) {
   if (cache.has(key)) return cache.get(key).clone()
   const root = new T.Group(),
     parts = []
-  const { frame: f, paint: p, number } = fleet[id]
-  const trim = id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
-  const jet = [3, 7, 8, 10].includes(f),
+  const { frame: f, paint: p, number, propulsion } = fleet[id]
+  const trim = id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
+  const jet = propulsion === 'jet',
     twin = [2, 7, 11].includes(f)
   const long = f === 7 ? 1.36 : f === 4 ? 1.19 : 1
+  // Build a chain of overlapping collision spheres along each modeled surface.
+  const hull = []
+  const ball = (x, y, z, radius) => hull.push([x, y, z, radius])
   function add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     if (g.index) g = g.toNonIndexed()
     g.deleteAttribute('uv')
@@ -147,6 +167,16 @@ export function airplane(id = 0, simple = false) {
       point[0] *= 0.76
       point[1] *= 1.15
     }
+  for (let i = 1; i < shell.length; i++) {
+    const [z, r] = shell[i - 1],
+      [end, next] = shell[i]
+    const count = Math.ceil(((end - z) * long) / 0.58)
+    for (let j = 0; j < count; j++) {
+      const t = (j + 0.5) / count
+      ball(0, 0, mix(z, end, t) * long, Math.max(0.31, mix(r, next, t) * rad * 1.1))
+    }
+  }
+  if (f !== 7) ball(0, 0.67, -0.73 * long, 0.55)
   const N = simple ? 8 : 20
   const pt = ([z, r], i) => [
     Math.cos((TAU * i) / N) * rad * r,
@@ -184,6 +214,16 @@ export function airplane(id = 0, simple = false) {
   const span = [5.85, 5, 6.25, 5.3, 7.65, 5.1, 5.8, 7, 5.37, 5.7, 6.36, 6, 4.9][f]
   const wingY = f === 9 ? 0.85 : -0.12
   function wing(s, y, z, len, chord, tip, sweep, up, tail = false) {
+    const steps = Math.ceil(len / 0.7)
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps,
+        width = mix(chord, tip, t)
+      const rows = Math.ceil(width / 1.25)
+      for (let j = 0; j < rows; j++) {
+        const offset = width * ((j + 0.5) / rows - 0.5)
+        ball(s * t * len, y + t * up, z + t * sweep + offset, tail ? 0.4 : 0.55)
+      }
+    }
     const segs = simple ? [0, 0.78, 1] : [0, 0.18, 0.52, 0.69, 0.746, 0.79, 0.89, 0.96, 1]
     function section(t) {
       let x = t * len * s,
@@ -213,6 +253,7 @@ export function airplane(id = 0, simple = false) {
     }
   }
   function fin(x, y, z, size) {
+    for (const h of [0.45, 1.22]) ball(x, y + h * size, z, size * 0.48)
     const shape = new T.Shape()
     shape.moveTo(z - 1.33 * size, y)
     shape.lineTo(z - 0.18 * size, y + size * 1.62)
@@ -263,6 +304,7 @@ export function airplane(id = 0, simple = false) {
     if (f === 8) tube(p, s * 1.28, 0, 1.96, 0.16, 2.64, 0.37)
     if (f === 11) tube(p, s * 2.24, 0, 1.35, 0.16, 4.52, 0.36)
     if (f === 6) {
+      for (let i = -2; i <= 2; i++) ball(s * 1.28, -1.66, i - 0.36, 0.5)
       oval(trim, s * 1.28, -1.66, -0.36, 0.35, 0.34, 3.1)
       box(ink, s * 1.22, -0.87, -0.38, 0.115, 1.37, 0.18)
     }
@@ -313,6 +355,7 @@ export function airplane(id = 0, simple = false) {
   if (![3, 8, 10, 11].includes(f)) fin(0, 0.13, 3.32 * long, f === 7 ? 1.22 : 1)
   for (let x of twin ? [-2.24, 2.24] : [0]) {
     if (twin) {
+      for (let i = -1; i <= 1; i++) ball(x, jet ? -0.49 : 0, i - 0.67, 0.55)
       tube(p, x, jet ? -0.49 : 0, -0.67, 0.52, 2.55, 0.49)
       tube(trim, x, jet ? -0.49 : 0, -1.84, 0.51, 0.23)
     }
@@ -321,7 +364,7 @@ export function airplane(id = 0, simple = false) {
       tube(ink, x, twin ? -0.49 : 0, z, 0.45, 0.42, 0.58)
       tube(metal, x, twin ? -0.49 : 0, z + 0.23, 0.41, 0.09)
       tube(ink, x, twin ? -0.49 : 0, z + 0.28, 0.34, 0.05)
-    } else if (f !== 4) {
+    } else if (propulsion === 'prop') {
       let z = twin ? -2 : -3.53
       oval(ink, x, 0, z, 0.39, 0.39, 0.46)
       if (!simple) {
@@ -342,6 +385,7 @@ export function airplane(id = 0, simple = false) {
   }
   root.add(new T.Mesh(mergeGeometries(parts), mat))
   root.userData.span = span
+  root.userData.hull = hull
   root.userData.tip = [
     wingY + (jet ? 0.65 : 0.32),
     (f === 10 ? 2.09 : f === 3 ? 2.65 : jet ? 2.45 : f === 4 ? 0.48 : 0.31) - 0.2,

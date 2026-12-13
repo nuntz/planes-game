@@ -22,6 +22,8 @@ export function launch(id, plane = 0) {
     penalty: 0,
     done: false,
     crashes: 0,
+    shield: 0,
+    nearMisses: 0,
     near: false,
     leg: 0,
     fraction: 0,
@@ -51,13 +53,25 @@ export function target(s, index = s.progress) {
 }
 export function resetLeg(s) {
   const m = missions[s.id]
+  Object.assign(s, {
+    shield: 3,
+    roll: 0,
+    spin: 0,
+    rollReady: 0,
+    boost: false,
+    bank: 0,
+    pitch: 0,
+    speed: fleet[s.plane].speed,
+  })
+  if (s.run) {
+    Object.assign(s, { x: 0, y: 1440, heading: 0 })
+    return
+  }
   if (!m || s.done) {
     Object.assign(s, {
       parked: false,
       takeoff: false,
       y: Math.min(2450, Math.max(s.y + 100, height(s.x, s.z) + 250)),
-      pitch: 0,
-      bank: 0,
       heading: turn(s.heading + Math.PI),
     })
     return
@@ -73,13 +87,7 @@ export function resetLeg(s) {
     y: p.y,
     z: p.z,
     heading: bearing(p, g),
-    pitch: 0,
-    bank: 0,
-    speed: fleet[s.plane].speed,
     charge: 1,
-    roll: 0,
-    spin: 0,
-    rollReady: 0,
     miss: '',
     failed: false,
     near: false,
@@ -109,10 +117,10 @@ export function park(s, field) {
   }
 }
 export function landingZone(s) {
-  if (s.id !== -1) return -1
+  if (s.id !== -1 || s.run) return -1
   return fields.findIndex((p) => Math.abs(s.x - p.x) < 26 && Math.abs(s.z - p.z) < 432)
 }
-export function advance(s, input, dt) {
+export function advance(s, input, dt, traffic) {
   if (s.done) return
   const m = missions[s.id],
     p = fleet[s.plane]
@@ -128,6 +136,7 @@ export function advance(s, input, dt) {
     }
   }
   s.time += dt
+  s.shield = Math.max(0, (s.shield || 0) - dt)
   if (s.takeoff) {
     s.speed = Math.min(50, s.speed + dt * 23)
     s.z -= s.speed * dt * Math.cos(s.heading)
@@ -181,10 +190,18 @@ export function advance(s, input, dt) {
       return 'landed'
     }
   }
-  if (s.y < Math.max(0, height(s.x, s.z)) + 6) {
+  const ground = s.y < Math.max(0, height(s.x, s.z)) + 6
+  const encounter = ground ? undefined : traffic?.check(s)
+  if (ground || encounter === 'collision') {
     s.crashes++
+    if (traffic) traffic.impact = { ...s }
     resetLeg(s)
-    return 'crash'
+    traffic?.reset(s)
+    return ground ? 'crash' : 'collision'
+  }
+  if (encounter === 'nearMiss') {
+    s.charge = clamp(s.charge + 0.5)
+    s.nearMisses = (s.nearMisses || 0) + 1
   }
   if (!m) return
   if (m.kind === 3) {
@@ -228,8 +245,11 @@ export function freeFlight(s, field = -1) {
   const f = launch(-1, s.plane)
   return { ...f, x: s.x, y: s.y, z: s.z, heading: s.heading, field }
 }
+export function flybyRun(s) {
+  return { ...freeFlight(s), x: 0, y: 1440, z: 1100, heading: 0, run: true }
+}
 export function flyby(s, visited) {
-  if (s.id !== -1) return
+  if (s.id !== -1 || s.run) return
   for (const [id, p] of fields.entries()) {
     if (!visited.includes(id) && Math.abs(s.x - p.x) < 74 && Math.abs(s.z - p.z) < 402 && s.y < 110) {
       visited.push(id)

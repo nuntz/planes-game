@@ -6,13 +6,15 @@ import {
   freeFlight,
   resetLeg,
   flyby,
+  flybyRun,
   target,
   topSpeed,
   score,
   runway,
 } from '../src/flight.js'
 import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt } from '../src/world.js'
-import { fleet, airplane } from '../src/planes.js'
+import { createTraffic, Encounters } from '../src/traffic.js'
+import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes.js'
 import { unlocked } from '../src/menus.js'
 import { control } from './pilot.js'
 
@@ -79,7 +81,7 @@ test('every airframe handles every course with analog controls', () => {
   for (let id = 0; id < 13; id++) for (const m of missions) fly(launch(m.id, id))
 })
 test('fleet and region rewards are distinct and renderable', () => {
-  assert.equal(new Set(fleet.map((p) => p.name)).size, 66)
+  assert.equal(new Set(fleet.map((p) => p.name)).size, 67)
   for (const p of fleet) {
     const model = airplane(p.id, true)
     const body = model.children[0].geometry
@@ -164,4 +166,136 @@ test('one continuous free flight crosses all nine regions without a reset or fas
   }
   assert.equal(s.crashes, 0)
   assert.equal(entered.size, 9)
+})
+
+test('every aircraft uses the propulsion of its airframe', () => {
+  const jetTypes = ['Airliner', 'Delta', 'Sport Jet', 'Flying Wing']
+  for (const plane of fleet) {
+    const expected = plane.type === 'Glider' ? 'glider' : jetTypes.includes(plane.type) ? 'jet' : 'prop'
+    assert.equal(plane.propulsion, expected, plane.name)
+  }
+})
+
+test('contact follows the wings through rolls, scale changes and fast crossings', () => {
+  const p = airplane(0, true),
+    other = airplane(0, true)
+  const hit = () => new Encounters().check(p, [other])
+  other.position.x = 11.6
+  assert.equal(hit(), 'collision')
+  p.rotation.z = Math.PI / 2
+  assert.equal(hit(), undefined)
+  other.position.set(0, 6, 0)
+  assert.equal(hit(), 'collision')
+  p.rotation.z = 0
+  other.position.set(16, 0, 0)
+  assert.equal(hit(), undefined)
+  other.scale.setScalar(2)
+  assert.equal(hit(), 'collision')
+  const check = new Encounters()
+  other.position.set(0, 0, -20)
+  assert.equal(check.check(p, [other]), undefined)
+  other.position.z = 20
+  assert.equal(check.check(p, [other]), 'collision')
+})
+
+test('ghost racers, hidden planes and shielded passes cannot crash or score', () => {
+  const p = airplane(0, true),
+    other = airplane(0, true),
+    check = new Encounters()
+  other.userData.ghost = true
+  assert.equal(check.check(p, [other]), undefined)
+  other.userData.ghost = false
+  other.visible = false
+  assert.equal(check.check(p, [other]), undefined)
+  other.visible = true
+  assert.equal(check.check(p, [other], true), undefined)
+  other.position.z = 30
+  assert.equal(check.check(p, [other]), undefined)
+})
+
+test('near misses require safe separation and score only once per encounter', () => {
+  const p = airplane(0, true),
+    other = airplane(0, true),
+    check = new Encounters()
+  function at(x) {
+    other.position.x = x
+    return check.check(p, [other])
+  }
+  assert.equal(at(18), undefined)
+  assert.equal(at(18), undefined)
+  assert.equal(at(30), undefined)
+  assert.equal(at(30), 'nearMiss')
+  at(18)
+  at(30)
+  assert.equal(at(30), undefined)
+  at(85)
+  at(18)
+  assert.equal(at(0), 'collision')
+  assert.equal(at(30), undefined)
+})
+
+test('flyby course replenishes boost, detects a head-on hit and resumes with temporary protection', () => {
+  const s = flybyRun(launch(0)),
+    traffic = createTraffic()
+  for (let i = 0; i < 300 && !s.nearMisses; i++) {
+    s.charge = 0
+    advance(s, {}, 1 / 60, traffic)
+  }
+  assert.equal(s.nearMisses, 1)
+  assert.ok(s.charge >= 0.5)
+  let event
+  for (let i = 0; i < 480 && !event; i++) event = advance(s, {}, 1 / 60, traffic)
+  assert.equal(event, 'collision')
+  assert.equal(s.nearMisses, 1)
+  assert.equal(s.shield, 3)
+  assert.equal(s.penalty, 0)
+  for (let i = 0; i < 190; i++) advance(s, {}, 1 / 60, traffic)
+  assert.equal(s.shield, 0)
+  assert.equal(s.crashes, 1)
+  assert.equal(s.nearMisses, 1)
+  assert.ok(s.z < traffic.impact.z - 150)
+})
+
+test('the fifth near miss unlocks Sundog once, including for existing saves', () => {
+  const save = { records: {}, visited: [] }
+  assert.equal(fleetSize(save), 3)
+  assert.equal(unlocked(flybyPrize, save), false)
+  for (let i = 1; i <= flybyGoal + 1; i++) {
+    save.nearMisses = i
+    assert.equal(unlocked(flybyPrize, save), i >= flybyGoal)
+    assert.equal(fleetSize(save), i >= flybyGoal ? 4 : 3)
+  }
+})
+
+test('a midair collision on a timed route returns to the last checkpoint and preserves progress', () => {
+  const traffic = createTraffic(),
+    s = launch(0)
+  while (s.progress < 1 && s.time < 8) advance(s, {}, 1 / 60, traffic)
+  assert.equal(s.progress, 1)
+  // Fly directly through the first crossing plane.
+  const crossing = traffic.planes[2]
+  Object.assign(s, crossing.position)
+  assert.equal(advance(s, {}, 1 / 60, traffic), 'collision')
+  assert.equal(s.progress, 1)
+  assert.equal(s.penalty, 4)
+  assert.equal(s.shield, 3)
+  assert.equal(s.crashes, 1)
+  assert.equal(dist(s, missions[0].route[0]), 0)
+  assert.equal(crossing.visible, false)
+  for (let i = 0; i < 190; i++) advance(s, {}, 1 / 60, traffic)
+  assert.equal(s.crashes, 1)
+  assert.equal(s.shield, 0)
+})
+
+test('all nine Flyby Run passes are possible with climb and dive alone', () => {
+  const s = flybyRun(launch(0)),
+    traffic = createTraffic()
+  traffic.place(s)
+  while (s.time < 60) {
+    const next = traffic.course.find((p) => p.position.z < s.z)?.position
+    const delta = next ? next.y + 7 - s.y : 0
+    advance(s, { lift: Math.abs(delta) < 6 ? 0 : Math.sign(delta) }, 1 / 60, traffic)
+  }
+  assert.equal(s.crashes, 0)
+  assert.equal(s.nearMisses, 9)
 })
