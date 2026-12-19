@@ -70,9 +70,11 @@ export function flightKeys() {
     active(key) {
       return remaining(key) > 0
     },
-    step(dt) {
+    step(dt, climbKey = 'W') {
       const x = duration('KeyD', 'ArrowRight', dt) - duration('KeyA', 'ArrowLeft', dt)
-      const y = duration('KeyW', 'ArrowUp', dt) - duration('KeyS', 'ArrowDown', dt)
+      const up = climbKey === 'S' ? 'KeyS' : 'KeyW'
+      const down = climbKey === 'S' ? 'KeyW' : 'KeyS'
+      const y = duration(up, 'ArrowUp', dt) - duration(down, 'ArrowDown', dt)
       for (const [key, time] of taps) {
         if (time <= dt) taps.delete(key)
         else taps.set(key, time - dt)

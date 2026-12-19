@@ -19,6 +19,7 @@ let save = {
   cards: [],
   nearMisses: 0,
   audio: true,
+  climbKey: 'W',
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
@@ -127,10 +128,13 @@ document.addEventListener('click', (e) => {
   const data = b.dataset
   b.blur()
   if (b.id === 'sound') setSound(true)
-  if ('hour' in data || 'weather' in data) {
-    if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
-    else save.weatherTime = Number(data.weather) * weatherLength
-    conditions(save, sky)
+  if ('hour' in data || 'weather' in data || 'climb' in data) {
+    if ('climb' in data) save.climbKey = data.climb
+    else {
+      if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
+      else save.weatherTime = Number(data.weather) * weatherLength
+      conditions(save, sky)
+    }
     for (const option of b.parentElement.children) option.setAttribute('aria-pressed', String(option === b))
     painted = false
     persist()
@@ -300,7 +304,7 @@ function input(dt) {
   const boost = held('ShiftLeft', 'ShiftRight')
   const brake = held('Space')
   const roll = held('KeyE') - held('KeyQ')
-  const { steer, lift } = keys.step(dt)
+  const { steer, lift } = keys.step(dt, save.climbKey)
   return { steer: stick.x || steer, lift: stick.y || lift, boost, brake, roll }
 }
 let elapsed = 0,

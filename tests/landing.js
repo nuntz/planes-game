@@ -16,18 +16,38 @@ export default async function landing(page, shot) {
   )
   await page.reload()
   await page.waitForSelector('#notice:text("Clear to land")')
+  const inverted = process.argv.includes('inverted')
+  const climb = inverted ? 's' : 'w'
+  const dive = inverted ? 'w' : 's'
+  if (inverted) {
+    await page.keyboard.press('p')
+    const pitch = page.getByRole('group', { name: 'WASD pitch' })
+    const selected = pitch.locator('[aria-pressed="true"]')
+    assert.equal(await selected.getAttribute('data-climb'), 'W')
+    await pitch.getByRole('button', { name: 'S up · W down' }).click()
+    assert.equal(await selected.getAttribute('data-climb'), 'S')
+    await shot('pitch')
+    await page.keyboard.press('p')
+  }
   await page.keyboard.down('Space')
-  await page.keyboard.down('s')
+  await page.keyboard.down(dive)
   await page.waitForSelector('#title:text("On runway")')
-  await page.keyboard.up('s')
+  await page.keyboard.up(dive)
   await page.keyboard.up('Space')
   await page.waitForFunction(() => document.getElementById('speed').textContent === '0')
   await shot('touchdown')
   await page.reload()
   await page.waitForSelector('#title:text("On runway")')
-  await page.keyboard.down('w')
+  await page.keyboard.press('p')
+  assert.equal(
+    await page.locator('[data-climb][aria-pressed="true"]').getAttribute('data-climb'),
+    climb.toUpperCase(),
+  )
+  await page.keyboard.press('p')
+  await page.waitForSelector(`#hint:text("Press ${climb.toUpperCase()} or boost")`)
+  await page.keyboard.down(climb)
   await page.waitForFunction(() => Number(document.getElementById('alt').textContent) > 55)
-  await page.keyboard.up('w')
+  await page.keyboard.up(climb)
   await page.keyboard.press('p')
   const resumed = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).flight, key)
   assert.equal(resumed.id, 0)

@@ -960,6 +960,18 @@ p {
   background: var(--gold);
   color: var(--ink);
 }
+.pitch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(12px, 3.3vw, 14px);
+}
+.pitch > div {
+  flex: 1;
+}
+.pitch + .keys {
+  margin-top: 14px;
+}
 @media (max-width: 620px), (max-height: 500px) {
   #conditions {
     font-size: 11px;

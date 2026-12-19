@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 import { flightKeys } from '../src/keyboard.js'
 import { launch, advance } from '../src/flight.js'
 
+test('S to climb swaps only W and S and keeps the same gradual response', () => {
+  const normal = flightKeys()
+  const inverted = flightKeys()
+  for (const [a, b] of [
+    ['KeyW', 'KeyS'],
+    ['KeyS', 'KeyW'],
+    ['ArrowUp', 'ArrowUp'],
+    ['ArrowDown', 'ArrowDown'],
+  ]) {
+    normal.press(a)
+    inverted.press(b)
+    normal.press('KeyD')
+    inverted.press('KeyD')
+    for (let i = 0; i < 36; i++) assert.deepEqual(inverted.step(1 / 60, 'S'), normal.step(1 / 60))
+    normal.clear()
+    inverted.clear()
+  }
+  inverted.press('KeyW')
+  inverted.press('ArrowUp')
+  assert.equal(inverted.step(1 / 60, 'S').lift, 0)
+})
+
 test('a tap nudges the nose, a longer press builds pitch and bank, and a hold keeps full authority', () => {
   function fly(frames) {
     const keys = flightKeys()

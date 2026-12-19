@@ -231,8 +231,15 @@ export function menu(panel, s, save, selection, earned) {
       .join('')}</div>
   </div>
   <p>Pick a starting sky. Time and weather change as you fly. Steer against the wind arrow to correct drift.</p>
+  <div class="conditions pitch">
+    <span id="pitchLabel">WASD pitch</span>
+    <div role="group" aria-labelledby="pitchLabel">
+      <button data-climb="W" aria-pressed="${save.climbKey !== 'S'}">W up · S down</button>
+      <button data-climb="S" aria-pressed="${save.climbKey === 'S'}">S up · W down</button>
+    </div>
+  </div>
   <div class="keys">${[
-    ['W / S', 'Climb / dive'],
+    ['↑ / ↓', 'Climb / dive'],
     ['A / D', 'Turn left / right'],
     ['Shift', 'Boost'],
     ['Space', 'Brake'],

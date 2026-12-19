@@ -10,11 +10,13 @@ Open **dist/Planes.html** in a WebGL 2 browser. This file contains the entire ga
 
 Press **Enter** or tap the sky to start straight and level. Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
+For aircraft-style pitch, open **Pause → WASD pitch** and select **S up · W down**. Pull back with **S** to climb or take off, and push forward with **W** to dive. The game remembers your choice on this device. Arrow keys and the touch stick keep their usual directions.
+
 On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD or the arrows. Press **P** to pause or resume without an Escape key. Tap the sky again to switch back to touch controls.
 
 | Control | Action |
 | --- | --- |
-| W / S or up / down | Climb / dive |
+| W / S or up / down | Climb / dive by default |
 | A / D or left / right | Turn |
 | Shift | Boost. Release to recharge |
 | Space | Brake and tighten turns |
@@ -57,9 +59,9 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 
 In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
 
-**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. Retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Press **W** or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
+**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. Retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
-**Water landings.** In a floatplane such as Nimbus, find a stretch of open water with about 300 m clear ahead. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Press **W** or boost to take off along the same heading. Stay clear of boats and the shore.
+**Water landings.** In a floatplane such as Nimbus, find a stretch of open water with about 300 m clear ahead. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Use the climb key or boost to take off along the same heading. Stay clear of boats and the shore.
 
 **Island traffic.** Watch the yellow taxi lines on the east side of each runway. Arriving planes slow down, turn off onto the apron, stop briefly and taxi back for their next flight. Look south of Azure Bay for floatplanes on the water. Trips between islands vary each flight and resume with your save. Traffic keeps moving when you park. Pilots can wait for you to clear the runway or go around on approach.
 
@@ -79,7 +81,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
 - `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
-- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff.
+- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `inverted` to select **S up · W down** and check that the setting survives a reload.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.

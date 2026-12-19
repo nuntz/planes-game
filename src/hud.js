@@ -28,7 +28,9 @@ const glyphs = {
 export const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none">${glyphs[name]}</svg>`
 export const fmt = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+let touchControls
 export function setupHUD() {
+  touchControls = matchMedia('(pointer: coarse), (max-width: 720px)')
   document.body.insertAdjacentHTML(
     'beforeend',
     `
@@ -246,7 +248,10 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
   setText(wind.lastChild, Math.round(sky.speed * 3.6) + ' km/h')
   const m = missions[s.id],
     g = active?.g
+  const touch = touchControls.matches && !document.body.classList.contains('keyboard')
+  const climb = touch ? '' : save.climbKey
   const key = [
+    climb,
     s.id,
     s.run,
     s.nearMisses,
@@ -278,7 +283,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
         : save.visited.length + ' / 9'
     const action = g?.action
     $('hint').textContent = s.parked
-      ? 'Push up or boost to take off'
+      ? `${climb ? 'Press ' + climb : 'Push up'} or boost to take off`
       : s.run
         ? 'Near misses · Pass within 10 m'
         : s.miss ||
@@ -363,7 +368,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
     if (m && Math.abs(angle) > 1.8) alert = 'Turn back · R to retry this leg'
     if (m?.kind === 3 && d > 495) alert = 'Falling behind · Boost or press R to regroup'
   }
-  if (s.y - height(s.x, s.z) < 55 || s.y < 45) alert = 'Pull up · W'
+  if (s.y - height(s.x, s.z) < 55 || s.y < 45) alert = climb ? 'Pull up · ' + climb : 'Pull up'
   alert = landingHints[landingStatus(s)] ?? alert
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = 'Edge of the archipelago · Turn back'
   if (!ready && s.shield > 0 && !alert) alert = 'Traffic shield · ' + Math.ceil(s.shield) + ' s'
