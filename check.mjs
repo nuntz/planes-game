@@ -51,6 +51,7 @@ try {
   if (process.argv.includes('collision')) await (await import('./tests/collisions.js')).default(p, shot)
   if (process.argv.includes('traffic')) await (await import('./tests/traffic-browser.js')).default(p, shot)
   if (process.argv.includes('obstacles')) await (await import('./tests/obstacles-browser.js')).default(p, shot)
+  if (process.argv.includes('gear')) await (await import('./tests/gear-browser.js')).default(p, shot)
   if (process.argv.includes('landing')) await (await import('./tests/landing.js')).default(p, shot)
   assert.deepEqual(errors, [])
   console.log('Browser checks passed')

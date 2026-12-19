@@ -9,7 +9,8 @@ import { airplane, fleet } from './planes.js'
 import { rainCurtain, trafficLights } from './atmosphere.js'
 import { createObstacles } from './obstacles.js'
 import { landscape } from './land.js'
-import { fields, missions, dist, TAU, clamp, mix, height } from './world.js'
+import { attachGear, playerGear, trafficGear } from './gear.js'
+import { missions, dist, TAU, clamp, mix, height } from './world.js'
 import { target, runway, pacePlane } from './flight.js'
 
 function ring(action) {
@@ -129,32 +130,12 @@ export function createView(canvas) {
   for (const g of rings.flat()) scene.add(g)
   const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
   const trails = [trail(scene, 0.134, 0.68), trail(scene, -0.134, 0.68)]
-  const wheelGeo = new T.CylinderGeometry(0.36, 0.36, 0.24, 12),
-    legGeo = new T.BoxGeometry(0.13, 1.45, 0.13),
-    rubber = new T.MeshPhongMaterial({ color: 0x1d2d3d })
-  function addGear(plane, spec) {
-    plane.gear = new T.Group()
-    if (![1, 6, 9].includes(spec.frame)) {
-      for (const [x, z] of [
-        [-1.15, 0.31],
-        [1.15, 0.31],
-        [0, -2.7],
-      ]) {
-        const wheel = new T.Mesh(wheelGeo, rubber)
-        wheel.rotation.z = Math.PI / 2
-        wheel.position.set(x, -1.45, z)
-        const strut = new T.Mesh(legGeo, rubber)
-        strut.position.set(x, -0.78, z)
-        plane.gear.add(wheel, strut)
-      }
-    }
-    plane.add(plane.gear)
-  }
+  const rubber = new T.MeshPhongMaterial({ color: 0x1d2d3d })
   const propeller = new T.BoxGeometry(0.2, 3.2, 0.075)
   const playerWash = floatWake(scene)
   const arrivals = traffic.planes.map((plane, i) => {
     const spec = fleet[services[i].id]
-    addGear(plane, spec)
+    const gear = attachGear(plane, spec)
     const props = []
     if (spec.propulsion === 'prop') {
       const twin = spec.frame === 2 || spec.frame === 11
@@ -180,8 +161,7 @@ export function createView(canvas) {
       const { speed, water } = plane.userData
       const { x, y, z } = plane.position
       const near = plane.visible && plane.position.distanceToSquared(pilot) < 850 ** 2
-      plane.gear.visible = near && y < 115
-      if (plane.gear.visible) plane.gear.scale.y = clamp((115 - y) / 38)
+      if (gear) gear(near ? trafficGear(pilot.itineraries[i], time) : 0, time, speed)
       for (const blade of props) {
         blade.visible = near
         blade.rotation.z = speed < 0.01 ? 0.6 : time * 41
@@ -237,7 +217,7 @@ export function createView(canvas) {
       player = airplane(s.plane)
       player.userData.id = s.plane
       scene.add(player)
-      addGear(player, fleet[s.plane])
+      player.gear = attachGear(player, fleet[s.plane])
       player.traverse((part) => {
         if (!part.isMesh || part.material.transparent) return
         part.layers.enable(aircraftLayer)
@@ -249,12 +229,14 @@ export function createView(canvas) {
     }
     player.visible = !crash
     burst(crash)
-    player.gear.visible =
-      s.y < 110 && fields.some((p) => Math.abs(s.x - p.x) < 90 && Math.abs(s.z - p.z) < 476)
-    pose = mix(pose, ready && !s.parked ? 1 : 0, 1 - Math.exp(-dt * 5))
+    const gear = player.gear && playerGear(s, ready)
+    const altitude = gear?.altitude ?? s.y,
+      pitch = gear?.pitch ?? s.pitch
+    pose = s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
     const roll = mix(-s.bank - s.roll, -0.195 + Math.sin(t * 0.72) * 0.035, pose)
-    player.position.set(s.x, s.y + pose * 0.09 * Math.sin(t * 3), s.z)
-    player.rotation.set(s.pitch + pose * 0.1, -s.heading + pose * 0.23, roll, 'YXZ')
+    player.position.set(s.x, altitude + pose * 0.09 * Math.sin(t * 3), s.z)
+    player.rotation.set(pitch + pose * 0.1, -s.heading + pose * 0.23, roll, 'YXZ')
+    if (gear) player.gear(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
     player.children.forEach((c) => {
       if (c.name === 'thrust') c.scale.setScalar((s.boost ? 2.9 : 1.42) + 0.08 * Math.sin(47 * t))
       if (c.name === 'core') c.material.color.set(s.boost ? 0xfff1ba : 0xff8b27)
@@ -277,17 +259,17 @@ export function createView(canvas) {
         Math.max(1, span / 6.5) +
       (crash?.age || 0) * 10
     let heading = s.heading + orbit,
-      theta = 0.31 + (mode === 2 ? 0.38 : 0) - s.pitch * 0.85
+      theta = 0.31 + (mode === 2 ? 0.38 : 0) - pitch * 0.85
     camera.position.set(
       s.x - Math.sin(heading) * back * Math.cos(theta),
-      s.y + Math.sin(theta) * back,
+      altitude + Math.sin(theta) * back,
       s.z + Math.cos(heading) * back * Math.cos(theta),
     )
     camera.position.y = Math.max(
       camera.position.y,
       Math.max(0, height(camera.position.x, camera.position.z)) + 3,
     )
-    const look = Math.atan2(camera.position.y - s.y, back * Math.cos(theta))
+    const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
     land(camera, t, sky, s.time)

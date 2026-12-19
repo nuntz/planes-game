@@ -171,6 +171,7 @@ document.addEventListener('click', (e) => {
       toast('Take off before switching to a land plane')
       return
     }
+    if (s.plane !== +data.plane) delete s.gear
     s.plane = +data.plane
     if (!s.parked && !s.takeoff) s.speed = fleet[s.plane].speed
     open('')

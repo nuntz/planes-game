@@ -34,5 +34,6 @@ export default async function landing(page, shot) {
   assert.equal(resumed.progress, 1)
   assert.equal(resumed.crashes, 0)
   assert.equal(resumed.penalty, 0)
+  assert.ok(!resumed.gear.down && resumed.gear.travel < 1)
   assert.ok(!resumed.parked && !resumed.takeoff)
 }

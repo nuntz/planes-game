@@ -99,6 +99,7 @@ export function target(s, index = s.progress) {
   }
 }
 export function resetLeg(s) {
+  delete s.gear
   const m = missions[s.id]
   Object.assign(s, {
     afloat: false,

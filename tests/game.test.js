@@ -1,3 +1,4 @@
+import './gear.js'
 import './itineraries.js'
 import './obstacles.js'
 import * as T from 'three'

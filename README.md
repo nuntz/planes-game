@@ -57,7 +57,7 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 
 In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
 
-**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Press **W** or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
+**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. Retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Press **W** or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
 **Water landings.** In a floatplane such as Nimbus, find a stretch of open water with about 300 m clear ahead. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Press **W** or boost to take off along the same heading. Stay clear of boats and the shore.
 
