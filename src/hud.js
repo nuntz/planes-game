@@ -356,6 +356,10 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
   alert = landingHints[landingStatus(s)] ?? alert
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = 'Edge of the archipelago · Turn back'
   if (!ready && s.shield > 0 && !alert) alert = 'Traffic shield · ' + Math.ceil(s.shield) + ' s'
-  if (crash) alert = (crash.midair ? 'Midair collision' : 'Crash') + (m ? ' · +4 s' : '')
+  if (crash) {
+    alert = crash.midair ? 'Midair collision' : 'Crash'
+    if (crash.pose.obstacle) alert += ' · ' + crash.pose.obstacle
+    if (m) alert += ' · +4 s'
+  }
   $('notice').textContent = alert
 }

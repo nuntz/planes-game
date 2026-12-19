@@ -1,0 +1,111 @@
+import * as T from 'three'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createObstacles } from '../src/obstacles.js'
+import { landscape } from '../src/land.js'
+import { createSights } from '../src/sights.js'
+import { landmarks } from '../src/explore.js'
+import { launch, advance, freeFlight } from '../src/flight.js'
+import { height, fields } from '../src/world.js'
+import { conditions } from '../src/weather.js'
+import { sailApproach, treeApproach } from './approaches.js'
+
+const scene = new T.Scene()
+const obstacles = createObstacles(landscape(scene).solids, createSights(scene))
+const sky = conditions({ dayTime: 210, weatherTime: 0 })
+
+function pass(approach, steps = 70, flight = freeFlight(launch(0))) {
+  const s = Object.assign(flight, approach)
+  const traffic = { check() {}, reset() {} }
+  for (let i = 0; i < steps; i++) {
+    const event = advance(s, {}, 1 / 60, traffic, sky, obstacles)
+    if (event === 'crash') {
+      assert.equal(s.crashes, 1)
+      assert.equal(s.shield, 3)
+      return traffic.impact.obstacle || 'Ground'
+    }
+    if (event === 'landed') return event
+  }
+}
+
+test('trees, cabin roofs and rocks follow the streamed landscape', () => {
+  assert.equal(pass(treeApproach), 'Tree')
+  assert.equal(pass({ ...treeApproach, y: 170 }), undefined)
+  assert.equal(pass({ x: 497.44, y: 93.2, z: 79.85 }, 34), 'Cabin')
+  assert.equal(pass({ x: 408.58, y: 14.97, z: 72.96 }, 34), 'Rock')
+})
+
+test('cutter collisions follow the moving rig, leaving room beside and above the sails', () => {
+  assert.equal(pass(sailApproach()), 'Sailboat')
+  assert.equal(pass(sailApproach(38, -3)), 'Sailboat')
+  assert.equal(pass({ ...sailApproach(), y: 52 }), undefined)
+  assert.equal(pass({ ...sailApproach(5, 18), y: 30 }), undefined)
+  assert.equal(pass({ ...sailApproach(), time: 45 }), undefined)
+  assert.equal(pass(sailApproach(), 70, launch(0)), undefined)
+})
+
+test('airfield structures, the lighthouse and wind turbines are solid but the runway is clear', () => {
+  const { x, z } = fields[0]
+  const mission = launch(0)
+  assert.equal(pass({ x: x - 65, z: z - 270, y: 70 }, 70, mission), 'Control tower')
+  assert.equal(mission.penalty, 4)
+  assert.equal(pass({ x: x - 76, z: z + 50, y: 32 }), 'Hangar')
+  assert.equal(pass({ x: x - 43, z: z + 30, y: 24.1 }), 'Parked plane')
+  assert.equal(pass({ x: x + 43, z: z + 316, y: 28 }), 'Windsock')
+  assert.equal(pass({ x: 317, z: 534, y: 45 }), 'Lighthouse')
+  assert.equal(pass({ x: 539, z: 637, y: height(539, 601) + 66 }), 'Wind turbine')
+  for (const heading of [0, Math.PI]) {
+    assert.equal(pass({ x, z, heading, y: 26 }, 380), undefined)
+    assert.equal(pass({ x, z, heading, y: 25, speed: 40 }), 'landed')
+  }
+})
+
+test('the same pass clears an open gap and hits a rotating blade a second later', () => {
+  const aboveHub = { x: 539, z: 637, y: height(539, 601) + 102 }
+  assert.equal(pass(aboveHub), undefined)
+  assert.equal(pass({ ...aboveHub, time: 1 }), 'Wind turbine')
+})
+
+test('the ice arch has a flyable passage and the pier is solid only in free flight', () => {
+  const { x, z } = landmarks.find((p) => p.id === 'ice')
+  assert.equal(pass({ x, z: z + 95, y: 45 }, 190), undefined)
+  assert.equal(pass({ x, z: z + 95, y: 106 }, 190), 'Penguin Passage')
+  const wheel = { x: -218, z: -145, y: 75 }
+  assert.equal(pass(wheel), 'Carousel Pier')
+  assert.equal(pass(wheel, 70, launch(0)), undefined)
+  assert.equal(pass({ ...wheel, shield: 3 }), undefined)
+})
+
+test('physical visitors can be hit, but fireworks and rainbows are harmless', () => {
+  function approach(id) {
+    const event = { x: 0, y: 580, z: 0, heading: 0, id, born: 0, seed: 0 }
+    return pass({ x: 0, y: 580, z: 76, explore: { events: [event] } }, 140)
+  }
+  assert.equal(approach('balloons'), 'Balloon Jubilee')
+  assert.equal(approach('whale'), 'Cloud Whales')
+  assert.equal(approach('fireworks'), undefined)
+  assert.equal(approach('rainbow'), undefined)
+})
+
+test('a thin object can strike a wing between samples; gaps and effects stay clear', () => {
+  const panel = new T.Mesh(new T.PlaneGeometry(0.25, 2))
+  const detector = createObstacles((s, sky, visit) => visit(panel, 'Panel'))
+  const s = { ...launch(0), x: 0, y: 0, z: 0 }
+  function sweep(start, end) {
+    s.z = start
+    detector.begin(s)
+    s.z = end
+    s.time += 1 / 60
+    return detector.check(s, sky)
+  }
+  panel.position.x = 5.85
+  assert.equal(sweep(10, -10), 'Panel')
+  panel.position.x = 6.8
+  assert.equal(sweep(10, -10), undefined)
+  panel.position.set(5.85, 0, 4)
+  assert.equal(sweep(0, 0), undefined)
+  panel.position.z = -4
+  assert.equal(sweep(0, 0), 'Panel')
+  panel.userData.effect = true
+  assert.equal(sweep(10, -10), undefined)
+})

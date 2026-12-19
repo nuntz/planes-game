@@ -2,7 +2,7 @@ import * as T from 'three'
 import { regatta, sailingRoutes } from './marine.js'
 import { landmarksArt } from './landmarks.js'
 import { visitorArt } from './visitors.js'
-import { exploring, landmarks, discoveryPosition, encounterVisibility } from './explore.js'
+import { exploring, landmarks, visitors, discoveryPosition, encounterVisibility } from './explore.js'
 import { dist } from './world.js'
 
 const art = { ...landmarksArt, ...visitorArt }
@@ -45,40 +45,55 @@ export function createSights(scene) {
   scene.add(world)
   const boats = sailingRoutes()
   const active = new Set()
-  return (s, sky) => {
-    world.visible = exploring(s)
-    if (!world.visible) return false
+  // Physics asks for just the nearby models at the current simulation time.
+  // Only the render pass changes which distant sights are on screen.
+  return (s, sky, visit) => {
+    if (!visit) world.visible = exploring(s)
+    if (!exploring(s)) return false
     const log = s.explore
     const time = s.time
-    active.clear()
+    if (!visit) active.clear()
     function draw(p, event) {
       if (event) p = discoveryPosition(p, time)
       const distance = event ? dist(p, s) : Math.hypot(p.x - s.x, p.z - s.z)
       const opacity = event ? encounterVisibility(distance) * (p.intensity ?? 1) : 1
       if (opacity === 0 || distance > 7050) return
+      if (visit) {
+        if (p.id === 'rainbow' || p.id === 'fireworks' || opacity < 0.1) return
+        // Covers the full tramway and the launch arc up to the flight ceiling.
+        if (distance > 750) return
+      }
       const { group, animate, fade } = sight(p.id)
-      if (!group.parent) world.add(group)
-      active.add(group)
+      if (group.parent !== world) world.add(group)
+      if (!visit) active.add(group)
+      group.visible = true
       group.position.set(p.x, event ? p.y : p.base, p.z)
       if (event) {
         group.rotation.y = -p.heading
         animate?.(time - p.born + (p.seed % 100))
-        fade(opacity)
+        if (!visit) fade(opacity)
       } else if (p.id === 'rocket') animate(log?.launch === undefined ? 0 : time - log.launch, sky)
       else animate?.(time, sky)
+      if (visit) visit(group, event ? visitors.find((v) => v.id === p.id).name : p.name)
     }
     landmarks.forEach((p) => draw(p, false))
     log?.events.forEach((p) => draw(p, true))
     boats.forEach((b, i) => {
+      if (visit && (s.y > 70 || Math.abs(b.x - s.x) > 350 || Math.abs(b.z - s.z) > 350)) return
       const opacity = encounterVisibility(Math.hypot(b.x - s.x, b.z - s.z, s.y) + 430)
       if (!opacity) return
       b.fleet ??= regatta(world, b, i)
-      b.fade ??= haze(b.fleet.group)
-      b.fade(opacity)
       b.fleet.animate(time, sky)
-      active.add(b.fleet.group)
+      if (visit) {
+        b.fleet.group.visible = true
+        visit(b.fleet.group, 'Sailboat')
+      } else {
+        b.fade ??= haze(b.fleet.group)
+        b.fade(opacity)
+        active.add(b.fleet.group)
+      }
     })
-    for (const g of world.children) g.visible = active.has(g)
+    if (!visit) for (const g of world.children) g.visible = active.has(g)
     return true
   }
 }

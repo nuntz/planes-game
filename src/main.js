@@ -318,7 +318,7 @@ function frame(t) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
         tickWeather(save, step, sky)
-        const event = advance(s, input(), step, view.traffic, sky)
+        const event = advance(s, input(), step, view.traffic, sky, view.obstacles)
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {

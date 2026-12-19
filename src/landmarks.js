@@ -176,6 +176,7 @@ function rocket(root) {
   flame.drum('*ff8327', 0, -23, 0, 14, 0, 46)
   flame.drum(light, 0, -14, 0, 15, 1, 30)
   flame.finish()
+  flame.group.userData.effect = true
   const rng = random(183)
   for (let i = 0; i < 7; i++) {
     const puff = model(root)
@@ -192,6 +193,7 @@ function rocket(root) {
       )
     }
     const cloud = puff.finish()
+    cloud.userData.effect = true
     cloud.userData.site = true
     smoke.push(cloud)
   }

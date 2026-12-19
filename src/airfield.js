@@ -25,18 +25,30 @@ function construction() {
   function drum(color, x, y, z, top, bottom, h, rx = 0, rz = 0) {
     put(new T.CylinderGeometry(top, bottom, h, 12), color, x, y, z, rx, rz)
   }
+  // Preserve ranges through the merge so runway paint stays out of the
+  // collision mesh and the pilot can identify what they hit.
+  const ranges = []
+  function mark(label) {
+    const offset = parts.reduce((sum, part) => sum + part.index.count, 0)
+    if (ranges.length) ranges.at(-1)[1] = offset
+    ranges.push([offset, null, label])
+  }
   function build() {
     const mesh = new T.Mesh(mergeGeometries(parts), finish)
+    if (ranges.length) {
+      ranges.at(-1)[1] = mesh.geometry.index.count
+      mesh.geometry.userData.solids = ranges
+    }
     mesh.layers.enable(sceneryLayer)
     return mesh
   }
-  return { box, drum, build }
+  return { box, drum, build, mark }
 }
 
 export function airfield(p, i) {
   const g = new T.Group()
   g.position.set(p.x, 18.5, p.z)
-  const { box, drum, build } = construction()
+  const { box, drum, build, mark } = construction()
   const bulbs = [[-65, 75.5, -320, 0xff3827]]
   const roof = [0x397caa, 0xd45242, 0x149491][i % 3]
   box(0x425268, 0, 0, 0, runwaySize.width, 0.36, runwaySize.length)
@@ -75,6 +87,7 @@ export function airfield(p, i) {
   }
   for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 1.85, 0.16, 25)
   box(yellow, -35, 0.135, 0, 0.44, 0.12, 470)
+  mark('Hangar')
   for (let j = -2; j <= 2; j++) {
     const z = j * 100
     box(0xf4e8cd, -76, 8, z, 42, 16, 51)
@@ -94,12 +107,14 @@ export function airfield(p, i) {
     box(yellow, -45, 0.135, z, 19, 0.12, 0.44)
     box(yellow, -39, 0.135, z, 0.5, 0.12, 25)
     const plane = airplane((i * 5 + j + 3) % 57, true)
+    plane.userData.obstacle = 'Parked plane'
     plane.position.set(-43, 2.8, z)
     plane.rotation.y = -Math.PI / 2
     plane.scale.setScalar(1.64)
     plane.children[0].layers.enable(sceneryLayer)
     g.add(plane)
   }
+  mark('Control tower')
   // Glazed control room, observation deck and radio aerial.
   box(white, -65, 24, -320, 15, 48, 15)
   box(roof, -65, 23, -312.4, 5, 46, 0.45)
@@ -113,6 +128,7 @@ export function airfield(p, i) {
   drum(trim, -65, 67, -320, 0.36, 0.65, 14)
   drum(red, -65, 74, -320, 1, 1, 2)
   // Hooped fabric windsock and a striped marker board beside the threshold.
+  mark('Windsock')
   const fabric = construction()
   for (let k = 0; k < 6; k++) {
     drum(k % 2 ? red : white, 43, 1.4 + k * 2.8, 285, 0.25, 0.25, 2.8)
@@ -132,6 +148,7 @@ export function airfield(p, i) {
   box(yellow, 41, 1.7, 318.55, 6, 2.26, 0.16)
   box(trim, 41, 1.7, 318.7, 3, 0.5, 0.16)
   const sock = fabric.build()
+  sock.userData.obstacle = 'Windsock'
   sock.position.set(43, 16.7, 285)
   g.add(build(), lights(bulbs), sock)
   g.setWind = ({ speed, windX, windZ }, t) => {

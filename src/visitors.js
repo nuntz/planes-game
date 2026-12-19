@@ -15,6 +15,7 @@ function balloons(root) {
     }
     m.drum(color, 0, -r * 0.99, 0, r * 0.63, 6, r * 0.62)
     const burner = model(m.group, 0, -r * 1.7 + 7, 0)
+    burner.group.userData.effect = true
     burner.drum('*ff9a28', 0, 3, 0, 3.5, 1.7, 6)
     burner.drum(light, 0, 2, 0, 2.5, 2.1, 4)
     for (const x of [-1, 1])
@@ -62,6 +63,7 @@ function whale(root) {
       plume.oval('*bcffff', Math.cos(a) * k, 36 - 0.072 * k * k, Math.sin(a) * k, 2, 3, 2)
     }
     plume.drum('*67ecff', 0, 16, 0, 3.7, 1, 32)
+    plume.group.userData.effect = true
     pod.push({ body: w.finish(), tail: tail.finish(), plume: plume.finish() })
   }
   return (t) =>

@@ -6,6 +6,7 @@ import { createBurst } from './crash.js'
 import * as T from 'three'
 import { airplane, fleet } from './planes.js'
 import { rainCurtain, trafficLights } from './atmosphere.js'
+import { createObstacles } from './obstacles.js'
 import { landscape } from './land.js'
 import { fields, missions, dist, TAU, clamp, mix, height } from './world.js'
 import { target, runway, pacePlane } from './flight.js'
@@ -234,7 +235,7 @@ export function createView(canvas) {
     const look = Math.atan2(camera.position.y - s.y, back * Math.cos(theta))
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
-    land(camera, t, sky)
+    land(camera, t, sky, s.time)
     const freeFlight = sights(s, sky)
     if (!crash) traffic.place(s)
     for (const fade of crossings) fade(s)
@@ -309,5 +310,5 @@ export function createView(canvas) {
     renderer.render(scene, camera)
     return crash ? undefined : active
   }
-  return { render, traffic }
+  return { render, traffic, obstacles: createObstacles(land.solids, sights) }
 }

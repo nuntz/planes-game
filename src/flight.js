@@ -183,7 +183,7 @@ export function landingStatus(s) {
   if (remaining < stoppingDistance + 5) return 'short'
   return 'clear'
 }
-export function advance(s, input, dt, traffic, sky) {
+export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.done) return
   const m = missions[s.id],
     p = fleet[s.plane]
@@ -201,8 +201,9 @@ export function advance(s, input, dt, traffic, sky) {
       return
     }
   }
-  s.time += dt
   s.shield = Math.max(0, (s.shield || 0) - dt)
+  if (!s.takeoff && !s.shield) obstacles?.begin(s)
+  s.time += dt
   if (s.takeoff) {
     s.speed = Math.min(50, s.speed + dt * 23)
     s.z -= s.speed * dt * Math.cos(s.heading)
@@ -264,13 +265,14 @@ export function advance(s, input, dt, traffic, sky) {
     })
     return 'landed'
   }
-  const encounter = ground ? undefined : traffic?.check(s)
-  if (ground || encounter === 'collision') {
+  const obstacle = ground || s.shield ? undefined : obstacles?.check(s, sky)
+  const encounter = ground || obstacle ? undefined : traffic?.check(s)
+  if (ground || obstacle || encounter === 'collision') {
     s.crashes++
-    if (traffic) traffic.impact = { ...s }
+    if (traffic) traffic.impact = { ...s, obstacle }
     resetLeg(s)
     traffic?.reset(s)
-    return ground ? 'crash' : 'collision'
+    return encounter === 'collision' ? 'collision' : 'crash'
   }
   if (encounter === 'nearMiss') {
     s.charge = clamp(s.charge + 0.5)

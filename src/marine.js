@@ -219,6 +219,7 @@ function wake(root) {
   const mesh = new T.Mesh(geo, wash)
   const { uv } = geo.attributes
   for (let i = 0; i <= sections; i++) for (let j = 0; j < 2; j++) uv.setXY(i * 2 + j, i / sections, j * 2 - 1)
+  mesh.userData.effect = true
   mesh.userData.site = true
   root.add(mesh)
   return mesh

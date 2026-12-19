@@ -1,3 +1,4 @@
+import './obstacles.js'
 import * as T from 'three'
 import { landmarksArt } from '../src/landmarks.js'
 import { sailingRoutes, regatta } from '../src/marine.js'

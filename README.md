@@ -36,7 +36,9 @@ The arrow beside the wind speed points where the air is pushing you relative to 
 
 ## Explore in free flight
 
-Choose **Pause → Free flight** to continue from your current position. Each of the nine regions has a landmark, and nine kinds of chance encounters can appear along your route. Watch for turquoise diamonds on the radar. Fly within 300 m of a discovery to earn its illustrated postcard, recharge boost and paint the sky with rainbow trails for 18 seconds. You can fly through the new scenery safely. Terrain and aircraft collisions still apply.
+Choose **Pause → Free flight** to continue from your current position. Each of the nine regions has a landmark, and nine kinds of chance encounters can appear along your route. Watch for turquoise diamonds on the radar. Fly within 300 m of a discovery to earn its illustrated postcard, recharge boost and paint the sky with rainbow trails for 18 seconds. Leave room for your wings when you pass a landmark or fly alongside a visitor.
+
+Trees, rocks, cabins, airfield buildings, parked aircraft, turbine blades and boats can all cause a crash. Watch for the masts and sails as boats turn. You can still thread the ice arch at Penguin Passage if your wings clear the ice. Wakes, clouds, rainbows and fireworks are safe to cross.
 
 Try a low pass along the boardwalk at Carousel Pier, then head north up Azure Bay to see the sailboats. In the mountains, follow the cable cars to Highwind Castle or follow the stream inland from the Mist Isles coast, past two cascades to the millpond. The Scarlet Gull sails a circuit, and its radar marker follows the ship.
 
@@ -57,7 +59,7 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Press **W** or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
-**Watch for traffic.** Red dots on the radar show planes near your altitude. Watch their noses as you approach a ridge. Cruising planes climb ahead of the slope and descend again on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
+**Watch for traffic.** Red dots on the radar show planes near your altitude. Watch their noses as you approach a ridge. Cruising planes climb ahead of the slope and descend again on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic and scenery. You still need to clear the ground and water. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
 
 **Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet. Choose **Pause → Flyby Run** to practice against nine oncoming planes. Steer just above or beside them. Starting the run replaces your current flight. After the final pass you enter free flight.
 
@@ -73,6 +75,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff.
+- `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.
 - After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, map, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.

@@ -135,7 +135,11 @@ function tile(ix, iz, near) {
     pos.push(...a, ...b, ...c)
     for (let i = 0; i < 3; i++) col.push(color.r, color.g, color.b)
   }
+  // Record only the solid details in the merged tile. Terrain and sea
+  // already have their own altitude and landing checks.
+  const solids = []
   function rock(x, y, z, r, color) {
+    const start = pos.length / 3
     const peak = [x + 0.17 * r, y + 0.78 * r, z],
       base = [x, y - r, z]
     const points = [
@@ -150,6 +154,7 @@ function tile(ix, iz, near) {
       tri(a, b, peak, color)
       tri(b, a, base, color)
     }
+    solids.push([start, pos.length / 3, 'Rock'])
   }
   const trees = forest(ground)
   const detail = random(ix * 31337 + iz * 9151 + 704)
@@ -213,6 +218,7 @@ function tile(ix, iz, near) {
             [-7, 7].some((dx) => [-5, 5].some((dz) => Math.abs(height(x + dx, z + dz) - h) > 5))
           )
             continue
+          const start = pos.length / 3
           let a = [x - 7, h + 7, z - 5],
             b = [x + 7, h + 7, z - 5],
             c = [x + 7, h + 7, z + 5],
@@ -247,6 +253,7 @@ function tile(ix, iz, near) {
             tri(p, q, p1, w)
             tri(q, q1, p1, w)
           }
+          solids.push([start, pos.length / 3, 'Cabin'])
         }
       }
     }
@@ -267,7 +274,11 @@ function tile(ix, iz, near) {
         tri(c, b, d, stone)
       }
     }
-  if (pos.length) root.add(geometry(pos, col))
+  if (pos.length) {
+    const terrain = geometry(pos, col)
+    terrain.geometry.userData.solids = solids
+    root.add(terrain)
+  }
   trees.addTo(root)
   const sea = new T.BufferGeometry()
   sea.setAttribute('position', new T.Float32BufferAttribute(water, 3))
@@ -394,7 +405,8 @@ export function landscape(scene) {
   }
   scene.add(clouds)
   const bases = fields.map(airfield)
-  scene.add(...bases, lighthouse())
+  const beacon = lighthouse()
+  scene.add(...bases, beacon)
   const rotors = []
   for (let [x, z] of [
     [539, 601],
@@ -420,12 +432,24 @@ export function landscape(scene) {
       let a = (TAU * j) / 3
       box(rotor, 0xffffff, -17 * Math.sin(a), 17 * Math.cos(a), 0, 3, 35, 2, a)
     }
-    rotors.push(rotor)
+    rotors.push({ tower, rotor })
     scene.add(rotor)
   }
   const tiles = new Map()
   let last = ''
-  return function update(camera, t, weather) {
+  function getTile(i, j, near) {
+    const key = i + '/' + j + '/' + near
+    if (!tiles.has(key)) {
+      const mesh = tile(i, j, near)
+      scene.add(mesh)
+      tiles.set(key, mesh)
+    }
+    return tiles.get(key)
+  }
+  function spin(rotor, time) {
+    rotor.rotation.z = time * 0.78 + rotor.position.x
+  }
+  function update(camera, t, weather, flightTime = t) {
     const { angle, twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
     const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
@@ -461,10 +485,10 @@ export function landscape(scene) {
     clouds.position.set(x, 0, z)
     clouds.rotation.y = t * 0.002
     sunlight.time.value = t
-    rotors.forEach((r) => (r.rotation.z = t * 0.78 + r.position.x))
+    rotors.forEach(({ rotor }) => spin(rotor, flightTime))
     bases.forEach((b) => {
       b.visible = b.position.distanceTo(camera.position) < 3600
-      if (b.visible) b.setWind(weather, t)
+      if (b.visible) b.setWind(weather, flightTime)
     })
     let cx = Math.floor(x / L),
       cz = Math.floor(z / L)
@@ -477,11 +501,7 @@ export function landscape(scene) {
         if (Math.hypot(i - cx, j - cz) > 5.75) continue
         const key = i + '/' + j + '/' + (range <= 1)
         keep.add(key)
-        if (!tiles.has(key)) {
-          let mesh = tile(i, j, range <= 1)
-          scene.add(mesh)
-          tiles.set(key, mesh)
-        }
+        getTile(i, j, range <= 1)
       }
     for (let [key, g] of tiles)
       if (!keep.has(key)) {
@@ -490,4 +510,30 @@ export function landscape(scene) {
         tiles.delete(key)
       }
   }
+  update.solids = (s, sky, visit) => {
+    // Include neighbouring tiles: canopies and wingtips cross tile boundaries.
+    if (s.y < 600) {
+      for (let i = Math.floor((s.x - 48) / L); i <= Math.floor((s.x + 48) / L); i++)
+        for (let j = Math.floor((s.z - 48) / L); j <= Math.floor((s.z + 48) / L); j++)
+          for (const part of getTile(i, j, true).children) {
+            if (part.isInstancedMesh) visit(part, 'Tree')
+            else if (part.geometry.userData.solids?.length) visit(part, 'Scenery')
+          }
+    }
+    for (const base of bases) {
+      if (s.y > 110 || Math.abs(s.x - base.position.x) > 130 || Math.abs(s.z - base.position.z) > 470)
+        continue
+      if (sky) base.setWind(sky, s.time)
+      base.visible = true
+      visit(base, 'Airfield')
+    }
+    if (beacon.position.distanceToSquared(s) < 130 ** 2) visit(beacon, 'Lighthouse')
+    for (const { tower, rotor } of rotors) {
+      if (tower.position.distanceToSquared(s) > 95 ** 2) continue
+      spin(rotor, s.time)
+      visit(tower, 'Wind turbine')
+      visit(rotor, 'Wind turbine')
+    }
+  }
+  return update
 }

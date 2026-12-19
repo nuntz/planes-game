@@ -37,6 +37,7 @@ export function ripples(root, spots) {
   spots.forEach(([x, z, w, d = w], i) =>
     mesh.setMatrixAt(i, new T.Matrix4().makeScale(w, 1, d).setPosition(x, 0.18, z)),
   )
+  mesh.userData.effect = true
   mesh.userData.site = true
   root.add(mesh)
 }

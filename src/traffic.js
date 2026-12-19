@@ -9,7 +9,7 @@ const range = 66
 
 // Transform the airframe's collision spheres at both ends of a physics step.
 // Only aircraft near the player need these point buffers.
-class Trace {
+export class Trace {
   constructor(mesh) {
     this.hull = mesh.userData.hull
     this.start = this.hull.map(() => new T.Vector3())
