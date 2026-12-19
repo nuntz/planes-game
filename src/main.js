@@ -167,6 +167,10 @@ document.addEventListener('click', (e) => {
     )
   }
   if ('plane' in data && unlocked(+data.plane, save)) {
+    if (s.afloat && fleet[+data.plane].frame !== 6) {
+      toast('Take off before switching to a land plane')
+      return
+    }
     s.plane = +data.plane
     if (!s.parked && !s.takeoff) s.speed = fleet[s.plane].speed
     open('')

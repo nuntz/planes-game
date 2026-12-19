@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { airplane, paintGeometry } from './planes.js'
 import { sceneryLayer, sunlit, windowColor } from './lighting.js'
 import { lights } from './atmosphere.js'
-import { runwaySize, TAU } from './world.js'
+import { runwaySize, TAU, turnout } from './world.js'
 
 const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), true)
 const white = 0xfffae5,
@@ -19,8 +19,8 @@ function construction() {
     shape.rotateX(rx).rotateZ(rz).translate(x, y, z)
     parts.push(paintGeometry(shape, color))
   }
-  function box(color, x, y, z, w, h, d, rx = 0, rz = 0) {
-    put(new T.BoxGeometry(w, h, d), color, x, y, z, rx, rz)
+  function box(color, x, y, z, w, h, d, rx = 0, rz = 0, ry = 0) {
+    put(new T.BoxGeometry(w, h, d).rotateY(ry), color, x, y, z, rx, rz)
   }
   function drum(color, x, y, z, top, bottom, h, rx = 0, rz = 0) {
     put(new T.CylinderGeometry(top, bottom, h, 12), color, x, y, z, rx, rz)
@@ -53,12 +53,24 @@ export function airfield(p, i) {
   const roof = [0x397caa, 0xd45242, 0x149491][i % 3]
   box(0x425268, 0, 0, 0, runwaySize.width, 0.36, runwaySize.length)
   box(0x849099, -45, -0.15, 0, 34, 0.49, 513)
+  // The east turnout lets arriving traffic clear the centerline. Follow
+  // the same S-bends used by the taxiing aircraft on both sides of the stand.
+  box(0x657389, 52, 0, 0, 46, 0.35, 158)
+  for (const sign of [-1, 1]) {
+    for (let j = 0; j < 18; j++) {
+      const { x, z, slope } = turnout((j + 0.5) / 18)
+      box(yellow, x, 0.33, sign * z, 0.48, 0.13, 5.3 * Math.hypot(1, slope), 0, 0, -sign * Math.atan(slope))
+    }
+    box(yellow, 52, 0.3, sign * 18, 14, 0.12, 0.58)
+  }
+  for (let j = -60; j <= 60; j += 20) bulbs.push([74, 0.6, j, 0x599aff])
   for (let s of [-1, 1]) {
     box(0x687688, 30 * s, 0, 0, 2, 0.31, 875)
     box(white, 26 * s, 0.23, 0, 0.86, 0.16, 875)
     for (let x = -24; x <= 24; x += 6) bulbs.push([x, 0.76, 435 * s, 0x32ffab])
     for (let x = -20; x <= 20; x += 5) box(white, x, 0.23, s * 410, 2.7, 0.16, 40)
     for (let z = -420; z <= 420; z += 30) {
+      if (s === 1 && Math.abs(z) <= 75) continue
       bulbs.push([29.8 * s, 1.16, z, 0xffdf87])
       if (s === -1 && Math.abs(z) <= 240) bulbs.push([-39, 0.64, z, 0x47aaff])
       box(trim, 29.8 * s, 0.26, z, 0.95, 0.6, 0.94)

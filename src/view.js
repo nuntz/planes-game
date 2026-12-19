@@ -1,7 +1,8 @@
 import { sunlight, shadowPass, aircraftLayer, sunlit } from './lighting.js'
 import { guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
-import { createTraffic } from './traffic.js'
+import { floatWake } from './marine.js'
+import { createTraffic, services } from './traffic.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { airplane, fleet } from './planes.js'
@@ -52,7 +53,10 @@ function trail(scene, w, opacity) {
   let started = false
   return (obj, x, len, swell = 0) => {
     m.visible = obj.visible && len > 0
-    if (!m.visible) return
+    if (!m.visible) {
+      started = false
+      return
+    }
     m.material.opacity = (1 - 0.47 * sunlight.night.value) * (obj.userData.fade ?? 1)
     if (!x) {
       const spacing = len / 16
@@ -105,24 +109,22 @@ export function createView(canvas) {
   const sights = createSights(scene)
   const rain = rainCurtain(scene)
   const beacons = trafficLights(scene, traffic.all)
-  // Fade out distant crossings before the route wraps to the opposite side.
-  const crossings = traffic.planes.slice(2).map((plane) => {
+  // Fade traffic into the haze without changing the route.
+  const crossings = traffic.planes.map((plane) => {
     const mesh = plane.children[0],
       solid = mesh.material,
       faint = solid.clone()
     faint.transparent = true
     return (pilot) => {
       const d = plane.position.distanceToSquared(pilot)
-      const fade = 1 - T.MathUtils.smoothstep(d, 2200 ** 2, 2800 ** 2)
+      const fade = 1 - T.MathUtils.smoothstep(d, 3800 ** 2, 6100 ** 2)
       plane.userData.fade = fade
       mesh.material = fade === 1 ? solid : faint
       faint.opacity = fade
       mesh.visible = fade > 0
     }
   })
-  const contrails = traffic.planes
-    .slice(0, 18)
-    .map((_, i) => trail(scene, i < 2 ? 0.49 : 2.4, i < 2 ? 0.68 : 0.64))
+  const contrails = traffic.planes.map(() => trail(scene, 0.85, 0.62))
   const rings = Array.from({ length: 5 }, () => ['', 'roll', 'boost'].map((a) => ring(a)))
   for (const g of rings.flat()) scene.add(g)
   const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
@@ -130,6 +132,74 @@ export function createView(canvas) {
   const wheelGeo = new T.CylinderGeometry(0.36, 0.36, 0.24, 12),
     legGeo = new T.BoxGeometry(0.13, 1.45, 0.13),
     rubber = new T.MeshPhongMaterial({ color: 0x1d2d3d })
+  function addGear(plane, spec) {
+    plane.gear = new T.Group()
+    if (![1, 6, 9].includes(spec.frame)) {
+      for (const [x, z] of [
+        [-1.15, 0.31],
+        [1.15, 0.31],
+        [0, -2.7],
+      ]) {
+        const wheel = new T.Mesh(wheelGeo, rubber)
+        wheel.rotation.z = Math.PI / 2
+        wheel.position.set(x, -1.45, z)
+        const strut = new T.Mesh(legGeo, rubber)
+        strut.position.set(x, -0.78, z)
+        plane.gear.add(wheel, strut)
+      }
+    }
+    plane.add(plane.gear)
+  }
+  const propeller = new T.BoxGeometry(0.2, 3.2, 0.075)
+  const playerWash = floatWake(scene)
+  const arrivals = traffic.planes.map((plane, i) => {
+    const spec = fleet[services[i].id]
+    addGear(plane, spec)
+    const props = []
+    if (spec.propulsion === 'prop') {
+      const twin = spec.frame === 2 || spec.frame === 11
+      for (const x of twin ? [-2.24, 2.24] : [0]) {
+        const blade = new T.Mesh(propeller, rubber)
+        blade.position.set(x, 0, twin ? -2.36 : -3.89)
+        props.push(blade)
+        plane.add(blade)
+      }
+    }
+    const wash = services[i].water ? floatWake(scene) : null
+    const shadow = new T.Mesh(
+      plane.children[0].geometry,
+      new T.MeshBasicMaterial({
+        color: 0x142c46,
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    )
+    scene.add(shadow)
+    return (time, pilot) => {
+      const { speed, water } = plane.userData
+      const { x, y, z } = plane.position
+      const near = plane.visible && plane.position.distanceToSquared(pilot) < 850 ** 2
+      plane.gear.visible = near && y < 115
+      if (plane.gear.visible) plane.gear.scale.y = clamp((115 - y) / 38)
+      for (const blade of props) {
+        blade.visible = near
+        blade.rotation.z = speed < 0.01 ? 0.6 : time * 41
+      }
+      wash?.(plane, speed, time)
+      const floor = water ? 0.16 : 18.84
+      const h = y - floor
+      shadow.visible = near && h < 32
+      if (shadow.visible) {
+        const sun = sunlight.sunDir.value
+        shadow.position.set(x - (h * sun.x) / sun.y, floor, z - (h * sun.z) / sun.y)
+        shadow.rotation.y = plane.rotation.y
+        shadow.scale.copy(plane.scale)
+        shadow.scale.y = 0.001
+        shadow.material.opacity = 0.18 * (1 - clamp(h / 32)) * (1 - sunlight.night.value * 0.83)
+      }
+    }
+  })
   const rival = airplane(1, true)
   rival.userData.ghost = true
   rival.children[0].material = new T.MeshBasicMaterial({
@@ -167,22 +237,7 @@ export function createView(canvas) {
       player = airplane(s.plane)
       player.userData.id = s.plane
       scene.add(player)
-      player.gear = new T.Group()
-      if (![1, 6, 9].includes(fleet[s.plane].frame)) {
-        for (const [x, z] of [
-          [-1.15, 0.31],
-          [1.15, 0.31],
-          [0, -2.7],
-        ]) {
-          const wheel = new T.Mesh(wheelGeo, rubber)
-          wheel.rotation.z = Math.PI / 2
-          wheel.position.set(x, -1.45, z)
-          const strut = new T.Mesh(legGeo, rubber)
-          strut.position.set(x, -0.78, z)
-          player.gear.add(wheel, strut)
-        }
-      }
-      player.add(player.gear)
+      addGear(player, fleet[s.plane])
       player.traverse((part) => {
         if (!part.isMesh || part.material.transparent) return
         part.layers.enable(aircraftLayer)
@@ -239,12 +294,15 @@ export function createView(canvas) {
     const freeFlight = sights(s, sky)
     if (!crash) traffic.place(s)
     for (const fade of crossings) fade(s)
+    const trafficTime = s.time + (s.parkedTime || 0)
+    for (const update of arrivals) update(trafficTime, s)
+    playerWash(player, s.afloat ? s.speed : 0, trafficTime)
     rain(sky, dt)
     beacons()
     contrails.forEach((fn, i) => {
       const plane = traffic.planes[i]
       plane.updateMatrixWorld()
-      fn(plane, 0, i < 2 ? 43 : 238)
+      fn(plane, 0, 120 * clamp((plane.position.y - 220) / 280))
     })
     const pace = pacePlane(s)
     rival.visible = !!pace && !ready && dist(s, pace) > 18

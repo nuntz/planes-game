@@ -101,6 +101,7 @@ export function target(s, index = s.progress) {
 export function resetLeg(s) {
   const m = missions[s.id]
   Object.assign(s, {
+    afloat: false,
     parked: false,
     takeoff: false,
     shield: 3,
@@ -155,7 +156,10 @@ export function score(s) {
 export function park(s, field) {
   return {
     ...freeFlight(s, field),
+    afloat: false,
     ...fields[field],
+    takeoff: false,
+    pitch: 0,
     z: fields[field].z + 344,
     y: 20.6,
     speed: 0,
@@ -171,17 +175,49 @@ function runwayRemaining(s) {
   return half + (s.z - field.z) * Math.sign(Math.cos(s.heading))
 }
 
+// Check both pontoons and leave enough water ahead for the entire stop
+// and subsequent takeoff run, in whatever direction the pilot picked.
+function openWater(s) {
+  const dx = Math.sin(s.heading),
+    dz = -Math.cos(s.heading)
+  for (let d = 0; d <= 280; d += 20)
+    for (const side of [-7, 7])
+      if (height(s.x + dx * d + dz * side, s.z + dz * d - dx * side) > -12) return false
+  return true
+}
+
 // The HUD and flight physics must agree on clearance at both ends of the strip.
 export function landingStatus(s) {
   if (s.y >= 90) return
   const remaining = runwayRemaining(s)
-  if (remaining === null) return
   if (s.parked || s.takeoff) return 'ground'
+  if (remaining === null) {
+    if (fleet[s.plane].frame !== 6 || height(s.x, s.z) >= -12) return
+    if (!openWater(s)) return 'shore'
+    if (Math.abs(s.bank) > 0.28 || s.spin) return 'level'
+    if (s.boost || s.speed > 44) return 'waterBrake'
+    return 'water'
+  }
   if (Math.abs(Math.sin(s.heading)) >= 0.38) return 'align'
   if (s.boost || s.speed > fleet[s.plane].speed + 1) return 'brake'
   const stoppingDistance = s.speed ** 2 / (2 * rolloutDeceleration)
   if (remaining < stoppingDistance + 5) return 'short'
   return 'clear'
+}
+function checkContact(s, traffic, sky, obstacles, ground) {
+  const obstacle = ground || s.shield ? undefined : obstacles?.check(s, sky)
+  const encounter = ground || obstacle ? undefined : traffic?.check(s)
+  if (ground || obstacle || encounter === 'collision') {
+    s.crashes++
+    if (traffic) traffic.impact = { ...s, obstacle }
+    resetLeg(s)
+    traffic?.reset(s)
+    return encounter === 'collision' ? 'collision' : 'crash'
+  }
+  if (encounter === 'nearMiss') {
+    s.charge = clamp(s.charge + 0.5)
+    s.nearMisses = (s.nearMisses || 0) + 1
+  }
 }
 export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.done) return
@@ -190,26 +226,37 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const { steer = 0, lift = 0, boost = false, brake = false, roll = 0 } = input
   if (s.parked) {
     // A late touchdown may leave enough room to stop but not accelerate again.
-    const turnAround = runwayRemaining(s) < 100
+    const turnAround = !s.afloat && runwayRemaining(s) < 100
     if ((lift > 0 || boost) && (!turnAround || s.speed === 0)) {
       if (turnAround) s.heading = s.heading === 0 ? Math.PI : 0
       s.parked = false
       s.takeoff = true
     } else {
-      s.speed = Math.max(0, s.speed - dt * rolloutDeceleration)
+      if (s.afloat && !s.shield) obstacles?.begin(s)
+      // Keep island traffic and boats moving without charging mission time.
+      if (m) s.parkedTime = (s.parkedTime || 0) + dt
+      else s.time += dt
+      s.speed = Math.max(0, s.speed - dt * (s.afloat ? 10 : rolloutDeceleration))
+      s.x += s.speed * dt * Math.sin(s.heading)
       s.z -= s.speed * dt * Math.cos(s.heading)
+      if (s.afloat) return checkContact(s, traffic, sky, obstacles, false)
       return
     }
   }
   s.shield = Math.max(0, (s.shield || 0) - dt)
-  if (!s.takeoff && !s.shield) obstacles?.begin(s)
+  if ((!s.takeoff || s.afloat) && !s.shield) obstacles?.begin(s)
   s.time += dt
   if (s.takeoff) {
-    s.speed = Math.min(50, s.speed + dt * 23)
+    s.speed = Math.min(50, s.speed + dt * (s.afloat ? 12 : 23))
+    s.x += s.speed * dt * Math.sin(s.heading)
     s.z -= s.speed * dt * Math.cos(s.heading)
     s.pitch = clamp((s.speed - 30) / 20) * 0.31
     s.y += s.speed * dt * Math.sin(s.pitch)
-    if (s.y >= 34) s.takeoff = false
+    if (s.afloat) {
+      const contact = checkContact(s, traffic, sky, obstacles, height(s.x, s.z) >= s.y - 1.8)
+      if (contact) return contact
+    }
+    if (s.y >= 34) s.takeoff = s.afloat = false
     return
   }
   s.boost = boost && !brake && s.charge > 0.002 && !s.failed
@@ -230,6 +277,9 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     if (Math.abs(s.roll) >= TAU) s.roll = s.spin = 0
   }
   s.rollReady = Math.max(0, s.rollReady - dt)
+  // Ease a slow descent into a flare instead of snapping to sea level.
+  const alighting = p.frame === 6 && s.y < 31 && landingStatus(s) === 'water'
+  if (alighting) s.pitch = Math.max(s.pitch, -0.055 - 0.022 * Math.max(0, s.y - 2))
   const x0 = s.x,
     z0 = s.z,
     v = s.speed * dt
@@ -265,18 +315,22 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     })
     return 'landed'
   }
-  const obstacle = ground || s.shield ? undefined : obstacles?.check(s, sky)
-  const encounter = ground || obstacle ? undefined : traffic?.check(s)
-  if (ground || obstacle || encounter === 'collision') {
-    s.crashes++
-    if (traffic) traffic.impact = { ...s, obstacle }
-    resetLeg(s)
-    traffic?.reset(s)
-    return encounter === 'collision' ? 'collision' : 'crash'
-  }
-  if (encounter === 'nearMiss') {
-    s.charge = clamp(s.charge + 0.5)
-    s.nearMisses = (s.nearMisses || 0) + 1
+  const climbingOffWater = p.frame === 6 && s.pitch > 0 && s.y > 2 && s.y < 6 && height(s.x, s.z) < -12
+  const contact = checkContact(s, traffic, sky, obstacles, ground && !alighting && !climbingOffWater)
+  if (contact) return contact
+  if (alighting && s.pitch <= 0 && s.y <= 1.95) {
+    Object.assign(s, {
+      shield: 0,
+      y: 1.85,
+      afloat: true,
+      parked: true,
+      pitch: 0,
+      bank: 0,
+      roll: 0,
+      spin: 0,
+      boost: false,
+    })
+    return 'landed'
   }
   if (!m) return
   if (m.kind === 3) {
@@ -319,10 +373,21 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
 // Outside a course, the pilot can visit the nine airstrips in any order.
 export function freeFlight(s, field = -1) {
   const f = launch(-1, s.plane)
-  return { ...f, x: s.x, y: s.y, z: s.z, heading: s.heading, field }
+  const next = { ...f, x: s.x, y: s.y, z: s.z, heading: s.heading, field }
+  if (s.itineraries)
+    Object.assign(next, { itineraries: s.itineraries, parkedTime: s.time + (s.parkedTime || 0) })
+  if (s.afloat)
+    Object.assign(next, {
+      afloat: true,
+      parked: s.parked,
+      takeoff: s.takeoff,
+      speed: s.speed,
+      pitch: s.pitch,
+    })
+  return next
 }
 export function flybyRun(s) {
-  return { ...freeFlight(s), x: 0, y: 1440, z: 1100, heading: 0, run: true }
+  return { ...launch(-1, s.plane), x: 0, y: 1440, z: 1100, heading: 0, run: true }
 }
 export function flyby(s, visited) {
   if (s.id !== -1 || s.run) return

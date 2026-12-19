@@ -68,11 +68,24 @@ for (let r of regions) {
 }
 export { fields }
 export const runwaySize = { width: 58, length: 880 }
+// The pavement markings and the aircraft follow the same turnout, from
+// the centerline (u=0) to the stopping point on the east apron (u=1).
+export function turnout(u) {
+  return { x: 52 * u * u * (3 - 2 * u), z: 94 * (1 - u), slope: (52 * 6 * u * (1 - u)) / 94 }
+}
+
 export function height(x, z) {
-  let f = 1e5
+  let f = 1e5,
+    approach = Infinity
   for (let p of fields) {
     let u = Math.abs(x - p.x),
       v = Math.abs(z - p.z)
+    // Cut a tapered approach through ridges at the ends of each runway.
+    // Leave the surrounding hills intact beyond the extended centerline.
+    if (u < 340 && v > 480 && v < 1950 && !(p === fields[7] && z < p.z - 1060)) {
+      const side = Math.max(0, u - 65) / 275
+      approach = 18 + (v - 480) * 0.125 + side * side * 1150 + Math.max(0, v - 1540) * 3
+    }
     if (u < 400 && v < 850) f = Math.min(f, Math.max(u - 98, v - 480))
   }
   if (f <= 0) return 18
@@ -90,7 +103,7 @@ export function height(x, z) {
     h += (n(x, z, 175) * 65 + n(x, z, 67) * 25 + n(z, x, 30) * 10) * clamp((h + 100) / 150)
     if (h > 20 && h < 410) h += 12 * Math.sin((h - 20) / 30) * clamp((410 - h) / 110)
   }
-  return Math.max(mix(18, h, clamp(f / 150)), 18 - f * 0.41)
+  return Math.min(approach, Math.max(mix(18, h, clamp(f / 150)), 18 - f * 0.41))
 }
 export const types = [
   ['Circuit', 'Fly through the gold rings', 'Rings'],

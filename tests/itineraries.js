@@ -1,0 +1,218 @@
+import * as T from 'three'
+import { floatWake } from '../src/marine.js'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { advance, launch, landingStatus, park, resetLeg } from '../src/flight.js'
+import { fields, height, dist, turn, bearing } from '../src/world.js'
+import { createTraffic, services } from '../src/traffic.js'
+import { flightDuration, harbors, flightPose, advanceSchedule, timetable } from '../src/itinerary.js'
+
+test('all 144 island routes clear terrain, follow the nose and meet both surfaces smoothly', () => {
+  for (const water of [false, true]) {
+    const ports = water ? harbors : fields,
+      scale = 1.55
+    for (let from = 0; from < 9; from++)
+      for (let to = 0; to < 9; to++)
+        if (from !== to) {
+          const cruise = water ? 56 : 78
+          const end = flightDuration(water, from, to, cruise)
+          const f = { from, to, cruise, depart: 0, end, altitude: 510, start: -57 }
+          const point = (t) => flightPose({}, f, water, t, scale)
+          let before = point(0)
+          const label = from + ' → ' + to + (water ? ' water' : ' runway')
+          assert.ok(
+            Math.abs(before.x - ports[from].x) < 0.001 && Math.abs(before.z - ports[from].z + 244) < 0.001,
+            label,
+          )
+          const target = point(end)
+          assert.ok(
+            Math.abs(target.x - ports[to].x) < 0.001 && Math.abs(target.z - ports[to].z - 244) < 0.001,
+            label,
+          )
+          const steps = Math.ceil(end * 5)
+          for (let k = 1; k <= steps; k++) {
+            const t = (end * k) / steps,
+              p = point(t)
+            const range = dist(p, before)
+            assert.ok(range > 6 && range < 17, label + ' continuous position at ' + t + ' d=' + range)
+            const edge = Math.min(t, end - t)
+            const ground = height(p.x, p.z)
+            assert.ok(p.y >= ground + (edge < 7 ? 2 : 35), label + ' terrain at ' + t)
+            if (water && edge < 8) assert.ok(ground < -12, label)
+            assert.ok(Math.abs(turn(bearing(before, p) - p.heading)) < 0.025, label + ' heading at ' + t)
+            const slope = Math.atan2(p.y - before.y, Math.hypot(p.x - before.x, p.z - before.z))
+            if (edge > 5) assert.ok(Math.abs(slope - p.pitch) < 0.05, label + ' slope at ' + t)
+            assert.ok(Math.abs(p.pitch) < 0.32 && Math.abs(p.bank) < 1.03, label)
+            assert.ok(
+              Math.abs(p.pitch - before.pitch) < 0.09 && Math.abs(p.bank - before.bank) < 0.25,
+              label + ' attitude ' + t,
+            )
+            before = p
+          }
+        }
+  }
+})
+
+test('each airframe cycles through taxi, flight, touchdown and another island without wrapping', () => {
+  const slots = timetable(services, 139)
+  const phases = slots.map(() => new Set()),
+    ports = slots.map(() => new Set()),
+    positions = []
+  for (let k = 0; k <= 3000; k++) {
+    const t = k / 2
+    advanceSchedule(services, slots, t)
+    for (let i = 0; i < slots.length; i++) {
+      const f = slots[i],
+        spec = services[i]
+      const p = flightPose({}, f, spec.water, t, spec.size)
+      phases[i].add(p.phase)
+      ports[i].add(f.from)
+      assert.notEqual(f.from, f.to)
+      if (k) assert.ok(dist(p, positions[i]) < 44)
+      if (p.phase === 'parked') {
+        const port = (spec.water ? harbors : fields)[f.from]
+        assert.ok(p.speed < 0.01 && Math.abs(p.x - port.x - 52) < 0.001 && Math.abs(p.z - port.z) < 0.001)
+      }
+      for (let j = 0; j < i; j++) {
+        if (spec.water === services[j].water && slots[j].to === f.to)
+          assert.ok(Math.abs(slots[j].end - f.end) >= 94.99)
+        if (Math.abs(p.x - positions[j].x) < 32) assert.ok(dist(p, positions[j]) > 32)
+      }
+      positions[i] = p
+    }
+  }
+  for (let i = 0; i < slots.length; i++) {
+    for (const phase of ['parked', 'taxi', 'takeoff', 'climb', 'cruise', 'approach', 'rollout'])
+      assert.ok(phases[i].has(phase), i + ' ' + phase)
+    assert.ok(ports[i].size >= 3)
+  }
+})
+
+test('random schedules survive save, resume and a change in player position', () => {
+  const s = launch(-1),
+    traffic = createTraffic(917)
+  s.time = 561
+  traffic.place(s)
+  const saved = JSON.parse(JSON.stringify(s)),
+    reload = createTraffic(4)
+  assert.notDeepEqual(saved.itineraries, timetable(services, 4))
+  for (const t of [561, 562, 706, 1120]) {
+    s.time = saved.time = t
+    saved.x = 7300
+    s.y = saved.y = 1300
+    traffic.place(s)
+    reload.place(saved)
+    traffic.planes.forEach((p, i) => assert.ok(dist(p.position, reload.planes[i].position) < 0.001))
+  }
+})
+
+test('waiting on the runway advances traffic, triggers a go-around and preserves the mission clock', () => {
+  const traffic = createTraffic(139),
+    s = { ...park(launch(0), 0), id: 0 }
+  traffic.place(s)
+  const i = s.itineraries.findIndex((f, j) => f.to === 0 && !services[j].water)
+  assert.ok(i >= 0)
+  const end = s.itineraries[i].end
+  s.parkedTime = end - 30
+  traffic.place(s)
+  for (let j = 0; j < 50 * 10; j++) {
+    advance(s, {}, 0.1, traffic)
+    traffic.place(s)
+    const p = traffic.planes[i]
+    if (Math.abs(s.parkedTime - end) < 5) {
+      assert.equal(p.userData.phase, 'go-around')
+      assert.ok(p.position.y > 90)
+    }
+  }
+  assert.equal(s.time, 0)
+  assert.ok(s.parked)
+})
+
+test('floatplanes can stop on open water and take off on their original heading', () => {
+  for (const plane of [6, 19, 32, 45, 58])
+    for (const heading of [0.45, -1.8, Math.PI]) {
+      const s = { ...launch(0, plane), x: 3150, y: 27, z: -3000, heading, progress: 1 }
+      for (let i = 0; i < 540; i++) advance(s, { brake: true, lift: -1 }, 1 / 60)
+      assert.ok(s.parked && s.afloat && !s.speed)
+      const dock = { ...s }
+      for (let i = 0; i < 400; i++) advance(s, { lift: 1 }, 1 / 60)
+      assert.ok(s.y > 45 && !s.parked && !s.afloat && !s.takeoff)
+      assert.ok(Math.abs(turn(bearing(dock, s) - heading)) < 0.001)
+      assert.equal(s.crashes, 0)
+      assert.equal(s.progress, 1)
+      resetLeg(dock)
+      assert.ok(!dock.parked && !dock.afloat)
+    }
+})
+test('open water rejects land planes, excessive speed, bank and short shore approaches', () => {
+  for (const changes of [{ plane: 0 }, { speed: 73 }, { bank: 0.7 }, { spin: 1 }]) {
+    const s = { ...launch(-1, 6), x: 3150, y: 6, z: -3000, heading: 0, pitch: -0.1, speed: 32, ...changes }
+    assert.equal(advance(s, {}, 1 / 60), 'crash')
+  }
+  const s = { ...launch(-1, 6), x: 0, y: 14, z: 0, heading: -Math.PI / 2, speed: 31 }
+  while (height(s.x - 150, s.z) < -12 && s.x > -700) s.x -= 10
+  assert.equal(landingStatus(s), 'shore')
+})
+
+test('departures hold on the apron while a pilot is in the way and rejoin without jumping', () => {
+  const traffic = createTraffic(139),
+    s = park(launch(0), 0)
+  traffic.place(s)
+  const i = services.findIndex((p) => p.water),
+    harbor = harbors[0]
+  Object.assign(s, harbor, { y: 1.85, afloat: true })
+  const p = traffic.planes[i]
+  const depart = s.itineraries[i].depart
+  for (let t = 0; t < depart + 5; t += 0.25) {
+    s.parkedTime = t
+    traffic.place(s)
+  }
+  assert.equal(p.userData.phase, 'parked')
+  const before = p.position.clone()
+  s.x += 130
+  traffic.place(s)
+  assert.ok(p.position.distanceTo(before) < 0.01)
+  s.parkedTime += 18
+  traffic.place(s)
+  assert.equal(p.userData.phase, 'takeoff')
+})
+
+test('go-arounds keep the original ridge clearance through the whole transition', () => {
+  for (const water of [true, false])
+    for (let from = 0; from < 9; from++) {
+      const to = (from + 1) % 9
+      const end = flightDuration(water, from, to, 65)
+      const f = { from, to, depart: 0, cruise: 65, end, missed: true, overfly: true, altitude: 550 }
+      for (const start of [0, end - 30]) {
+        let prev = flightPose({}, f, water, start, 1.55)
+        for (let i = 1; i <= 300; i++) {
+          const p = flightPose({}, f, water, start + i / 10, 1.55)
+          assert.ok(dist(p, prev) < 7.1)
+          assert.ok(p.y > height(p.x, p.z) + 45)
+          prev = p
+        }
+      }
+    }
+})
+
+test('float wakes stay on the sea, fade after takeoff and restart on a new flight', () => {
+  const scene = new T.Scene(),
+    plane = new T.Group(),
+    wash = floatWake(scene)
+  for (const t of [55, 0]) {
+    plane.position.set(0, 1.85, 0)
+    wash(plane, 28, t)
+    plane.position.z = -2.8
+    wash(plane, 28, t + 0.1)
+    assert.equal(scene.children.length, 2)
+    for (const trail of scene.children) {
+      assert.ok(trail.visible)
+      assert.ok(Math.abs(trail.geometry.attributes.position.getY(0) - 0.16) < 0.001)
+    }
+    plane.position.y = 30
+    wash(plane, 45, t + 0.2)
+    assert.ok(scene.children.every((m) => m.visible))
+    wash(plane, 45, t + 3)
+    assert.ok(scene.children.every((m) => !m.visible))
+  }
+})

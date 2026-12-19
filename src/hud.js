@@ -222,6 +222,10 @@ export function toast(t) {
 }
 const landingHints = {
   ground: '',
+  waterBrake: 'Hold brake to land on water',
+  shore: 'Shore ahead · Go around',
+  level: 'Level your wings to land on water',
+  water: 'Open water · Brake and descend',
   align: 'Align with the runway',
   brake: 'Hold brake to land',
   short: 'Runway too short · Go around',
@@ -252,12 +256,19 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
     s.near,
     s.done,
     s.parked,
+    s.afloat,
     g?.field,
     s.guide,
   ].join('/')
   if (old !== key) {
     old = key
-    $('title').textContent = s.parked ? 'On runway' : s.run ? 'Flyby Run' : m?.name || 'Free flight'
+    $('title').textContent = s.parked
+      ? s.afloat
+        ? 'On water'
+        : 'On runway'
+      : s.run
+        ? 'Flyby Run'
+        : m?.name || 'Free flight'
     $('count').textContent = s.run
       ? save.nearMisses >= flybyGoal
         ? '× ' + s.nearMisses

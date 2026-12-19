@@ -314,3 +314,44 @@ export function regatta(root, route, id) {
   })
   return { group, animate: (time, sky) => boats.forEach((update) => update(time, sky)) }
 }
+
+// Two narrow wakes start at the pontoons. Retain the old contact points
+// as the pilot turns or lifts off, so foam stays on the water behind them.
+export function floatWake(scene) {
+  const trails = [wake(scene), wake(scene)]
+  const track = []
+  let last = -Infinity
+  return (plane, speed, time) => {
+    const scale = plane.scale.x
+    const touching = plane.visible && plane.position.y < 2.08 * scale && speed > 1
+    if (time < last || time - last > 2) {
+      track.length = 0
+      last = -Infinity
+    }
+    if (touching && time - last >= 0.045) {
+      const { x, z } = plane.position,
+        angle = plane.rotation.y
+      if (track.length && Math.hypot(x - track[0].x, z - track[0].z) > 15) track.length = 0
+      track.unshift({ x, z, c: Math.cos(angle), s: Math.sin(angle), time })
+      last = time
+    }
+    while (track.length && time - track.at(-1).time > 1.85) track.pop()
+    for (let k = 0; k < 2; k++) {
+      const m = trails[k]
+      m.visible = track.length > 1
+      if (!m.visible) continue
+      const { position, uv } = m.geometry.attributes
+      for (let i = 0; i <= sections; i++) {
+        const p = track[Math.round((i * (track.length - 1)) / sections)]
+        const u = (time - p.time) / 1.85
+        for (let j = 0; j < 2; j++) {
+          const offset = (k ? 1 : -1) * 1.28 * scale + (j ? 1 : -1) * 7 * scale
+          position.setXYZ(2 * i + j, p.x + p.c * offset + p.s * scale, 0.16, p.z - p.s * offset + p.c * scale)
+          uv.setX(2 * i + j, u)
+        }
+      }
+      position.needsUpdate = uv.needsUpdate = true
+      m.geometry.computeBoundingSphere()
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import './itineraries.js'
 import './obstacles.js'
 import * as T from 'three'
 import { landmarksArt } from '../src/landmarks.js'
@@ -253,7 +254,7 @@ test('near misses require safe separation and score only once per encounter', ()
 
 test('flyby course replenishes boost, detects a head-on hit and resumes with temporary protection', () => {
   const s = flybyRun(launch(0)),
-    traffic = createTraffic()
+    traffic = createTraffic(139)
   for (let i = 0; i < 300 && !s.nearMisses; i++) {
     s.charge = 0
     advance(s, {}, 1 / 60, traffic)
@@ -285,11 +286,11 @@ test('the fifth near miss unlocks Sundog once, including for existing saves', ()
 })
 
 test('a midair collision on a timed route returns to the last checkpoint and preserves progress', () => {
-  const traffic = createTraffic(),
+  const traffic = createTraffic(139),
     s = launch(0)
   while (s.progress < 1 && s.time < 8) advance(s, {}, 1 / 60, traffic)
   assert.equal(s.progress, 1)
-  // Fly directly through the first crossing plane.
+  // Fly directly through an inter-island flight.
   const crossing = traffic.planes[2]
   Object.assign(s, crossing.position)
   assert.equal(advance(s, {}, 1 / 60, traffic), 'collision')
@@ -306,7 +307,7 @@ test('a midair collision on a timed route returns to the last checkpoint and pre
 
 test('all nine Flyby Run passes are possible with climb and dive alone', () => {
   const s = flybyRun(launch(0)),
-    traffic = createTraffic()
+    traffic = createTraffic(139)
   traffic.place(s)
   while (s.time < 60) {
     const next = traffic.course.find((p) => p.position.z < s.z)?.position
@@ -318,7 +319,7 @@ test('all nine Flyby Run passes are possible with climb and dive alone', () => {
 })
 
 test('landing in an active flight preserves the checkpoint and supports retry', () => {
-  const traffic = createTraffic()
+  const traffic = createTraffic(139)
   const s = launch(0)
   Object.assign(s, fields[0], { y: 24, pitch: -0.1, heading: 0, speed: 31, progress: 2 })
   assert.equal(advance(s, { brake: true }, 1 / 60, traffic), 'landed')
@@ -333,7 +334,7 @@ test('landing in an active flight preserves the checkpoint and supports retry', 
 })
 
 test('the paved runway accepts late, edge and cruise approaches in both directions', () => {
-  const traffic = createTraffic()
+  const traffic = createTraffic(139)
   for (const [id, p] of fields.entries())
     for (const sign of [-1, 1]) {
       for (const [mode, plane, x, z, y, brake] of [
@@ -429,64 +430,6 @@ test('squalls move the plane aloft but allow landing and a stationary stop in ei
     }
 })
 
-test('launch companions pitch into a gradual climb before Alpine Peaks and level out beyond it', () => {
-  const traffic = createTraffic()
-  const s = { ...launch(-1), z: -3600 }
-  traffic.place(s)
-  const plane = traffic.planes[0]
-  const previous = plane.position.clone()
-  let climb = false,
-    descent = false,
-    peak = 0
-  for (let frame = 1; frame <= 7200; frame++) {
-    s.time = frame / 60
-    s.z = -3600 - 45 * s.time
-    const lastPitch = plane.rotation.x
-    traffic.place(s)
-    const { x, y, z } = plane.position
-    const pitch = plane.rotation.x
-    const slope = Math.atan2(y - previous.y, Math.hypot(x - previous.x, z - previous.z))
-    assert.ok(Math.abs(slope - pitch) < 0.004, 'nose follows climb or descent at ' + s.time)
-    assert.ok(Math.abs(pitch) < 0.36 && Math.abs(pitch - lastPitch) < 0.008)
-    assert.ok(y > height(x, z) + 35)
-    if (z > -5100 && pitch > 0.15) climb = true
-    if (z < -6400 && pitch < -0.15) descent = true
-    peak = Math.max(y, peak)
-    previous.copy(plane.position)
-  }
-  assert.ok(climb && descent && peak > 1200)
-  assert.ok(plane.position.y < 300 && Math.abs(plane.rotation.x) < 0.04)
-})
-
-test('cruising traffic clears ridges and keeps its pitch across planning boundaries and wraps', () => {
-  const traffic = createTraffic(),
-    s = { ...launch(-1), z: -6000 }
-  const previous = traffic.planes.map((p) => p.position.clone())
-  let climbs = 0,
-    descents = 0,
-    wraps = 0
-  for (let step = 0; step <= 720; step++) {
-    s.time = step / 4
-    traffic.place(s)
-    for (let i = 2; i < traffic.planes.length; i++) {
-      const plane = traffic.planes[i],
-        { x, y, z } = plane.position
-      assert.ok(y - height(x, z) > 35)
-      const before = previous[i],
-        d = Math.hypot(x - before.x, z - before.z)
-      if (step && d < 100) {
-        const pitch = plane.rotation.x
-        assert.ok(Math.abs(pitch) < 0.32)
-        assert.ok(Math.abs(Math.atan2(y - before.y, d) - pitch) < 0.055)
-        if (pitch > 0.1) climbs++
-        if (pitch < -0.1) descents++
-      } else if (step) wraps++
-      before.copy(plane.position)
-    }
-  }
-  assert.ok(climbs > 100 && descents > 100 && wraps > 0)
-})
-
 test('pursuit leaders bank and pitch smoothly through every waypoint above terrain', () => {
   for (const m of missions.filter((m) => m.kind === 3)) {
     const s = launch(m.id)
@@ -511,7 +454,7 @@ test('pursuit leaders bank and pitch smoothly through every waypoint above terra
 })
 
 test('a Roundup escort clears the ridge beside the player without moving twice on render', () => {
-  const traffic = createTraffic()
+  const traffic = createTraffic(139)
   const s = { ...launch(43), progress: 9, heading: 0, x: 420, y: 601, z: -4800 }
   const escort = traffic.roundup[8]
   traffic.place(s)
@@ -538,7 +481,7 @@ test('a Roundup escort clears the ridge beside the player without moving twice o
 })
 
 test('Roundup aircraft fly through their orbit and join the V without teleporting', () => {
-  const traffic = createTraffic()
+  const traffic = createTraffic(139)
   const s = launch(1)
   const p = traffic.roundup[0]
   traffic.place(s)
@@ -589,7 +532,7 @@ test('gold pace planes have continuous positions and headings across every race 
 
 test('all nine Flyby Run aircraft follow their approach and align before a boosted intercept', () => {
   const s = flybyRun(launch(0)),
-    traffic = createTraffic()
+    traffic = createTraffic(139)
   traffic.place(s)
   const previous = traffic.course.map((p) => p.position.clone())
   for (let step = 1; step <= 2400; step++) {
