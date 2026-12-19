@@ -101,6 +101,66 @@ export function lights(points) {
   return new T.Points(geo, lightMaterial)
 }
 
+// The airfield is level. Batch the pools directly under their fixtures in
+// one draw, with a broader footprint for lights above the hangar doors.
+const pavement = new T.ShaderMaterial({
+  uniforms: sunlight,
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  vertexColors: true,
+  vertexShader: `
+    uniform float lamps, visibility, rain;
+    varying vec2 offset;
+    varying vec3 tint;
+    void main(){
+      offset=uv;
+      vec4 eye=modelViewMatrix*vec4(position,1.);
+      float fade=1.-smoothstep(240.,min(visibility,1550.),length(eye.xyz));
+      tint=color*fade*lamps*(1.+.35*rain);
+      gl_Position=projectionMatrix*eye;
+    }`,
+  fragmentShader: `
+    varying vec2 offset;
+    varying vec3 tint;
+    void main(){
+      float r2=dot(offset,offset);
+      float pool=max(0.,1.-r2);
+      gl_FragColor=vec4(tint,pool*pool/(1.+4.*r2));
+    }`,
+})
+
+export function pavementLights(bulbs) {
+  const positions = [],
+    colors = [],
+    uv = []
+  for (const [x, y, z, hex] of bulbs) {
+    if (y > 20) continue // The control tower's obstruction light faces the sky.
+    const door = y > 10
+    const radius = door ? 17 : y < 0.8 ? 6 : 10
+    const color = new T.Color(hex).convertLinearToSRGB().multiplyScalar(door ? 0.4 : y < 0.8 ? 0.17 : 0.32)
+    for (const [u, v] of [
+      [-1, -1],
+      [-1, 1],
+      [1, 1],
+      [-1, -1],
+      [1, 1],
+      [1, -1],
+    ]) {
+      positions.push(x + (door ? 6 : 0) + u * radius, 0.42, z + v * radius)
+      colors.push(color.r, color.g, color.b)
+      uv.push(u, v)
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  const mesh = new T.Mesh(geo, pavement)
+  mesh.userData.effect = true
+  return mesh
+}
+
 export function trafficLights(scene, traffic) {
   const beacons = lights(
     traffic.flatMap(() => [

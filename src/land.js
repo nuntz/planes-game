@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { fields, random, height, regionAt, clamp, TAU } from './world.js'
-import { shadeGLSL, sceneryLayer, sunlight, sunlit, windowColor } from './lighting.js'
+import { lampIntensity, shadeGLSL, sceneryLayer, sunlight, sunlit, windowColor } from './lighting.js'
 import { landmarks } from './explore.js'
 import { forest } from './trees.js'
 import { airfield, lighthouse } from './airfield.js'
+import { lighthouseBeam } from './beacon.js'
 
 function box(parent, c, x, y, z, w, h, d, rot = 0) {
   const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c }))
@@ -80,7 +81,14 @@ const ocean = new T.ShaderMaterial({
   vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
   float shine=max(0.,dot(reflect(-view,n),sunDir));
   vec3 highlight=mix(mix(vec3(1.,.95,.75),vec3(1.,.5,.14),dusk),vec3(.34,.6,1.),night);
-  c+=highlight*(1.-.93*cloud)*(.46*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
+  c+=highlight*(1.-.93*cloud)*((.46-.31*night)*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
+  float beam=beaconLight(pos);
+  c+=vec3(.14,.19,.18)*landingLight(pos)*(.6+.4*crest+fleck);
+  if (beam>0.) {
+    vec3 toLamp=normalize(lantern-pos);
+    float glint=pow(max(0.,dot(reflect(-view,n),toLamp)),42.);
+    c+=vec3(1.,.73,.34)*beam*(.075+.22*fleck+1.6*glint)*(.85+.15*chop);
+  }
   gl_FragColor=vec4(mix(c,mist,smoothstep(visibility*.1,visibility,d)),1.);
   #include <colorspace_fragment>
  }`,
@@ -302,7 +310,8 @@ export function landscape(scene) {
   const midnight = new T.Color(0x435888),
     rainCloud = new T.Color(0x8ea5bc)
   const moonlight = new T.Color(0x99bcff),
-    nightFill = new T.Color(0x90acfa)
+    nightFill = new T.Color(0x90acfa),
+    nightGround = new T.Color(0x49537c)
   const sky = new T.Mesh(
     new T.SphereGeometry(9600, 40, 24),
     new T.ShaderMaterial({
@@ -406,6 +415,7 @@ export function landscape(scene) {
   scene.add(clouds)
   const bases = fields.map(airfield)
   const beacon = lighthouse()
+  const sweep = lighthouseBeam(scene, beacon)
   scene.add(...bases, beacon)
   const rotors = []
   for (let [x, z] of [
@@ -458,7 +468,7 @@ export function landscape(scene) {
     sunlight.night.value = night
     sunlight.cloud.value = cloud
     sunlight.rain.value = rain
-    sunlight.lamps.value = Math.max(night, twilight * 0.73, mist * 0.8)
+    sunlight.lamps.value = lampIntensity(weather)
     sunlight.dusk.value = dusk
     sunlight.frost.value = frost
     sunlight.haze.value = haze
@@ -467,7 +477,9 @@ export function landscape(scene) {
     scene.fog.near = scene.fog.far * 0.08
     sunlight.mist.value.copy(scene.fog.color)
     sunlight.visibility.value = scene.fog.far
+    sweep.update(camera, t, weather)
     skyLight.color.set(0xe2f4ff).lerp(rose, dusk).lerp(nightFill, night)
+    skyLight.groundColor.set(0xb2cde5).lerp(nightGround, night)
     skyLight.intensity = (2.03 - night * 1.12) * (1 - 0.22 * cloud)
     const solar = sunlight.solar.value
       .set((1.27 - 1.01 * twilight) * Math.cos(angle), Math.sin(angle) + 0.16 * twilight, -0.91)
@@ -510,6 +522,7 @@ export function landscape(scene) {
         tiles.delete(key)
       }
   }
+  update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
     // Include neighbouring tiles: canopies and wingtips cross tile boundaries.
     if (s.y < 600) {

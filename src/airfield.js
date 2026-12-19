@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { airplane, paintGeometry } from './planes.js'
 import { sceneryLayer, sunlit, windowColor } from './lighting.js'
-import { lights } from './atmosphere.js'
+import { lights, pavementLights } from './atmosphere.js'
 import { runwaySize, TAU, turnout } from './world.js'
 
 const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), true)
@@ -110,6 +110,9 @@ export function airfield(p, i) {
       for (let k = -2; k <= 2; k++) box(white, -76 + 7 * k, 10.8, z + 25.8 * s, 0.56, 4.32, 0.36)
       box(red, -54.8, 7, z + s * 22, 1, 14, 2)
       box(roof, -54.65, 6, z + s * 16, 1, 12, 8)
+      box(trim, -53.9, 13.4, z + s * 12, 2.4, 0.6, 3.6)
+      box(glass, -53.1, 12.95, z + s * 12, 0.86, 0.48, 3)
+      bulbs.push([-52.6, 12.8, z + s * 12, 0xffca7a])
     }
     // Stepped gable, recessed door and clerestory above the apron.
     for (let n = 0; n < 5; n++) box(0xe8e3d4, -76, 16.5 + n, z, 42, 1.1, 44 - n * 8)
@@ -162,7 +165,8 @@ export function airfield(p, i) {
   const sock = fabric.build()
   sock.userData.obstacle = 'Windsock'
   sock.position.set(43, 16.7, 285)
-  g.add(build(), lights(bulbs), sock)
+  const spill = pavementLights(bulbs)
+  g.add(build(), lights(bulbs), spill, sock)
   g.setWind = ({ speed, windX, windZ }, t) => {
     if (speed > 0.01) sock.rotation.y = Math.atan2(-windZ, windX)
     sock.rotation.z = 0.12 - 1.09 / (1 + speed * 0.8) + 0.045 * Math.sin(6 * t + i)
@@ -183,9 +187,18 @@ export function lighthouse() {
       }
   }
   drum(trim, 0, 62, 0, 12, 9, 3)
+  // The lantern sits inside a narrow service gallery.
+  drum(white, 0, 63.5, 0, 12.1, 12.1, 0.55)
+  for (let i = 0; i < 16; i++) {
+    const a = (i * TAU) / 16
+    box(trim, 11.45 * Math.sin(a), 65, 11.45 * Math.cos(a), 0.29, 2.8, 0.29)
+    const mid = a + TAU / 32
+    box(trim, 11.23 * Math.sin(mid), 66.35, 11.23 * Math.cos(mid), 4.59, 0.28, 0.29, 0, 0, mid)
+  }
   drum(0xffe391, 0, 68, 0, 7.2, 7.2, 10)
   for (let k = 0; k < 8; k++)
-    box(trim, 7 * Math.sin((k * TAU) / 8), 68, 7 * Math.cos((k * TAU) / 8), 0.85, 10, 0.85)
+    box(trim, 7.2 * Math.sin((k * TAU) / 8), 68, 7.2 * Math.cos((k * TAU) / 8), 0.85, 10, 0.85)
+  drum(trim, 0, 72.8, 0, 9.9, 9.9, 0.7)
   drum(red, 0, 76, 0, 1.7, 10, 7)
   drum(trim, 0, 81, 0, 0.38, 0.45, 5)
   const tower = build()

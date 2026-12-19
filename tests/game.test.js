@@ -1,3 +1,4 @@
+import './lighting.js'
 import './controls.js'
 import './gear.js'
 import './itineraries.js'

@@ -32,6 +32,8 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 
 An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. The clock and weather carry across flights and reloads. Pausing freezes both.
 
+At dusk, look for the lighthouse on the east shore of Azure Bay. Its beam sweeps the bay every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. On low approaches, your landing light follows the nose and illuminates the runway or water ahead.
+
 Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
 
 The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Mist hides distant terrain, and squalls bring rain, gusts and small updrafts and downdrafts. Wind eases near the ground so you can line up for landing.
@@ -80,6 +82,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
 - `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
+- `node check.mjs beacon` checks the lighthouse sweep, night approaches, mist and daylight in WebGL. Add `quick` for just the initial view, runway and lantern.
 - `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `inverted` to select **S up · W down** and check that the setting survives a reload.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.

@@ -199,7 +199,7 @@ export function createView(canvas) {
   )
   stream.frustumCulled = false
   scene.add(stream)
-  const shadows = shadowPass(renderer, scene)
+  const shadows = shadowPass(renderer, scene, land.projector)
   const finishes = new Map()
   let player,
     bank = 0,
@@ -273,6 +273,15 @@ export function createView(canvas) {
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
     land(camera, t, sky, s.time)
+    // Aim just below the nose. Use the rendered attitude through the flare,
+    // so the pool settles onto the runway as the nose wheel comes down.
+    sunlight.landingPower.value = crash
+      ? 0
+      : sunlight.lamps.value * (1 - T.MathUtils.smoothstep(altitude, 70, 145))
+    if (sunlight.landingPower.value > 0) {
+      player.localToWorld(sunlight.landingOrigin.value.set(0, -0.46, -3.5))
+      sunlight.landingDir.value.set(0, -0.093, -1).normalize().applyQuaternion(player.quaternion)
+    }
     const freeFlight = sights(s, sky)
     if (!crash) traffic.place(s)
     for (const fade of crossings) fade(s)
