@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane } from './planes.js'
 import { regions, missions } from './world.js'
+import { exploring, landmarks, visitors, postcards } from './explore.js'
+import { postcard } from './sights.js'
+import { times, forecast, conditions } from './weather.js'
 import { score } from './flight.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
@@ -14,18 +17,31 @@ function showPlane(id) {
   if (!preview) {
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
     renderer.setSize(800, 530, false)
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFSoftShadowMap
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(41, 800 / 530, 0.1, 60)
-    camera.position.set(0, 6, 13.75)
+    camera.position.set(0, 5.9, 13.25)
     camera.lookAt(0, 0, 0)
     const key = new T.DirectionalLight(0xfff6df, 2.7)
-    key.position.set(-3, 7, 5)
-    scene.add(key, new T.HemisphereLight(0xffffff, 0xbbdaff, 1.96))
+    key.position.set(-6, 13, 8)
+    key.castShadow = true
+    Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 32 })
+    key.shadow.camera.updateProjectionMatrix()
+    key.shadow.normalBias = 0.016
+    key.shadow.bias = -0.00045
+    key.shadow.intensity = 0.76
+    const rim = new T.DirectionalLight(0x94dbff, 1.95)
+    rim.position.set(1, 0.4, -2)
+    scene.add(key, rim, new T.HemisphereLight(0xfffafa, 0x9ec5ff, 1.64))
     preview = { scene, camera, renderer }
   }
   const { scene, camera, renderer } = preview
   if (preview.plane) scene.remove(preview.plane)
   const plane = airplane(id)
+  plane.traverse((part) => {
+    if (part.isMesh && !part.material.transparent) part.castShadow = part.receiveShadow = true
+  })
   scene.add(plane)
   preview.plane = plane
   plane.rotation.y = 2.4
@@ -105,7 +121,36 @@ export function menu(panel, s, save, selection, earned) {
   const head = (title, sub) => `<header><div><label>Azure Air Club</label><h1>${title}</h1></div><b>${sub}</b>
  <button aria-label="Close" data-panel="">${icon('close')}</button></header>`
   let html = ''
-  if (panel === 'map') {
+  if (panel === 'album') {
+    const wandering = selection === 1
+    const page = wandering ? visitors : landmarks
+    const totalFound = (list) => list.filter((p) => save.cards.includes(p.id)).length
+    html =
+      head('Postcards', save.cards.length + ' / ' + postcards.length + ' collected') +
+      `
+      <div class="conditions"><div>
+       <button data-page="0" aria-pressed="${!wandering}">Landmarks · ${totalFound(landmarks)}/9</button>
+       <button data-page="1" aria-pressed="${wandering}">Chance encounters · ${totalFound(visitors)}/9</button>
+      </div></div>
+      <p>${wandering ? 'Visitors come and go. Try different skies in the pause menu.' : 'Choose a card to navigate there. Choose it again to return to runway guidance.'} Fly within 300 m to collect a card and refill boost.</p>
+      <div class="postcards">${page
+        .map((p) => {
+          const own = save.cards.includes(p.id)
+          const tracked = !wandering && p.region === s.guide
+          const tag = wandering ? 'article' : 'button'
+          const region = wandering
+            ? { fair: 'Fair skies', dark: 'Night', wet: 'Rain' }[p.when] || 'Open skies'
+            : regions[p.region].name
+          return `<${tag} ${wandering ? '' : 'data-guide="' + p.region + '" aria-pressed="' + tracked + '"'} class="postcard ${own ? 'found' : ''}">
+          <div class="print">${own ? '<img alt="" src="' + postcard(p.id) + '">' : '<b>?</b>'}</div>
+          <div><small>${region}</small><strong>${own ? p.name : p.hint}</strong>
+          ${wandering ? '' : '<span>' + icon(tracked ? 'close' : 'pin') + (tracked ? 'Stop tracking' : 'Track') + '</span>'}</div>
+        </${tag}>`
+        })
+        .join('')}</div>
+      ${save.cards.length === postcards.length ? `<button class="secondary" data-ribbons aria-pressed="${!!save.rainbow}">Rainbow trails · ${save.rainbow ? 'Always on' : 'On discovery'}</button>` : '<p>Fill the album to unlock permanent rainbow trails in free flight.</p>'}
+      <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>`
+  } else if (panel === 'map') {
     const m = missions[selection],
       r = m.region,
       record = save.records[m.id]
@@ -164,12 +209,28 @@ export function menu(panel, s, save, selection, earned) {
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${finale ? 'Free' : 'Next'} flight with ${fleet[s.id + 3].name} ${icon('arrow')}</button>
    <div class="pair"><button class="secondary" data-launch="${m.id}">Retry</button><button class="secondary" data-panel="map">Flight map</button></div></div>`
   } else {
+    const sky = conditions(save)
     html =
       head('Paused', fmt(s.time + s.penalty)) +
       `
   <div class="pause">
   <h2>${fleet[s.plane].name} · ${s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight'}</h2>
-  <p>${s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : missions[s.id]?.description || 'Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake while descending over the first half.'}</p>
+  <p>${s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.'}</p>
+  <div class="conditions">
+    <div role="group" aria-label="Time of day">${Object.entries(times)
+      .map(
+        ([name, hour]) => `<button data-hour="${hour}" aria-pressed="${sky.phase === name}">${name}</button>`,
+      )
+      .join('')}</div>
+    <div role="group" aria-label="Weather">${forecast
+      .map(({ name }, i) =>
+        forecast.findIndex((w) => w.name === name) === i
+          ? `<button data-weather="${i}" aria-pressed="${sky.name === name}">${name}</button>`
+          : '',
+      )
+      .join('')}</div>
+  </div>
+  <p>Pick a starting sky. Time and weather change as you fly. Steer against the wind arrow to correct drift.</p>
   <div class="keys">${[
     ['W / S', 'Climb / dive'],
     ['A / D', 'Turn left / right'],
@@ -187,6 +248,7 @@ export function menu(panel, s, save, selection, earned) {
   <p class="touchHelp">Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.</p>
   <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>
   <div class="pair"><button class="secondary" data-panel="hangar">Hangar</button><button class="secondary" data-panel="map">Flight map</button></div>
+  ${exploring(s) ? `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length} / ${postcards.length}</button>` : ''}
   <div class="pair"><button class="secondary" data-free="-1">Free flight</button><button class="secondary" data-retry="1">${s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg'}</button></div>
   ${s.run ? '' : `<button class="secondary" data-run>Flyby Run · ${save.nearMisses >= flybyGoal ? save.nearMisses + ' near misses' : progress + ' for Sundog'}</button>`}
   </div>`

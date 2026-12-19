@@ -40,11 +40,16 @@ try {
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
   }
   await shot('game')
+  if (process.argv.includes('coast')) await (await import('./tests/coast.js')).default(p, shot)
+  if (process.argv.includes('explore')) await (await import('./tests/explore.js')).default(p, shot)
+  if (process.argv.includes('weather')) await (await import('./tests/weather.js')).default(p, shot)
+  if (process.argv.includes('scenery')) await (await import('./tests/scenery.js')).default(p, shot)
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
   if (process.argv.includes('reward')) await (await import('./tests/reward.js')).default(p, shot)
   if (process.argv.includes('collision')) await (await import('./tests/collisions.js')).default(p, shot)
+  if (process.argv.includes('landing')) await (await import('./tests/landing.js')).default(p, shot)
   assert.deepEqual(errors, [])
   console.log('Browser checks passed')
 } finally {

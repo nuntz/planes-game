@@ -1,0 +1,97 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { paintGeometry } from './planes.js'
+import { sceneryLayer } from './lighting.js'
+import { TAU } from './world.js'
+
+// Reuse a few faceted silhouettes across the streamed tiles. The geometry
+// carries the bark and leaf colors, while individual trees vary in tint.
+const models = new Map()
+function tree(kind) {
+  if (models.has(kind)) return models.get(kind)
+  const parts = []
+  function part(g, c) {
+    const shape = g.index ? g.toNonIndexed() : g
+    shape.deleteAttribute('uv')
+    shape.deleteAttribute('normal')
+    parts.push(paintGeometry(shape, c))
+  }
+  function cone(bottom, top, r, c) {
+    part(new T.ConeGeometry(r, top - bottom, 5, 1, true).translate(0, (bottom + top) * 0.5, 0), c)
+  }
+  const palm = kind === 'palm'
+  const trunk = new T.CylinderGeometry(0.033, 0.064, palm ? 1.38 : 0.97, 4, 1, true)
+  trunk.translate(0, palm ? 0.16 : -0.21, 0)
+  if (palm) trunk.rotateZ(-0.13)
+  part(trunk, 0x8f5638)
+  if (palm) {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * TAU) / 8,
+        top = i % 2 ? 1 : 1.16
+      const root = [0, 0.82, 0],
+        tip = [0.56, top - 0.34, 0],
+        left = [0.23, top, -0.1],
+        right = [0.23, top, 0.1]
+      const leaf = new T.BufferGeometry()
+      leaf.setAttribute(
+        'position',
+        new T.Float32BufferAttribute([...root, ...left, ...right, ...right, ...tip, ...left], 3),
+      )
+      leaf.rotateY(angle).translate(0.11, 0, 0)
+      part(leaf, i % 2 ? 0x1b9166 : 0x8aca43)
+    }
+  } else {
+    const [base, crown] = {
+      snow: [0x366682, 0xc1ebff],
+      canyon: [0x984a31, 0xf48c33],
+      lilac: [0x494783, 0xce86d3],
+      pine: [0x0f755e, 0x26ac67],
+      spruce: [0x135a59, 0x208778],
+    }[kind]
+    cone(0.11, 0.69, 0.31, base)
+    cone(0.35, 0.88, 0.25, kind === 'snow' ? 0x5492ae : crown)
+    cone(0.56, 1, 0.18, kind === 'snow' ? crown : new T.Color(crown).lerp(new T.Color(0xefff89), 0.09))
+  }
+  const geometry = mergeGeometries(parts)
+  models.set(kind, geometry)
+  return geometry
+}
+
+export function forest(material) {
+  const groups = new Map()
+  return {
+    plant(x, y, z, size, id, tint) {
+      const kind =
+        id === 6 || (id === 7 && y > 320)
+          ? 'snow'
+          : id === 3 || (id === 1 && y < 110) || (id === 2 && y < 60)
+            ? 'palm'
+            : id === 4
+              ? 'canyon'
+              : id === 8
+                ? 'lilac'
+                : tint < 0.46
+                  ? 'pine'
+                  : 'spruce'
+      if (!groups.has(kind)) groups.set(kind, [])
+      groups.get(kind).push({ x, y, z, size, tint })
+    },
+    addTo(group) {
+      const pose = new T.Object3D(),
+        color = new T.Color()
+      for (const [kind, trees] of groups) {
+        const mesh = new T.InstancedMesh(tree(kind), material, trees.length)
+        mesh.layers.enable(sceneryLayer)
+        trees.forEach(({ x, y, z, size, tint }, i) => {
+          pose.position.set(x, y, z)
+          pose.scale.set(size, size * (0.9 + 0.22 * tint), size)
+          pose.rotation.y = x * 3.1
+          pose.updateMatrix()
+          mesh.setMatrixAt(i, pose.matrix)
+          mesh.setColorAt(i, color.setRGB(0.78 + tint * 0.38, 0.83 + tint * 0.32, 1.1 - tint * 0.32))
+        })
+        group.add(mesh)
+      }
+    },
+  }
+}

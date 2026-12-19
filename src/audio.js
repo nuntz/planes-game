@@ -1,7 +1,7 @@
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
 
-let ctx, master, prop, jet, wind, noiseBuffer
+let ctx, master, prop, jet, wind, rain, noiseBuffer
 let unavailable = false
 export function wake() {
   if (unavailable) return
@@ -32,6 +32,9 @@ function initialize() {
   noise.start()
   wind = gain(master, 0)
   noise.connect(filter(wind, 'bandpass', 620))
+
+  rain = gain(master, 0)
+  noise.connect(filter(rain, 'highpass', 3200))
 
   // Modulate the piston harmonics together to give the prop a distinct beat.
   const propBus = gain(master, 0)
@@ -84,13 +87,14 @@ function tone(output, type, level) {
   return node.frequency
 }
 
-export function motor(s, audible) {
+export function motor(s, audible, sky) {
   if (!ctx) return
   const { propulsion, frame } = fleet[s.plane]
   const t = ctx.currentTime
   const power = s.speed / topSpeed + (s.boost ? 0.16 : 0)
   master.gain.setTargetAtTime(audible ? 0.05 : 0, t, 0.08)
-  wind.gain.setTargetAtTime(0.25 + s.speed / 95, t, 0.15)
+  wind.gain.setTargetAtTime(0.25 + s.speed / 95 + (sky?.speed || 0) * 0.08, t, 0.15)
+  rain.gain.setTargetAtTime((sky?.rain || 0) * 0.34, t, 0.24)
 
   // Crossfade the engine buses when changing planes. Gliders keep only the wind.
   prop.level.setTargetAtTime(propulsion === 'prop' ? 0.8 + power * 0.3 : 0, t, 0.07)

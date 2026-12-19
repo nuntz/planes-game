@@ -1,4 +1,4 @@
-import { fields, missions, dist, clamp, bearing, height, mix, turn, TAU } from './world.js'
+import { fields, runwaySize, missions, dist, clamp, bearing, height, mix, turn, TAU } from './world.js'
 import { fleet } from './planes.js'
 
 export const topSpeed = 112
@@ -31,29 +31,78 @@ export function launch(id, plane = 0) {
     failed: false,
   }
 }
-function leader(m, s) {
-  const a = m.route[s.leg],
-    b = m.route[(s.leg + 1) % m.route.length],
-    f = s.fraction
-  return { x: mix(a.x, b.x, f), y: mix(a.y, b.y, f), z: mix(a.z, b.z, f), heading: bearing(a, b) }
+// Round off the corners of both open race routes and closed pursuit routes.
+// The mission target, guidance and collision hull use the same position and tangent.
+function coursePose(prevPoint, a, b, nextPoint, along) {
+  const length = dist(a, b)
+  const fraction = along / length
+  const radius = 110
+  if ((!prevPoint || along >= radius) && (!nextPoint || length - along >= radius)) {
+    return {
+      x: mix(a.x, b.x, fraction),
+      y: mix(a.y, b.y, fraction),
+      z: mix(a.z, b.z, fraction),
+      heading: bearing(a, b),
+      pitch: Math.asin((b.y - a.y) / length),
+      bank: 0,
+    }
+  }
+  // A quadratic Bezier joins the inbound and outbound straight legs.
+  const atStart = along < radius
+  const prev = atStart ? prevPoint : a,
+    corner = atStart ? a : b,
+    next = atStart ? b : nextPoint
+  const t = 0.5 + (atStart ? along : along - length) / (2 * radius),
+    u = 1 - t
+  const inbound = radius / dist(prev, corner),
+    outbound = radius / dist(corner, next)
+  const point = (axis) =>
+    corner[axis] +
+    u * u * inbound * (prev[axis] - corner[axis]) +
+    t * t * outbound * (next[axis] - corner[axis])
+  const tangent = (axis) =>
+    u * inbound * (corner[axis] - prev[axis]) + t * outbound * (next[axis] - corner[axis])
+  const dx = tangent('x'),
+    dz = tangent('z')
+  return {
+    x: point('x'),
+    y: point('y'),
+    z: point('z'),
+    heading: Math.atan2(dx, -dz),
+    pitch: Math.atan2(tangent('y'), Math.hypot(dx, dz)),
+    bank: turn(bearing(prev, corner) - bearing(corner, next)) * 4 * t * u,
+  }
 }
 export function target(s, index = s.progress) {
   const m = missions[s.id]
   if (!m || s.done) return
-  if (m.kind === 3) return leader(m, s)
+  if (m.kind === 3) {
+    const n = m.route.length
+    const point = (offset) => m.route[(s.leg + offset + n) % n]
+    const a = point(0),
+      b = point(1)
+    return coursePose(point(-1), a, b, point(2), s.fraction * dist(a, b))
+  }
   const g = m.route[index]
   if (m.kind !== 1 || !g) return g
-  const off = Math.sin(s.time * 0.57 + index) * 47
+  // Circle the rendezvous point in a shallow climbing and descending turn.
+  const radius = 54,
+    rate = 0.47
+  const angle = s.time * rate + index + g.heading
   return {
-    ...g,
-    x: g.x + Math.cos(g.heading) * off,
-    z: g.z + Math.sin(g.heading) * off,
-    y: g.y + 24 * Math.cos(s.time * 0.72 + index),
+    x: g.x + Math.cos(angle) * radius,
+    z: g.z + Math.sin(angle) * radius,
+    y: g.y + 10 * Math.sin(angle),
+    heading: angle + Math.PI,
+    pitch: Math.atan((10 * Math.cos(angle)) / radius),
+    bank: -Math.atan((radius * rate * rate) / 9.81),
   }
 }
 export function resetLeg(s) {
   const m = missions[s.id]
   Object.assign(s, {
+    parked: false,
+    takeoff: false,
     shield: 3,
     roll: 0,
     spin: 0,
@@ -69,8 +118,6 @@ export function resetLeg(s) {
   }
   if (!m || s.done) {
     Object.assign(s, {
-      parked: false,
-      takeoff: false,
       y: Math.min(2450, Math.max(s.y + 100, height(s.x, s.z) + 250)),
       heading: turn(s.heading + Math.PI),
     })
@@ -116,21 +163,40 @@ export function park(s, field) {
     parked: true,
   }
 }
-export function landingZone(s) {
-  if (s.id !== -1 || s.run) return -1
-  return fields.findIndex((p) => Math.abs(s.x - p.x) < 26 && Math.abs(s.z - p.z) < 432)
+const rolloutDeceleration = 18
+function runwayRemaining(s) {
+  const half = runwaySize.length / 2
+  const field = fields.find((p) => Math.abs(s.x - p.x) <= runwaySize.width / 2 && Math.abs(s.z - p.z) <= half)
+  if (!field) return null
+  return half + (s.z - field.z) * Math.sign(Math.cos(s.heading))
 }
-export function advance(s, input, dt, traffic) {
+
+// The HUD and flight physics must agree on clearance at both ends of the strip.
+export function landingStatus(s) {
+  if (s.y >= 90) return
+  const remaining = runwayRemaining(s)
+  if (remaining === null) return
+  if (s.parked || s.takeoff) return 'ground'
+  if (Math.abs(Math.sin(s.heading)) >= 0.38) return 'align'
+  if (s.boost || s.speed > fleet[s.plane].speed + 1) return 'brake'
+  const stoppingDistance = s.speed ** 2 / (2 * rolloutDeceleration)
+  if (remaining < stoppingDistance + 5) return 'short'
+  return 'clear'
+}
+export function advance(s, input, dt, traffic, sky) {
   if (s.done) return
   const m = missions[s.id],
     p = fleet[s.plane]
   const { steer = 0, lift = 0, boost = false, brake = false, roll = 0 } = input
   if (s.parked) {
-    if (lift > 0 || boost) {
+    // A late touchdown may leave enough room to stop but not accelerate again.
+    const turnAround = runwayRemaining(s) < 100
+    if ((lift > 0 || boost) && (!turnAround || s.speed === 0)) {
+      if (turnAround) s.heading = s.heading === 0 ? Math.PI : 0
       s.parked = false
       s.takeoff = true
     } else {
-      s.speed = Math.max(0, s.speed - dt * 18)
+      s.speed = Math.max(0, s.speed - dt * rolloutDeceleration)
       s.z -= s.speed * dt * Math.cos(s.heading)
       return
     }
@@ -169,28 +235,35 @@ export function advance(s, input, dt, traffic) {
   s.x += v * Math.cos(s.pitch) * Math.sin(s.heading)
   s.z -= v * Math.cos(s.pitch) * Math.cos(s.heading)
   s.y = Math.min(2450, s.y + v * Math.sin(s.pitch))
+  if (sky?.speed) {
+    // Fade out turbulence on final approach and give a recovering pilot time to steer.
+    const clearance = s.y - Math.max(0, height(s.x, s.z))
+    const exposure = clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3)
+    const drift = dt * exposure * (s.run ? 0.35 : 1)
+    s.x += sky.windX * drift
+    s.z += sky.windZ * drift
+    s.y = Math.min(2450, s.y + sky.draft * drift * clamp((clearance - 35) / 45))
+  }
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9750) {
     s.heading = bearing(s, { x: 0, z: 0 })
     s.bank = 0
   }
-  const field = landingZone(s)
-  if (field >= 0 && s.y < 31 && s.speed <= 49 && Math.abs(Math.sin(s.heading)) < 0.38 && s.pitch < 0.05) {
-    const direction = Math.sign(Math.cos(s.heading))
-    if ((s.z - fields[field].z) * direction > -185) {
-      Object.assign(s, {
-        y: 20.6,
-        parked: true,
-        heading: direction > 0 ? 0 : Math.PI,
-        bank: 0,
-        pitch: 0,
-        roll: 0,
-        spin: 0,
-        boost: false,
-      })
-      return 'landed'
-    }
-  }
   const ground = s.y < Math.max(0, height(s.x, s.z)) + 6
+  // Preserve the gentle braking assist. At normal cruise, leave low passes
+  // alone until the step that would otherwise register a terrain strike.
+  if ((ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear') {
+    Object.assign(s, {
+      y: 20.6,
+      parked: true,
+      heading: Math.cos(s.heading) > 0 ? 0 : Math.PI,
+      bank: 0,
+      pitch: 0,
+      roll: 0,
+      spin: 0,
+      boost: false,
+    })
+    return 'landed'
+  }
   const encounter = ground ? undefined : traffic?.check(s)
   if (ground || encounter === 'collision') {
     s.crashes++
@@ -210,7 +283,8 @@ export function advance(s, input, dt, traffic) {
     s.fraction += (dt * 51) / dist(a, b)
     if (s.fraction >= 1) {
       s.leg = (s.leg + 1) % m.route.length
-      s.fraction = 0
+      const next = m.route[(s.leg + 1) % m.route.length]
+      s.fraction = ((s.fraction - 1) * dist(a, b)) / dist(b, next)
     }
   }
   const g = target(s),
@@ -279,22 +353,17 @@ export function pacePlane(s) {
   const m = missions[s.id]
   if (!m || ![0, 4, 5].includes(m.kind) || s.done) return
   let distance = (s.time + s.penalty) * 68
-  let a = m.start
-  for (const b of m.route) {
+  let prev,
+    a = m.start
+  for (const [i, b] of m.route.entries()) {
     const len = dist(a, b)
     if (distance <= len) {
-      const t = distance / len,
-        hd = bearing(a, b)
-      return {
-        x: mix(a.x, b.x, t) + Math.cos(hd) * 12,
-        y: mix(a.y, b.y, t) + 3,
-        z: mix(a.z, b.z, t) + Math.sin(hd) * 12,
-        heading: hd,
-        pitch: Math.asin((b.y - a.y) / len),
-        bank: turn(b.heading - hd) * t,
-      }
+      const pose = coursePose(prev, a, b, m.route[i + 1], distance)
+      pose.y += 3
+      return pose
     }
     distance -= len
+    prev = a
     a = b
   }
 }

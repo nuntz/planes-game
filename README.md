@@ -22,33 +22,57 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | C or drag the sky | Change chase view or look around |
 | R | Retry the current leg with a four-second penalty, or restart Flyby Run |
 | M / H | Flight map / hangar |
+| J | Open or close Postcards during free flight |
 | F | Sound |
 | Esc or P | Pause, switch to free flight, or close the current menu |
+
+## Time and weather
+
+An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. The clock and weather carry across flights and reloads. Pausing freezes both.
+
+Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
+
+The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Mist hides distant terrain, and squalls bring rain, gusts and small updrafts and downdrafts. Wind eases near the ground so you can line up for landing.
+
+## Explore in free flight
+
+Choose **Pause → Free flight** to continue from your current position. Each of the nine regions has a landmark, and nine kinds of chance encounters can appear along your route. Watch for turquoise diamonds on the radar. Fly within 300 m of a discovery to earn its illustrated postcard, recharge boost and paint the sky with rainbow trails for 18 seconds. You can fly through the new scenery safely. Terrain and aircraft collisions still apply.
+
+Try a low pass along the boardwalk at Carousel Pier, then head north up Azure Bay to see the sailboats. In the mountains, follow the cable cars to Highwind Castle or follow the stream inland from the Mist Isles coast, past two cascades to the millpond. The Scarlet Gull sails a circuit, and its radar marker follows the ship.
+
+Tap **Postcards** or press **J** to see clues. Choose a landmark to track it, then select it again to return to runway guidance. Watch the horizon for passing groups. New encounters start several kilometres out, at least two minutes apart, and you can circle for a closer look. Try flying after dark or in showers to find the rarer visitors. Collect all 18 cards to unlock the option to keep rainbow trails on during free flight.
 
 ## Earn more planes
 
 Each of the 54 flights awards a different aircraft on first completion. Pick a region and flight on the map to jump to the starting line. Switching routes replaces the current attempt. The hangar lets you preview locked planes, jump to their unlock flight or switch to any owned plane midair.
 
 - **Circuit** — Cross gold rings in order. The translucent pace plane flies the three-star time.
-- **Roundup** — Catch moving planes to expand your formation.
+- **Roundup** — Approach the circling planes in order. Each one breaks out of its orbit and joins your V formation.
 - **Airshow** — Roll as you approach each pink ring.
 - **Pursuit** — Boost to catch the lead plane. Stay within 180 m to accumulate formation time. Cruise speed matches the leader while close.
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain all three ring types together.
 
-In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. To land, approach along the centerline, hold brake and descend over the first half of the runway. Lift or boost for takeoff. The outer edge of the flying area turns you back.
+In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
 
-**Watch for traffic.** Red dots on the radar show planes near your altitude. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
+**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Press **W** or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
+
+**Watch for traffic.** Red dots on the radar show planes near your altitude. Watch their noses as you approach a ridge. Cruising planes climb ahead of the slope and descend again on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
 
 **Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet. Choose **Pause → Flyby Run** to practice against nine oncoming planes. Steer just above or beside them. Starting the run replaces your current flight. After the final pass you enter free flight.
 
-Progress, best times, aircraft, sound settings and your active flight save in local browser storage. Use the same browser profile and address to resume. Clearing site data clears your hangar.
+Progress, postcards, best times, aircraft, sound settings and your active flight save in local browser storage. Use the same browser profile and address to resume. Clearing site data clears your hangar.
 
 ## Verification
 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
-- `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings and recovery.
+- `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
+- `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
+- `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
+- `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
+- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.
 - After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, map, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.

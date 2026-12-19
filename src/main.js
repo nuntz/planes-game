@@ -7,13 +7,25 @@ import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
 import { motor, wake, sound, impactSound } from './audio.js'
 import { keyName, flightKeys } from './keyboard.js'
+import { explore, exploring, postcards } from './explore.js'
+import { dayLength, weatherLength, times, tickWeather, conditions } from './weather.js'
 
 setupHUD()
 const storageKey = 'planes.airclub.v1'
-let save = { plane: 0, records: {}, visited: [], nearMisses: 0, audio: true }
+let save = {
+  plane: 0,
+  records: {},
+  visited: [],
+  cards: [],
+  nearMisses: 0,
+  audio: true,
+  dayTime: (dayLength * times.Day) / 24,
+  weatherTime: 0,
+}
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
 } catch {}
+const sky = conditions(save)
 const view = createView($('world'))
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.flight || launch(firstUnfinished(), save.plane)
@@ -67,8 +79,10 @@ function open(name, index) {
     ready = true
   }
   if (crash && crash.owner !== s) crash = null
+  if (!name && exploring(s) && !s.explore) explore(s, save, sky)
   panel = name
-  selection = index ?? (name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
+  selection =
+    index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
   menu(panel, s, save, selection, earned)
   if (panel) motor(s, false)
   else focusFlight()
@@ -113,7 +127,25 @@ document.addEventListener('click', (e) => {
   const data = b.dataset
   b.blur()
   if (b.id === 'sound') setSound(true)
+  if ('hour' in data || 'weather' in data) {
+    if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
+    else save.weatherTime = Number(data.weather) * weatherLength
+    conditions(save, sky)
+    for (const option of b.parentElement.children) option.setAttribute('aria-pressed', String(option === b))
+    painted = false
+    persist()
+  }
   if ('panel' in data) open(data.panel)
+  if ('ribbons' in data && save.cards.length === postcards.length) {
+    save.rainbow = !save.rainbow
+    open('album', selection)
+  }
+  if ('page' in data) open('album', +data.page)
+  if ('guide' in data && exploring(s)) {
+    if (s.guide === +data.guide) delete s.guide
+    else s.guide = +data.guide
+    open('')
+  }
   if ('select' in data) open('hangar', +data.select)
   if ('map' in data) open('map', +data.map)
   if ('launch' in data) start(+data.launch)
@@ -128,7 +160,11 @@ document.addEventListener('click', (e) => {
     s = freeFlight(s, +data.free)
     open('')
     ready = true
-    toast('Fly over a runway below 110 m to earn a plane')
+    toast(
+      +data.free < 0
+        ? 'Fly near the turquoise diamonds to collect postcards'
+        : 'Fly over a runway below 110 m to earn a plane',
+    )
   }
   if ('plane' in data && unlocked(+data.plane, save)) {
     s.plane = +data.plane
@@ -171,7 +207,7 @@ addEventListener(
     const k = keyName(e)
     if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
     const fly = flyKeys.includes(k)
-    if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyC', 'KeyR'].includes(k)) return
+    if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyJ', 'KeyC', 'KeyR'].includes(k)) return
     if (!panel || !fly) e.preventDefault()
     if (e.repeat) return
     if (!touchKeys.size && axis === null) document.body.classList.add('keyboard')
@@ -179,6 +215,10 @@ addEventListener(
     if (k === 'KeyF') setSound(true)
     if (k === 'Escape' || k === 'KeyP') {
       open(panel ? '' : 'pause')
+      return
+    }
+    if (k === 'KeyJ' && exploring(s)) {
+      open(panel === 'album' ? '' : 'album')
       return
     }
     if (k === 'KeyM' || k === 'KeyH') {
@@ -277,7 +317,8 @@ function frame(t) {
       for (let left = dt; left > 0 && !panel; left -= 1 / 60) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
-        const event = advance(s, input(), step, view.traffic)
+        tickWeather(save, step, sky)
+        const event = advance(s, input(), step, view.traffic, sky)
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {
@@ -319,6 +360,19 @@ function frame(t) {
           toast('Flyby Run complete · Pause to fly again')
           persist()
         }
+        const found = explore(s, save, sky)
+        if (found) {
+          beep(found.fresh ? [659, 988, 1319, 1568] : [784, 1047])
+          const title =
+            save.cards.length === postcards.length && found.fresh
+              ? 'Album complete'
+              : found.fresh
+                ? 'New postcard'
+                : 'Boost full'
+          toast(title + ' · ' + found.card.name)
+          $('album').animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 500 })
+          persist()
+        }
         let field = flyby(s, save.visited)
         if (field !== undefined) {
           beep([523, 784, 1047, 1319])
@@ -335,10 +389,11 @@ function frame(t) {
         saveAt = t + 5000
       }
     }
-    motor(s, save.audio && !ready && !panel && !s.parked && !crash)
+    motor(s, save.audio && !ready && !panel && !s.parked && !crash, sky)
+    if (!s.explore && exploring(s)) explore(s, save, sky)
     const pose = crash?.pose || s
-    const active = view.render(pose, elapsed, dt, ready, mode, orbit, save.visited, crash)
-    updateHUD(pose, active, save, ready, crash, view.traffic.all)
+    const active = view.render(pose, elapsed, dt, ready, mode, orbit, save.visited, crash, sky, save.rainbow)
+    updateHUD(pose, active, save, ready, crash, view.traffic.all, sky)
     painted = true
   }
   requestAnimationFrame(frame)

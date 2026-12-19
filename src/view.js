@@ -1,7 +1,11 @@
+import { sunlight, shadowPass, aircraftLayer, sunlit } from './lighting.js'
+import { guide, discoveryPosition } from './explore.js'
+import { createSights, rainbowRibbon } from './sights.js'
 import { createTraffic } from './traffic.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { airplane, fleet } from './planes.js'
+import { rainCurtain, trafficLights } from './atmosphere.js'
 import { landscape } from './land.js'
 import { fields, missions, dist, TAU, clamp, mix, height } from './world.js'
 import { target, runway, pacePlane } from './flight.js'
@@ -42,14 +46,34 @@ function trail(scene, w, opacity) {
   )
   m.frustumCulled = false
   scene.add(m)
+  // Keep the exhaust where it was emitted as an aircraft pitches over a ridge.
+  const history = Array.from({ length: 17 }, () => new T.Vector3())
+  let started = false
   return (obj, x, len, swell = 0) => {
     m.visible = obj.visible && len > 0
     if (!m.visible) return
+    m.material.opacity = (1 - 0.47 * sunlight.night.value) * (obj.userData.fade ?? 1)
+    if (!x) {
+      const spacing = len / 16
+      if (!started || history[0].distanceToSquared(obj.position) > 100 ** 2) {
+        history.forEach((point, i) =>
+          point
+            .set(0, 0, i * spacing)
+            .applyQuaternion(obj.quaternion)
+            .add(obj.position),
+        )
+        started = true
+      }
+      history[0].copy(obj.position)
+      for (let i = 1; i < history.length; i++) {
+        const distance = history[i].distanceTo(history[i - 1])
+        if (distance > spacing) history[i].lerp(history[i - 1], 1 - spacing / distance)
+      }
+    }
     for (let i = 0; i <= 16; i++) {
       const size = w * (1 + i * 0.24 + swell)
-      v.set(x, x ? obj.userData.tip[0] : 0.21, (i * len) / 16 + (x ? obj.userData.tip[1] : 0)).applyMatrix4(
-        obj.matrixWorld,
-      )
+      if (x) v.set(x, obj.userData.tip[0], (i * len) / 16 + obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)
+      else v.copy(history[i])
       for (let j = 0; j < 2; j++)
         a.set([v.x + (j - 0.5) * size, v.y + (j - 0.5) * size * 0.55, v.z], 6 * i + j * 3)
     }
@@ -77,11 +101,30 @@ export function createView(canvas) {
     traffic = createTraffic(),
     burst = createBurst(scene)
   scene.add(...traffic.all)
+  const sights = createSights(scene)
+  const rain = rainCurtain(scene)
+  const beacons = trafficLights(scene, traffic.all)
+  // Fade out distant crossings before the route wraps to the opposite side.
+  const crossings = traffic.planes.slice(2).map((plane) => {
+    const mesh = plane.children[0],
+      solid = mesh.material,
+      faint = solid.clone()
+    faint.transparent = true
+    return (pilot) => {
+      const d = plane.position.distanceToSquared(pilot)
+      const fade = 1 - T.MathUtils.smoothstep(d, 2200 ** 2, 2800 ** 2)
+      plane.userData.fade = fade
+      mesh.material = fade === 1 ? solid : faint
+      faint.opacity = fade
+      mesh.visible = fade > 0
+    }
+  })
   const contrails = traffic.planes
     .slice(0, 18)
     .map((_, i) => trail(scene, i < 2 ? 0.49 : 2.4, i < 2 ? 0.68 : 0.64))
   const rings = Array.from({ length: 5 }, () => ['', 'roll', 'boost'].map((a) => ring(a)))
   for (const g of rings.flat()) scene.add(g)
+  const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
   const trails = [trail(scene, 0.134, 0.68), trail(scene, -0.134, 0.68)]
   const wheelGeo = new T.CylinderGeometry(0.36, 0.36, 0.24, 12),
     legGeo = new T.BoxGeometry(0.13, 1.45, 0.13),
@@ -105,12 +148,8 @@ export function createView(canvas) {
   )
   stream.frustumCulled = false
   scene.add(stream)
-  const shadow = new T.Mesh(
-    new T.CircleGeometry(1, 30),
-    new T.MeshBasicMaterial({ color: 0x101827, transparent: true, opacity: 0.3, depthWrite: false }),
-  )
-  shadow.rotation.x = -Math.PI / 2
-  scene.add(shadow)
+  const shadows = shadowPass(renderer, scene)
+  const finishes = new Map()
   let player,
     bank = 0,
     angle = 0,
@@ -121,7 +160,7 @@ export function createView(canvas) {
     a.applyMatrix4(camera.projectionMatrix)
     return { x: (a.x + 1) * innerWidth * 0.5, y: (1 - a.y) * innerHeight * 0.5 }
   }
-  function render(s, t, dt, ready, mode, orbit = 0, visited = [], crash = null) {
+  function render(s, t, dt, ready, mode, orbit = 0, visited = [], crash = null, sky, alwaysRainbow) {
     if (player?.userData.id !== s.plane) {
       if (player) scene.remove(player)
       player = airplane(s.plane)
@@ -143,27 +182,35 @@ export function createView(canvas) {
         }
       }
       player.add(player.gear)
+      player.traverse((part) => {
+        if (!part.isMesh || part.material.transparent) return
+        part.layers.enable(aircraftLayer)
+        // The hangar preview shares geometry but uses its own lighting.
+        if (part.material.isShaderMaterial) return
+        if (!finishes.has(part.material)) finishes.set(part.material, sunlit(part.material.clone()))
+        part.material = finishes.get(part.material)
+      })
     }
     player.visible = !crash
     burst(crash)
-    shadow.visible =
-      !crash && fields.some((p) => Math.abs(s.x - p.x) < 90 && Math.abs(s.z - p.z) < 476) && s.y < 110
-    if (shadow.visible) {
-      shadow.position.set(s.x, 18.96, s.z)
-      shadow.scale.set(4.84, 2.9, 1)
-      shadow.material.opacity = clamp((110 - s.y) / 220)
-    }
+    player.gear.visible =
+      s.y < 110 && fields.some((p) => Math.abs(s.x - p.x) < 90 && Math.abs(s.z - p.z) < 476)
     pose = mix(pose, ready && !s.parked ? 1 : 0, 1 - Math.exp(-dt * 5))
     const roll = mix(-s.bank - s.roll, -0.195 + Math.sin(t * 0.72) * 0.035, pose)
     player.position.set(s.x, s.y + pose * 0.09 * Math.sin(t * 3), s.z)
     player.rotation.set(s.pitch + pose * 0.1, -s.heading + pose * 0.23, roll, 'YXZ')
     player.children.forEach((c) => {
+      if (c.name === 'thrust') c.scale.setScalar((s.boost ? 2.9 : 1.42) + 0.08 * Math.sin(47 * t))
+      if (c.name === 'core') c.material.color.set(s.boost ? 0xfff1ba : 0xff8b27)
       if (c.name === 'prop') c.rotation.z = t * 63
     })
-    player.gear.visible = shadow.visible
     player.updateMatrixWorld()
     const span = player.userData.span
-    trails.forEach((fn, i) => fn(player, i ? span : -span, s.parked ? 0 : s.boost ? 47 : 12, s.boost ? 1 : 0))
+    const rainbow = !s.parked && s.explore && (alwaysRainbow || s.explore.rainbow > s.time)
+    for (const ribbon of ribbons) ribbon(player, rainbow)
+    trails.forEach((fn, i) =>
+      fn(player, i ? span : -span, s.parked || rainbow ? 0 : s.boost ? 47 : 12, s.boost ? 1 : 0),
+    )
     bank = mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
     angle = mix(angle, s.boost ? 7 : 0, 1 - Math.exp(-4 * dt))
     camera.fov = 56 + angle
@@ -187,8 +234,12 @@ export function createView(canvas) {
     const look = Math.atan2(camera.position.y - s.y, back * Math.cos(theta))
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
-    land(camera, t)
-    if (!crash) traffic.place(s, true)
+    land(camera, t, sky)
+    const freeFlight = sights(s, sky)
+    if (!crash) traffic.place(s)
+    for (const fade of crossings) fade(s)
+    rain(sky, dt)
+    beacons()
     contrails.forEach((fn, i) => {
       const plane = traffic.planes[i]
       plane.updateMatrixWorld()
@@ -217,8 +268,13 @@ export function createView(canvas) {
     const m = missions[s.id]
     let active
     if (!m) {
-      const g = s.run ? traffic.course.find((p) => p.position.z < s.z)?.position : runway(s, visited)
-      if (g) active = { pos: project(g), radius: 6, g, d: dist(s, g) }
+      const g = s.run
+        ? traffic.course.find((p) => p.position.z < s.z)?.position
+        : guide(s) || runway(s, visited)
+      if (g) {
+        const point = discoveryPosition(g, s.time)
+        active = { pos: project(point), radius: 6, g: point, d: dist(s, point) }
+      }
     }
     rings.forEach((row, j) => {
       row.forEach((r) => (r.visible = false))
@@ -231,7 +287,10 @@ export function createView(canvas) {
       let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : 0]
       r.visible = !chase
       r.position.copy(g)
-      r.rotation.y = -g.heading
+      // Roundup uses proximity. Its marker must stay readable even when the
+      // circling aircraft is flying across the pilot's view.
+      if (tag) r.lookAt(camera.position)
+      else r.rotation.set(0, -g.heading, 0)
       r.scale.setScalar(m.radius)
       if (!j) {
         let pos = project(g)
@@ -246,6 +305,7 @@ export function createView(canvas) {
         y: s.y + 300 * Math.sin(s.pitch),
       })
     }
+    shadows(player.position, freeFlight)
     renderer.render(scene, camera)
     return crash ? undefined : active
   }

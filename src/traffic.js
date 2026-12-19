@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { airplane, fleet, flybyPrize } from './planes.js'
-import { clamp, missions, height, TAU, random } from './world.js'
+import { clamp, missions, TAU, random } from './world.js'
+import { ridgePath, escortPath, flybyApproach } from './trajectory.js'
 import { target } from './flight.js'
 
 export const closePass = 10
 const range = 66
-const scratch = new T.Vector3()
 
 // Transform the airframe's collision spheres at both ends of a physics step.
 // Only aircraft near the player need these point buffers.
@@ -133,15 +133,20 @@ export function createTraffic() {
     const size = i < 2 ? 1.16 : i < 7 ? 3.5 : 2.2 + seed() * 2.35
     const route = [seed() * 5700 - 2850, 80 + seed() * 740, seed() * 5700 - 2850, seed() * TAU]
     const [x, y, z, hd] = crossing[i - 2] || route
-    return { size, x, y, z, hd }
+    return { size, x, y, z, hd, path: ridgePath(i) }
   })
   const planes = routes.map((_, i) => airplane((i * 5 + 1) % flybyPrize, true))
-  const quarry = [3, 7, 9].map((id) => airplane(id, true))
+  const roundup = Array.from({ length: missions.find((m) => m.kind === 1).goal }, (_, i) =>
+    airplane([3, 7, 9][i % 3], true),
+  )
+  const leader = airplane(3, true)
   const course = lanes.map((_, i) => airplane([0, 2, 3, 7, 1, 5, 8, 9, 11][i], true))
-  const all = [...planes, ...quarry, ...course]
+  const all = [...planes, ...roundup, leader, ...course]
   const encounters = new Encounters()
-  let player, current, origin, formed
+  const escorts = []
+  let player, current, origin
   function reset(s) {
+    escorts.length = 0
     current = s
     origin = { ...s }
     encounters.reset()
@@ -149,83 +154,65 @@ export function createTraffic() {
     player.userData.id = s.plane
   }
 
-  function place(s, visual = false) {
+  function place(s) {
     if (current !== s) reset(s)
     const t = s.time,
       m = missions[s.id]
-    const formation = m?.kind === 1 ? s.progress : 0
-    // Roundup swaps a distant route for an escort and retargets the quarry.
-    // Never sweep these new positions back to the previous planes.
-    if (formed !== formation) {
-      if (formation > 0) encounters.nearby.delete(planes[1 + formation])
-      for (const p of quarry) encounters.nearby.delete(p)
-      formed = formation
-    }
-    const sin = Math.sin(s.heading),
-      cos = Math.cos(s.heading)
-    const breakaway = clamp((75 - s.y) / 52)
+    const breakaway = clamp((75 - origin.y) / 52)
     planes.forEach((p, i) => {
-      const { size, x, y, z, hd } = routes[i]
+      const { size, x, y, z, hd, path } = routes[i]
       p.visible = !s.run || i >= 2
       p.scale.setScalar(size)
       if (i < 2) {
-        // These two launch alongside the player but keep their own course.
-        const dx = (i ? 1 : -1) * (26 + Math.sin(t * 0.63 + i) * 3)
-        const dz = 37 + Math.cos(t * 0.43 + i) * 6 + (t - origin.time) * fleet[origin.plane].speed * 0.78
+        // The launch pair keep their original course. Start wider and higher
+        // by a runway so descending or taking off cannot drag them sideways.
         const a = origin.heading
-        p.position.set(
-          origin.x + dx * Math.cos(a) + dz * Math.sin(a),
-          origin.y + 5 + Math.sin(t * 0.8 + i) * 3,
-          origin.z + dx * Math.sin(a) - dz * Math.cos(a),
-        )
-        p.rotation.set(0, -a, Math.sin(t * 0.77 + i * 2) * 0.28, 'YXZ')
-        if (breakaway > 0 && t - origin.time < 4) {
-          const phase = t * 0.32 + i * Math.PI
-          p.position.lerp(
-            scratch.set(s.x + 185 * Math.sin(phase), s.y + 85, s.z - 185 * Math.cos(phase)),
-            breakaway * clamp(4 - t + origin.time),
-          )
-        }
+        const speed = fleet[origin.plane].speed * 0.78
+        const distance = 37 + 6 * Math.cos(origin.time * 0.43 + i) + (t - origin.time) * speed
+        const side = i ? 1 : -1
+        const offset = side * (26 + 94 * breakaway)
+        const px = origin.x + offset * Math.cos(a) + distance * Math.sin(a)
+        const pz = origin.z + offset * Math.sin(a) - distance * Math.cos(a)
+        const phase = 0.63 * t + i
+        const sway = side * 3 * Math.sin(phase)
+        p.position.set(px + sway * Math.cos(a), origin.y, pz + sway * Math.sin(a))
         if (p.position.distanceToSquared(s) > 5500 ** 2) p.visible = false
-      } else if (i < 2 + formation) {
-        const j = i >> 1,
-          dx = (i % 2 ? 1 : -1) * (26 + j * 14 + Math.sin(t * 0.63 + i) * 3),
-          dz = 37 - j * 11 + Math.cos(t * 0.43 + i) * 6
-        p.scale.setScalar(1.14)
-        p.position.set(
-          s.x + dx * cos + dz * sin,
-          s.y + 5 + Math.sin(t * 0.8 + i) * 3 + j * 4,
-          s.z + dx * sin - dz * cos,
-        )
-        p.rotation.set(s.pitch, -s.heading, -s.bank * 0.82 + Math.sin(t * 0.77 + i * 2) * 0.28, 'YXZ')
+        if (!p.visible) return
+        const slope = path(p, distance, a, origin.y + 5 + 80 * breakaway, px, pz)
+        const yaw = Math.atan((side * 3 * 0.63 * Math.cos(phase)) / speed)
+        p.rotation.set(Math.atan(slope * Math.cos(yaw)), -a - yaw, sway * 0.04, 'YXZ')
       } else {
-        const speed = i < 7 ? 61 : 65
-        p.position.set(wrap(x + Math.sin(hd) * t * speed, s.x), y, wrap(z - Math.cos(hd) * t * speed, s.z))
-        p.rotation.set(0.035 * Math.sin(i), -hd, 0.22 * Math.sin(t * 0.55 + i), 'YXZ')
-      }
-      if (visual || (Math.abs(p.position.x - s.x) < range && Math.abs(p.position.z - s.z) < range)) {
-        p.position.y = Math.max(
-          p.position.y,
-          height(p.position.x, p.position.z) + (i < 2 + formation ? 10 : 65),
-        )
+        const distance = t * (i < 7 ? 61 : 65)
+        const px = wrap(x + Math.sin(hd) * distance, s.x)
+        const pz = wrap(z - Math.cos(hd) * distance, s.z)
+        p.position.set(px, y, pz)
+        const slope = path(p, distance, hd, y, px, pz)
+        p.rotation.set(Math.atan(slope), -hd, 0, 'YXZ')
       }
     })
-    quarry.forEach((p, i) => {
-      const chase = m?.kind === 3
-      const g = ((chase && i === 0) || m?.kind === 1) && target(s, s.progress + i)
-      p.visible = !!g
-      if (g) {
-        p.scale.setScalar(chase ? 1.86 : 3.75)
-        p.position.copy(g)
-        p.rotation.set(0, -g.heading, 0.24 * Math.cos(t + i), 'YXZ')
-      }
+    function pose(p, g) {
+      p.position.copy(g)
+      p.rotation.set(g.pitch, -g.heading, g.bank, 'YXZ')
+    }
+    leader.visible = m?.kind === 3 && !s.done
+    if (leader.visible) {
+      leader.scale.setScalar(1.86)
+      pose(leader, target(s))
+    }
+    roundup.forEach((p, i) => {
+      p.visible = m?.kind === 1 && !s.done
+      if (!p.visible) return
+      p.scale.setScalar(1.55)
+      if (i < s.progress) {
+        const follow = (escorts[i] ??= escortPath(p, s, i, i < origin.progress))
+        follow(s)
+      } else pose(p, target(s, i))
     })
     course.forEach((p, i) => {
       p.visible = !!s.run
       if (s.run) {
         p.scale.setScalar(1.55)
-        p.position.set(lanes[i][0], 1440 + lanes[i][1], 600 - 740 * i + t * 49)
-        p.rotation.set(0, Math.PI, 0.08 * Math.sin(t + i), 'YXZ')
+        flybyApproach(p, lanes[i], i, t)
       }
     })
   }
@@ -243,5 +230,5 @@ export function createTraffic() {
     if (result === 'collision') encounters.hit.visible = false
     return result
   }
-  return { planes, course, all, place, check, reset }
+  return { planes, roundup, course, all, place, check, reset }
 }

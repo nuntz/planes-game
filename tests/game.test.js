@@ -1,3 +1,16 @@
+import * as T from 'three'
+import { landmarksArt } from '../src/landmarks.js'
+import { sailingRoutes, regatta } from '../src/marine.js'
+import {
+  discoveryPosition,
+  encounterVisibility,
+  pose,
+  explore,
+  landmarks,
+  visitors,
+  postcards,
+  guide,
+} from '../src/explore.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -8,17 +21,20 @@ import {
   flyby,
   flybyRun,
   target,
+  pacePlane,
   topSpeed,
   score,
   runway,
 } from '../src/flight.js'
-import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt } from '../src/world.js'
+import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt, height } from '../src/world.js'
 import { createTraffic, Encounters } from '../src/traffic.js'
 import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes.js'
 import { unlocked } from '../src/menus.js'
+import { conditions, tickWeather, weatherLength, forecast, dayLength } from '../src/weather.js'
 import { control } from './pilot.js'
 
-function fly(s, digital = false) {
+function fly(s, digital = false, clock) {
+  const sky = {}
   let passed = 0,
     complete = false
   while (!s.done && s.time < 440) {
@@ -29,7 +45,7 @@ function fly(s, digital = false) {
       input.lift = Math.abs(input.lift) > 0.09 ? Math.sign(input.lift) : 0
     }
     for (let j = 0; j < 6; j++) {
-      const event = advance(s, input, 1 / 60)
+      const event = advance(s, input, 1 / 60, undefined, clock && tickWeather(clock, 1 / 60, sky))
       if (event === 'pass') passed++
       if (event === 'complete') complete = true
       assert.ok(s.speed <= topSpeed)
@@ -298,4 +314,585 @@ test('all nine Flyby Run passes are possible with climb and dive alone', () => {
   }
   assert.equal(s.crashes, 0)
   assert.equal(s.nearMisses, 9)
+})
+
+test('landing in an active flight preserves the checkpoint and supports retry', () => {
+  const traffic = createTraffic()
+  const s = launch(0)
+  Object.assign(s, fields[0], { y: 24, pitch: -0.1, heading: 0, speed: 31, progress: 2 })
+  assert.equal(advance(s, { brake: true }, 1 / 60, traffic), 'landed')
+  assert.equal(s.parked, true)
+  assert.equal(s.id, 0)
+  assert.equal(s.progress, 2)
+  assert.equal(s.penalty, 0)
+  assert.equal(s.crashes, 0)
+  resetLeg(s)
+  assert.ok(!s.parked && !s.takeoff)
+  assert.equal(dist(s, missions[0].route[1]), 0)
+})
+
+test('the paved runway accepts late, edge and cruise approaches in both directions', () => {
+  const traffic = createTraffic()
+  for (const [id, p] of fields.entries())
+    for (const sign of [-1, 1]) {
+      for (const [mode, plane, x, z, y, brake] of [
+        [id * 6, 8, 0, 305, 30, true],
+        [-1, 0, 27, 385, 61, true],
+        [-1, 0, 0, -200, 55, true],
+        [-1, 0, 0, 385, 61, false],
+        [-1, 0, 0, 439, 24, true],
+        [-1, 0, 0, -379, 24, true],
+      ]) {
+        const s = launch(mode, plane)
+        Object.assign(s, { x: p.x + x * sign, z: p.z + sign * z, y, heading: sign === 1 ? 0 : Math.PI })
+        if (y === 24) s.speed = 31
+        const label = regions[id].name + ' z=' + z + ' x=' + x + ' heading=' + s.heading
+        let event
+        for (let i = 0; i < 380 && !event; i++) event = advance(s, { brake, lift: -1 }, 1 / 60, traffic)
+        assert.equal(event, 'landed', label)
+        for (let i = 0; i < 300; i++) advance(s, {}, 1 / 60, traffic)
+        assert.ok(s.parked && !s.speed && Math.abs(s.z - p.z) < 440, label)
+        for (let i = 0; i < 240; i++) advance(s, { lift: 1 }, 1 / 60, traffic)
+        assert.ok(s.y > 55 && !s.parked && !s.takeoff, label)
+        assert.equal(s.crashes, 0, label)
+      }
+    }
+})
+
+test('landing still rejects grass, sideways approaches, boost and overruns', () => {
+  const p = fields[0]
+  for (const change of [
+    { x: p.x + 31 },
+    { heading: Math.PI / 2 },
+    { boost: true, speed: topSpeed },
+    { z: p.z - 430 },
+  ]) {
+    const s = { ...launch(-1), ...p, y: 24, speed: 31, pitch: -0.2, heading: 0, ...change }
+    assert.equal(advance(s, { boost: !!s.boost }, 1 / 60), 'crash')
+  }
+})
+
+test('all 54 flights remain flyable with digital controls through changing weather', () => {
+  const clock = { dayTime: 200, weatherTime: 0 }
+  for (const m of missions) fly(launch(m.id, m.id ? m.id + 2 : 0), true, clock)
+})
+
+test('weather fronts blend continuously and the sun and wind return after a full cycle', () => {
+  const clock = { dayTime: 0, weatherTime: 0 }
+  const first = conditions(clock)
+  assert.equal(first.night, 1)
+  assert.equal(first.speed, 0)
+  assert.equal(conditions({ ...clock, dayTime: dayLength / 2 }).night, 0)
+  assert.equal(conditions({ ...clock, dayTime: dayLength * 0.75 }).twilight, 1)
+  let previous = first,
+    maxSpeed = 0,
+    maxDraft = 0
+  const names = new Set()
+  for (let step = 0; step < forecast.length * weatherLength * 32; step++) {
+    const sky = tickWeather(clock, 1 / 32)
+    names.add(sky.name)
+    maxSpeed = Math.max(maxSpeed, sky.speed)
+    maxDraft = Math.max(maxDraft, Math.abs(sky.draft))
+    for (const key of ['rain', 'cloud', 'mist', 'night', 'twilight']) {
+      assert.ok(sky[key] >= 0 && sky[key] <= 1)
+      assert.ok(Math.abs(previous[key] - sky[key]) < 0.01)
+    }
+    assert.ok(Math.hypot(sky.windX - previous.windX, sky.windZ - previous.windZ) < 0.4)
+    previous = sky
+  }
+  assert.equal(names.size, 5)
+  assert.ok(maxSpeed > 9 && maxSpeed <= 10.5)
+  assert.ok(maxDraft > 1 && maxDraft < 2)
+  assert.equal(clock.weatherTime, 0)
+  assert.equal(previous.speed, 0)
+  assert.equal(tickWeather(clock, dayLength - clock.dayTime).hour, 0)
+})
+
+test('squalls move the plane aloft but allow landing and a stationary stop in either direction', () => {
+  const clock = { dayTime: 0, weatherTime: weatherLength * 5 }
+  const sky = conditions(clock)
+  const level = launch(-1)
+  advance(level, {}, 1 / 60, undefined, sky)
+  assert.equal(level.x, sky.windX / 60)
+  assert.equal(level.y, 280 + sky.draft / 60)
+  for (const p of fields)
+    for (const sign of [-1, 1]) {
+      const s = { ...launch(-1), x: p.x, z: p.z + sign * 350, y: 80, heading: sign === 1 ? 0 : Math.PI }
+      const start = { ...clock }
+      for (let i = 0; i < 600; i++)
+        advance(s, { brake: true, lift: -1 }, 1 / 60, undefined, tickWeather(start, 1 / 60, sky))
+      assert.ok(s.parked && !s.speed && s.crashes === 0)
+      const { x, y, z } = s
+      advance(s, {}, 1 / 60, undefined, sky)
+      assert.deepEqual([s.x, s.y, s.z], [x, y, z])
+    }
+})
+
+test('launch companions pitch into a gradual climb before Alpine Peaks and level out beyond it', () => {
+  const traffic = createTraffic()
+  const s = { ...launch(-1), z: -3600 }
+  traffic.place(s)
+  const plane = traffic.planes[0]
+  const previous = plane.position.clone()
+  let climb = false,
+    descent = false,
+    peak = 0
+  for (let frame = 1; frame <= 7200; frame++) {
+    s.time = frame / 60
+    s.z = -3600 - 45 * s.time
+    const lastPitch = plane.rotation.x
+    traffic.place(s)
+    const { x, y, z } = plane.position
+    const pitch = plane.rotation.x
+    const slope = Math.atan2(y - previous.y, Math.hypot(x - previous.x, z - previous.z))
+    assert.ok(Math.abs(slope - pitch) < 0.004, 'nose follows climb or descent at ' + s.time)
+    assert.ok(Math.abs(pitch) < 0.36 && Math.abs(pitch - lastPitch) < 0.008)
+    assert.ok(y > height(x, z) + 35)
+    if (z > -5100 && pitch > 0.15) climb = true
+    if (z < -6400 && pitch < -0.15) descent = true
+    peak = Math.max(y, peak)
+    previous.copy(plane.position)
+  }
+  assert.ok(climb && descent && peak > 1200)
+  assert.ok(plane.position.y < 300 && Math.abs(plane.rotation.x) < 0.04)
+})
+
+test('cruising traffic clears ridges and keeps its pitch across planning boundaries and wraps', () => {
+  const traffic = createTraffic(),
+    s = { ...launch(-1), z: -6000 }
+  const previous = traffic.planes.map((p) => p.position.clone())
+  let climbs = 0,
+    descents = 0,
+    wraps = 0
+  for (let step = 0; step <= 720; step++) {
+    s.time = step / 4
+    traffic.place(s)
+    for (let i = 2; i < traffic.planes.length; i++) {
+      const plane = traffic.planes[i],
+        { x, y, z } = plane.position
+      assert.ok(y - height(x, z) > 35)
+      const before = previous[i],
+        d = Math.hypot(x - before.x, z - before.z)
+      if (step && d < 100) {
+        const pitch = plane.rotation.x
+        assert.ok(Math.abs(pitch) < 0.32)
+        assert.ok(Math.abs(Math.atan2(y - before.y, d) - pitch) < 0.055)
+        if (pitch > 0.1) climbs++
+        if (pitch < -0.1) descents++
+      } else if (step) wraps++
+      before.copy(plane.position)
+    }
+  }
+  assert.ok(climbs > 100 && descents > 100 && wraps > 0)
+})
+
+test('pursuit leaders bank and pitch smoothly through every waypoint above terrain', () => {
+  for (const m of missions.filter((m) => m.kind === 3)) {
+    const s = launch(m.id)
+    for (let j = 0; j < m.route.length; j++) {
+      s.leg = j
+      s.fraction = 0.99999
+      const before = target(s)
+      s.leg = (j + 1) % m.route.length
+      s.fraction = 0
+      const after = target(s)
+      assert.ok(dist(before, after) < 0.02)
+      assert.ok(Math.abs(turn(before.heading - after.heading)) < 0.001)
+      assert.ok(Math.abs(before.pitch - after.pitch) < 0.001)
+      assert.ok(Math.abs(before.bank - after.bank) < 0.001)
+      for (let step = 0; step < 80; step++) {
+        s.fraction = step / 80
+        const p = target(s)
+        assert.ok(p.y > height(p.x, p.z) + 50)
+      }
+    }
+  }
+})
+
+test('a Roundup escort clears the ridge beside the player without moving twice on render', () => {
+  const traffic = createTraffic()
+  const s = { ...launch(43), progress: 9, heading: 0, x: 420, y: 601, z: -4800 }
+  const escort = traffic.roundup[8]
+  traffic.place(s)
+  let peak = 0,
+    climb = false,
+    descent = false
+  for (let frame = 1; frame <= 2300; frame++) {
+    const previous = escort.position.y
+    s.time = frame / 60
+    s.z -= s.speed / 60
+    traffic.place(s)
+    const { x, y, z } = escort.position
+    const pitch = escort.rotation.x
+    assert.ok(y > height(x, z) + 10)
+    assert.ok(Math.abs(y - previous) < 0.8)
+    if (pitch > 0.2 && y > previous) climb = true
+    if (pitch < -0.2 && y < previous) descent = true
+    peak = Math.max(peak, y)
+    traffic.place(s)
+    assert.equal(escort.position.y, y)
+    assert.equal(escort.rotation.x, pitch)
+  }
+  assert.ok(climb && descent && peak > 745)
+})
+
+test('Roundup aircraft fly through their orbit and join the V without teleporting', () => {
+  const traffic = createTraffic()
+  const s = launch(1)
+  const p = traffic.roundup[0]
+  traffic.place(s)
+  const previous = p.position.clone()
+  for (let step = 1; step <= 900; step++) {
+    s.time = step / 60
+    traffic.place(s)
+    const g = target(s)
+    assert.ok(dist(g, p.position) < 0.001)
+    assert.ok(Math.abs(turn(g.heading - bearing(previous, p.position))) < 0.01)
+    assert.ok(Math.abs(Math.asin((g.y - previous.y) / dist(previous, g)) - g.pitch) < 0.01)
+    assert.ok(Math.abs(p.rotation.z) > 0.3)
+    previous.copy(p.position)
+  }
+  Object.assign(s, { x: previous.x, y: previous.y, z: previous.z + 75, heading: 0, progress: 1 })
+  traffic.place(s)
+  assert.equal(previous.distanceTo(p.position), 0)
+  for (let frame = 1; frame <= 720; frame++) {
+    s.time += 1 / 60
+    s.z -= s.speed / 60
+    traffic.place(s)
+    const d = previous.distanceTo(p.position)
+    assert.ok(d > 0.3 && d < 2.5)
+    assert.ok(Math.abs(turn(-p.rotation.y - bearing(previous, p.position))) < 0.01)
+    previous.copy(p.position)
+  }
+  assert.ok(p.position.z > s.z && Math.abs(p.position.x - s.x + 48) < 5)
+})
+
+test('gold pace planes have continuous positions and headings across every race gate', () => {
+  for (const m of missions.filter((m) => [0, 4, 5].includes(m.kind))) {
+    const s = launch(m.id)
+    let previous = m.start,
+      distance = 0
+    for (const point of m.route.slice(0, -1)) {
+      distance += dist(previous, point)
+      s.time = distance / 68 - 0.0001
+      const a = pacePlane(s)
+      s.time += 0.0002
+      const b = pacePlane(s)
+      assert.ok(dist(a, b) < 0.02 && b.y > height(b.x, b.z) + 35)
+      assert.ok(Math.abs(turn(a.heading - b.heading)) < 0.001)
+      assert.ok(Math.abs(a.pitch - b.pitch) < 0.001 && Math.abs(a.bank - b.bank) < 0.001)
+      previous = point
+    }
+  }
+})
+
+test('all nine Flyby Run aircraft follow their approach and align before a boosted intercept', () => {
+  const s = flybyRun(launch(0)),
+    traffic = createTraffic()
+  traffic.place(s)
+  const previous = traffic.course.map((p) => p.position.clone())
+  for (let step = 1; step <= 2400; step++) {
+    s.time = step / 60
+    traffic.place(s)
+    traffic.course.forEach((p, i) => {
+      const a = previous[i],
+        b = p.position
+      assert.ok(Math.abs(turn(-p.rotation.y - bearing(a, b))) < 0.005)
+      assert.ok(Math.abs(p.rotation.x - Math.asin((b.y - a.y) / dist(a, b))) < 0.005)
+      if (b.z >= 1100 - topSpeed * s.time) {
+        assert.equal(a.x, b.x)
+        assert.equal(a.y, b.y)
+        assert.ok(Math.abs(p.rotation.z) < 1e-8)
+      }
+      a.copy(b)
+    })
+  }
+})
+
+test('discoveries stay in free flight and away from runways, even across old saves and reloads', () => {
+  const save = { cards: [] }
+  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  for (const flight of [launch(0), flybyRun(launch(0))]) {
+    assert.equal(explore(flight, save, sky), undefined)
+    assert.equal(flight.explore, undefined)
+  }
+  const s = freeFlight(launch(0))
+  explore(s, save, sky)
+  assert.equal(s.explore.events.length, 1)
+  assert.equal(encounterVisibility(dist(s, s.explore.events[0])), 0)
+  let previous = s.explore.events[0]
+  const copy = JSON.parse(JSON.stringify(s))
+  const otherSave = structuredClone(save)
+  for (let second = 1; second < 480; second++) {
+    for (const flight of [s, copy]) {
+      flight.time = second
+      flight.z -= 40
+      if (flight.z < -8600) flight.z = 8600
+      explore(flight, flight === s ? save : otherSave, sky)
+    }
+    assert.deepEqual(s.explore, copy.explore)
+    assert.ok(s.explore.events.length <= 1)
+    for (const p of s.explore.events) {
+      assert.ok(fields.every((f) => Math.abs(f.x - p.x) >= 240 || Math.abs(f.z - p.z) >= 700))
+      assert.ok(p.y >= height(p.x, p.z) + 160)
+      if (previous !== p) {
+        assert.ok(p.born - previous.born >= 120)
+        assert.ok(dist(p, s) > 4800)
+        previous = p
+      }
+    }
+  }
+})
+
+test('the whole postcard set is reachable, with weather-specific surprises, one reward per visit and no duplicate stamps', () => {
+  const save = { cards: [] }
+  const s = freeFlight(launch(0))
+  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  s.explore = { events: [], next: 1e6, seed: 6888 }
+  s.time = 1
+  for (const card of landmarks) {
+    assert.ok(card.y > height(card.x, card.z) + 90)
+    Object.assign(s, { x: card.x, y: card.y, z: card.z, guide: card.region, charge: 0.1, failed: true })
+    assert.equal(guide(s), card)
+    assert.equal(explore(s, save, sky).card.id, card.id)
+    assert.equal(s.guide, undefined)
+    assert.equal(s.charge, 1)
+    assert.equal(s.failed, false)
+    assert.equal(explore(s, save, sky), undefined)
+  }
+  s.explore.next = 0
+  const ids = new Set()
+  for (const [dayTime, weatherTime] of [
+    [200, 0],
+    [0, 0],
+    [200, 144],
+  ]) {
+    const now = conditions({ dayTime, weatherTime })
+    for (let j = 0; j < 16; j++) {
+      Object.assign(s, { x: 0, z: 1100, y: 300, heading: 0, time: s.time + 190 })
+      explore(s, save, now)
+      const event = s.explore.events[0]
+      assert.ok(event)
+      const v = visitors.find((p) => p.id === event.id)
+      if (v.when === 'wet') assert.ok(now.rain > 0.25)
+      if (v.when === 'dark') assert.ok(now.night > 0.25)
+      if (v.when === 'fair') assert.ok(now.cloud < 0.6)
+      assert.ok(dist(event, s) > 4800)
+      Object.assign(s, { x: event.x, y: event.y, z: event.z, charge: 0 })
+      const reward = explore(s, save, now)
+      assert.equal(reward.fresh, !ids.has(event.id))
+      assert.equal(s.explore.rainbow, s.time + 18)
+      assert.equal(explore(s, save, now), undefined)
+      // Leave the area before the next pass, beyond the return margin.
+      Object.assign(s, { x: event.x > 0 ? -8000 : 8000, z: 0, time: s.time + 110 })
+      explore(s, save, now)
+      assert.equal(s.explore.events.length, 0)
+      ids.add(event.id)
+    }
+  }
+  assert.equal(ids.size, visitors.length)
+  assert.equal(save.cards.length, postcards.length)
+  assert.equal(new Set(save.cards).size, 18)
+})
+
+test('sailing courses point along the track and leave room for the hull and neighboring boats', () => {
+  const routes = sailingRoutes()
+  assert.ok(routes.length >= regions.length)
+  for (const route of routes) {
+    for (const course of route.courses) {
+      for (let step = 0; step < 144; step++) {
+        const t = (TAU * step) / (144 * course.rate)
+        const a = pose(course, t),
+          b = pose(course, t + 0.001)
+        assert.ok(Math.abs((b.x - a.x) * 1000 - a.speed * Math.cos(a.yaw)) < 0.001)
+        assert.ok(Math.abs((b.z - a.z) * 1000 + a.speed * Math.sin(a.yaw)) < 0.001)
+        for (const dx of [-24, 0, 24])
+          for (const dz of [-24, 0, 24]) {
+            assert.ok(height(route.x + a.x + dx, route.z + a.z + dz) < -5)
+          }
+      }
+    }
+    for (let i = 1; i < route.courses.length; i++) {
+      const [inner, outer] = route.courses.slice(i - 1, i + 1)
+      assert.ok((outer.radius - inner.radius) * outer.aspect > 38)
+    }
+  }
+})
+
+test('wakes stay on the sea through turns and follow the stern track even in a crosswind', () => {
+  const route = sailingRoutes()[0],
+    scene = new T.Group(),
+    sky = conditions({ dayTime: 200, weatherTime: 360 })
+  const fleet = regatta(scene, route, 0)
+  for (const t of [0, 22, 130]) {
+    fleet.animate(t, sky)
+    const [boat, wake] = fleet.group.children
+    const vertices = wake.geometry.attributes.position
+    for (let j = 0; j < vertices.count; j++) assert.ok(Math.abs(vertices.getY(j) - 0.14) < 0.001)
+    const centre = (i) =>
+      new T.Vector3()
+        .fromBufferAttribute(vertices, i)
+        .lerp(new T.Vector3().fromBufferAttribute(vertices, i + 1), 0.5)
+    const bow = centre(0),
+      tail = centre(vertices.count - 2)
+    const heading = boat.rotation.y
+    assert.ok(Math.abs(bow.x - boat.position.x - 0.48 * 38 * boat.scale.x * Math.cos(heading)) < 0.001)
+    assert.ok(Math.abs((tail.x - bow.x) * Math.sin(heading) + (tail.z - bow.z) * Math.cos(heading)) > 4)
+  }
+})
+
+test('the pier spans dry shore to boarding deck, with a continuous walking surface', () => {
+  const p = landmarks[0],
+    site = new T.Group()
+  landmarksArt.pier(site)
+  site.updateMatrixWorld()
+  assert.ok(height(p.x - 217, p.z) > 0)
+  assert.ok(height(p.x, p.z) < 0)
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.7)
+  for (let x = -216; x <= 0; x += 0.5) {
+    ray.ray.origin.set(x, 14.5, 1)
+    assert.ok(ray.intersectObject(site).length, 'gap at ' + x)
+  }
+})
+
+test('the Scarlet Gull and drifting encounters can be collected at their visible locations', () => {
+  const ship = landmarks[1],
+    s = freeFlight(launch(0)),
+    save = { cards: [] }
+  s.time = 12
+  const boat = discoveryPosition(ship, s.time)
+  s.explore = { events: [], next: 100, seed: 1 }
+  Object.assign(s, { x: boat.x, y: boat.y, z: boat.z + 246, shield: 0 })
+  assert.ok(dist(s, ship) > 300)
+  assert.equal(explore(s, save, {}).card.id, 'ship')
+  s.explore.events.push({
+    id: 'lanterns',
+    x: s.x - 305,
+    y: s.y,
+    z: s.z,
+    born: 0,
+    drift: { x: 1, y: 2, z: 0 },
+  })
+  assert.equal(explore(s, save, {}).card.id, 'lanterns')
+})
+
+test('the boom and the hull heel to leeward on either tack', () => {
+  const fleet = regatta(new T.Group(), sailingRoutes()[0], 0)
+  for (const sign of [-1, 1]) {
+    fleet.animate(0, { windX: 0, windZ: 7 * sign })
+    const [boat] = fleet.group.children
+    assert.equal(Math.sign(boat.getObjectByName('sails').scale.z), sign)
+    assert.equal(Math.sign(boat.rotation.x), sign)
+  }
+})
+
+test('both cable cars clear the alpine slope all the way to their platforms', () => {
+  const p = landmarks.find((p) => p.id === 'castle'),
+    root = new T.Group()
+  const animate = landmarksArt.castle(root)
+  const [site, ...cars] = root.children.filter((part) => part.userData.site)
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0))
+  assert.equal(cars.length, 2)
+  for (let t = 0; t <= 103; t += 0.5) {
+    animate(t)
+    for (const {
+      position: { x, y, z },
+    } of cars) {
+      const floor = y - 15
+      assert.ok(floor > height(x + p.x, z + p.z) - p.base)
+      ray.ray.origin.set(x, y - 4, z)
+      const hit = ray.intersectObject(site)[0]
+      if (hit) assert.ok(hit.point.y <= floor + 0.01)
+    }
+  }
+})
+
+test('a distant encounter emerges gradually and stays put through a long inspection and a return pass', () => {
+  const s = freeFlight(launch(0))
+  const sky = conditions({ dayTime: 200, weatherTime: 0 }),
+    save = { cards: [] }
+  s.explore = { events: [], seed: 1283, next: 0 }
+  explore(s, save, sky)
+  const p = s.explore.events[0]
+  const distance = dist(s, p)
+  assert.ok(distance > 4800 && distance < 5800)
+  let last = 0
+  for (let d = distance; d > 0; d -= 10) {
+    const a = encounterVisibility(d)
+    assert.ok(a >= last && a - last < 0.008)
+    last = a
+  }
+  assert.equal(last, 1)
+  for (const second of [40, 55, 99, 185, 300, 405]) {
+    const point = discoveryPosition(p, second)
+    Object.assign(s, { x: point.x + 500, y: point.y, z: point.z, time: second })
+    explore(s, save, sky)
+    assert.deepEqual(s.explore.events, [p])
+  }
+  const c = discoveryPosition(p, 406)
+  Object.assign(s, { x: c.x, y: c.y, z: c.z, time: 406 })
+  assert.equal(explore(s, save, sky).card.id, p.id)
+  s.time = 445
+  explore(s, save, sky)
+  assert.deepEqual(s.explore.events, [p])
+  s.x += 6500
+  explore(s, save, sky)
+  assert.ok(!s.explore.events.includes(p))
+  assert.ok(s.explore.events.every((e) => dist(e, s) > 4800 && e.id !== p.id))
+})
+
+test('visitor paths have no 53-second stop and the airship points along its turn', () => {
+  const p = { id: 'blimp', x: 3, y: 280, z: 119, heading: 0.7, born: 0, circle: { radius: 360, speed: 9 } }
+  for (const t of [0, 52, 53, 90, 135, 255]) {
+    const a = discoveryPosition(p, t),
+      b = discoveryPosition(p, t + 0.01)
+    assert.ok(Math.abs((b.x - a.x) * 100 + 9 * Math.cos(a.heading)) < 0.002)
+    assert.ok(Math.abs((b.z - a.z) * 100 + 9 * Math.sin(a.heading)) < 0.002)
+  }
+  const balloon = { id: 'balloons', x: 0, y: 400, z: 0, drift: { x: 2, z: 1, y: 0.6 }, born: 0 }
+  assert.ok(discoveryPosition(balloon, 80).x > discoveryPosition(balloon, 53).x + 30)
+})
+
+test('a rainbow only awards its card while visible and the launchpad stays empty until departure', () => {
+  const s = freeFlight(launch(0)),
+    save = { cards: [] }
+  s.time = 12
+  const event = { x: s.x, z: s.z, y: s.y, born: 0, id: 'rainbow', when: 'wet' }
+  s.explore = { events: [event], seed: 2, next: 500 }
+  const day = conditions({ dayTime: 200, weatherTime: 0 })
+  assert.equal(explore(s, save, day), undefined)
+  assert.equal(event.intensity, 0)
+  assert.equal(explore(s, save, conditions({ dayTime: 200, weatherTime: 144 })).card.id, 'rainbow')
+  const pad = landmarks.find((p) => p.id === 'rocket')
+  Object.assign(s, { x: pad.x, z: pad.z + 1100, time: 33 })
+  explore(s, save, day)
+  assert.equal(s.explore.launch, 33)
+  s.time += 170
+  explore(s, save, day)
+  assert.equal(s.explore.launch, 33)
+  s.x += 7500
+  explore(s, save, day)
+  assert.equal(s.explore.launch, undefined)
+})
+
+test('both cascades flow downhill into the pool and the outlet reaches sea level', () => {
+  const root = new T.Group()
+  landmarksArt.mill(root)
+  const { position, flow } = root.children.find((o) => o.geometry?.attributes.flow).geometry.attributes
+  let seconds = -1,
+    y = Infinity,
+    drops = 0,
+    falling = false
+  for (let i = 0; i < position.count; i++) {
+    if (flow.getX(i) !== 0) continue
+    const t = flow.getY(i)
+    assert.ok(Number.isFinite(t) && t >= seconds)
+    assert.ok(position.getY(i) <= y + 0.5)
+    if (flow.getZ(i) > 0 && !falling) drops++
+    falling = flow.getZ(i) > 0
+    y = position.getY(i)
+    seconds = t
+  }
+  assert.equal(drops, 2)
+  assert.ok(y + landmarks.find((p) => p.id === 'mill').base <= 0)
 })

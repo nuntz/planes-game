@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import { launch, freeFlight } from '../src/flight.js'
+import { fields } from '../src/world.js'
+import { dayLength, weatherLength, forecast } from '../src/weather.js'
+
+export default async function weather(page, shot) {
+  const key = 'planes.airclub.v1'
+  const read = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+  const check = async (name) => {
+    await shot(name)
+    assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
+  }
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+  const press = (button) => (touch ? button.tap() : button.click())
+  const choose = async (...labels) => {
+    await press(page.locator('#conditions'))
+    await page.waitForSelector('.conditions')
+    for (const label of labels) {
+      const button = page.locator('.conditions button', { hasText: label })
+      await press(button)
+      assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    }
+    if (labels.includes('Night')) await shot('weather-panel')
+    await press(page.locator('.pause .primary'))
+  }
+  await choose('Night', 'Clear')
+  await page.waitForSelector('#localTime:text("00:00")')
+  await check('night')
+  await choose('Squall')
+  await page.waitForSelector('#weather:text("Squall")')
+  await page.waitForSelector('#wind')
+  await check('squall')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('#localTime').textContent >= '00:03')
+  await page.keyboard.press('p')
+  const saved = await read()
+  assert.ok(saved.dayTime >= 1 && saved.weatherTime > 0)
+  assert.ok(Math.abs(saved.flight.x) > 1)
+  await page.waitForTimeout(530)
+  await page.keyboard.press('p')
+  assert.equal((await read()).dayTime, saved.dayTime)
+  await page.reload()
+  await page.waitForSelector('#weather:text("Squall")')
+  await choose('Dawn', 'Clear')
+  await check('dawn')
+  await choose('Day', 'Showers')
+  await check('rain')
+  await choose('Mist')
+  await check('mist')
+  await choose('Sunset', 'Clear')
+  await check('evening')
+  // Watch a front pass while flying toward a runway at night.
+  const flight = { ...freeFlight(launch(0)), ...fields[0], z: fields[0].z + 565, y: 83, heading: 0 }
+  await page.addInitScript(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), {
+    key,
+    state: { flight, dayTime: dayLength - 0.55, weatherTime: weatherLength - 8.5, audio: false },
+  })
+  await page.reload()
+  await page.waitForSelector('#weather:text("Clear")')
+  await check('night-approach')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#localTime:text("00:0")')
+  await page.waitForSelector(`#weather:text("${forecast[1].name}")`)
+  await check('wind')
+}

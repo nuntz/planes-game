@@ -1,0 +1,253 @@
+import { conditions, dayLength, weatherLength, forecast } from './weather.js'
+import { clamp, dist, fields, height, random, regions } from './world.js'
+
+// The navigation point is above the model so following a clue always
+// leads to an aerial view, including at the two mountain summits.
+export const landmarks = [
+  ['pier', 'Carousel Pier', -218, -175, 170, 'Look for a wheel turning over the bay.'],
+  ['ship', 'The Scarlet Gull', 2020, -1320, 160, 'Red sails lie off the northeast coast.'],
+  ['temple', 'Temple of the Sun', -450, 1300, 185, 'A golden crown rises above the southern hills.'],
+  ['turtle', 'Turtle Lagoon', 260, 0, 115, 'A family swims in the middle of the atoll.'],
+  ['rocket', 'Canyon Launchpad', 100, -100, 220, 'Watch for a plume over the central mesa.'],
+  ['mill', 'Cloudmill Falls', -100, 0, 195, 'Trace the waterfall up to the windmill.'],
+  ['ice', 'Penguin Passage', -330, 1050, 210, 'Look for an icy arch in the southern channel.'],
+  ['castle', 'Highwind Castle', 0, 100, 235, 'A flag flies above the tallest peak.'],
+  ['stars', 'Moonwatch Dome', 0, 0, 205, 'A telescope sweeps the heart of the cape.'],
+].map(([id, name, dx, dz, above, hint], region) => {
+  const x = regions[region].x + dx,
+    z = regions[region].z + dz
+  const base = Math.max(0, height(x, z))
+  return { id, name, region, x, z, base, y: base + above, hint }
+})
+
+export const gullCourse = { radius: 171, phase: -0.65, rate: 0.021, aspect: 0.84 }
+export function pose(course, time) {
+  const { phase, rate, radius, aspect } = course,
+    a = phase + time * rate
+  const x = Math.sin(a),
+    z = Math.cos(a)
+  return {
+    x: x * radius,
+    z: z * radius * aspect,
+    yaw: Math.atan2(x * aspect, z),
+    speed: radius * rate * Math.hypot(z, x * aspect),
+  }
+}
+
+// Keep the radar, the collection radius and the rendered location together.
+export function discoveryPosition(p, time) {
+  if (p.id === 'ship') {
+    const vessel = pose(gullCourse, time)
+    return { ...p, x: p.x + vessel.x, z: p.z + vessel.z }
+  }
+  if (p.circle) {
+    const { radius, speed } = p.circle
+    const a = ((time - p.born) * speed) / radius
+    const direction = p.heading - (p.id === 'manta' ? Math.PI / 2 : 0)
+    return {
+      ...p,
+      x: p.x + radius * (Math.sin(direction - a) - Math.sin(direction)),
+      z: p.z + radius * (Math.cos(direction) - Math.cos(direction - a)),
+      heading: p.heading - a,
+    }
+  }
+  if (!p.drift) return p
+  const age = 180 * Math.tanh(Math.max(0, time - p.born) / 180)
+  return { ...p, x: p.x + age * p.drift.x, z: p.z + age * p.drift.z, y: p.y + age * p.drift.y }
+}
+
+export const visitors = [
+  ['balloons', 'Balloon Jubilee', 'Look for bright stripes in fair skies.', 'fair'],
+  ['whale', 'Cloud Whales', 'Look for a spout among the clouds.'],
+  ['kites', 'Koi Parade', 'Long tails dance on the wind.'],
+  ['blimp', 'The Bumblebee', 'An airship takes the scenic route.'],
+  ['saucers', 'Little Green Visitors', 'Watch the stars for strange lights.', 'dark'],
+  ['lanterns', 'Lantern Festival', 'Golden lights drift up at dusk.', 'dark'],
+  ['rainbow', 'Double Rainbow', 'Search the showers for a splash of color.', 'wet'],
+  ['manta', 'Sky Mantas', 'Broad wings ride the gusts.'],
+  ['fireworks', 'Starburst Show', 'A night sky makes a fine canvas.', 'dark'],
+].map(([id, name, hint, when]) => ({ id, name, hint, when }))
+export const postcards = [...landmarks, ...visitors]
+export const exploring = (s) => s.id === -1 && !s.run
+
+// The seed and active sightings travel with a free flight. Opening a menu,
+// reloading or resuming from a save cannot reroll a sighting.
+// All encounters start outside the band in which they become visible.
+// Use the same band on departure, including if the player doubles back.
+const horizon = 4600
+export function encounterVisibility(distance) {
+  const u = clamp((horizon - distance) / 2050)
+  return u * u * (3 - 2 * u)
+}
+
+function movement(id, sky, rng) {
+  if (id === 'whale' || id === 'blimp' || id === 'manta') {
+    // A broad turn across the flight path, with the nose along the tangent.
+    return { circle: { radius: 310 + 100 * rng(), speed: id === 'blimp' ? 9 : 6 } }
+  }
+  if (id === 'balloons' || id === 'lanterns' || id === 'kites') {
+    return {
+      drift: {
+        x: sky.windX * 0.42 || 0,
+        z: sky.windZ * 0.42 || 0,
+        y: id === 'lanterns' ? 1.5 : id === 'balloons' ? 0.63 : 0,
+      },
+    }
+  }
+  return {}
+}
+
+// Check the whole flight path of the group, not just its arrival point.
+function clearance(p) {
+  const radius = p.id === 'rainbow' ? 310 : 230
+  let floor = 0
+  const steps = p.circle ? 24 : p.drift ? 9 : 1
+  for (let i = 0; i < steps; i++) {
+    const duration = p.circle ? (2 * Math.PI * p.circle.radius) / p.circle.speed : 540
+    const c = discoveryPosition(p, p.born + (duration * i) / steps)
+    if (
+      Math.max(Math.abs(c.x), Math.abs(c.z)) > 9460 ||
+      fields.some((f) => Math.abs(f.x - c.x) < radius + 90 && Math.abs(f.z - c.z) < radius + 540) ||
+      landmarks.some((l) => Math.hypot(l.x - c.x, l.z - c.z) < radius + 340)
+    )
+      return Infinity
+    for (const dx of [-radius, 0, radius])
+      for (const dz of [-radius, 0, radius]) floor = Math.max(floor, height(c.x + dx, c.z + dz))
+  }
+  return floor + 205
+}
+
+function spawn(s, save, sky) {
+  const log = s.explore,
+    rng = random(log.seed)
+  // A transit takes about a minute. Select for the light and weather the
+  // pilot will fly into, including a shower or dusk still over the horizon.
+  const eta = clamp(4300 / s.speed, 40, 120)
+  const predict = (seconds) =>
+    Number.isFinite(save.dayTime + save.weatherTime)
+      ? conditions({
+          dayTime: (save.dayTime + seconds) % dayLength,
+          weatherTime: (save.weatherTime + seconds) % (weatherLength * forecast.length),
+        })
+      : sky
+  const arrival = predict(eta),
+    approach = predict(eta * 0.55)
+  const eligible = visitors.filter(
+    (v) =>
+      !log.events.some((e) => e.id === v.id) &&
+      (!v.when ||
+        (v.when === 'dark' && arrival.night > 0.4 && approach.night > 0.25) ||
+        (v.when === 'wet' && arrival.rain > 0.25 && arrival.night < 0.25 && approach.rain > 0.18) ||
+        (v.when === 'fair' && arrival.cloud < 0.6)),
+  )
+  const varied = eligible.filter((v) => !log.recent?.includes(v.id))
+  const pool = varied.length ? varied : eligible
+  const fresh = pool.filter((v) => !save.cards.includes(v.id))
+  const choices = fresh.length ? fresh : pool
+  const special = choices.filter((v) => v.when && v.when !== 'fair')
+  const list = special.length && rng() < 0.7 ? special : choices
+  const kind = list[Math.floor(rng() * list.length)]
+  const motion = movement(kind.id, arrival, rng)
+  const side = rng() < 0.5 ? -1 : 1
+  const ahead = horizon + 280 + 680 * rng()
+  const offset = 0.08 + 0.19 * rng()
+  const cruise = clamp(s.y + 310 * Math.sin(s.pitch), 230, 2100)
+  let best,
+    score = Infinity
+  for (const turn of [
+    side * offset,
+    -side * offset,
+    side * 0.39,
+    -side * 0.46,
+    side * 0.72,
+    -side * 0.81,
+    1.24,
+    -1.24,
+    2,
+    -2,
+    Math.PI,
+  ]) {
+    const bearing = s.heading + turn
+    const candidate = {
+      id: kind.id,
+      x: s.x + ahead * Math.sin(bearing),
+      z: s.z - ahead * Math.cos(bearing),
+      y: cruise,
+      heading: bearing,
+      born: s.time,
+      ...motion,
+    }
+    const floor = clearance(candidate)
+    if (!Number.isFinite(floor)) continue
+    candidate.y = Math.max(cruise, floor)
+    // Prefer a glimpse down an open valley over a sighting behind a peak.
+    let cost = Math.abs(turn) * 690 + candidate.y - cruise
+    for (let j = 1; j < 16; j++) {
+      const f = j / 16
+      const ground = height(s.x + f * (candidate.x - s.x), s.z + f * (candidate.z - s.z))
+      if (ground + 40 > s.y + f * (candidate.y - s.y)) cost += 120
+    }
+    if (cost < score) {
+      best = candidate
+      score = cost
+    }
+    if (cost < 190) break
+  }
+  if (best) {
+    log.events.push({ ...best, when: kind.when ?? null, seed: Math.floor(rng() * 4294967296) })
+    log.recent = [kind.id, ...(log.recent || []).slice(0, 2)]
+  }
+  log.next = s.time + (best ? 120 + rng() * 65 : 12)
+  log.seed = Math.floor(rng() * 4294967296)
+}
+
+export function explore(s, save, sky) {
+  if (!exploring(s)) return
+  const log = (s.explore ??= {
+    seed: Math.floor(Math.random() * 4294967296),
+    next: 0,
+    events: [],
+  })
+  if (s.parked || s.takeoff) return
+  // A launch is one event per approach. The empty pad can be serviced
+  // again once the pilot has flown well out of sight of the canyon.
+  const pad = landmarks[4]
+  const range = Math.hypot(s.x - pad.x, s.z - pad.z)
+  if (range < 1250) log.launch ??= s.time
+  else if (range > 7100) delete log.launch
+  // A pilot can circle a discovery as long as they want. Retire it only
+  // after flying out of view, with a margin to allow a return pass.
+  for (let i = log.events.length - 1; i >= 0; i--) {
+    const event = log.events[i]
+    if (s.time - event.born < 100) continue
+    const distance = dist(s, discoveryPosition(event, s.time))
+    if (
+      distance > horizon + 1000 ||
+      (s.time >= log.next && (distance > horizon + 180 || event.intensity === 0))
+    )
+      log.events.splice(i, 1)
+  }
+  if (s.y > 95 && s.time >= log.next && !log.events.length) spawn(s, save, sky)
+  for (const e of log.events) {
+    if (e.when === 'wet') e.intensity = clamp(sky.rain * 2.7) * (1 - sky.night)
+    if (e.when === 'dark') e.intensity = clamp(sky.night * 1.7)
+  }
+  if (!s.time || s.shield > 0) return
+  for (const p of [...landmarks, ...log.events]) {
+    if (p.collected || p.intensity < 0.1 || dist(s, discoveryPosition(p, s.time)) > 300) continue
+    if (p.region !== undefined) {
+      if (s.guide === p.region) delete s.guide
+      if (save.cards.includes(p.id)) continue
+    } else p.collected = true
+    const fresh = !save.cards.includes(p.id)
+    if (fresh) save.cards.push(p.id)
+    s.charge = 1
+    s.failed = false
+    log.rainbow = s.time + 18
+    return { fresh, card: postcards.find((c) => c.id === p.id) }
+  }
+}
+
+export function guide(s) {
+  return exploring(s) && landmarks[s.guide]
+}

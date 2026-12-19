@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { fields, random, height, regionAt, clamp, TAU } from './world.js'
-import { airplane } from './planes.js'
+import { shadeGLSL, sceneryLayer, sunlight, sunlit, windowColor } from './lighting.js'
+import { landmarks } from './explore.js'
+import { forest } from './trees.js'
+import { airfield, lighthouse } from './airfield.js'
 
 function box(parent, c, x, y, z, w, h, d, rot = 0) {
   const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c }))
@@ -20,9 +23,12 @@ export function chartColor(y, r) {
   if (y > 540) return snow
   return new T.Color(r.grass).lerp(new T.Color(r.rock), clamp(y / 280))
 }
-const ground = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+const ground = sunlit(
+  new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
+  true,
+)
 const ocean = new T.ShaderMaterial({
-  uniforms: { time: { value: 0 }, mist: { value: new T.Color('#b7e5f6') } },
+  uniforms: sunlight,
   vertexShader: `
  attribute float depth;
  varying float h;
@@ -32,26 +38,50 @@ const ocean = new T.ShaderMaterial({
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`,
   fragmentShader: `
- uniform float time;
- uniform vec3 mist;
+ ${shadeGLSL}
+
  varying float h;
  varying vec3 pos;
- float hash(vec2 p){return fract(sin(dot(p,vec2(41.13,289.3)))*45263.7);}
+ float hash(vec2 p){
+  vec3 q=fract(p.xyx * vec3(.1031,.103,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+ }
  void main(){
-  vec3 v=cameraPosition-pos;
-  float d=length(v);
+  vec3 view=cameraPosition-pos;
+  float d=length(view);
+  view/=d;
   vec2 p=pos.xz;
-  float s=sin(p.x*.032+p.y*.083+time)+sin(p.y*.09-time*.82)+sin(p.x*.016-p.y*.18+time*.66);
-  float coast=h+s*1.24;
-  vec3 c=mix(vec3(.012,.215,.57),vec3(.014,.73,.755),smoothstep(-110.,-20.,coast));
-  c=mix(c,vec3(.28,.96,.83),smoothstep(-22.,0.,coast));
-  c+=.014*s+sin(p.x*.007+p.y*.015)*.018;
-  float glint=hash(floor(p*vec2(.069,.49)+time*.29));
-  c+=vec3(.41,.53,.53)*step(.955,glint)*smoothstep(-.6,1.9,s);
-  c+=.45*(1.-smoothstep(1.,5.,abs(coast+3.)))+.13*(1.-smoothstep(.0,1.5,abs(coast+13.)));
-  vec3 ref=reflect(normalize(v),normalize(vec3(s*.035,1.,(glint-.5)*.26)));
-  c+=vec3(1.,.92,.7)*pow(max(0.,dot(ref,normalize(vec3(.52,-.35,-1.)))),80.)*(glint+.17);
-  gl_FragColor=vec4(mix(c,mist,smoothstep(800.,7000.,d)),1.);
+  float swell=sin(p.x*.032+p.y*.083+time)+sin(p.y*.09-time*.82)+sin(p.x*.016-p.y*.18+time*.66);
+  float coast=h+swell*1.24;
+  float shoal=smoothstep(-110.,-18.,coast);
+  vec3 c=mix(vec3(.006,.175,.47),vec3(.008,.75,.71),shoal);
+  c=mix(c,vec3(.33,.97,.81),smoothstep(-25.,0.,coast));
+  c=mix(c,c*vec3(.65,.68,.82)+vec3(.095,.028,.13),dusk);
+  c+=.011*swell+.021*sin(p.x*.007+p.y*.015);
+  // Broken ribbons of reflected sky, tapering away at the horizon.
+  vec2 w=p*vec2(.083,.41)+vec2(time*.2,sin(p.x*.28+time)*.29);
+  w.x+=hash(vec2(floor(w.y),0.));
+  float id=hash(floor(w));
+  vec2 shape=abs(fract(w)-.5);
+  float stroke=1.-smoothstep(.29,.51,shape.x+shape.y*shape.y*2.5);
+  float crest=sin(p.y*.67 + sin(p.x*.18+time*.9)*1.7 + time*1.3);
+  float fleck=smoothstep(.67,.96,id)*smoothstep(.18,.84,crest)*stroke;
+  c+=vec3(.4,.5,.49)*fleck*(1.-smoothstep(450.,1650.,d));
+  float ripple=sin(coast*1.15-time*1.6+swell*.32);
+  float surf=1.-smoothstep(.5,3.,abs(coast+2.));
+  surf+=smoothstep(.65,.98,ripple)*smoothstep(-24.,-3.,coast)*.67;
+  c=mix(c,vec3(.85,1.,.98),min(1.,surf));
+  c*=lightFilter(pos) * mix(vec3(1.),vec3(.08,.105,.26),night);
+  c=mix(c,mist*.44,cloud*.53);
+  float fresnel=pow(1.-abs(view.y),4.);
+  c=mix(c,mist,.36*fresnel);
+  float chop=sin(dot(p,vec2(.17,.93))+time*1.6+crest);
+  vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
+  float shine=max(0.,dot(reflect(-view,n),sunDir));
+  vec3 highlight=mix(mix(vec3(1.,.95,.75),vec3(1.,.5,.14),dusk),vec3(.34,.6,1.),night);
+  c+=highlight*(1.-.93*cloud)*(.46*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
+  gl_FragColor=vec4(mix(c,mist,smoothstep(visibility*.1,visibility,d)),1.);
   #include <colorspace_fragment>
  }`,
 })
@@ -59,7 +89,35 @@ function geometry(pos, colors) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  return new T.Mesh(g, ground)
+  const mesh = new T.Mesh(g, ground)
+  mesh.layers.enable(sceneryLayer)
+  return mesh
+}
+// Leave clearings for the hilltop buildings, roads and lower stations.
+// Apply after drawing the random values so the rest of the tile stays put.
+function clearing(x, z, r) {
+  const p = landmarks[r.id],
+    dx = x - p.x,
+    dz = z - p.z
+  switch (p.id) {
+    case 'mill':
+      return (
+        dx * dx + dz * dz < 83 ** 2 ||
+        (dx < -90 && dx > -464 && Math.abs(dz - (dx > -175 ? 178 : 178 - (dx + 175) * 0.41)) < 21) ||
+        (dz > 46 && dz < 231 && Math.abs(dx + 43) < 63) ||
+        (dx > 35 && dx < 230 && Math.abs(dz - 0.4 * dx) < 24)
+      )
+    case 'stars':
+      return dx * dx + dz * dz < 91 ** 2 || (dx > 65 && dx < 258 && Math.abs(dz - 24) < 43)
+    case 'rocket':
+      return dx * dx + dz * dz < 96 ** 2 || (dz > 59 && dz < 252 && Math.abs(dx + 51) < 63)
+    case 'castle':
+      return Math.abs(dx - 470) < 45 && Math.abs(dz) < 40
+    case 'pier':
+      return Math.abs(dx + 207) < 29 && Math.abs(dz) < 22
+    default:
+      return false
+  }
 }
 const L = 1500
 function tile(ix, iz, near) {
@@ -77,24 +135,24 @@ function tile(ix, iz, near) {
     pos.push(...a, ...b, ...c)
     for (let i = 0; i < 3; i++) col.push(color.r, color.g, color.b)
   }
-  function pine(x, y, z, size, color) {
-    const top = [x, y + size, z],
-      r = size * 0.3
-    let a = [x - r, y - 4, z + r],
-      b = [x + r, y - 4, z + r],
-      c = [x + r, y - 4, z - r],
-      d = [x - r, y - 4, z - r]
-    tri(a, b, top, color)
-    tri(b, c, top, color.clone().multiplyScalar(0.63))
-    tri(c, d, top, color)
-    tri(d, a, top, color.clone().multiplyScalar(1.17))
-    tri(
-      [x - r, y + 0.6, z],
-      [x + r, y + 0.6, z + r],
-      [x + size * 0.82, y + 0.6, z - size * 0.63],
-      new T.Color('#427548'),
-    )
+  function rock(x, y, z, r, color) {
+    const peak = [x + 0.17 * r, y + 0.78 * r, z],
+      base = [x, y - r, z]
+    const points = [
+      [x - r, y, z],
+      [x, y - 0.1 * r, z + 0.67 * r],
+      [x + r, y, z],
+      [x, y + 0.2 * r, z - 0.81 * r],
+    ]
+    for (let i = 0; i < 4; i++) {
+      const a = points[i],
+        b = points[(i + 1) % 4]
+      tri(a, b, peak, color)
+      tri(b, a, base, color)
+    }
   }
+  const trees = forest(ground)
+  const detail = random(ix * 31337 + iz * 9151 + 704)
   for (let j = 0; j <= m; j++)
     for (let i = 0; i <= m; i++) {
       const edge = i === 0 || j === 0 || i === m || j === m
@@ -125,11 +183,14 @@ function tile(ix, iz, near) {
           else if (y > 540 + rng() * 74) color.copy(snow)
           else if (slope < 0.78 || y > 370) color.set(r.rock).lerp(stone, clamp(0.99 - slope))
           else color.lerp(new T.Color(r.rock), clamp(y * 0.0015 + Math.sin(x * 0.006) * 0.09))
-          color.multiplyScalar(
-            (0.68 + 0.31 * slope - 0.28 * normal.x + 0.12 * normal.z) * (0.93 + 0.13 * rng()),
-          )
+          color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
           tri(a, b, c, color)
         }
+      }
+      if (near && h > -7 && h < 9 && detail() < 0.2) {
+        const color = regionAt(x, z).id === 6 ? snow : new T.Color('#829099')
+        rock(x, h, z, 6 + detail() * 7, color)
+        rock(x + 9, h - 1, z + 5, 4 + detail() * 3, color)
       }
       if (near && h > 18 && h < 490 && rng() < 0.51 + 0.27 * Math.sin(x * 0.008 + z * 0.005)) {
         if (fields.some((p) => Math.abs(p.x - x) < 115 && Math.abs(p.z - z) < 485)) continue
@@ -141,17 +202,17 @@ function tile(ix, iz, near) {
             let tx = x + rng() * 23 - 11,
               tz = z + rng() * 23 - 11,
               ty = height(tx, tz)
-            pine(
-              tx,
-              ty,
-              tz,
-              11 + rng() * 20,
-              new T.Color(
-                r.id === 4 ? '#985436' : r.id === 6 ? '#426a8d' : rng() > 0.5 ? '#168055' : '#2a9951',
-              ),
-            )
+            const size = 11 + rng() * 20
+            const tint = r.id === 4 || r.id === 6 ? detail() : rng()
+            if (!clearing(tx, tz, r)) trees.plant(tx, ty, tz, size, r.id, tint)
           }
         } else {
+          // A cabin needs a buildable patch under all four corners.
+          if (
+            clearing(x, z, r) ||
+            [-7, 7].some((dx) => [-5, 5].some((dz) => Math.abs(height(x + dx, z + dz) - h) > 5))
+          )
+            continue
           let a = [x - 7, h + 7, z - 5],
             b = [x + 7, h + 7, z - 5],
             c = [x + 7, h + 7, z + 5],
@@ -161,8 +222,21 @@ function tile(ix, iz, near) {
             roof = new T.Color('#df5834')
           tri(a, b, f, roof)
           tri(a, e, f, roof)
+          tri(a, d, e, new T.Color('#ffdeb5'))
+          tri(b, c, f, new T.Color('#ffdeb5'))
           tri(d, c, f, roof)
           tri(e, d, f, roof)
+          const glass = windowColor
+          for (const side of [-1, 1]) {
+            const face = z + 5.08 * side
+            for (const off of [-4, 0, 4]) {
+              const l = x + off - 1,
+                r = l + 2,
+                bottom = h + (off ? 3 : 0)
+              tri([l, bottom, face], [r, bottom, face], [l, h + 5.5, face], glass)
+              tri([r, h + 5.5, face], [r, bottom, face], [l, h + 5.5, face], glass)
+            }
+          }
           let row = [a, b, c, d, a]
           for (let k = 1; k < 5; k++) {
             let p = row[k - 1],
@@ -194,6 +268,7 @@ function tile(ix, iz, near) {
       }
     }
   if (pos.length) root.add(geometry(pos, col))
+  trees.addTo(root)
   const sea = new T.BufferGeometry()
   sea.setAttribute('position', new T.Float32BufferAttribute(water, 3))
   sea.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
@@ -201,45 +276,26 @@ function tile(ix, iz, near) {
   root.add(new T.Mesh(sea, ocean))
   return root
 }
-function airfield(p, i) {
-  const g = new T.Group()
-  g.position.set(p.x, 18.5, p.z)
-  box(g, 0x485569, 0, 0, 0, 57, 0.35, 880)
-  for (let s of [-1, 1]) {
-    box(g, 0xffffff, 26 * s, 0.29, 0, 0.9, 0.2, 875)
-    for (let x = -20; x <= 20; x += 5) box(g, 0xffffff, x, 0.29, s * 406, 2.7, 0.2, 46)
-  }
-  for (let j = -350; j <= 350; j += 50) box(g, 0xffffff, 0, 0.3, j, 2, 0.21, 28)
-  for (let j = -2; j <= 2; j++) {
-    box(g, 0xe4dfc9, -76, 9, 100 * j, 42, 18, 51)
-    box(g, 0x3e7292, -76, 19, 100 * j, 44, 4, 55)
-    const plane = airplane((i * 5 + j + 3) % 57, true)
-    plane.position.set(-41, 3, 100 * j)
-    plane.rotation.y = -Math.PI / 2
-    plane.scale.setScalar(1.9)
-    g.add(plane)
-  }
-  box(g, 0xffffff, -65, 26, -320, 15, 52, 15)
-  box(g, 0x29416a, -65, 53, -320, 26, 12, 26)
-  box(g, 0xfd5534, -65, 61, -320, 28, 4, 28)
-  return g
-}
 export function landscape(scene) {
   scene.fog = new T.Fog('#b7e5f6', 560, 7050)
-  scene.add(new T.HemisphereLight(0xfffaff, 0xa8d3ff, 2.18))
-  const sun = new T.DirectionalLight(0xfff1db, 2.27)
-  sun.position.set(-0.6, 1, 0.3)
+  const skyLight = new T.HemisphereLight(0xe2f5ff, 0xb2cde5, 2.03)
+  scene.add(skyLight)
+  const sun = new T.DirectionalLight(0xffedcb, 2.58)
   scene.add(sun)
-  const climate = { dusk: { value: 0 }, frost: { value: 0 }, haze: { value: 0 } }
   const blue = new T.Color('#b7e5f6'),
     peach = new T.Color('#ffba9b'),
     ice = new T.Color('#e3f6ff')
-  const sunWhite = new T.Color(0xfff1db),
-    sunWarm = new T.Color(0xff985b)
+  const rose = new T.Color(0xffd6e5)
+  const sunWhite = new T.Color(0xffefd5),
+    sunWarm = new T.Color(0xff9f60)
+  const midnight = new T.Color(0x435888),
+    rainCloud = new T.Color(0x8ea5bc)
+  const moonlight = new T.Color(0x99bcff),
+    nightFill = new T.Color(0x90acfa)
   const sky = new T.Mesh(
     new T.SphereGeometry(9600, 40, 24),
     new T.ShaderMaterial({
-      uniforms: climate,
+      uniforms: sunlight,
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `
@@ -247,16 +303,47 @@ export function landscape(scene) {
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
   varying vec3 dir;
-  uniform float dusk, frost, haze;
+  uniform float dusk, frost, haze, night, cloud, time;
+  uniform vec3 solar, lunar, mist;
+  float hash(vec2 p) {
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
   void main(){
    vec3 v=normalize(dir);
    float f=pow(clamp(v.y*2.45,0.,1.),.69);
-   vec3 color=mix(vec3(.39,.81,.988),vec3(.018,.27,.78),f);
+   vec3 color=mix(vec3(.48,.85,1.),vec3(.008,.25,.75),f);
    color=mix(color,mix(vec3(.82,.93,1.),vec3(.1,.42,.8),f),frost);
-   color=mix(color,mix(vec3(1.,.5,.36),vec3(.234,.158,.575),f),dusk);
+   vec3 horizon=mix(vec3(1.,.38,.13), vec3(1.,.58,.55),smoothstep(-.4,.4,solar.x));
+   color=mix(color,mix(horizon,vec3(.235,.115,.54),f),dusk);
    color=mix(color,vec3(.53,.76,.87),haze*.55);
-   float g=max(dot(v,normalize(vec3(.55,.38-dusk*.24,-1.))),0.);
-   color+=vec3(1.,.82,.47)*(.31*pow(g,24.)+1.5*pow(g,470.));
+   color=mix(color,mix(vec3(.081,.13,.31),vec3(.004,.009,.062),f),night);
+   // Stereographic coordinates keep the stars fixed while the camera banks.
+   if(night>0. && v.y>0.) {
+     vec2 p=v.xz/(1.+v.y)*84.;
+     vec2 cell=floor(p);
+     float seed=hash(cell);
+     vec2 center=.18+.64*vec2(hash(cell+13.),hash(cell-7.));
+     float r=length(fract(p)-center);
+     float star=1.-smoothstep(.026,.084+.066*seed,r);
+     color+=vec3(.77,.89,1.)*star*step(.8,seed)*night*night*smoothstep(.02,.18,v.y)*(.77+.23*sin(seed*350.+time*1.7));
+   }
+   float g=max(dot(v,solar),0.);
+   color+=vec3(1.,.82,.47)*(.38*pow(g,12.)+.6*pow(g,118.)+1.6*smoothstep(.9978,.9982,g))*(1.-night);
+   float m=max(dot(v,lunar),0.);
+   color+=vec3(.6,.81,1.)*night*(.17*pow(m,38.)+.31*pow(m,264.));
+   if (m>.9986 && night>0.) {
+     vec2 q=(v.xy-lunar.xy)*19.;
+     float crater=1.-smoothstep(.18,.21,length(q-vec2(.31,-.32)));
+     crater+=1.-smoothstep(.095,.12,length(q-vec2(.54,-.01)));
+     crater+=1.-smoothstep(.13,.16,length(q+vec2(.42,-.25)));
+     vec3 moon=vec3(.95,.99,1.)-vec3(.21,.12,.04)*(crater+.36*(q.x-q.y));
+     color=mix(color,moon,night*smoothstep(.9986,.9988,m));
+   }
+   float band=sin(v.x*13.+v.z*6.+time*.08)+sin(v.z*18.-v.x*3.+time*.12);
+   color=mix(color,mist*(1.-f*(.56+.08*band)),cloud);
+   color=mix(mist,color,smoothstep(-.015,.11,v.y));
    gl_FragColor=vec4(color,1.);
    #include <colorspace_fragment>
   }`,
@@ -265,26 +352,49 @@ export function landscape(scene) {
   sky.renderOrder = -20
   scene.add(sky)
   const rng = random(4032)
-  const cloudMat = new T.MeshLambertMaterial({ color: 0xf8ffff, flatShading: true })
+  const cloudMat = new T.MeshLambertMaterial({ color: 0xfffaff, flatShading: true, emissive: 0x545877 })
+  cloudMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, sunlight)
+    shader.fragmentShader =
+      'uniform float cloud, night;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      float top=dot((vec4(normal,0.) * viewMatrix).xyz,vec3(0.,1.,0.));
+      outgoingLight += vec3(.42,.33,.23)*smoothstep(-.47,.44,top);
+      outgoingLight *= mix(vec3(1.),vec3(.045,.075,.19),night)*(1.-.69*cloud);
+      #include <opaque_fragment>
+    `,
+      )
+  }
   const shape = new T.IcosahedronGeometry(1, 1)
-  const clouds = new T.InstancedMesh(shape, cloudMat, 44 * 7)
+  const clouds = new T.InstancedMesh(shape, cloudMat, 45 * 10)
   // Scatter groups of cumulus in a moving sky dome.
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < 45; i++) {
     let a = rng() * TAU,
       d = 3000 + rng() * 2800,
       y = 880 + rng() ** 2 * 1800
-    for (let j = 0; j < 7; j++) {
+    if (i === 44) {
+      a = -1.96
+      d = 4450
+      y = 938
+    }
+    for (let j = 0; j < 10; j++) {
       let c = new T.Object3D(),
-        size = 88 + rng() * 177
-      c.scale.set(size * (1.37 + rng()), size * 0.65, size)
-      c.position.set(Math.cos(a) * d + (j - 3) * 153, y + size * 0.42, Math.sin(a) * d + rng() * 125)
+        size = (j < 7 ? 85 : 122) + rng() * 162
+      c.scale.set(size * (1.03 + rng() * 0.64), size * (j < 7 ? 0.46 : 0.88), size)
+      c.position.set(
+        Math.cos(a) * d + (j < 7 ? j - 3 : j - 8) * 145,
+        y + size * (j < 7 ? 0.36 : 0.92),
+        Math.sin(a) * d + rng() * 125,
+      )
       c.updateMatrix()
-      clouds.setMatrixAt(7 * i + j, c.matrix)
+      clouds.setMatrixAt(10 * i + j, c.matrix)
     }
   }
   scene.add(clouds)
   const bases = fields.map(airfield)
-  scene.add(...bases)
+  scene.add(...bases, lighthouse())
   const rotors = []
   for (let [x, z] of [
     [539, 601],
@@ -302,6 +412,7 @@ export function landscape(scene) {
       new T.MeshLambertMaterial({ color: 0xffffff }),
     )
     tower.position.set(x, h + 37, z)
+    tower.layers.enable(sceneryLayer)
     scene.add(tower)
     let rotor = new T.Group()
     rotor.position.set(x, h + 76, z + 4)
@@ -314,24 +425,47 @@ export function landscape(scene) {
   }
   const tiles = new Map()
   let last = ''
-  return function update(camera, t) {
+  return function update(camera, t, weather) {
+    const { angle, twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
-    const dusk = clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800)
+    const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
     const frost = clamp((-z - 2400) / 2300) * clamp((-x - 2400) / 2300)
     const haze = clamp((-x - 2550) / 2300) * clamp((3500 - Math.abs(z)) / 1600)
-    climate.dusk.value = dusk
-    climate.frost.value = frost
-    climate.haze.value = haze
-    scene.fog.color.copy(blue).lerp(peach, dusk).lerp(ice, frost)
-    scene.fog.far = 7050 - haze * 3600
-    ocean.uniforms.mist.value.copy(scene.fog.color)
-    sun.color.copy(sunWhite).lerp(sunWarm, dusk)
+    sunlight.night.value = night
+    sunlight.cloud.value = cloud
+    sunlight.rain.value = rain
+    sunlight.lamps.value = Math.max(night, twilight * 0.73, mist * 0.8)
+    sunlight.dusk.value = dusk
+    sunlight.frost.value = frost
+    sunlight.haze.value = haze
+    scene.fog.color.copy(blue).lerp(ice, frost).lerp(peach, dusk).lerp(rainCloud, cloud).lerp(midnight, night)
+    scene.fog.far = (7050 - haze * 3600) * (1 - mist) + 1420 * mist
+    scene.fog.near = scene.fog.far * 0.08
+    sunlight.mist.value.copy(scene.fog.color)
+    sunlight.visibility.value = scene.fog.far
+    skyLight.color.set(0xe2f4ff).lerp(rose, dusk).lerp(nightFill, night)
+    skyLight.intensity = (2.03 - night * 1.12) * (1 - 0.22 * cloud)
+    const solar = sunlight.solar.value
+      .set((1.27 - 1.01 * twilight) * Math.cos(angle), Math.sin(angle) + 0.16 * twilight, -0.91)
+      .normalize()
+    const lunar = sunlight.lunar.value
+      .set(0.119 - 0.95 * Math.cos(angle), -0.216 * Math.sin(angle), -1)
+      .normalize()
+    sun.position.copy(solar).lerp(lunar, night)
+    sun.position.y = Math.max(0.22, sun.position.y)
+    sun.position.normalize()
+    sunlight.sunDir.value.copy(sun.position)
+    sun.color.copy(sunWhite).lerp(sunWarm, dusk).lerp(moonlight, night)
+    sun.intensity = (2.58 - 1.53 * night) * (1 - 0.84 * cloud)
     sky.position.copy(camera.position)
     clouds.position.set(x, 0, z)
     clouds.rotation.y = t * 0.002
-    ocean.uniforms.time.value = t
+    sunlight.time.value = t
     rotors.forEach((r) => (r.rotation.z = t * 0.78 + r.position.x))
-    bases.forEach((b) => (b.visible = b.position.distanceTo(camera.position) < 3600))
+    bases.forEach((b) => {
+      b.visible = b.position.distanceTo(camera.position) < 3600
+      if (b.visible) b.setWind(weather, t)
+    })
     let cx = Math.floor(x / L),
       cz = Math.floor(z / L)
     if (last === cx + '/' + cz) return
@@ -352,7 +486,7 @@ export function landscape(scene) {
     for (let [key, g] of tiles)
       if (!keep.has(key)) {
         scene.remove(g)
-        g.children.forEach((m) => m.geometry.dispose())
+        g.children.forEach((m) => (m.isInstancedMesh ? m.dispose() : m.geometry.dispose()))
         tiles.delete(key)
       }
   }

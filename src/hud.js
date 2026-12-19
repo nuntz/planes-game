@@ -1,6 +1,7 @@
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { goldTime, landingZone } from './flight.js'
+import { goldTime, landingStatus } from './flight.js'
 import { missions, regions, regionAt, height, bearing, clamp, turn, TAU, fields } from './world.js'
+import { exploring, landmarks, postcards, discoveryPosition } from './explore.js'
 import { chartColor } from './land.js'
 
 export const $ = (id) => document.getElementById(id)
@@ -20,6 +21,8 @@ const glyphs = {
   close: '<path d="M5 5l14 14M19 5 5 19"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   check: '<path d="m4 12 5 5L20 6"/>',
+  postcard:
+    '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M3 17l6-7 4 5 3-3 5 5"/><circle cx="16.5" cy="8.5" r="1.5"/>',
   arrow: '<path d="M3 12h18m-7-7 7 7-7 7"/>',
 }
 export const icon = (name) =>
@@ -44,6 +47,8 @@ export function setupHUD() {
  <button class="glass" id="sound" aria-label="Sound" title="Toggle sound (F)">${icon('sound')}</button>
  <button class="glass" data-panel="pause" aria-label="Pause" title="Pause (Esc)">${icon('pause')}</button>
  </nav>
+ <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
+ <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span>Postcards</span><b></b></button>
  <button id="radar" data-panel="map" aria-label="Open flight map"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
  <div class="instruments glass">
  <div class="gauges">
@@ -99,7 +104,7 @@ function circle(c, x, y, r, fill, stroke, w = 2) {
     c.stroke()
   }
 }
-function radar(s, g, traffic) {
+function radar(s, g, traffic, cards) {
   let c = $('mini').getContext('2d')
   c.save()
   c.clearRect(0, 0, 400, 400)
@@ -116,6 +121,21 @@ function radar(s, g, traffic) {
   for (let p of fields) {
     c.fillStyle = '#f5ffff'
     c.fillRect(x(p) - 4, y(p) - 45, 8, 90)
+  }
+  if (exploring(s)) {
+    for (const p of [...landmarks, ...(s.explore?.events || [])]) {
+      if (p.collected || p.intensity < 0.1 || (p.region !== undefined && cards.includes(p.id))) continue
+      c.save()
+      const point = discoveryPosition(p, s.time)
+      c.translate(x(point), y(point))
+      c.rotate(s.heading + Math.PI / 4)
+      c.fillStyle = '#43ffde'
+      c.strokeStyle = navy
+      c.lineWidth = 4
+      c.fillRect(-9, -9, 18, 18)
+      c.strokeRect(-9, -9, 18, 18)
+      c.restore()
+    }
   }
   for (const plane of traffic) {
     const p = plane.position
@@ -200,8 +220,26 @@ export function toast(t) {
   $('toast').textContent = t
   timer = setTimeout(() => ($('toast').textContent = ''), 2200)
 }
+const landingHints = {
+  ground: '',
+  align: 'Align with the runway',
+  brake: 'Hold brake to land',
+  short: 'Runway too short · Go around',
+  clear: 'Clear to land · Brake and descend',
+}
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value
+}
 let old = ''
-export function updateHUD(s, active, save, ready, crash, traffic) {
+export function updateHUD(s, active, save, ready, crash, traffic, sky) {
+  $('album').hidden = !exploring(s)
+  if (exploring(s)) setText($('album').lastElementChild, save.cards.length + ' / ' + postcards.length)
+  setText($('localTime'), fmt(sky.hour * 60).padStart(5, '0'))
+  setText($('weather'), sky.name)
+  const wind = $('wind')
+  wind.hidden = sky.speed < 0.5
+  wind.firstChild.style.transform = 'rotate(' + (Math.atan2(sky.windZ, sky.windX) - s.heading) + 'rad)'
+  setText(wind.lastChild, Math.round(sky.speed * 3.6) + ' km/h')
   const m = missions[s.id],
     g = active?.g
   const key = [
@@ -215,10 +253,11 @@ export function updateHUD(s, active, save, ready, crash, traffic) {
     s.done,
     s.parked,
     g?.field,
+    s.guide,
   ].join('/')
   if (old !== key) {
     old = key
-    $('title').textContent = s.run ? 'Flyby Run' : m?.name || (s.parked ? 'On runway' : 'Free flight')
+    $('title').textContent = s.parked ? 'On runway' : s.run ? 'Flyby Run' : m?.name || 'Free flight'
     $('count').textContent = s.run
       ? save.nearMisses >= flybyGoal
         ? '× ' + s.nearMisses
@@ -227,10 +266,10 @@ export function updateHUD(s, active, save, ready, crash, traffic) {
         ? Math.floor(s.progress) + ' / ' + m.goal
         : save.visited.length + ' / 9'
     const action = g?.action
-    $('hint').textContent = s.run
-      ? 'Near misses · Pass within 10 m'
-      : s.parked
-        ? 'Push up or boost to take off'
+    $('hint').textContent = s.parked
+      ? 'Push up or boost to take off'
+      : s.run
+        ? 'Near misses · Pass within 10 m'
         : s.miss ||
           (action === 'boost'
             ? 'Hold Shift through the blue ring'
@@ -241,9 +280,11 @@ export function updateHUD(s, active, save, ready, crash, traffic) {
                   ? 'In formation · Match throttle'
                   : 'Catch the leader · Stay within 180 m'
                 : m?.description ||
-                  (g
-                    ? 'Fly over ' + regions[g.field].name + ' runway below 110 m'
-                    : 'All nine airfields discovered'))
+                  (g?.region !== undefined
+                    ? 'Explore ' + regions[g.region].name + ' · Follow the diamond'
+                    : g
+                      ? 'Fly over ' + regions[g.field].name + ' runway below 110 m'
+                      : 'All runways found · Look for turquoise diamonds'))
     $('segments').innerHTML =
       m || s.run
         ? Array.from(
@@ -266,7 +307,7 @@ export function updateHUD(s, active, save, ready, crash, traffic) {
     $('aim').style.left = active.aim.x + 'px'
   }
   compass(s)
-  radar(s, g, traffic)
+  radar(s, g, traffic, save.cards)
   const marker = $('marker')
   marker.hidden = !active || s.parked || s.takeoff
   let alert = ''
@@ -286,14 +327,24 @@ export function updateHUD(s, active, save, ready, crash, traffic) {
       ? clamp(pos?.y || innerHeight * 0.48, 120, innerHeight - 130)
       : Math.max(109, pos.y - radius - 12)
     marker.hidden = !outside && d < 130 && m?.kind !== 3
-    marker.firstChild.textContent = (action ? action.toUpperCase() + ' · ' : '') + Math.round(d) + ' m'
+    marker.firstChild.textContent =
+      (g.region !== undefined ? '◆ ' : '') +
+      (action ? action.toUpperCase() + ' · ' : '') +
+      Math.round(d) +
+      ' m'
     marker.style.cssText =
       'left:' +
       x +
       'px;top:' +
       y +
       'px;--accent:' +
-      (action === 'roll' ? '#ff5a9c' : action === 'boost' ? '#4aefff' : gold)
+      (g.region !== undefined
+        ? '#43ffde'
+        : action === 'roll'
+          ? '#ff5a9c'
+          : action === 'boost'
+            ? '#4aefff'
+            : gold)
     marker.lastChild.style.transform =
       'rotate(' +
       (outside ? (!pos || Math.abs(angle) > 0.62 ? (angle < 0 ? 90 : -90) : pos.y < 100 ? 180 : 0) : 0) +
@@ -302,15 +353,7 @@ export function updateHUD(s, active, save, ready, crash, traffic) {
     if (m?.kind === 3 && d > 495) alert = 'Falling behind · Boost or press R to regroup'
   }
   if (s.y - height(s.x, s.z) < 55 || s.y < 45) alert = 'Pull up · W'
-  if (landingZone(s) >= 0 && s.y < 90)
-    alert =
-      s.parked || s.takeoff
-        ? ''
-        : Math.abs(Math.sin(s.heading)) >= 0.38
-          ? 'Align with the runway'
-          : s.speed > 49
-            ? 'Hold brake to land'
-            : 'Clear to land · Descend'
+  alert = landingHints[landingStatus(s)] ?? alert
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = 'Edge of the archipelago · Turn back'
   if (!ready && s.shield > 0 && !alert) alert = 'Traffic shield · ' + Math.ceil(s.shield) + ' s'
   if (crash) alert = (crash.midair ? 'Midair collision' : 'Crash') + (m ? ' · +4 s' : '')

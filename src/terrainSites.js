@@ -1,0 +1,139 @@
+import { model, cream, ink, gold, coral } from './models.js'
+import { height, mix, random, regions, TAU } from './world.js'
+import { windowColor } from './lighting.js'
+import { landmarks } from './explore.js'
+
+export function site(root, id) {
+  const p = landmarks.find((s) => s.id === id)
+  const ground = (x, z) => height(p.x + x, p.z + z) - p.base
+  const region = regions[p.region]
+  const m = model(root)
+  m.group.userData.site = true
+  // Carry the mountain's facets and snow line into a hand-cut terrace.
+  // The last ring is buried past the error of the triangular terrain mesh.
+  function terrace(x, y, z, r, cap) {
+    const rng = random(830 + p.region)
+    const points = []
+    const peak = id === 'castle' && x === 0
+    const summit = peak || id === 'rocket' || id === 'temple'
+    const sections = peak ? 37 : 25
+    for (let i = 0; i < sections; i++) {
+      const a = (TAU * i) / sections,
+        dx = Math.sin(a),
+        dz = Math.cos(a)
+      const sample = (d, h) => [x + dx * d, h, z + dz * d]
+      const lip = r * (1 + rng() * 0.1)
+      // A fan of short gullies and long ridges breaks up the cliff face.
+      // Use a wide, snowy apron on the much steeper alpine summit.
+      const ridge = 0.5 + 0.5 * Math.sin(7 * a + 0.9 * Math.cos(4 * a))
+      const foot = r * (peak ? 3.1 + ridge * 1.2 : summit ? 1.55 + ridge * 0.93 : 1.36 + ridge * 0.56)
+      const low = Math.min(y - 18, ground(x + dx * foot, z + dz * foot))
+      const ledge = mix(lip, foot, 0.15 + 0.17 * ridge)
+      const slope = mix(lip, foot, 0.51 + 0.18 * ridge)
+      const h1 = mix(y, low, 0.16 + 0.2 * rng())
+      const h2 = mix(y, low, 0.52 + 0.24 * rng())
+      points.push([
+        [x, y, z],
+        sample(lip, y),
+        sample(lip + 4, y - 3 - rng() * 7),
+        sample(ledge, h1),
+        sample(slope, h2),
+        sample(foot, low - 38 - r * 0.38),
+      ])
+    }
+    points.forEach((row, i) => {
+      const next = points[(i + 1) % points.length]
+      for (let j = 0; j < row.length - 1; j++) {
+        const snow = p.base + row[j][1] > 557
+        const stone = snow
+          ? [0xf2faff, 0xcedfe9, 0x97b3ca, 0xc4d9ec, 0xe3edff]
+          : [region.rock, region.rock, region.rock, region.grass]
+        const c = j === 0 ? cap : j === 1 && !snow ? region.grass : stone[Math.floor(rng() * stone.length)]
+        m.patch(c, 1, 1, (u, v) => (u ? next : row)[j + v])
+      }
+    })
+  }
+
+  // Short mountain service road between a summit and its lower compound.
+  function road(points, width, color) {
+    for (let i = 1; i < points.length; i++) {
+      const [x, y, z] = points[i - 1],
+        [tx, ty, tz] = points[i]
+      const a = Math.atan2(tx - x, tz - z),
+        length = Math.hypot(tx - x, tz - z)
+      const slope = -Math.atan2(ty - y, length),
+        d = Math.hypot(length, ty - y)
+      m.box(color, (x + tx) / 2, (y + ty) / 2 - 1, (z + tz) / 2, width, 2, d + 2, 0, a, slope)
+      for (const s of [-1, 1]) {
+        const dx = width * 0.46 * s * Math.cos(a),
+          dz = -width * 0.46 * s * Math.sin(a)
+        m.beam(cream, [x + dx, y + 0.3, z + dz], [tx + dx, ty + 0.3, tz + dz], 0.48)
+      }
+      for (let j = 0; j < length / 16; j++) {
+        const u = (j * 16) / length,
+          px = mix(x, tx, u),
+          pz = mix(z, tz, u),
+          top = mix(y, ty, u) - 1
+        const h = Math.max(3, top - ground(px, pz) + 17)
+        m.box(0x73656a, px, top - h / 2, pz, width * 0.71, h, 6, 0, a)
+      }
+    }
+  }
+  function lodge(x, y, z, c) {
+    m.box(cream, x, y + 6, z, 32, 12, 22)
+    m.box(windowColor, x, y + 7, z, 32.4, 5, 22.3)
+    m.box(c, x, y + 12, z, 36, 2, 26)
+    m.box(ink, x, y + 4, z + 11.5, 5, 8, 1)
+    for (let j = -2; j <= 2; j++) m.box(cream, x + j * 7, y + 6, z, 1, 11, 23)
+    m.drum(ink, x + 12, y + 18, z - 6, 0.3, 0.7, 12, 6)
+    m.oval('*ff5745', x + 12, y + 24, z - 6, 1, 1, 1)
+  }
+  return { m, terrace, road, lodge, ground }
+}
+
+export function tramway(root) {
+  const { m, terrace, lodge, ground } = site(root, 'castle')
+  terrace(0, 10, 0, 66, 0xf7fbff)
+  const end = 470,
+    // Set the platform above the uphill edge of the station footprint.
+    y = Math.max(ground(end - 51, -20), ground(end - 51, 20)) + 6
+  terrace(end, y, 0, 43, 0xcfe3ea)
+  lodge(end, y, 0, coral)
+  m.box(ink, 75, 8, 0, 52, 4, 25)
+  lodge(84, 10, 0, 0x4278ac)
+  for (const z of [-9, 9]) {
+    m.beam(ink, [98, 8, z], [62, -48, z], 2)
+    m.beam(ink, [68, 7, z], [68, -67, z], 1.5)
+    m.box(cream, 58, 11, z, 20, 1.4, 1)
+  }
+  const cable = (s, u) => {
+    // Run level out of the station until the whole cabin clears the deck.
+    const slope = Math.max(0, (u * 22 - 1) / 21)
+    return [mix(108, end - 23, u), mix(25, y + 15, slope) - 12 * Math.sin(slope * Math.PI), s * 7]
+  }
+  const cars = []
+  m.beam(ink, [122, 25, -12], [122, 25, 12], 1)
+  for (const s of [-1, 1]) {
+    m.beam(ink, [94, 22, s * 7], [94, 25, s * 7], 1)
+    m.beam(ink, [end - 9, y + 12, s * 7], [end - 9, y + 15, s * 7], 1)
+    m.beam(ink, [94, 25, s * 7], cable(s, 1 / 22), 0.75)
+    m.beam(ink, [100, 9, s * 12], [122, 25, s * 12], 0.9)
+    m.beam(ink, [end - 9, y + 15, s * 7], cable(s, 1), 0.68)
+    m.box(0x708298, 105, 9, s * 7, 10, 2, 10)
+    m.box(0x708298, end - 19, y - 1, s * 7, 18, 2, 10)
+    for (let i = 1; i < 22; i++) m.beam(ink, cable(s, i / 22), cable(s, (i + 1) / 22), 0.6)
+    const cab = model(root)
+    cab.group.userData.site = true
+    cab.drum(ink, 0, -3, 0, 0.55, 0.55, 6)
+    cab.box(coral, 0, -10, 0, 13, 10, 9)
+    cab.box(windowColor, 0, -9, 0, 13.3, 5, 9.3)
+    cab.box(cream, 0, -5, 0, 14, 1, 10)
+    for (const x of [-6, 0, 6]) cab.box(coral, x, -9, 0, 0.7, 6, 9.6)
+    cars.push(cab.finish())
+  }
+  m.finish(true)
+  return (t) =>
+    cars.forEach((car, i) =>
+      car.position.set(...cable(i ? 1 : -1, 0.5 + 0.5 * Math.cos(t * 0.062 + i * Math.PI))),
+    )
+}

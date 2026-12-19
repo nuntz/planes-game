@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { canopy, lamp, turbine } from './finish.js'
 import { TAU, mix } from './world.js'
 
 const frames = [
@@ -79,8 +80,8 @@ const white = '#fffbee',
 const mat = new T.MeshPhongMaterial({
   vertexColors: true,
   side: T.DoubleSide,
-  shininess: 22,
-  specular: 0x272727,
+  shininess: 36,
+  specular: 0x424853,
 })
 const paintCache = new Map()
 export function paintGeometry(g, color) {
@@ -116,6 +117,9 @@ export function airplane(id = 0, simple = false) {
     parts = []
   const { frame: f, paint: p, number, propulsion } = fleet[id]
   const trim = id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
+  const paint = new T.Color(p)
+  const seam = paint.clone().lerp(new T.Color(ink), 0.72)
+  const edge = paint.clone().lerp(new T.Color(white), 0.25)
   const jet = propulsion === 'jet',
     twin = [2, 7, 11].includes(f)
   const long = f === 7 ? 1.36 : f === 4 ? 1.19 : 1
@@ -200,13 +204,36 @@ export function airplane(id = 0, simple = false) {
         light || j === 4 || (j === 10 && id % 3 === 2) ? trim : p,
       )
     }
-  if (f === 7) {
-    oval(ink, 0, 0.47, -3.94, 0.696, 0.38, 0.708)
-  } else if (!simple || !jet) {
-    oval(ink, 0, 0.58, -0.73 * long, 0.55, 0.56, 1.37)
-    oval('#245173', 0, 0.64, -0.75 * long, 0.515, 0.53, 1.31)
-    oval('#629ec0', -0.13, 0.85, -0.86, 0.31, 0.32, 1.04)
-    if (!simple) for (let z of [-1.48, -0.28]) tube(ink, 0, 0.59, z, 0.56, 0.064)
+  if (simple) {
+    if (f === 7) oval(ink, 0, 0.47, -3.94, 0.696, 0.38, 0.708)
+    else oval('#163451', 0, 0.61, -0.73 * long, 0.55, 0.59, 1.37)
+  } else if (f === 7) {
+    canopy(root, 0, 0.47, -3.94, 0.7, 0.41, 0.72)
+  } else {
+    const z = -0.73 * long
+    oval(ink, 0, 0.52, z, 0.61, 0.34, 1.51)
+    canopy(root, 0, 0.59, z, 0.555, 0.64, 1.37)
+    for (const offset of [-0.79, 0.46]) {
+      const r = Math.sqrt(1 - (offset / 1.37) ** 2)
+      add(new T.TorusGeometry(0.556 * r, 0.042, 6, 28).scale(1, 1.15, 1), ink, 0, 0.59, z + offset)
+    }
+    // Dorsal trim and cooling slots aft of the canopy.
+    for (let k = 0; k < 4; k++) {
+      const t = 0.18 + k * 0.129
+      const radius = rad * mix(0.96, 0.76, t)
+      for (const side of [-1, 1]) {
+        box(
+          seam,
+          side * radius * 0.64,
+          radius * 0.852,
+          (0.63 + 0.97 * t) * long,
+          radius * 0.42,
+          0.046,
+          0.058,
+          -side * 0.72,
+        )
+      }
+    }
   }
   if (f === 7)
     for (let i = -5; i <= 5; i++)
@@ -240,6 +267,27 @@ export function airplane(id = 0, simple = false) {
         [x, cy - h * 0.67, cz - w * 0.38],
       ]
     }
+    // Trace the flap hinges directly on the wing's tapered upper surface.
+    if (!simple) {
+      function patch(t0, t1, u0, u1, shade, face = 2) {
+        function point(t, u) {
+          const row = section(t)
+          return row[face].map((v, k) => mix(v, row[face + 1][k], u) + (k === 1 ? 0.009 : 0))
+        }
+        const a = point(t0, u0),
+          b = point(t0, u1),
+          c = point(t1, u1),
+          d = point(t1, u0)
+        faces([a, b, c, a, c, d], shade)
+      }
+      patch(0.19, 0.94, 0.24, 0.31, seam)
+      patch(0.19, 0.94, 0.31, 0.35, edge)
+      for (const t of [0.19, 0.6, 0.935]) patch(t, t + (tail ? 0.014 : 0.007), 0.24, 0.99, seam)
+      if (!tail) {
+        patch(0.14, 0.94, 0.64, 0.73, edge, 0)
+        for (const t of [0.23, 0.53, 0.64, 0.9]) patch(t, t + 0.027, 0.17, 0.4, metal)
+      }
+    }
     for (let i = 1; i < segs.length; i++) {
       let t = segs[i],
         a = section(segs[i - 1]),
@@ -247,7 +295,10 @@ export function airplane(id = 0, simple = false) {
       let color = i === 4 || i === 6 || (simple && i === 2) ? trim : p
       for (let j = 0; j < a.length; j++) {
         let k = (j + 1) % a.length
-        faces([a[j], b[j], b[k], a[j], b[k], a[k]], j === 5 && jet ? metal : color)
+        faces(
+          [a[j], b[j], b[k], a[j], b[k], a[k]],
+          j === 5 && jet ? metal : !simple && j === 0 && color === p ? edge : color,
+        )
       }
       if (t === 1) faces([b[0], b[1], b[2], b[0], b[2], b[3], b[0], b[3], b[4], b[0], b[4], b[5]], p)
     }
@@ -275,6 +326,10 @@ export function airplane(id = 0, simple = false) {
       0,
       -Math.PI / 2,
     )
+    if (!simple) {
+      box(seam, x, y + 0.69 * size, z + 0.28 * size, 0.175, 1.22 * size, 0.041 * size)
+      oval(trim, x, y + 1.64 * size, z + 0.105 * size, 0.098, 0.05 * size, 0.32 * size)
+    }
     box(trim, x, y + 1.18 * size, z + 0.018 * size, 0.172, 0.19 * size, 0.91 * size)
     box(trim, x, y + 1.44 * size, z + 0.068 * size, 0.172, 0.075 * size, 0.72 * size)
   }
@@ -322,6 +377,14 @@ export function airplane(id = 0, simple = false) {
         0.078,
         0.188,
       )
+      lamp(
+        root,
+        s * span,
+        wingY + (jet ? 0.65 : 0.32) + 0.07,
+        sweep - 0.44,
+        s < 0 ? 0xff3426 : 0x22ffba,
+        0.73,
+      )
       if (f === 0 || f === 5 || f === 9) {
         if (s > 0) {
           const label = new T.Mesh(new T.PlaneGeometry(1.54, 1.17), decal(number))
@@ -364,19 +427,48 @@ export function airplane(id = 0, simple = false) {
       tube(ink, x, twin ? -0.49 : 0, z, 0.45, 0.42, 0.58)
       tube(metal, x, twin ? -0.49 : 0, z + 0.23, 0.41, 0.09)
       tube(ink, x, twin ? -0.49 : 0, z + 0.28, 0.34, 0.05)
+      if (!simple) turbine(root, x, twin ? -0.49 : 0, z + 0.312)
     } else if (propulsion === 'prop') {
       let z = twin ? -2 : -3.53
+      if (!simple && twin) {
+        tube(ink, x, 0, 0.605, 0.455, 0.09)
+        tube(metal, x, 0, 0.68, 0.27, 0.09)
+        tube(ink, x, 0, 0.74, 0.21, 0.09)
+        tube(trim, x, 0, 0.43, 0.51, 0.135)
+      }
       oval(ink, x, 0, z, 0.39, 0.39, 0.46)
       if (!simple) {
         const prop = new T.Group()
         prop.name = 'prop'
+        const disk = new T.Mesh(
+          new T.CircleGeometry(1.63, 48),
+          new T.MeshBasicMaterial({
+            color: ink,
+            opacity: 0.095,
+            transparent: true,
+            side: T.DoubleSide,
+            depthWrite: false,
+          }),
+        )
+        prop.add(disk)
         for (let j = 0; j < 3; j++) {
           const leaf = new T.Mesh(
-            new T.BoxGeometry(0.13, 1.63, 0.054).translate(0, 0.81, 0),
-            new T.MeshBasicMaterial({ color: ink, transparent: true, opacity: 0.26 }),
+            new T.BoxGeometry(0.18, 1.63, 0.054).translate(0, 0.81, 0),
+            new T.MeshBasicMaterial({ color: ink, transparent: true, opacity: 0.21, depthWrite: false }),
           )
           leaf.rotation.z = (TAU * j) / 3
           prop.add(leaf)
+          const tip = new T.Mesh(
+            new T.RingGeometry(1.48, 1.63, 10, 1, leaf.rotation.z + 1.34, 0.46),
+            new T.MeshBasicMaterial({
+              side: T.DoubleSide,
+              color: 0xffe584,
+              transparent: true,
+              opacity: 0.5,
+              depthWrite: false,
+            }),
+          )
+          prop.add(tip)
         }
         prop.position.set(x, 0, z)
         root.add(prop)
