@@ -1,3 +1,4 @@
+import './controls.js'
 import './gear.js'
 import './itineraries.js'
 import './obstacles.js'
@@ -35,19 +36,28 @@ import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes
 import { unlocked } from '../src/menus.js'
 import { conditions, tickWeather, weatherLength, forecast, dayLength } from '../src/weather.js'
 import { control } from './pilot.js'
+import { flightKeys } from '../src/keyboard.js'
 
 function fly(s, digital = false, clock) {
   const sky = {}
+  const keys = digital && flightKeys()
+  function setKey(code, down) {
+    if (down) keys.press(code)
+    else keys.release(code)
+  }
   let passed = 0,
     complete = false
   while (!s.done && s.time < 440) {
     // Read the next marker ten times a second, with the same movement inputs as the game.
     const input = control(s)
-    if (digital) {
-      input.steer = Math.abs(input.steer) > 0.095 ? Math.sign(input.steer) : 0
-      input.lift = Math.abs(input.lift) > 0.09 ? Math.sign(input.lift) : 0
+    if (keys) {
+      setKey('KeyD', input.steer > 0.095)
+      setKey('KeyA', input.steer < -0.095)
+      setKey('KeyW', input.lift > 0.09)
+      setKey('KeyS', input.lift < -0.09)
     }
     for (let j = 0; j < 6; j++) {
+      if (keys) Object.assign(input, keys.step(1 / 60))
       const event = advance(s, input, 1 / 60, undefined, clock && tickWeather(clock, 1 / 60, sky))
       if (event === 'pass') passed++
       if (event === 'complete') complete = true

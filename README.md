@@ -8,7 +8,7 @@ Play [PLANES! on Cloudflare](https://planes-game.spring-bread-17b4.workers.dev/)
 
 Open **dist/Planes.html** in a WebGL 2 browser. This file contains the entire game and works offline. You can also run the development server with `npm ci` and `npm run dev` using Node 22.12 or newer. Run `npm run build` to regenerate the standalone file and the static website in `dist`.
 
-Press **Enter** or tap the sky to start straight and level. Tap the direction keys gently to line up with a ring. Releasing the keys levels the plane. On touchscreens, drag the stick and use the brake, roll and boost buttons.
+Press **Enter** or tap the sky to start straight and level. Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
 On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD or the arrows. Press **P** to pause or resume without an Escape key. Tap the sky again to switch back to touch controls.
 

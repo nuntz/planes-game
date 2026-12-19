@@ -294,16 +294,14 @@ addEventListener('blur', () => {
   clear()
   if (!ready && !panel) open('pause')
 })
-function input() {
+function input(dt) {
   const held = (...codes) =>
     +codes.some((k) => keys.active(k) || (touchKeys.size && [...touchKeys.values()].includes(k)))
-  return {
-    steer: stick.x || held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
-    lift: stick.y || held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'),
-    boost: held('ShiftLeft', 'ShiftRight'),
-    brake: held('Space'),
-    roll: held('KeyE') - held('KeyQ'),
-  }
+  const boost = held('ShiftLeft', 'ShiftRight')
+  const brake = held('Space')
+  const roll = held('KeyE') - held('KeyQ')
+  const { steer, lift } = keys.step(dt)
+  return { steer: stick.x || steer, lift: stick.y || lift, boost, brake, roll }
 }
 let elapsed = 0,
   last = performance.now(),
@@ -323,7 +321,7 @@ function frame(t) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
         tickWeather(save, step, sky)
-        const event = advance(s, input(), step, view.traffic, sky, view.obstacles)
+        const event = advance(s, input(step), step, view.traffic, sky, view.obstacles)
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {
@@ -337,7 +335,6 @@ function frame(t) {
           }
           persist()
         }
-        keys.step(step)
         if (event === 'landed') {
           beep([392, 523, 659])
           persist()

@@ -34,6 +34,7 @@ export default async function keyboard(page) {
   console.log('Held', held.heading, held.y)
   assert.ok(held.heading < tapped.heading && held.y > tapped.y)
   assert.ok(tapped.heading > 0 && tapped.y > 280 && tapped.rollReady > 0, 'short taps must affect flight')
+  assert.ok(tapped.heading < 0.015 && tapped.y < 280.5, 'a tap should make only a small correction')
 
   await page.click('.pause .primary')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'world')
