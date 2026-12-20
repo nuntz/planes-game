@@ -43,6 +43,7 @@ export default async function beacon(page, shot) {
   await view('taxi', -440, 21, 702, 0)
   const { width, height } = page.viewportSize()
   await page.mouse.move(width * 0.18, height * 0.44)
+  await page.keyboard.down('Alt')
   await page.mouse.down()
   for (const [angle, name] of [
     [1.8, 'side'],
@@ -76,6 +77,7 @@ export default async function beacon(page, shot) {
   )
   assert.deepEqual(lit, [true, true])
   await page.mouse.up()
+  await page.keyboard.up('Alt')
   await view('departure', -418, 30, 303, -2.72)
   await view('apron', -461, 27, 666, -0.9, 10)
   await view('turbine', 565, 183, 702, -0.05, 10, 1)

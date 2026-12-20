@@ -7,6 +7,8 @@ import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
 import { motor, wake, sound, impactSound, gateSound } from './audio.js'
 import { recordPose, replayPose, saveGhost, loadGhost, finishRace, timingRecord } from './racing.js'
+import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
+import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
 import { dayLength, weatherLength, times, tickWeather, conditions } from './weather.js'
@@ -28,6 +30,7 @@ let save = {
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
 } catch {}
+const settings = (save.controls = { ...defaults, ...save.controls })
 const sky = conditions(save)
 const view = createView($('world'))
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
@@ -46,6 +49,30 @@ const keys = flightKeys()
 const touchKeys = new Map()
 const taps = new Set()
 let stick = { x: 0, y: 0 }
+const pads = controllers()
+let pad = {},
+  device = '',
+  lookHeight = 0
+const mouse = flightMouse(
+  $('world'),
+  $('mouseStick'),
+  settings,
+  () => {
+    if (panel || crash) return false
+    useDevice('mouse')
+    focusFlight()
+    go()
+    return true
+  },
+  (key) => taps.add(key),
+)
+function useDevice(next) {
+  if (device === next) return
+  if (next !== 'mouse') mouse.clear()
+  device = next
+  document.body.dataset.input = next
+  document.body.classList.toggle('keyboard', next === 'gamepad' || next === 'keyboard')
+}
 const focusFlight = () => $('world').focus({ preventScroll: true })
 const beep = (notes) => {
   if (save.audio) sound(notes)
@@ -82,6 +109,10 @@ if (!s.run && !s.time && !s.explore) {
 }
 function clear() {
   keys.clear()
+  mouse.clear()
+  pads.reset()
+  pad = {}
+  lookHeight = 0
   touchKeys.clear()
   taps.clear()
   drag = null
@@ -102,9 +133,12 @@ function open(name, index) {
   panel = name
   selection =
     index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
+  if (name === 'tuning') selection = index ?? (device === 'gamepad' ? 'gamepad' : 'mouse')
   menu(panel, s, save, selection, earned, !!ghost)
-  if (panel) motor(s, false)
-  else focusFlight()
+  if (panel) {
+    motor(s, false)
+    if (device === 'gamepad') focusMenu($('overlay'))
+  } else focusFlight()
   persist()
 }
 function start(id, plane = s.plane) {
@@ -120,7 +154,11 @@ function startRun() {
   ready = true
   orbit = 0
   open('')
-  toast('Skim past the planes · Tap the sky or press Enter')
+  toast(
+    device === 'gamepad'
+      ? 'Skim past the planes · Press A to fly'
+      : 'Skim past the planes · Tap the sky or press Enter',
+  )
 }
 function retry() {
   if (s.run) return startRun()
@@ -146,7 +184,19 @@ document.addEventListener('click', (e) => {
     return
   }
   const data = b.dataset
-  b.blur()
+  if (device !== 'gamepad') b.blur()
+  if ('device' in data) {
+    open('tuning', data.device)
+    $('overlay').querySelector('[data-device][aria-pressed="true"]').focus()
+    return
+  }
+  if ('setting' in data) {
+    settings[data.setting] = JSON.parse(data.value)
+    for (const option of b.parentElement.children) option.setAttribute('aria-pressed', String(option === b))
+    persist()
+    if (data.setting === 'rumble' && settings.rumble) vibrate(pad.pad, 100, 0.4)
+    return
+  }
   if ('go' in data) {
     focusFlight()
     go()
@@ -164,7 +214,7 @@ document.addEventListener('click', (e) => {
     painted = false
     persist()
   }
-  if ('panel' in data) open(data.panel)
+  if ('panel' in data) open(panel === 'tuning' && !data.panel ? 'pause' : data.panel)
   if ('ribbons' in data && exploring(s) && save.cards.length === postcards.length) {
     save.rainbow = !save.rainbow
     open('album', selection)
@@ -244,11 +294,14 @@ addEventListener(
     if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyJ', 'KeyC', 'KeyR'].includes(k)) return
     if (!panel || !fly) e.preventDefault()
     if (e.repeat) return
-    if (!touchKeys.size && axis === null) document.body.classList.add('keyboard')
+    // Let pilots use keyboard shortcuts without dropping a mouse or stick turn.
+    const steering = k.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)
+    if (!touchKeys.size && axis === null && (steering || (device !== 'mouse' && device !== 'gamepad')))
+      useDevice('keyboard')
     wake()
     if (k === 'KeyF') setSound(true)
     if (k === 'Escape' || k === 'KeyP') {
-      open(panel ? '' : 'pause')
+      togglePause()
       return
     }
     if (k === 'KeyJ' && !s.run && !s.done) {
@@ -261,10 +314,7 @@ addEventListener(
       return
     }
     if (panel || crash) return
-    if (k === 'KeyC') {
-      mode = (mode + 1) % 3
-      toast(['Chase', 'Wide', 'Overhead'][mode])
-    }
+    if (k === 'KeyC') changeCamera()
     if (k === 'KeyR') {
       if (e.shiftKey && missions[s.id]) start(s.id)
       else retry()
@@ -280,8 +330,9 @@ addEventListener(
 addEventListener('keyup', (e) => keys.release(keyName(e)), { capture: true })
 addEventListener('pointerdown', (e) => {
   wake()
+  if (e.pointerType === 'touch') useDevice('touch')
+  else if (e.pointerType === 'mouse' && device === 'gamepad') useDevice('mouse')
   if (panel || crash) return
-  if (e.pointerType === 'touch' && !touchKeys.size) document.body.classList.remove('keyboard')
   let key = e.target.closest('[data-key]')
   if (key) {
     touchKeys.set(e.pointerId, key.dataset.key)
@@ -293,13 +344,16 @@ addEventListener('pointerdown', (e) => {
     $('stick').setPointerCapture(e.pointerId)
     go()
     move(e)
-  } else if (e.target === $('world')) {
+  } else if (e.target === $('world') || (e.pointerType === 'mouse' && e.target.closest('#launch'))) {
+    if (e.pointerType === 'mouse' && mouse.down(e)) return
+    if (e.button !== 0) return
     focusFlight()
     drag = { id: e.pointerId, x: e.clientX }
     go()
   }
 })
 function move(e) {
+  if (e.pointerType === 'mouse' && !panel && !crash) mouse.move(e)
   if (drag?.id === e.pointerId) orbit = ((e.clientX - drag.x) * 5) / innerWidth
   if (e.pointerId === axis) {
     const box = $('stick').getBoundingClientRect()
@@ -316,6 +370,10 @@ function move(e) {
 }
 addEventListener('pointermove', move)
 function release(e) {
+  if (e.pointerType === 'mouse') {
+    if (e.type === 'pointercancel') mouse.clear()
+    else mouse.up(e)
+  }
   if (drag?.id === e.pointerId) drag = null
   if (e.pointerId === axis) {
     axis = null
@@ -327,6 +385,65 @@ function release(e) {
 addEventListener('pointerup', release)
 addEventListener('pointercancel', release)
 addEventListener('pagehide', persist)
+function togglePause() {
+  open(panel === 'tuning' ? 'pause' : panel ? '' : 'pause')
+}
+function changeCamera() {
+  mode = (mode + 1) % 3
+  toast(['Chase', 'Wide', 'Overhead'][mode])
+}
+function buzz(duration, strength) {
+  if (settings.rumble && device === 'gamepad') vibrate(pad.pad, duration, strength)
+}
+function pollController(t) {
+  let list
+  try {
+    list = navigator.getGamepads?.() || []
+  } catch {
+    list = []
+  }
+  pad = pads.sample(list, settings, t)
+  if (panel === 'tuning' && selection === 'gamepad') {
+    const label = pad.connected
+      ? 'Connected'
+      : list.some((p) => p?.connected)
+        ? 'Standard layout required'
+        : 'Press a controller button to connect'
+    if ($('padStatus').textContent !== label) $('padStatus').textContent = label
+    const axis = pad.preview || pad.stick
+    $('padPreview').style.transform =
+      'translate(' + (axis?.x || 0) * 24 + 'px,' + -(axis?.y || 0) * 24 + 'px)'
+  }
+  if (pad.lost && device === 'gamepad') {
+    useDevice('keyboard')
+    if (!panel && !ready) open('pause')
+    if (panel === 'pause') $('padLost').hidden = false
+    return
+  }
+  if (!pad.stick || document.hidden || !document.hasFocus()) return
+  if (pad.intent) {
+    useDevice('gamepad')
+    if (panel === 'pause') $('padLost').hidden = true
+    wake()
+  }
+  if (device !== 'gamepad') return
+  const pressed = pad.pressed
+  if (pressed & buttons.pause) return open(panel ? '' : 'pause')
+  if (panel) {
+    if (pressed & buttons.back) return togglePause()
+    const nav = panel === 'tuning' && !pad.dpad ? '' : pad.nav
+    const button = focusMenu($('overlay'), nav)
+    if (pressed & buttons.fly) button?.click()
+    return
+  }
+  if (crash) return
+  if (pressed & buttons.left) return open('map')
+  if (pressed & buttons.right) return open('hangar')
+  if (pressed & buttons.up && !s.run) return open('album')
+  if (pressed & buttons.retry && (!ready || s.time)) return retry()
+  if (pressed & buttons.camera) changeCamera()
+  if (pressed & buttons.fly || pad.boost > 0.12 || Math.hypot(pad.stick.x, pad.stick.y) > 0.24) go()
+}
 addEventListener('blur', () => {
   clear()
   if (!ready && !panel) open('pause')
@@ -336,12 +453,14 @@ function input(dt) {
     +codes.some(
       (k) => keys.active(k) || taps.has(k) || (touchKeys.size && [...touchKeys.values()].includes(k)),
     )
-  const boost = held('ShiftLeft', 'ShiftRight')
-  const brake = held('Space')
-  const roll = held('KeyE') - held('KeyQ')
+  const gamepad = device === 'gamepad' && pad.stick ? pad : null
+  const boost = held('ShiftLeft', 'ShiftRight') || +mouse.output.boost || gamepad?.boost || 0
+  const brake = held('Space') || +mouse.output.brake || gamepad?.brake || 0
+  const roll = held('KeyE') - held('KeyQ') || gamepad?.roll || 0
   taps.clear()
   const { steer, lift } = keys.step(dt, save.climbKey)
-  return { steer: stick.x || steer, lift: stick.y || lift, boost, brake, roll }
+  const analog = axis !== null ? stick : gamepad?.stick || mouse.output
+  return { steer: steer || analog.x, lift: lift || analog.y, boost, brake, roll }
 }
 let elapsed = 0,
   last = performance.now(),
@@ -350,9 +469,13 @@ let elapsed = 0,
 function frame(t) {
   let dt = clamp((t - last) / 1000, 0, 0.2)
   last = t
+  pollController(t)
   if (!panel || !painted) {
     elapsed += dt
-    if (!drag) orbit *= Math.exp(-dt * 7)
+    const look = device === 'gamepad' ? pad.look : null
+    const blend = 1 - Math.exp(-dt * 9)
+    if (!drag) orbit += ((look?.x || 0) * Math.PI - orbit) * blend
+    lookHeight += ((look?.y || 0) * 0.62 - lookHeight) * blend
     if (crash && !panel) {
       crash.age += dt
       if (crash.age >= 1.35) crash = null
@@ -382,16 +505,19 @@ function frame(t) {
         }
         if (event === 'pass') {
           view.pass(s)
+          buzz(75, s.streak ? 0.38 : 0.22)
           if (save.audio) gateSound(s)
           showSplit(s, timingRecord(s.id, save, ghost))
           persist()
         } else if (event === 'crash' || event === 'collision') {
+          buzz(290, 0.86)
           if (save.audio) impactSound()
           crash = { pose: view.traffic.impact, age: 0, owner: s, midair: event === 'collision' }
           clear()
           persist()
           break
         } else if (event === 'complete') {
+          buzz(230, 0.5)
           const record = score(s)
           earned = !save.records[s.id]
           const faster = finishRace(s, save.records, record)
@@ -424,7 +550,7 @@ function frame(t) {
           toast(
             fleetSize(save) === fleet.length
               ? 'Fleet complete · ' + fleet.length + ' planes!'
-              : 'Unlocked · ' + fleet[57 + field].name + ' · H for Hangar',
+              : 'Unlocked · ' + fleet[57 + field].name + ' · Open the hangar',
           )
           persist()
         }
@@ -455,8 +581,9 @@ function frame(t) {
       sky,
       save.rainbow,
       pace,
+      lookHeight,
     )
-    updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record)
+    updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true
   }
   requestAnimationFrame(frame)

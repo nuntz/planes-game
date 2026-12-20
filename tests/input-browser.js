@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+
+// Feed snapshots through the real animation loop. Hold the simulation
+// between input changes so slow WebGL runners see the same maneuvers.
+export default async function inputs(page, shot) {
+  await page.addInitScript(() => {
+    const frames = []
+    let time = performance.now()
+    window.requestAnimationFrame = (fn) => frames.push(fn)
+    let pad = null
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad] })
+    window.stepFlight = ({ buttons, axes, frames: count }) => {
+      if (buttons === null) pad = null
+      else if (buttons)
+        pad = {
+          index: 1,
+          mapping: 'standard',
+          connected: true,
+          axes,
+          buttons: Array.from({ length: 17 }, (_, i) => ({
+            pressed: buttons[i] > 0.5,
+            value: buttons[i] || 0,
+          })),
+        }
+      for (let i = 0; i < count; i++) {
+        time += 160
+        for (const f of frames.splice(0)) f(time)
+      }
+    }
+  })
+  await page.reload()
+  const frame = (buttons, axes = [0, 0, 0, 0], frames = 1) =>
+    page.evaluate((options) => window.stepFlight(options), { buttons, axes, frames })
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('planes.airclub.v1')))
+  const button = async (i) => {
+    await frame({ [i]: 1 })
+    await frame({})
+  }
+  const click = (selector) => page.locator(selector).evaluate((el) => el.click())
+  await frame()
+  await page.mouse.move(540, 460)
+  await page.mouse.down()
+  await page.mouse.move(604, 398)
+  await page.mouse.down({ button: 'right' })
+  await frame(undefined, [], 2)
+  assert.ok(await page.locator('#mouseStick').isVisible())
+  await shot('mouse-flight')
+  await page.mouse.up({ button: 'right' })
+  await page.mouse.up()
+  assert.ok(await page.locator('#mouseStick').isHidden())
+  await page.keyboard.press('p')
+  let s = (await read()).flight
+  assert.ok(s.y > 280 && s.heading > 0 && s.boost, 'mouse turns and climbs while boosting')
+  await click('[data-panel="tuning"]')
+  await frame()
+  await shot('mouse-settings')
+  await click('[data-setting="mouseInvert"][data-value="true"]')
+  await click('[data-setting="mouseRange"][data-value="75"]')
+  await click('.tuning [data-panel="pause"]')
+  await click('.pause .primary')
+  await page.mouse.move(530, 400)
+  await page.mouse.down()
+  await page.mouse.move(530, 475)
+  await page.mouse.down({ button: 'middle' })
+  await page.mouse.wheel(0, -100)
+  await frame(undefined, [], 2)
+  await page.mouse.up({ button: 'middle' })
+  await page.mouse.up()
+  await page.keyboard.press('p')
+  const second = (await read()).flight
+  assert.ok(
+    second.pitch > s.pitch && second.speed < s.speed && !second.boost && second.roll < 0,
+    'inverted pitch, brake and wheel roll',
+  )
+  await click('.pause [data-launch]')
+  await frame({}, [0.05, 0.05, 0, 0])
+  assert.ok(await page.locator('#launch').isVisible())
+  await frame({ 0: 1 })
+  await frame({ 5: 1, 7: 0.64 }, [-0.75, -0.5, 0.35, 0], 2)
+  await shot('pad-flight')
+  await frame({ 9: 1 })
+  await frame({ 9: 1 })
+  await frame({})
+  s = (await read()).flight
+  assert.ok(s.heading < 0 && s.y > 280 && s.roll > 0 && s.boost, 'left stick, shoulder and trigger')
+  assert.ok(await page.locator('.pause .primary:focus').count())
+  await button(12)
+  assert.ok(await page.locator('.tuneButton:focus').count())
+  await button(0)
+  await frame({}, [0.6, -0.5, 0, 0])
+  assert.equal(await page.textContent('#padStatus'), 'Connected')
+  assert.ok(await page.locator('[data-device="gamepad"]:focus').count(), 'stick preview keeps focus')
+  await shot('pad-settings')
+  await frame({})
+  await button(13)
+  assert.ok(await page.locator('[data-setting="deadZone"]:focus').count())
+  await button(15)
+  assert.ok(await page.locator('[data-setting="deadZone"][data-value="0.25"]:focus').count())
+  await button(0)
+  assert.equal((await read()).controls.deadZone, 0.25)
+  await button(1)
+  await button(0)
+  assert.equal(await page.locator('#overlay').isVisible(), false)
+  await button(14)
+  assert.ok(await page.locator('.map .primary:focus').count())
+  await button(1)
+  await button(15)
+  assert.ok(await page.locator('.hangar .primary:focus').count())
+  await button(1)
+  await frame({ 6: 1 }, [0, 0, 0, 0], 2)
+  await frame(null)
+  assert.ok(await page.locator('#padLost').isVisible())
+  assert.ok((await read()).flight.speed < s.speed)
+  await page.reload()
+  await frame()
+  const saved = (await read()).controls
+  assert.equal(saved.mouseRange, 75)
+  assert.equal(saved.mouseInvert, true)
+  await page.keyboard.press('p')
+  await click('[data-panel="tuning"]')
+  await click('[data-device="gamepad"]')
+  await click('[data-device="mouse"]')
+  await click('[data-setting="mouseMode"]:nth-child(2)')
+  await click('.tuning .primary')
+  await click('.pause .primary')
+  await page.mouse.click(500, 450)
+  await page.mouse.move(470, 410)
+  await page.keyboard.press('c')
+  assert.ok(await page.locator('#mouseStick').isVisible())
+  await page.mouse.click(470, 410)
+  assert.ok(await page.locator('#mouseStick').isHidden())
+  await page.mouse.click(500, 450)
+  await page.keyboard.press('a')
+  assert.ok(await page.locator('#mouseStick').isHidden())
+  await page.keyboard.press('p')
+  await click('[data-panel="tuning"]')
+  await click('[data-device="gamepad"]')
+  await page.setViewportSize({ width: 360, height: 760 })
+  await frame({})
+  await shot('controller-phone')
+  assert.ok(await page.evaluate(() => document.querySelector('#overlay').scrollWidth <= innerWidth))
+}

@@ -1,6 +1,7 @@
 import './lighting.js'
 import './flightEffects.js'
 import './controls.js'
+import './input.js'
 import './racing.js'
 import './gear.js'
 import './itineraries.js'

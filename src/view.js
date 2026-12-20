@@ -135,7 +135,20 @@ export function createView(canvas) {
     a.applyMatrix4(camera.projectionMatrix)
     return { x: (a.x + 1) * innerWidth * 0.5, y: (1 - a.y) * innerHeight * 0.5 }
   }
-  function render(s, t, dt, ready, mode, orbit = 0, visited = [], crash = null, sky, alwaysRainbow, pace) {
+  function render(
+    s,
+    t,
+    dt,
+    ready,
+    mode,
+    orbit = 0,
+    visited = [],
+    crash = null,
+    sky,
+    alwaysRainbow,
+    pace,
+    lookHeight = 0,
+  ) {
     if (player?.userData.id !== s.plane) {
       if (player) scene.remove(player)
       player = airplane(s.plane)
@@ -190,7 +203,7 @@ export function createView(canvas) {
         Math.max(1, span / 6.5) +
       (crash?.age || 0) * 10
     let heading = s.heading + orbit,
-      theta = 0.31 + (mode === 2 ? 0.38 : 0) - pitch * 0.85
+      theta = 0.31 - lookHeight + (mode === 2 ? 0.38 : 0) - pitch * 0.85
     camera.position.set(
       s.x - Math.sin(heading) * back * Math.cos(theta),
       altitude + Math.sin(theta) * back,

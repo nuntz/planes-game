@@ -10,7 +10,28 @@ Play [PLANES! on Cloudflare](https://planes-game.ca/).
 
 To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for the development server. `npm run build` creates the static website in `dist`, along with `dist/Planes.html`, a single file that contains the entire game and works offline in any WebGL 2 browser.
 
-Press **Enter** or tap the sky to start straight and level. Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
+Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
+
+### Mouse and controller
+
+Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and drag to look around.
+
+For a controller with a standard browser mapping, press a button to connect. The left stick steers and the right stick looks around. Squeeze the triggers partway for finer speed control. Disconnecting the active controller pauses the flight.
+
+| Controller | Action |
+| --- | --- |
+| RT / R2 and LT / L2 | Boost and brake |
+| LB / L1 and RB / R1 | Roll left and right |
+| A / × and B / ○ | Fly or select, and go back in menus |
+| X / □ and Y / △ | Retry and change camera |
+| D-pad left, right, up | Flight map, hangar, postcards |
+| Menu / Start | Pause or resume |
+
+Navigate menus with the D-pad or left stick. In **Pause → Mouse & controller**, use the D-pad so you can test the stick in the live preview. Adjust the dead zone to eliminate drift, choose a response curve and toggle vibration on supported devices. Mouse and controller pitch are saved separately. The mouse tab also lets you adjust sensitivity, switch to **Toggle** (click to set the center and click again to release) or restore drag-to-look with **Look only**.
+
+### Keyboard and touch
+
+Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
 For aircraft-style pitch, open **Pause → Keyboard pitch** and select **S or ↓ to climb**. Pull back with **S** or **↓** to climb or take off, and push forward with **W** or **↑** to dive. The game remembers your choice on this device. The touch stick keeps its usual direction.
 
@@ -23,7 +44,8 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Shift | Boost. Release to recharge |
 | Space | Brake and tighten turns |
 | Q / E | Roll left / right |
-| C or drag the sky | Change chase view or look around |
+| C | Change chase view |
+| Alt + mouse drag or swipe the sky on touchscreens | Look around |
 | R | Retry the current leg with a four-second penalty, or restart Flyby Run |
 | Shift + R | Restart a mission from the first checkpoint with a fresh clock |
 | M / H | Flight map / hangar |
@@ -113,6 +135,7 @@ Progress, postcards, best times, aircraft, sound settings and your active flight
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.
 - `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.

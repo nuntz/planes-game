@@ -65,9 +65,8 @@ export function setupHUD() {
  </div>
  <div class="power">${icon('boost')}<div><div id="fuel"></div></div></div>
  </div>
- <div id="controls" class="glass">
- <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Steer</span><span><kbd>Shift</kbd> Boost</span><span><kbd>Space</kbd> Brake</span><span><kbd>Q</kbd><kbd>E</kbd> Roll</span><span><kbd>C</kbd> Camera</span>
- </div>
+ <div id="controls" class="glass"></div>
+ <div id="mouseStick" hidden><i></i></div>
  <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-key="Space" class="glass">${icon('brake')}Brake</button><button data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
  <div id="marker"><b></b><i></i></div>
  <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
@@ -280,22 +279,65 @@ export function showSplit(s, record) {
     { duration: 150, easing: 'ease-out' },
   )
 }
-function flightHint(s, m, g, climb) {
-  if (s.parked) return (climb ? 'Press ' + climb : 'Push up') + ' or boost to take off'
+const shortcuts = {
+  keyboard: [
+    ['WASD', 'Steer'],
+    ['Shift', 'Boost'],
+    ['Space', 'Brake'],
+    ['Q / E', 'Roll'],
+    ['C', 'Camera'],
+  ],
+  mouse: [
+    ['Left', 'Steer'],
+    ['Right', 'Boost'],
+    ['Middle', 'Brake'],
+    ['Wheel', 'Roll'],
+    ['Alt + drag', 'Look'],
+  ],
+  gamepad: [
+    ['Left stick', 'Steer'],
+    ['RT', 'Boost'],
+    ['LT', 'Brake'],
+    ['LB / RB', 'Roll'],
+    ['Menu', 'Pause'],
+  ],
+}
+let controlsMode
+let bindingsUntil = 0
+function showBindings(mode) {
+  if (mode === controlsMode) return
+  controlsMode = mode
+  bindingsUntil = performance.now() + 5000
+  $('controls').innerHTML = shortcuts[mode]
+    .map(([key, label]) => `<span><kbd>${key}</kbd> ${label}</span>`)
+    .join('')
+}
+function flightHint(s, m, g, climb, mode) {
+  if (s.parked) return (mode === 'keyboard' ? 'Press ' + climb : climb || 'Push up') + ' or boost to take off'
   if (s.run) return 'Near misses · Pass within 10 m'
   if (g?.action === 'boost')
-    return climb ? 'Hold Shift through the blue ring' : 'Hold Boost through the blue ring'
-  if (g?.action === 'roll') return climb ? 'Roll through the ring · Q / E' : 'Tap Roll near the pink ring'
+    return (
+      'Hold ' +
+      { keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode] +
+      ' through the blue ring'
+    )
+  if (g?.action === 'roll')
+    return {
+      keyboard: 'Roll through the ring · Q / E',
+      mouse: 'Scroll to roll at the pink ring',
+      gamepad: 'Roll through the ring · LB / RB',
+      touch: 'Tap Roll near the pink ring',
+    }[mode]
   if (m?.kind === 3) return s.near ? 'In formation · Match throttle' : 'Catch the leader · Stay within 180 m'
-  if (!climb && m?.kind === 2) return 'Tap Roll at the pink rings'
-  if (!climb && m?.kind === 4) return 'Hold Boost at the blue rings'
+  if (mode !== 'keyboard' && m?.kind === 2) return 'Roll at the pink rings'
+  if (mode !== 'keyboard' && m?.kind === 4) return 'Hold boost at the blue rings'
   if (m) return m.description
   if (g?.region !== undefined) return 'Explore ' + regions[g.region].name + ' · Follow the diamond'
   if (g) return 'Fly over ' + regions[g.field].name + ' runway below 110 m'
   return 'All runways found · Look for turquoise diamonds'
 }
 let old = ''
-export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
+export function updateHUD(s, active, save, ready, crash, traffic, sky, record, device, connected) {
   $('album').hidden = !exploring(s)
   if (exploring(s)) setText($('album').lastElementChild, save.cards.length + ' / ' + postcards.length)
   setText($('localTime'), fmt(sky.hour * 60).padStart(5, '0'))
@@ -307,11 +349,40 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
   const m = missions[s.id],
     g = active?.g
   const touch = touchControls.matches && !document.body.classList.contains('keyboard')
-  const climb = touch ? '' : save.climbKey
+  const mode =
+    device === 'gamepad' || (connected && !device && !touch)
+      ? 'gamepad'
+      : device === 'mouse' && save.controls.mouseMode !== 'look'
+        ? 'mouse'
+        : touch
+          ? 'touch'
+          : 'keyboard'
+  const climb =
+    mode === 'gamepad'
+      ? 'Stick ' + (save.controls.padInvert ? 'down' : 'up')
+      : mode === 'mouse'
+        ? 'Move ' + (save.controls.mouseInvert ? 'down' : 'up')
+        : touch
+          ? ''
+          : save.climbKey
+  showBindings(mode === 'touch' ? 'keyboard' : mode)
   const launch = $('launch')
   launch.hidden = !ready || !!crash || s.parked || s.takeoff || s.done || !!$('toast').textContent
-  if (!launch.hidden) setText(launch.lastChild, touch ? 'Tap to fly' : 'Press Enter to fly')
+  if (!launch.hidden)
+    setText(
+      launch.lastChild,
+      mode === 'gamepad'
+        ? 'Press A to fly'
+        : touch
+          ? 'Tap to fly'
+          : save.controls.mouseMode === 'look'
+            ? 'Press Enter to fly'
+            : save.controls.mouseMode === 'toggle'
+              ? 'Enter or click to fly'
+              : 'Enter or drag to fly',
+    )
   const key = [
+    mode,
     climb,
     s.id,
     s.run,
@@ -341,7 +412,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
       : m
         ? Math.floor(s.progress) + ' / ' + m.goal
         : save.visited.length + ' / 9'
-    $('hint').textContent = flightHint(s, m, g, climb)
+    $('hint').textContent = flightHint(s, m, g, climb, mode)
     $('segments').innerHTML =
       m || s.run
         ? Array.from(
@@ -355,7 +426,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
   setText($('speed'), String(Math.round(s.speed * 3.6)))
   setText($('alt'), String(Math.round(s.y)))
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
-  $('controls').classList.toggle('away', s.time > 8 && !ready)
+  $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
   $('clock').hidden = ready || !m
   if (m) {
     const clock = $('clock')
@@ -414,7 +485,8 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
       'deg)'
     if (m && (Math.abs(angle) > 1.8 || (m.kind === 3 && d > 495))) {
       retry = s.miss || (m.kind === 3 && d > 495 ? 'Boost to catch up' : 'Turn back')
-      if (!touch) alert = retry + ' · R to retry (+4 s)'
+      if (mode === 'gamepad' || mode === 'keyboard')
+        alert = retry + (mode === 'gamepad' ? ' · X' : ' · R') + ' to retry (+4 s)'
     }
   }
   if (s.y - height(s.x, s.z) < 55 || s.y < 45) alert = climb ? 'Pull up · ' + climb : 'Pull up'
@@ -427,7 +499,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
     if (m) alert += ' · +4 s'
   }
   if (alert) launch.hidden = true
-  $('recover').hidden = !touch || !retry || !!alert || ready
+  $('recover').hidden = (mode !== 'mouse' && !touch) || !retry || !!alert || ready
   if (!$('recover').hidden) setText($('recover').firstChild, retry)
   if (s.time >= splitUntil || retry || ready || alert || $('toast').textContent) $('split').hidden = true
   setText($('notice'), alert)

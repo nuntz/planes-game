@@ -114,6 +114,91 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
+function bindings(pairs) {
+  return (
+    '<div class="keys">' +
+    pairs.map(([key, name]) => `<span><kbd>${key}</kbd>${name}</span>`).join('') +
+    '</div>'
+  )
+}
+
+const mouseBindings = [
+  ['Left', 'Steer'],
+  ['Right', 'Boost'],
+  ['Middle', 'Brake'],
+  ['Wheel ↑ / ↓', 'Roll left / right'],
+  ['Alt + drag', 'Look around'],
+  ['Release', 'Level out'],
+]
+function tuning(settings, gamepad) {
+  const row = (key, title, choices) => `<div class="conditions pitch">
+    <span>${title}</span><div role="group" aria-label="${title}">
+    ${choices.map(([value, label]) => `<button data-setting="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${settings[key] === value}">${label}</button>`).join('')}
+    </div></div>`
+  const pitch = [
+    [false, 'Up to climb'],
+    [true, 'Down to climb'],
+  ]
+  return `
+    <div class="conditions devices"><div role="group" aria-label="Input settings">
+      <button data-device="mouse" aria-pressed="${!gamepad}">Mouse</button>
+      <button data-device="gamepad" aria-pressed="${gamepad}">Controller</button>
+    </div></div>
+    <div ${gamepad ? 'hidden' : ''}>
+      <p>Drag from anywhere in the sky. The farther you move, the harder you turn. Release to level out.</p>
+      ${row('mouseMode', 'Left button', [
+        ['drag', 'Hold'],
+        ['toggle', 'Toggle'],
+        ['look', 'Look only'],
+      ])}
+      ${row('mouseRange', 'Sensitivity', [
+        [165, 'Fine'],
+        [115, 'Balanced'],
+        [75, 'Fast'],
+      ])}
+      ${row('mouseInvert', 'Mouse pitch', pitch)}
+      <p>Toggle lets you click once to set the stick center, then click again to release it. Look only restores drag-to-look and disables mouse flight actions.</p>
+      ${bindings(mouseBindings)}
+    </div>
+    <div ${gamepad ? '' : 'hidden'}>
+      <div class="padTest"><div><strong id="padStatus"></strong><p>Test the left stick here. Use the D-pad to change settings.</p></div>
+        <div class="padScope"><i id="padPreview"></i></div>
+      </div>
+      ${row('deadZone', 'Dead zone', [
+        [0.08, '8%'],
+        [0.15, '15%'],
+        [0.25, '25%'],
+      ])}
+      ${row('padCurve', 'Response', [
+        [0.75, 'Fine'],
+        [0.45, 'Balanced'],
+        [0, 'Direct'],
+      ])}
+      ${row('padInvert', 'Stick pitch', pitch)}
+      ${row('rumble', 'Vibration', [
+        [true, 'On'],
+        [false, 'Off'],
+      ])}
+      ${bindings([
+        ['Left stick', 'Steer'],
+        ['Right stick', 'Look around'],
+        ['RT / R2', 'Boost'],
+        ['LT / L2', 'Brake'],
+        ['LB / L1', 'Roll left'],
+        ['RB / R1', 'Roll right'],
+        ['A / ×', 'Fly · Select'],
+        ['B / ○', 'Back'],
+        ['X / □', 'Retry leg'],
+        ['Y / △', 'Camera'],
+        ['← / →', 'Map · Hangar'],
+        ['↑', 'Postcards'],
+        ['Menu', 'Pause · Resume'],
+        ['D-pad', 'Move focus'],
+      ])}
+    </div>
+    <button class="primary" data-panel="pause">Back to pause</button>`
+}
+
 export function menu(panel, s, save, selection, earned, hasGhost) {
   const host = $('overlay')
   host.hidden = !panel
@@ -126,7 +211,9 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
   const head = (title, sub) => `<header><div><label>Azure Air Club</label><h1>${title}</h1></div><b>${sub}</b>
  <button aria-label="Close" data-panel="">${icon('close')}</button></header>`
   let html = ''
-  if (panel === 'album') {
+  if (panel === 'tuning') {
+    html = head('Flight controls', '') + tuning(save.controls, selection === 'gamepad')
+  } else if (panel === 'album') {
     const wandering = selection === 1
     const free = exploring(s)
     const canTrack = free && !wandering
@@ -286,21 +373,30 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
   </div>`
       : ''
   }
-  <div class="keys">${[
-    ['↑ / ↓', 'Adjust pitch'],
-    ['A / D', 'Turn left / right'],
-    ['Shift', 'Boost'],
-    ['Space', 'Brake'],
-    ['Q / E', 'Roll'],
-    ['R', s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s'],
-    ['C', 'Camera'],
-    ['Drag', 'Look around'],
-    ['M', 'Flight map'],
-    ['H', 'Hangar'],
-  ]
-    .map(([key, name]) => `<span><kbd>${key}</kbd>${name}</span>`)
-    .join('')}</div>
+  <p id="padLost" hidden>Controller disconnected. Reconnect it or resume with another input.</p>
+  ${
+    document.body.dataset.input === 'gamepad'
+      ? bindings([
+          ['Left stick', 'Steer'],
+          ['Right stick', 'Look around'],
+          ['RT / LT', 'Boost · Brake'],
+          ['LB / RB', 'Roll'],
+          ['A / B', 'Select · Back'],
+          ['Y', 'Camera'],
+        ])
+      : document.body.dataset.input === 'mouse' && save.controls.mouseMode !== 'look'
+        ? bindings(mouseBindings)
+        : bindings([
+            ['WASD', 'Steer'],
+            ['Shift', 'Boost'],
+            ['Space', 'Brake'],
+            ['Q / E', 'Roll'],
+            ['C', 'Camera'],
+            ['R', s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s'],
+          ])
+  }
   <p class="touchHelp">Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.</p>
+  <button class="secondary tuneButton" data-panel="tuning">Mouse &amp; controller ${icon('arrow')}</button>
   <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>
   <div class="pair"><button class="secondary" data-panel="hangar">Hangar</button><button class="secondary" data-panel="map">Flight map</button></div>
   <div class="pair"><button class="secondary" data-free="-1">Free flight</button>

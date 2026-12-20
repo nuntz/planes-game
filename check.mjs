@@ -52,6 +52,7 @@ try {
   if (process.argv.includes('landscapes')) await (await import('./tests/landscapes.js')).default(p, shot)
   if (process.argv.includes('houses')) await (await import('./tests/landscapes.js')).default(p, shot, true)
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)
+  if (process.argv.includes('inputs')) await (await import('./tests/input-browser.js')).default(p, shot)
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
   if (process.argv.includes('race')) await (await import('./tests/race-browser.js')).default(p, shot)

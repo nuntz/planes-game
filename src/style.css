@@ -813,12 +813,15 @@ p {
   display: none;
 }
 @media (pointer: coarse) {
-  body:not(.keyboard) .keys {
+  body:not(.keyboard) .pause .keys {
     display: none;
   }
   body:not(.keyboard) .touchHelp {
     display: block;
   }
+}
+body[data-input='gamepad'] #touch {
+  display: none;
 }
 @media (pointer: coarse) and (min-width: 721px) {
   .keyboard #controls {
@@ -1433,5 +1436,114 @@ button.postcard:hover {
 @media (pointer: coarse) {
   body:not(.keyboard) .restartKey {
     display: none;
+  }
+}
+
+/* The dial lives at the pilot's press, away from the flight-path sight. */
+#mouseStick,
+.padScope {
+  border: 1.5px solid #fff9;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, white 0 2px, transparent 3px),
+    radial-gradient(circle, transparent 49%, #fff3 50%, transparent 51%), #0a2a481f;
+  box-shadow:
+    inset 0 0 12px #07224255,
+    0 0 6px #07224255;
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+#mouseStick {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+#mouseStick:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 2px;
+  width: var(--length);
+  background: var(--gold);
+  transform-origin: left;
+  transform: rotate(var(--angle));
+  box-shadow: 0 1px 2px var(--ink);
+}
+#mouseStick i,
+.padScope i {
+  height: 14px;
+  width: 14px;
+  background: var(--gold);
+  box-shadow: 0 1px 5px #091e3c;
+  border: 2px solid white;
+  border-radius: 50%;
+  z-index: 1;
+}
+body[data-input='gamepad'] #overlay button:focus {
+  outline: 3px solid #67ffe0;
+  outline-offset: 2px;
+  box-shadow: 0 0 12px #67ffe04d;
+}
+#padLost {
+  color: var(--gold);
+}
+.tuneButton svg {
+  width: 17px;
+}
+section.tuning {
+  width: min(520px, calc(100vw - 32px));
+}
+.tuning header {
+  margin-bottom: 14px;
+}
+.tuning .keys {
+  display: grid;
+  row-gap: 10px;
+  margin: 18px 0;
+}
+.tuning .keys kbd {
+  min-width: 68px;
+}
+.tuning .pitch > span {
+  flex-basis: 6.6em;
+}
+.devices button {
+  font-size: 16px;
+}
+.padTest {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.padTest strong {
+  color: #66ffdb;
+}
+.padTest p {
+  margin: 4px 0 0;
+}
+.padScope {
+  width: 66px;
+  flex: none;
+  background-color: #021a32;
+}
+@media (max-width: 480px) {
+  .tuning .keys {
+    font-size: 12px;
+    column-gap: 6px;
+  }
+  .tuning .keys kbd {
+    min-width: 0;
+    font-size: 11px;
+    margin-right: 4px;
+  }
+  .tuning .pitch {
+    gap: 4px;
+  }
+  .tuning .pitch > span {
+    flex-basis: 5.7em;
   }
 }

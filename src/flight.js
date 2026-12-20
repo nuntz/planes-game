@@ -296,14 +296,16 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     if (s.y >= 34) s.takeoff = s.afloat = false
     return
   }
-  s.boost = boost && !brake && s.charge > 0.002 && !s.failed
+  // Triggers vary throttle and fuel use together. A key or mouse button
+  // still requests full power, and braking always cuts boost.
+  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed
   if (!boost) s.failed = false
-  s.charge = clamp(s.charge + dt * (s.boost ? -1 / p.boost : 0.102))
+  s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
   if (s.charge < 0.003) s.failed = true
   const cruise = m?.kind === 3 && s.near ? 51 : p.speed
-  const speed = brake ? 30 : s.boost ? topSpeed : cruise
+  const speed = brake ? mix(cruise, 30, +brake) : s.boost ? mix(cruise, topSpeed, +boost) : cruise
   s.speed = mix(s.speed, speed, 1 - Math.exp(-2.2 * dt))
-  const factor = p.handling * (brake ? 1.2 : s.boost ? 0.85 : 1)
+  const factor = p.handling * (brake ? 1 + 0.2 * brake : s.boost ? 1 - 0.15 * boost : 1)
   const clearance = sky?.speed ? s.y - Math.max(0, height(s.x, s.z)) : 0
   const exposure = attitude(s, p, steer, lift, dt, sky, clearance)
   s.heading = turn(s.heading + dt * (0.7 * s.bank + 0.26 * steer) * factor)
