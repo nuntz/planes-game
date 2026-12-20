@@ -10,13 +10,14 @@ export default async function delivery(page, shot) {
     const request = window.requestAnimationFrame.bind(window)
     let clock = performance.now()
     window.steps = 0
-    window.requestAnimationFrame = (fn) => request(() => {
-      if (window.steps > 0) {
-        clock += 200
-        window.steps--
-      }
-      fn(clock)
-    })
+    window.requestAnimationFrame = (fn) =>
+      request(() => {
+        if (window.steps > 0) {
+          clock += 200
+          window.steps--
+        }
+        fn(clock)
+      })
   })
   await page.reload()
   await page.waitForSelector('#count:text("0 / 8")')
@@ -27,7 +28,8 @@ export default async function delivery(page, shot) {
   await page.keyboard.press('m')
   await page.click('#chart [data-map="6"]')
   await page.click('[data-origin="1"]')
-  await page.click('[data-destination="8"]')
+  assert.equal(await page.locator('[data-contract]').count(), 4)
+  await page.click('[data-contract="0"]')
   await shot('delivery-board')
   await page.click('[data-dispatch]')
   const departure = await read()
@@ -37,9 +39,15 @@ export default async function delivery(page, shot) {
   console.log('Departing Sunset Keys for Lavender Cape')
   await page.setViewportSize({ width: 320, height: 200 })
   const step = async (frames) => {
-    await page.evaluate((n) => { window.steps = n }, frames)
+    await page.evaluate((n) => {
+      window.steps = n
+    }, frames)
     await page.waitForFunction(() => window.steps === 0, null, { polling: 100, timeout: 600000 })
-    console.log(await page.evaluate(() => ['title','alt','speed','location'].map(id => document.getElementById(id).textContent).join(' ')))
+    console.log(
+      await page.evaluate(() =>
+        ['title', 'alt', 'speed', 'location'].map((id) => document.getElementById(id).textContent).join(' '),
+      ),
+    )
   }
   const keyboard = page.keyboard
   await keyboard.down('w')
@@ -51,9 +59,11 @@ export default async function delivery(page, shot) {
   await keyboard.up('Shift')
   await step(90)
   await step(83)
-  // Renew clear weather before the crosswind picks up.
+  // The forecast is fixed while a contract is underway.
   await keyboard.press('p')
-  await page.click('[data-weather="0"]')
+  assert.ok(await page.locator('[data-weather="0"]').isDisabled())
+  assert.ok(await page.locator('[data-hour="0"]').isDisabled())
+  assert.ok((await read()).flight.delivery.elapsed > 40)
   assert.ok((await read()).flight.delivery.flown > 2000)
   await keyboard.press('p')
   await keyboard.down('Shift')
@@ -74,6 +84,9 @@ export default async function delivery(page, shot) {
   assert.equal(paid.courier.completed, 1)
   assert.equal(paid.courier.coins, paid.courier.last.total)
   assert.equal(paid.courier.last.to, 8)
+  assert.equal(paid.courier.last.stars, 3)
+  assert.equal(paid.courier.streak, 1)
+  assert.equal(paid.courier.bests[departure.flight.delivery.id].time, paid.courier.last.elapsed)
   assert.ok(paid.flight.parked && !paid.flight.delivery)
   assert.equal(paid.flight.crashes, 0)
   assert.equal(paid.flight.speed, 0)
@@ -102,7 +115,35 @@ export default async function delivery(page, shot) {
   await page.click('.paint [data-panel="deliveries"]')
   assert.equal(await page.textContent('.routeProgress b'), '1 delivered')
   await shot('delivery-progress')
-  assert.ok(await page.locator('.deliveries').evaluate(el => el.scrollWidth <= el.clientWidth))
-  assert.equal(await page.locator('#world').evaluate(c => c.getContext('webgl2').getError()), 0)
+  assert.ok(await page.locator('.deliveries').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
+  // The next board includes a fragile crosswind flight via the caldera.
+  await page.click('[data-origin="0"]')
+  await page.click('[data-contract="3"]')
+  assert.match(await page.textContent('.fare'), /Caldera/)
+  await page.click('[data-dispatch]')
+  await page.setViewportSize({ width: 420, height: 320 })
+  await keyboard.down('w')
+  await step(27)
+  await keyboard.up('w')
+  await keyboard.down('Shift')
+  await step(8)
+  await keyboard.up('Shift')
+  await page.setViewportSize({ width: 1100, height: 720 })
+  await page.waitForSelector('#smoothness:visible')
+  assert.match(await page.textContent('#hint'), /Caldera/)
+  assert.match(await page.textContent('#weather'), /Crosswind/)
+  assert.match(await page.textContent('#clock'), /Par/)
+  assert.ok(await page.locator('#smoothness').evaluate((el) => el.value < 100))
+  await shot('delivery-pass')
+  await page.click('#objective')
+  const pending = await read()
+  await page.reload()
+  await page.waitForSelector('#smoothness:visible')
+  assert.deepEqual((await read()).flight.delivery, pending.flight.delivery)
+  await page.click('#objective')
+  await page.click('[data-cancel-delivery]')
+  assert.deepEqual((await read()).courier, painted.courier)
+  assert.equal((await read()).flight.delivery, undefined)
   console.log('Reload confirmed one delivery, Lagoon Express equipped and', painted.courier.coins, 'coins')
 }

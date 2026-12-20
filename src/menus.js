@@ -2,7 +2,7 @@ import { tr, language, decimal, coins } from './i18n.js'
 import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
-import { board, receipt, paintShop } from './courierMenus.js'
+import { instructions, board, receipt, paintShop } from './courierMenus.js'
 import { livery } from './deliveries.js'
 import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
@@ -388,13 +388,14 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
    <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
   } else {
-    const sky = conditions(save)
+    const sky = conditions(save, {}, s.delivery)
+    const locked = s.delivery?.id ? 'disabled' : ''
     html =
-      head('Paused', fmt(s.time + s.penalty)) +
+      head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty)) +
       `
   <div class="pause">
   <h2>${fleet[s.plane].name} · ${tr(s.delivery ? 'Delivery' : s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight')}</h2>
-  <p>${s.delivery ? tr('Land at {region}. Follow the gold marker and line up north or south.', { region: tr(regions[s.delivery.to].name) }) : tr(s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.')}</p>
+  <p>${s.delivery ? instructions(s.delivery) : tr(s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.')}</p>
   <div class="conditions pitch">
     <span id="languageLabel">${tr('Language')}</span>
     <div role="group" aria-labelledby="languageLabel">
@@ -403,16 +404,17 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
     </div>
   </div>
   <div class="conditions">
+    ${locked ? '<small>' + tr('Contract weather') + ' · ' + tr(s.delivery.condition) + '</small>' : ''}
     <div role="group" aria-label="${tr('Time of day')}">${Object.entries(times)
       .map(
         ([name, hour]) =>
-          `<button data-hour="${hour}" aria-pressed="${sky.phase === name}">${tr(name)}</button>`,
+          `<button ${locked} data-hour="${hour}" aria-pressed="${sky.phase === name}">${tr(name)}</button>`,
       )
       .join('')}</div>
     <div role="group" aria-label="${tr('Weather')}">${forecast
       .map(({ name }, i) =>
         forecast.findIndex((w) => w.name === name) === i
-          ? `<button data-weather="${i}" aria-pressed="${sky.name === name}">${tr(name)}</button>`
+          ? `<button ${locked} data-weather="${i}" aria-pressed="${sky.name === name}">${tr(name)}</button>`
           : '',
       )
       .join('')}</div>
@@ -475,7 +477,11 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
   }
   const scroll = $('fleet')?.scrollTop
   host.innerHTML = '<section class="' + panel + '">' + html + '</section>'
-  if (panel === 'deliveries') drawMap({ start: fields[selection.from], route: [fields[selection.to]] }, s)
+  if (panel === 'deliveries')
+    drawMap(
+      { start: fields[selection.from], route: [...(selection.leg?.markers ?? []), fields[selection.to]] },
+      s,
+    )
   if (panel === 'paint') showPlane(selection.plane, selection.id)
   if (panel === 'map') drawMap(missions[selection], s)
   if (panel === 'hangar') {

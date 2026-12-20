@@ -34,7 +34,16 @@ export function daylight(dayTime, out = {}) {
   return out
 }
 
-export function conditions({ dayTime, weatherTime, windTravel = 0, driftX = 0, driftZ = 0 }, out = {}) {
+// Contracts hold the sun and forecast in place while gusts and clouds
+// keep moving. Free flight resumes with its own untouched weather clocks.
+export function conditions(save, out = {}, job) {
+  const { windTravel = 0, driftX = 0, driftZ = 0 } = job?.wind ?? save
+  let { dayTime, weatherTime } = save
+  const crosswind = job?.condition === 'Crosswind'
+  if (job?.wind) {
+    dayTime = (dayLength * (job.condition === 'Night mail' ? times.Night : times.Day)) / 24
+    weatherTime = weatherLength * (crosswind ? 1 : job.condition === 'Squall' ? 5 : 0)
+  }
   daylight(dayTime, out)
   const slot = Math.floor(weatherTime / weatherLength)
   const a = forecast[slot],
@@ -44,13 +53,18 @@ export function conditions({ dayTime, weatherTime, windTravel = 0, driftX = 0, d
   out.cloud = mix(a.cloud, b.cloud, blend)
   out.rain = mix(a.rain, b.rain, blend)
   out.mist = mix(a.mist, b.mist, blend)
-  const angle = (weatherTime * TAU) / (forecast.length * weatherLength)
+  const angle = ((weatherTime + (job?.elapsed ?? 0)) * TAU) / (forecast.length * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
   const direction = angle * 3 - 2.1 + 0.28 * Math.sin(angle * 63) + 0.12 * Math.sin(angle * 123)
   out.surge = 0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114)
   out.speed = mix(a.speed, b.speed, blend) + gust * out.surge
   out.windX = out.speed * Math.sin(direction)
   out.windZ = -out.speed * Math.cos(direction)
+  if (crosswind) {
+    out.name = 'Crosswind'
+    out.windX = out.speed = 6 + gust * out.surge
+    out.windZ = 0
+  }
   out.windTravel = windTravel
   out.driftX = driftX
   out.driftZ = driftZ
@@ -58,14 +72,17 @@ export function conditions({ dayTime, weatherTime, windTravel = 0, driftX = 0, d
   return out
 }
 
-export function tickWeather(save, dt, out) {
-  save.dayTime = (save.dayTime + dt) % dayLength
-  save.weatherTime = (save.weatherTime + dt) % (forecast.length * weatherLength)
+export function tickWeather(save, dt, out, job) {
+  if (!job?.wind) {
+    save.dayTime = (save.dayTime + dt) % dayLength
+    save.weatherTime = (save.weatherTime + dt) % (forecast.length * weatherLength)
+  }
   // Accumulate motion so changing the forecast never moves a blade or a
   // cloud retroactively. The same values drive drawing and collision tests.
-  const sky = conditions(save, out)
-  save.windTravel = sky.windTravel += sky.speed * dt
-  save.driftX = sky.driftX += sky.windX * dt
-  save.driftZ = sky.driftZ += sky.windZ * dt
+  const sky = conditions(save, out, job)
+  const motion = job?.wind ?? save
+  motion.windTravel = sky.windTravel += sky.speed * dt
+  motion.driftX = sky.driftX += sky.windX * dt
+  motion.driftZ = sky.driftZ += sky.windZ * dt
   return sky
 }

@@ -12,6 +12,7 @@ import {
   turn,
   TAU,
 } from './world.js'
+import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { reach } from './watersheds.js'
 import { fleet } from './planes.js'
@@ -120,6 +121,7 @@ export function resetLeg(s) {
   if (s.delivery) {
     if (!s.delivery.departed) return
     s.delivery.recoveries++
+    if (s.delivery.id) s.delivery.elapsed += 4
   }
   delete s.gear
   delete s.landing
@@ -193,8 +195,8 @@ export function park(s, field) {
     parked: true,
   }
 }
-export function startDelivery(s, account, from, to) {
-  const delivery = dispatch(account, from, to)
+export function startDelivery(s, account, from, to, selection) {
+  const delivery = dispatch(account, from, to, selection)
   if (!delivery) return
   return { ...park(s, from), delivery, deliveryField: from, field: to }
 }
@@ -261,7 +263,7 @@ function checkContact(s, traffic, sky, obstacles, ground) {
 // flight path and the pilot can bank or pitch against them.
 function attitude(s, p, steer, lift, dt, sky, clearance) {
   let bank = steer * 1.02,
-    pitch = lift * 0.68,
+    pitch = lift * (lift > 0 && s.delivery?.cargo === 'Heavy' ? 0.45 : 0.68),
     exposure = 0
   if (sky?.speed) {
     exposure = windExposure(s, clearance)
@@ -326,10 +328,12 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const m = missions[s.id],
     p = fleet[s.plane]
   const { steer = 0, lift = 0, boost = false, brake = false, roll = 0 } = input
+  const heavy = s.delivery?.cargo === 'Heavy'
+  if (s.delivery?.id && (s.delivery.departed || s.takeoff || lift > 0 || boost)) s.delivery.elapsed += dt
   if (s.landing && touchdownAge(s) > 1.6) delete s.landing
   if (s.parked) {
     // A late touchdown may leave enough room to stop but not accelerate again.
-    const turnAround = !s.afloat && runwayRemaining(s) < 100
+    const turnAround = !s.afloat && runwayRemaining(s) < (heavy ? 155 : 100)
     const unloading = s.unloading || (s.delivery && touchdownAge(s) < 0)
     if (!unloading && (lift > 0 || boost) && (!turnAround || s.speed === 0)) {
       if (turnAround) s.heading = s.heading === 0 ? Math.PI : 0
@@ -366,11 +370,11 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   if ((!s.takeoff || s.afloat) && !s.shield) obstacles?.begin(s)
   s.time += dt
   if (s.takeoff) {
-    s.speed = Math.min(50, s.speed + dt * (s.afloat ? 12 : 23))
+    s.speed = Math.min(50, s.speed + dt * (s.afloat ? 12 : heavy ? 15 : 23))
     // Flight path angle trails the nose through rotation. Build lift
     // progressively, then blend into the climb without a kink at full speed.
     const u = clamp((s.speed - 32) / 18)
-    s.pitch = 0.31 * u * u * (3 - 2 * u)
+    s.pitch = (heavy ? 0.24 : 0.31) * u * u * (3 - 2 * u)
     const run = s.speed * dt * Math.cos(s.pitch)
     s.x += run * Math.sin(s.heading)
     s.z -= run * Math.cos(s.heading)
@@ -421,6 +425,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     s.z += sky.windZ * drift
     s.y = Math.min(2450, s.y + verticalWind(sky, clearance) * drift)
   }
+  if (s.delivery?.id) updateCargo(s, dt, exposure, sky)
   if (s.delivery) s.delivery.flown += Math.hypot(s.x - x0, s.z - z0)
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9750) {
     s.heading = bearing(s, { x: 0, z: 0 })
@@ -524,6 +529,7 @@ export function flyby(s, visited) {
   }
 }
 export function runway(s, visited) {
+  if (s.delivery?.leg && s.delivery.gate < 2) return s.delivery.leg.markers[s.delivery.gate]
   let id = s.delivery?.to ?? s.field
   if (id < 0 || id === undefined) {
     let distance = Infinity

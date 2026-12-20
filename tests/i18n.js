@@ -8,7 +8,8 @@ import { fleet } from '../src/planes.js'
 import { valleys } from '../src/watersheds.js'
 import { postcards } from '../src/explore.js'
 import { times, forecast } from '../src/weather.js'
-import { tiers, liveries } from '../src/deliveries.js'
+import { cargoRules, premiums } from '../src/contracts.js'
+import { tiers, liveries, ranks } from '../src/deliveries.js'
 import { receipt, paintShop } from '../src/courierMenus.js'
 
 test('French regional preferences select French and other languages fall back to English', () => {
@@ -38,6 +39,10 @@ test('French covers every flight, location, clue, aircraft type, weather and del
     ...missions.flatMap((m) => [m.name, m.type, m.description]),
     ...[...regions, ...valleys, ...forecast, ...tiers, ...liveries].map((item) => item.name),
     ...Object.keys(times),
+    ...Object.keys(cargoRules),
+    ...Object.values(cargoRules),
+    ...Object.keys(premiums),
+    ...ranks.map((r) => r.name),
     ...postcards.flatMap((card) => [card.name, card.hint]),
     ...fleet.map((plane) => plane.type),
   ]

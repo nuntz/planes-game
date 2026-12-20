@@ -1,5 +1,6 @@
 import './i18n.js'
 import './deliveries.js'
+import './contracts.js'
 import './lighting.js'
 import './watersheds.js'
 import './clouds.js'

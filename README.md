@@ -67,7 +67,7 @@ An in-game day takes eight minutes of flight. Watch for stars, lit windows, airc
 
 At dusk, look for the lighthouse on the east shore of Azure Bay. Its beam sweeps the bay every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
-Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
+Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
 
 The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
 
@@ -126,19 +126,45 @@ Choose **Pause → Free flight** to continue from your current position. Turquoi
 
 ## Inter-island deliveries
 
-Open **Map → Deliveries** or **Pause → Deliveries**. Pick a departure on the map, choose a destination and press **Deliver**. You can start at any of the nine runways. Starting a new flight replaces the current attempt. Deliveries have their own progression, separate from the 54 campaign flights, best times, ghosts and aircraft rewards.
+Open **Map → Deliveries** or **Pause → Deliveries**. Choose a departure on the map to see four contracts. Pick a card to preview its path, cargo rules, par time and fare. The board rotates after each delivery or when you choose **New offers**. It stays the same across reloads.
 
-For a first trip, choose **Sunset Keys → Lavender Cape**. Hold climb to take off and head north. Climb to about 260 m for the crossing, follow the gold marker and line up with the runway. Release boost and brake as you descend. Payment arrives when the wheels touch the destination runway. Flying over it, landing on water or stopping elsewhere won’t finish the job. Tap the flight objective to review or cancel a delivery.
+For a first trip, try the clear **Sunset Keys → Lavender Cape** contract. Hold climb to take off and head north. Climb to about 260 m for the crossing, follow the gold marker and line up with the runway. Release boost and brake as you descend. Touch down between the green bars at the approach end for 25 extra coins.
 
-| Routes | Runway distance | Deliveries required |
-| --- | --- | ---: |
-| Local | Up to 7 km | 0 |
-| Regional | Over 7 km through 10 km | 2 |
-| Long haul | Over 10 km | 5 |
+The clock starts when you power up for takeoff and stops on wheel contact at the destination. Pausing stops the clock. Each recovery adds four seconds. Landing elsewhere costs time and leaves the cargo aboard. Tap the flight objective to review or cancel. Starting another flight replaces the attempt.
 
-All 72 routes are repeatable. Each completed trip counts, even if you spend your coins. The base fare is 10 coins per kilometre, rounded to the nearest coin. Flying and landing each add up to half the base fare, rounded separately. A direct flight with no recoveries or extra stops earns the full flying bonus. For the landing bonus, keep the wings level, line up with the centerline and descend gently.
+### Cargo and conditions
 
-Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned plane. Preview the paint, buy it once, then choose **Apply to fleet**. Lagoon Express costs 45 coins, Mango Tango 130, Glacier Mail 250 and Midnight Star 460. You can switch between owned paints and the original factory colors for free. Paint has no effect on performance, collisions or timing.
+| Cargo | Flying advice |
+| --- | --- |
+| Perishable | Touch down by par. A late arrival pays half. |
+| Fragile | Watch the smoothness meter. Hard turns, rolls, boost and gusts drain it. An empty meter halves your pay. |
+| Heavy | Allow a longer takeoff roll and a slower climb. |
+| Livestock | Keep the animals calm. A roll or a dive steeper than 30° halves your pay. |
+
+On **Low pass** contracts, follow the gold marker through two gates in order. Stay below the indicated altitude above sea level from one gate to the next. Climbing above the ceiling resets the pair. Complete the pass before landing. These routes take you through river valleys, over the fjord or into the caldera.
+
+Time of day and weather stay fixed for the contract. Clear pays ×1, night mail ×1.20, crosswind ×1.35 and squall ×1.55. Gusts still change as you fly. Your previous sky returns after the job.
+
+### Stars, earnings and ranks
+
+Earn **three stars** by meeting par, **two** within 25% over par and **one** for finishing later. A crash or half-pay result caps the rating at one star. The game saves the fastest time and highest rating for each contract, and tracks route records separately for direct flights and low passes.
+
+- The base fare is 10 coins per kilometre along the planned path, including the low pass. Efficient flying and a gentle, level touchdown near the centerline each add up to half the base fare.
+- Three stars add 25% of the base fare and two add 10%. The weather and streak multipliers apply to the fare plus bonuses, including the short-field bonus. Half-pay penalties apply last.
+- Each clean, on-time delivery adds 10% to your next payout, up to ×1.50. Crashing, arriving late or damaging cargo clears the streak and its bonus.
+
+All 72 runway pairs are repeatable. Unlocks use the direct distance between runways. Spending coins keeps your rank and routes intact.
+
+| Rank | Deliveries | Unlock |
+| --- | ---: | --- |
+| Cadet | 0 | Local routes up to 7 km |
+| Island courier | 2 | Regional routes up to 10 km |
+| Air captain | 5 | All long-haul routes |
+| Trailblazer | 10 | Copper Comet for 1,200 coins |
+| Sky ace | 20 | Aurora Air for 2,400 coins |
+| Fleet legend | 35 | Golden Wings for 4,800 coins |
+
+Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned plane. Buy a paint once and choose **Apply to fleet**. Lagoon Express costs 45 coins, Mango Tango 130, Glacier Mail 250 and Midnight Star 460. Switching between owned paints and the original factory colors is free. Paint is cosmetic. Deliveries leave the 54 campaign flights, records, ghosts and aircraft unlocks unchanged. Existing deliveries saved before contracts keep their original terms.
 
 ## Earn more planes
 
@@ -187,7 +213,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, switching languages, saved preferences and French layouts in Chromium.
-- After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the delivery and paint after reload. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
+- After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.

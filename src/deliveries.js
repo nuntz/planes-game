@@ -1,4 +1,5 @@
 import { fields, runwaySize, runwayIndex, clamp } from './world.js'
+import { contractBoard, scoreContract } from './contracts.js'
 
 // Each destination is a permanent route. Use runway coordinates, not the
 // regional map labels, for the posted fare and distance band.
@@ -15,11 +16,29 @@ export function route(from, to) {
   return { from, to, distance, tier, base: Math.round(distance / 100) }
 }
 
-export function dispatch(account, from, to) {
+export function contracts(from, account) {
+  return contractBoard(offersFrom(from), account)
+}
+
+export function dispatch(account, from, to, selection) {
   const offer = route(from, to)
   if (!offer || account.completed < offer.tier.required) return
-  return { from, to, departed: false, flown: 0, recoveries: 0, stops: 0 }
+  const job = { from, to, departed: false, flown: 0, recoveries: 0, stops: 0 }
+  if (!selection) return job
+  const contract = contracts(from, account)[selection.slot]
+  if (!contract || contract.id !== selection.id || contract.to !== to) return
+  return { ...job, ...contract, elapsed: 0, smoothness: 100, gate: 0, wind: {} }
 }
+
+export const ranks = [
+  { name: 'Cadet', required: 0 },
+  { name: 'Island courier', required: 2 },
+  { name: 'Air captain', required: 5 },
+  { name: 'Trailblazer', required: 10 },
+  { name: 'Sky ace', required: 20 },
+  { name: 'Fleet legend', required: 35 },
+]
+export const rank = (account) => ranks.findLast((r) => account.completed >= r.required)
 
 export const liveries = [
   { id: 'factory', name: 'Factory paint', price: 0 },
@@ -27,6 +46,9 @@ export const liveries = [
   { id: 'mango', name: 'Mango Tango', price: 130, paint: '#ff871c', trim: '#85214e' },
   { id: 'glacier', name: 'Glacier Mail', price: 250, paint: '#e3faff', trim: '#0061cc' },
   { id: 'midnight', name: 'Midnight Star', price: 460, paint: '#37237b', trim: '#ff72c3' },
+  { id: 'copper', name: 'Copper Comet', price: 1200, paint: '#cb4926', trim: '#ffdf91', required: 10 },
+  { id: 'aurora', name: 'Aurora Air', price: 2400, paint: '#113453', trim: '#55ffba', required: 20 },
+  { id: 'crown', name: 'Golden Wings', price: 4800, paint: '#ffc128', trim: '#211641', required: 35 },
 ]
 
 // Extend the existing save in place. Campaign and ghost data never move.
@@ -42,7 +64,13 @@ export function migrateCourier(save) {
 
 export function buyLivery(account, id) {
   const option = liveries.find((l) => l.id === id)
-  if (!option || account.owned.includes(id) || account.coins < option.price) return false
+  if (
+    !option ||
+    account.completed < (option.required ?? 0) ||
+    account.owned.includes(id) ||
+    account.coins < option.price
+  )
+    return false
   account.coins -= option.price
   account.owned.push(id)
   return true
@@ -56,22 +84,23 @@ export function equipLivery(account, id) {
 
 // Score the approach recorded before the landing assist straightens the
 // aircraft. A perfect flight and a perfect landing each add half the fare.
-export function payout(job, landing) {
-  const { distance, base } = route(job.from, job.to)
+export function payout(job, landing, priorStreak = 0) {
+  const { distance, base } = job.id ? job : route(job.from, job.to)
   const extra = Math.max(0, job.flown / distance - 1.1)
   const flight = clamp(1 - extra - job.recoveries * 0.4 - job.stops * 0.2)
   const sink = Math.max(0, -Math.sin(landing.pitch) * landing.speed)
   const alignment = Math.abs(Math.sin(landing.heading))
   const offset = Math.abs(landing.x - fields[job.to].x)
-  const approach = (
-    clamp(1 - Math.max(0, sink - 2) / 14) +
-    clamp(1 - Math.abs(landing.bank) / 0.42) +
-    clamp(1 - alignment / 0.38) +
-    clamp(1 - offset / (runwaySize.width / 2))
-  ) / 4
-  const flying = Math.round(base * flight / 2)
-  const touchdown = Math.round(base * approach / 2)
-  return { base, flying, touchdown, total: base + flying + touchdown }
+  const approach =
+    (clamp(1 - Math.max(0, sink - 2) / 14) +
+      clamp(1 - Math.abs(landing.bank) / 0.42) +
+      clamp(1 - alignment / 0.38) +
+      clamp(1 - offset / (runwaySize.width / 2))) /
+    4
+  const flying = Math.round((base * flight) / 2)
+  const touchdown = Math.round((base * approach) / 2)
+  const fare = { base, flying, touchdown, total: base + flying + touchdown }
+  return job.id ? scoreContract(job, landing, fare, priorStreak) : fare
 }
 
 // Called on wheel contact, never on entry to the flare or mere proximity.
@@ -83,11 +112,20 @@ export function deliver(s, account) {
   if (!job?.departed || !s.parked || !landing || landing.x === undefined) return
   const offer = route(job.from, job.to)
   if (!offer || offer.tier.required > account.completed) return
-  if (s.afloat || runwayIndex(landing) !== job.to) {
+  if (s.afloat || runwayIndex(landing) !== job.to || (job.leg && job.gate < 2)) {
     job.stops++
     return
   }
-  const result = payout(job, landing)
+  const result = payout(job, landing, account.streak)
+  if (job.id) {
+    account.streak = result.streak
+    account.bests ??= {}
+    const best = account.bests[job.id]
+    account.bests[job.id] = {
+      time: Math.min(job.elapsed, best?.time ?? Infinity),
+      stars: Math.max(result.stars, best?.stars ?? 0),
+    }
+  }
   account.coins += result.total
   account.completed++
   account.last = { ...job, ...result }
@@ -99,7 +137,10 @@ export function deliver(s, account) {
 }
 
 export function offersFrom(from) {
-  return fields.map((_, to) => route(from, to)).filter(Boolean).sort((a, b) => a.distance - b.distance)
+  return fields
+    .map((_, to) => route(from, to))
+    .filter(Boolean)
+    .sort((a, b) => a.distance - b.distance)
 }
 
 export function nextTier(account) {

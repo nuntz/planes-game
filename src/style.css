@@ -1578,24 +1578,12 @@ section.tuning {
   padding: 8px 12px;
   gap: 8px;
 }
-.deliveries .item b {
-  color: var(--gold);
-  width: 79px;
+.paint .item small {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
 }
-.deliveries .item:disabled {
-  opacity: .66;
-  cursor: default;
-  transform: none;
-}
-.deliveries .item:disabled b {
-  color: #b6d3ea;
-}
-.deliveries .item svg {
+.paint .item small svg {
   width: 14px;
   height: 14px;
 }
@@ -1638,4 +1626,57 @@ section.tuning {
   .deliveries .item {
     padding: 7px;
   }
+}
+
+#cargo:not(:empty) {
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #9affde;
+}
+#smoothness {
+  width: 100%;
+  height: 7px;
+  accent-color: #9affde;
+}
+#hint.above, #clock.late span, #cargo.damaged {
+  color: #ff9279;
+}
+.offerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #b6d3ea;
+  font-size: 14px;
+}
+.offerHeader button {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #ffffff17;
+  font-weight: 800;
+}
+.offerHeader button:hover {
+  background: #ffffff30;
+}
+.deliveries .routes {
+  margin-top: 7px;
+}
+.deliveries .item span:first-child {
+  text-align: left;
+}
+.deliveries .item span:last-child {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.deliveries .item small {
+  display: block;
+  margin-top: 3px;
+}
+.contractScore strong, .fare strong {
+  color: var(--gold);
+}
+.fare, .contractScore {
+  line-height: 1.4;
 }

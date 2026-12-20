@@ -12,7 +12,8 @@ import { createObstacles } from './obstacles.js'
 import { seaReflections } from './reflections.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
-import { missions, dist, clamp, mix, flightSurface } from './world.js'
+import { zone } from './contracts.js'
+import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
@@ -62,6 +63,18 @@ export function createView(canvas) {
   const contrails = traffic.planes.map(() => trail(scene, 0.85, 0.62))
   const rings = Array.from({ length: 5 }, (_, i) => ['', 'roll', 'boost'].map((a) => ring(a, !i)))
   for (const g of rings.flat()) scene.add(g)
+  const lowGates = [ring('', true), ring('', false)]
+  scene.add(...lowGates)
+  const markings = new T.Group()
+  const paint = new T.MeshBasicMaterial({ color: 0x57ffae })
+  const stripe = new T.PlaneGeometry(46, 4)
+  for (const z of [zone.near, zone.far]) {
+    const bar = new T.Mesh(stripe, paint)
+    bar.rotation.x = -Math.PI / 2
+    bar.position.z = z
+    markings.add(bar)
+  }
+  scene.add(markings)
   const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
   const trails = [trail(scene, 0.134, 0.68), trail(scene, 0.134, 0.68)]
   const propellers = traffic.all.map(attachPropellers)
@@ -277,6 +290,22 @@ export function createView(canvas) {
       streaks.attributes.position.needsUpdate = true
     }
     const m = missions[s.id]
+    const job = s.delivery
+    markings.visible = !!job?.id && (!job.leg || job.gate === 2)
+    if (markings.visible) {
+      const field = fields[job.to]
+      markings.position.set(field.x, 18.92, field.z)
+      markings.rotation.y = Math.cos(s.heading) > 0 ? 0 : Math.PI
+    }
+    lowGates.forEach((r, i) => {
+      const point = job?.leg?.markers[job.gate + i]
+      r.visible = !!point
+      if (point) {
+        r.position.copy(point)
+        r.scale.set(108, 65, 1)
+        r.lookAt(camera.position.x, point.y, camera.position.z)
+      }
+    })
     let active
     if (!m) {
       const g = s.run

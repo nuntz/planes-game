@@ -1,6 +1,6 @@
 import './style.css'
 import { setLanguage, tr } from './i18n.js'
-import { migrateCourier, buyLivery, equipLivery, deliver, offersFrom } from './deliveries.js'
+import { migrateCourier, buyLivery, equipLivery, deliver, contracts } from './deliveries.js'
 import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
 import {
   launch,
@@ -46,10 +46,12 @@ setLanguage(save.language ?? navigator.language)
 setupHUD()
 const courier = migrateCourier(save)
 const settings = (save.controls = { ...defaults, ...save.controls })
-const sky = conditions(save)
 const view = createView($('world'))
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.flight || launch(firstUnfinished(), save.plane)
+// Keep the approach sky through rollout, even on a saved touchdown.
+const contractSky = () => (s.unloading ? courier.last : s.delivery)
+const sky = conditions(save, {}, contractSky())
 let ghost = loadGhost(s.id, save.records[s.id])
 let crash = null,
   ready = !s.unloading,
@@ -143,6 +145,7 @@ function open(name, index) {
     s = freeFlight(s)
     ready = true
   }
+  conditions(save, sky, contractSky())
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.explore && !s.time) explore(s, save, sky)
   panel = name
@@ -151,7 +154,7 @@ function open(name, index) {
   if (name === 'tuning') selection = index ?? (device === 'gamepad' ? 'gamepad' : 'mouse')
   if (name === 'deliveries') {
     const from = s.delivery?.from ?? index?.from ?? regionAt(s.x, s.z).id
-    selection = { from, to: s.delivery?.to ?? index?.to ?? offersFrom(from)[0].to }
+    selection = s.delivery ?? contracts(from, courier)[index?.slot ?? 0]
   }
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
   menu(panel, s, save, selection, earned, !!ghost)
@@ -235,6 +238,7 @@ document.addEventListener('click', (e) => {
     if ('pace' in data) save.pace = data.pace
     else if ('climb' in data) save.climbKey = data.climb
     else {
+      if (s.delivery?.id) return
       if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
       else save.weatherTime = Number(data.weather) * weatherLength
       conditions(save, sky)
@@ -255,9 +259,13 @@ document.addEventListener('click', (e) => {
     open('')
   }
   if ('origin' in data) open('deliveries', { from: +data.origin })
-  if ('destination' in data) open('deliveries', { from: selection.from, to: +data.destination })
+  if ('contract' in data) open('deliveries', { from: selection.from, slot: +data.contract })
+  if ('refresh' in data && !s.delivery) {
+    courier.refreshes = (courier.refreshes ?? 0) + 1
+    open('deliveries', { from: selection.from })
+  }
   if ('dispatch' in data && !s.delivery) {
-    const flight = startDelivery(s, courier, selection.from, selection.to)
+    const flight = startDelivery(s, courier, selection.from, selection.to, selection)
     if (!flight) return
     s = flight
     ghost = null
@@ -539,9 +547,17 @@ function frame(t) {
       for (let left = dt; left > 0 && !panel; left -= 1 / 60) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
-        tickWeather(save, step, sky)
+        const gate = s.delivery?.gate
+        tickWeather(save, step, sky, contractSky())
         const command = input(step)
         const event = advance(s, command, step, view.traffic, sky, view.obstacles)
+        if (s.delivery?.gate !== gate) {
+          if (!s.delivery.gate) toast(tr('Above ceiling · Return to gate 1'))
+          else {
+            beep(s.delivery.gate === 1 ? [523, 659] : [659, 784, 1047])
+            if (s.delivery.gate === 2) toast(tr('Low pass complete · Follow the runway marker'))
+          }
+        }
         view.deflect(command, s, step)
         recordPose(s)
         if (s.nearMisses > previous) {
@@ -564,6 +580,7 @@ function frame(t) {
           buzz(85, s.afloat ? 0.15 : 0.23)
           if (s.delivery) {
             if (deliver(s, courier)) beep([523, 659, 784, 1047])
+            else if (s.delivery.leg && s.delivery.gate < 2) toast(tr('Complete the low pass first'))
             else
               toast(tr('Cargo still aboard · Land at {region}', { region: tr(regions[s.delivery.to].name) }))
             persist()
@@ -580,6 +597,10 @@ function frame(t) {
           showSplit(s, timingRecord(s.id, save, ghost))
           persist()
         } else if (event === 'crash' || event === 'collision') {
+          if (s.delivery?.id) {
+            courier.streak = 0
+            s.delivery.crashed = true
+          }
           buzz(290, 0.86)
           if (save.audio) impactSound()
           crash = { pose: view.traffic.impact, age: 0, owner: s, midair: event === 'collision' }

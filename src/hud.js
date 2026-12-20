@@ -68,7 +68,7 @@ export function setupHUD() {
  <div class="brand"><svg viewBox="0 0 76 44" fill="currentColor"><path d="M1 9h25l5 5H6zm8 8h20l5 5H14zm8 8h14l3 5H22zM75 9H50l-5 5h25zm-8 8H47l-5 5h20zm-8 8H45l-3 5h12z"/><path d="M35 9q3-16 6 0l1 8 14 12v3l-14-5-1 9 4 5v2l-7-2-7 2v-2l4-5-1-9-14 5v-3l14-12z"/></svg>PLANES<span>!</span></div>
  <button id="objective" class="glass" data-panel="map">
  <div class="row"><i>${icon('flag')}</i><strong id="title"></strong><b id="count"></b></div>
- <div id="hint"></div><div id="segments"></div>
+ <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
  </button>
  <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
  <canvas id="compass" width="680" height="118"></canvas>
@@ -213,6 +213,10 @@ function radar(s, g, traffic, cards) {
     c.beginPath()
     c.moveTo(0, 0)
     c.lineTo(x(g), y(g))
+    if (s.delivery?.leg && s.delivery.gate === 0) {
+      const next = s.delivery.leg.markers[1]
+      c.lineTo(x(next), y(next))
+    }
     if (m && m?.kind !== 3) for (let p of m.route.slice(s.progress + 1, s.progress + 6)) c.lineTo(x(p), y(p))
     c.setLineDash([9, 9])
     c.strokeStyle = '#ffffffee'
@@ -378,6 +382,14 @@ function flightHint(s, m, g, climb, mode) {
     const action = mode === 'keyboard' ? tr('Press {key}', { key: climb }) : climb || tr('Push up')
     return tr('{action} or boost to take off', { action })
   }
+  if (s.delivery?.leg && s.delivery.gate < 2) {
+    const { leg, gate } = s.delivery
+    return tr('{site} · Gate {gate}/2 · Below {height} m', {
+      site: tr(leg.name),
+      gate: gate + 1,
+      height: leg.ceiling,
+    })
+  }
   if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
   if (s.run) return tr('Near misses · Pass within 10 m')
   if (g?.action === 'boost')
@@ -455,6 +467,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     s.id,
     s.run,
     s.delivery?.to,
+    s.delivery?.gate,
     s.unloading,
     s.nearMisses,
     save.nearMisses,
@@ -501,7 +514,30 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
   $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
-  $('clock').hidden = ready || !m
+  const job = s.delivery
+  $('smoothness').hidden = job?.cargo !== 'Fragile'
+  $('clock').hidden = ready || (!m && !job?.id)
+  $('clock').classList.toggle('late', !!job?.id && job.elapsed > job.par)
+  if (job?.id) {
+    const clock = $('clock')
+    const late = job.elapsed > job.par
+    const half = job.damaged || (late && job.cargo === 'Perishable')
+    const status = half
+      ? tr('Half pay')
+      : job.cargo === 'Fragile'
+        ? Math.ceil(job.smoothness) + '%'
+        : tr(job.condition)
+    setText($('cargo'), tr(job.cargo) + ' · ' + status)
+    $('hint').classList.toggle('above', !!job.leg && job.gate < 2 && !s.parked && s.y > job.leg.ceiling)
+    $('cargo').classList.toggle('damaged', !!half)
+    if (job.cargo === 'Fragile') $('smoothness').value = job.smoothness
+    setText(clock.firstChild, raceTime(job.elapsed).slice(0, -1))
+    setText(clock.lastChild, tr(late ? 'Late' : 'Par') + ' ' + raceTime(job.par).slice(0, -3))
+    clock.classList.remove('personal')
+  } else {
+    $('hint').classList.remove('above')
+    setText($('cargo'), '')
+  }
   if (m) {
     const clock = $('clock')
     setText(clock.firstChild, raceTime(s.time + s.penalty).slice(0, -1))
