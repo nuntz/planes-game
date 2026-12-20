@@ -36,6 +36,8 @@ runway.onBeforeCompile = (shader) => {
       skid+=.74*(1.-smoothstep(.08,.49,abs(tracks-3.27)));
       float zone=smoothstep(90.,280.,abs(p.y))*(1.-smoothstep(290.,348.,abs(p.y)));
       float rubber=skid*(.6+.22*sin(p.y*.14+p.x)+.18*sin(p.y*.62))+.18*(1.-smoothstep(3.,7.,tracks));
+      // Lighter paved shoulders keep the full landing area usable.
+      diffuseColor.rgb+=vec3(.035,.043,.045)*smoothstep(15.8,16.2,abs(p.x));
       diffuseColor.rgb*=.93+.043*strips-.24*seams-.57*zone*rubber*fade;
       diffuseColor.rgb+=.009*grain*(1.-smoothstep(.016,.086,max(footprint.x,footprint.y)));
       vec3 view=normalize(cameraPosition-sunPosition);
@@ -71,9 +73,8 @@ function parkedPlane(id, z) {
   })
   const parked = new T.Mesh(mergeGeometries(parts), finish)
   parked.userData.obstacle = 'Parked plane'
-  parked.position.set(-43, 0.095 + depth * 1.64, z)
+  parked.position.set(-43, 0.095 + depth, z)
   parked.rotation.y = -Math.PI / 2
-  parked.scale.setScalar(1.64)
   parked.layers.enable(sceneryLayer)
   return parked
 }
@@ -109,14 +110,24 @@ function construction() {
     mesh.layers.enable(coastLayer)
     return mesh
   }
-  return { box, drum, build, mark }
+  // Bake a local assembly into the airfield batch around its contact point.
+  function fit(x, y, z, width, height = width, depth = width) {
+    const first = parts.length
+    return () => {
+      for (const part of parts.slice(first))
+        part.translate(-x, -y, -z).scale(width, height, depth).translate(x, y, z)
+    }
+  }
+  return { box, drum, build, mark, fit }
 }
 
 export function airfield(p, i) {
   const g = new T.Group()
   g.position.set(p.x, 18.5, p.z)
-  const { box, drum, build, mark } = construction()
-  const bulbs = [[-65, 75.5, -320, 0xff3827]]
+  const { box, drum, build, mark, fit } = construction()
+  const towerScale = 0.55,
+    hangarHeight = 0.56
+  const bulbs = [[-65, 75.5 * towerScale, -320, 0xff3827]]
   const roof = [0x397caa, 0xd45242, 0x149491, 0x168bba, 0xb1472f, 0x3b8190, 0x3062a5, 0xc23944, 0x885bb5][i]
   box(0x425268, 0, 0, 0, runwaySize.width, 0.36, runwaySize.length)
   box(0x849099, -45, -0.15, 0, 34, 0.49, 513)
@@ -133,9 +144,9 @@ export function airfield(p, i) {
   for (let j = -60; j <= 60; j += 20) bulbs.push([74, 0.6, j, 0x599aff])
   for (let s of [-1, 1]) {
     box(0x687688, 30 * s, 0, 0, 2, 0.31, 875)
-    box(white, 26 * s, 0.23, 0, 0.86, 0.16, 875)
+    box(white, 16 * s, 0.23, 0, 0.46, 0.16, 875)
     for (let x = -24; x <= 24; x += 6) bulbs.push([x, 0.76, 435 * s, 0x32ffab])
-    for (let x = -20; x <= 20; x += 5) box(white, x, 0.23, s * 410, 2.7, 0.16, 40)
+    for (let x = -12; x <= 12; x += 4) box(white, x, 0.23, s * 410, 1.9, 0.16, 40)
     for (let z = -420; z <= 420; z += 30) {
       if (s === 1 && Math.abs(z) <= 75) continue
       bulbs.push([29.8 * s, 1.16, z, 0xffdf87])
@@ -144,8 +155,8 @@ export function airfield(p, i) {
       box(0xffea91, 29.8 * s, 0.75, z, 1.02, 0.48, 1.02)
     }
     for (let end of [-1, 1]) {
-      box(white, 15 * s, 0.23, 318 * end, 5.6, 0.16, 24)
-      for (let j = 0; j < 3; j++) box(white, (13 + j * 2.8) * s, 0.23, 246 * end, 1.55, 0.16, 17)
+      box(white, 9 * s, 0.23, 318 * end, 3.8, 0.16, 24)
+      for (let j = 0; j < 3; j++) box(white, (7 + j * 2) * s, 0.23, 246 * end, 1.12, 0.16, 17)
     }
     // Runway numbers face approaching pilots at each threshold.
     for (const [digit, n] of (s === 1 ? '36' : '18').split('').entries()) {
@@ -164,26 +175,27 @@ export function airfield(p, i) {
       }
     }
   }
-  for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 1.85, 0.16, 25)
+  for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 0.68, 0.16, 25)
   box(yellow, -35, 0.135, 0, 0.44, 0.12, 470)
   // The staff walk runs just behind the parked tails, from the tower to
   // the hangar side doors. Keep paint and paving out of the collision mesh.
   box(0x849099, -52, -0.16, -289, 6, 0.49, 68)
   box(0x849099, -58, -0.16, -320, 12, 0.49, 6)
   box(0xb8bfb9, -52, 0.1, -42, 3.8, 0.04, 558)
-  box(0xb8bfb9, -56, 0.1, -320, 8, 0.04, 3.8)
+  box(0xb8bfb9, -57, 0.1, -320, 10, 0.04, 3.8)
   for (let j = -2; j <= 2; j++) {
     const z = j * 100
     box(0xb8bfb9, -59, 0, z + 30, 17, 0.23, 4)
     box(0xb8bfb9, -65, 0, z + 27, 5, 0.23, 6)
     for (const side of [-1, 1]) {
-      box(white, -43, 0.13, z + side * 14, 13, 0.05, 0.36)
-      box(white, -36.5, 0.13, z + side * 12, 0.36, 0.05, 4)
+      box(white, -43, 0.13, z + side * 9.5, 13, 0.05, 0.22)
+      box(white, -36.5, 0.13, z + side * 8, 0.22, 0.05, 3)
     }
   }
   mark('Hangar')
   for (let j = -2; j <= 2; j++) {
     const z = j * 100
+    const hangar = fit(-76, 0, z, 1, hangarHeight, 1)
     box(0xf4e8cd, -76, 8, z, 42, 16, 51)
     for (const s of [-1, 1]) {
       box(roof, -76, 18.8, z + 13 * s, 45, 1.9, 27.95, s * 0.23)
@@ -194,30 +206,32 @@ export function airfield(p, i) {
       box(roof, -54.65, 6, z + s * 16, 1, 12, 8)
       box(trim, -53.9, 13.4, z + s * 12, 2.4, 0.6, 3.6)
       box(glass, -53.1, 12.95, z + s * 12, 0.86, 0.48, 3)
-      bulbs.push([-52.6, 12.8, z + s * 12, 0xffca7a])
+      bulbs.push([-52.6, 12.8 * hangarHeight, z + s * 12, 0xffca7a])
     }
     // Stepped gable, recessed door and clerestory above the apron.
-    box(trim, -65, 2.5, z + 25.8, 3.6, 5, 0.6)
-    box(roof, -65, 2.3, z + 26.16, 3, 4.6, 0.2)
-    box(glass, -65, 3.35, z + 26.3, 2, 1.4, 0.16)
-    box(yellow, -64, 2, z + 26.4, 0.32, 0.38, 0.25)
+    box(trim, -65, 2.1, z + 25.8, 1.7, 4.2, 0.6)
+    box(roof, -65, 2, z + 26.16, 1.45, 4, 0.2)
+    box(glass, -65, 2.92, z + 26.3, 1.1, 1.4, 0.16)
+    box(yellow, -64.5, 2, z + 26.4, 0.17, 0.38, 0.25)
     for (let n = 0; n < 5; n++) box(0xe8e3d4, -76, 16.5 + n, z, 42, 1.1, 44 - n * 8)
     box(0x192f48, -54.96, 6.7, z, 0.26, 13.4, 39)
     box(glass, -54.88, 15, z, 0.45, 2.5, 42)
     for (let k = -2; k <= 2; k++) box(white, -54.5, 15, z + k * 8, 0.35, 2.6, 0.74)
+    hangar()
     box(yellow, -45, 0.135, z, 19, 0.12, 0.44)
-    box(yellow, -39, 0.135, z, 0.5, 0.12, 25)
+    box(yellow, -39, 0.135, z, 0.25, 0.12, 17)
     // Leave the floatplanes in the harbors.
     const id = i * 5 + j + 3
     g.add(parkedPlane(fleet[id].frame === 6 ? id + 5 : id, z))
   }
   mark('Control tower')
   // Glazed control room, observation deck and radio aerial.
+  const tower = fit(-65, 0, -320, towerScale)
   box(white, -65, 24, -320, 15, 48, 15)
-  box(trim, -57.5, 3.25, -320, 0.8, 6.5, 5)
-  box(glass, -57, 3, -320, 0.3, 6, 4)
-  box(white, -56.75, 3, -320, 0.22, 6, 0.22)
-  box(roof, -56, 6.6, -320, 4, 0.5, 7)
+  box(trim, -57.5, 2.45, -320, 0.8, 4.9, 5)
+  box(glass, -57, 2.25, -320, 0.3, 4.5, 4)
+  box(white, -56.75, 2.25, -320, 0.22, 4.5, 0.22)
+  box(roof, -56, 5, -320, 4, 0.5, 7)
   box(roof, -65, 23, -312.4, 5, 46, 0.45)
   box(trim, -65, 47, -320, 28, 3, 28)
   box(glass, -65, 53, -320, 24, 10, 24)
@@ -228,9 +242,11 @@ export function airfield(p, i) {
   box(red, -65, 59, -320, 28, 3, 28)
   drum(trim, -65, 67, -320, 0.36, 0.65, 14)
   drum(red, -65, 74, -320, 1, 1, 2)
+  tower()
   // A tow tractor and short baggage trailer in the gap between two stands.
   mark('Baggage cart')
   const cartZ = i % 2 ? -50 : 50
+  const cart = fit(-44, 0.095, cartZ, 0.46)
   for (const offset of [-2, 2, 8, 12]) {
     for (const side of [-1, 1]) {
       const x = -44 + side * 1.85
@@ -249,9 +265,11 @@ export function airfield(p, i) {
     box(roof, -44, 2.95, cartZ + 10 + side * 1.45, 3.3, 2, 2.4)
     box(white, -44, 2.95, cartZ + 10 + side * 1.45, 3.4, 2.06, 0.4)
   }
+  cart()
   // Hooped fabric windsock and a striped marker board beside the threshold.
   mark('Windsock')
   const fabric = construction()
+  const pole = fit(43, 0, 285, 0.6)
   for (let k = 0; k < 6; k++) {
     drum(k % 2 ? red : white, 43, 1.4 + k * 2.8, 285, 0.25, 0.25, 2.8)
     fabric.drum(
@@ -266,12 +284,16 @@ export function airfield(p, i) {
       -1.76,
     )
   }
+  pole()
+  const marker = fit(41, 0, 318, 0.45)
   box(trim, 41, 1.6, 318, 7, 3.2, 1)
   box(yellow, 41, 1.7, 318.55, 6, 2.26, 0.16)
   box(trim, 41, 1.7, 318.7, 3, 0.5, 0.16)
+  marker()
   const sock = fabric.build()
+  sock.scale.setScalar(0.35)
   sock.userData.obstacle = 'Windsock'
-  sock.position.set(43, 16.7, 285)
+  sock.position.set(43, 10.02, 285)
   const spill = pavementLights(bulbs)
   g.add(build(runway), lights(bulbs), spill, sock)
   g.setWind = ({ speed, windX, windZ }, t) => {
@@ -308,7 +330,13 @@ export function lighthouse() {
   drum(trim, 0, 72.8, 0, 9.9, 9.9, 0.7)
   drum(red, 0, 76, 0, 1.7, 10, 7)
   drum(trim, 0, 81, 0, 0.38, 0.45, 5)
+  // The keeper's door opens onto the circular plinth at the end of the lane.
+  box(trim, 0, 13.2, 13, 2.35, 4.4, 0.6)
+  box(red, 0, 13, 13.32, 1.95, 4, 0.18)
+  box(white, 0, 11.03, 16.3, 3.6, 0.12, 6)
   const tower = build()
-  tower.position.set(317, 19, 504)
+  tower.scale.setScalar(0.55)
+  tower.position.set(317, 19 - 11 * tower.scale.y, 504)
+  tower.userData.lantern = new T.Vector3(0, 68, 0)
   return tower
 }

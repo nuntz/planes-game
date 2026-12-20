@@ -138,6 +138,10 @@ In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a 
 
 Progress, postcards, best times, aircraft, sound settings and your active flight save in local browser storage. Use the same browser profile and address to resume. Clearing site data clears your hangar.
 
+## World scale
+
+One world unit equals one metre. Each aircraft keeps its wingspan on the apron, in traffic and in the air. For scale, a village storey is 2.8 m, a main road lane is 3.5 m wide and the rails are 1.435 m apart. The islands are close together for short flights, and the giant turtles are deliberately larger than life.
+
 ## Verification
 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
@@ -152,7 +156,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs network` checks the branches, regional trains, stations, country roads and map. Use `VIEWS=keys-express,coast-arches,village-road node check.mjs network` for a shorter tour.
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
-- `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
+- `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,plaza,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
 - `node check.mjs explore` checks mission postcards, switching to free flight, landmark tracking, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
 - `node check.mjs beacon` checks the lighthouse sweep, night approaches, mist and daylight in WebGL. Add `quick` for just the initial view, runway and lantern.

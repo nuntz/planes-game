@@ -126,7 +126,9 @@ export function turtle(root) {
   for (let i = 0; i < 4; i++) {
     const swimmer = new T.Group()
     root.add(swimmer)
-    const size = i ? 0.33 + 0.025 * i : 1
+    // The lagoon's giant is a storybook landmark. Keep the whole family
+    // together in a small pool, with wakes proportional to their shells.
+    const size = i ? 0.025 + 0.0025 * i : 0.085
     const body = i ? young.clone() : buildSwimmer(false)
     swimmer.add(body)
     ripples(swimmer, [
@@ -139,12 +141,12 @@ export function turtle(root) {
   }
   return (t) =>
     family.forEach(({ swimmer, body, head, fins }, i) => {
-      const a = t * 0.047 - (i ? 0.92 + 0.26 * i : 0),
-        radius = 156 + (i ? (i - 2) * 64 : 0)
+      const a = t * 0.061 - (i ? 0.92 + 0.26 * i : 0),
+        radius = 33 + (i ? (i - 2) * 10 : 0)
       const stroke = t * (i ? 1.55 : 1.02) + i * 1.7
       swimmer.position.set(-radius * Math.sin(a), 0, -radius * Math.cos(a))
       swimmer.rotation.y = a
-      body.position.y = (i ? 0.65 : 2) * Math.cos(stroke)
+      body.position.y = body.scale.x * 2 * Math.cos(stroke)
       body.rotation.x = 0.046 * Math.sin(stroke)
       head.rotation.z = -0.12 * Math.sin(stroke - 0.6)
       head.rotation.y = 0.16 * Math.sin(0.47 * t + i)

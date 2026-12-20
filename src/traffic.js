@@ -117,7 +117,7 @@ const lanes = [
   [11, 7],
   [0, 0],
   [-20, -16],
-  [21, 17],
+  [16, 17],
 ]
 // Two scheduled land aircraft and one floatplane per island. The aircraft
 // keep their identity and size for every leg, including while out of sight.
@@ -127,14 +127,12 @@ export const services = [
   id,
   water: fleet[id].frame === 6,
   speed: fleet[id].speed,
-  size: fleet[id].frame === 7 ? 2.15 : 1.55,
 }))
 
 export function createTraffic(seed) {
-  const planes = services.map(({ id, size, water }) => {
+  const planes = services.map(({ id, water }) => {
     const p = airplane(id, true)
     p.userData.water = water
-    p.scale.setScalar(size)
     return p
   })
   const roundup = Array.from({ length: missions.find((m) => m.kind === 1).goal }, (_, i) =>
@@ -164,9 +162,9 @@ export function createTraffic(seed) {
     advanceSchedule(services, slots, clock)
     yieldToPilot(s, slots, services, clock)
     planes.forEach((p, i) => {
-      const { water, size } = services[i]
+      const { water } = services[i]
       const f = slots[i]
-      const state = flightPose(p.userData, f, water, clock, size)
+      const state = flightPose(p.userData, f, water, clock)
       p.position.copy(state)
       p.rotation.set(state.pitch, -state.heading, state.bank, 'YXZ')
       p.visible = p.position.distanceToSquared(s) < 6300 ** 2
@@ -185,14 +183,10 @@ export function createTraffic(seed) {
       p.rotation.set(g.pitch, -g.heading, g.bank, 'YXZ')
     }
     leader.visible = m?.kind === 3 && !s.done
-    if (leader.visible) {
-      leader.scale.setScalar(1.86)
-      pose(leader, target(s))
-    }
+    if (leader.visible) pose(leader, target(s))
     roundup.forEach((p, i) => {
       p.visible = m?.kind === 1 && !s.done
       if (!p.visible) return
-      p.scale.setScalar(1.55)
       if (i < s.progress) {
         const follow = (escorts[i] ??= escortPath(p, s, i, i < initialProgress))
         follow(s)
@@ -200,10 +194,7 @@ export function createTraffic(seed) {
     })
     course.forEach((p, i) => {
       p.visible = !!s.run
-      if (s.run) {
-        p.scale.setScalar(1.55)
-        flybyApproach(p, lanes[i], i, t)
-      }
+      if (s.run) flybyApproach(p, lanes[i], i, t)
     })
   }
 

@@ -1,5 +1,6 @@
 import { Color } from 'three'
 import { random, regionAt, settlements } from './world.js'
+import { streetEdge } from './routes.js'
 import { windowColor } from './lighting.js'
 
 const villages = [...settlements.lots]
@@ -72,8 +73,8 @@ function paint(value) {
   return colors.get(value)
 }
 
-function builder(tri, x, base, z, c, s) {
-  const point = ([u, y, v]) => [x + c * u + s * v, base + y, z - s * u + c * v]
+function builder(tri, x, base, z, c, s, vertical = 1) {
+  const point = ([u, y, v]) => [x + c * u + s * v, base + y * vertical, z - s * u + c * v]
   function face(color, a, b, f, g) {
     const first = point(a),
       third = point(f)
@@ -112,8 +113,8 @@ function yard(id, grade, base, face, box, wall, lot) {
   const paving = id === 6 || id === 2 ? 0x99654b : stone ? 0xaaa397 : 0xe9c28e
   const surface = (u, v) => [u, grade(u, v) - base + 0.13, v]
   for (let u = soil ? -9 : -1.5; u < (soil ? 9 : 1.5); u += 1.5) {
-    for (let v = soil ? -9 : 4.5; v < 12; v += 1.5) {
-      const path = Math.abs(u + 0.75) < 1.5 && v >= 4.5
+    for (let v = soil ? -9 : 3; v < 12; v += 1.5) {
+      const path = Math.abs(u + 0.75) < 1.5 && v >= 3
       if (!path && (v > 9 || !soil)) continue
       face(
         path ? paving : soil,
@@ -125,7 +126,7 @@ function yard(id, grade, base, face, box, wall, lot) {
     }
   }
   // Carry the path out of the garden gate to the actual edge of the lane.
-  const end = lot.setback - (lot.way.kind === 'road' ? 5 : 3.4)
+  const end = lot.setback - streetEdge(lot.way.kind) + 0.32
   const curb = (u) => [u, lot.y - base + 0.07, end]
   face(paving, surface(-1.5, 12), surface(1.5, 12), curb(1.8), curb(-1.8))
   if (id === 2 || id === 6) return
@@ -158,15 +159,20 @@ export function house(tri, lot, ground) {
   const grade = (u, v) => ground(x + c * u + s * v, z - s * u + c * v)
   const tropical = id === 2 || id === 3,
     flat = id === 1 || id === 4
-  const w = (id === 2 ? 8 : id === 6 || id === 3 ? 5 : 6) + rng() * 2,
-    d = 4.2 + rng() * 1.5
+  const w = (id === 2 ? 6.5 : id === 6 || id === 3 ? 4.1 : 5) + rng() * 1.8,
+    d = 3.55 + rng() * 1.45
   const high = Math.max(grade(0, 0), grade(-w, d), grade(w, d), grade(-w, -d), grade(w, -d))
   const base = water ? 4.5 : high + (tropical ? 1.4 : 0.24)
-  // On the downhill face a full storey can fit beneath the upper floor.
-  const walkout = !tropical && base - grade(0, d) >= 3.65
+  // Convert the shared facade profile to a 2.8 m storey. Keep the yard,
+  // foundation reference and jetty aligned with the terrain in world metres.
+  const vertical = 2.8 / 3.8
+  const walkout = !tropical && base - grade(0, d) >= 2.8
   const entry = walkout ? -3.6 : 0
-  const { box, face, post } = builder(tri, x, base, z, c, s)
-  if (!water) yard(id, grade, base, face, box, wall, lot)
+  const { box, face, post } = builder(tri, x, base, z, c, s, vertical)
+  if (!water) {
+    const garden = builder(tri, x, base, z, c, s)
+    yard(id, grade, base, garden.face, garden.box, wall, lot)
+  }
   const sides = [-1, 1]
   const trim = tropical || id === 7 ? timber : cream
   const tall = id === 7 || (!walkout && !tropical && !flat && id !== 5 && rng() < 0.46)
@@ -178,6 +184,7 @@ export function house(tri, lot, ground) {
   function opening(u, y, v, side, end = false, door = false) {
     function panel(color, width, b, t, offset) {
       const p = (a, h) => (end ? [v + side * offset, h, u + a] : [u + a, h, v + side * offset])
+      width *= door ? 0.56 : 0.72
       face(color, p(-width, b), p(width, b), p(width, t), p(-width, t))
     }
     const sill = y + (door ? 0 : 1)
@@ -226,17 +233,17 @@ export function house(tri, lot, ground) {
   }
   if (!water) {
     const front = d + (tropical ? 2.4 : porch ? 1.9 : 0.15)
-    const drop = Math.max(0.5, base + entry - grade(0, front + 3))
-    const steps = Math.min(10, Math.ceil(drop / 0.44))
+    const drop = Math.max(0.2, base + entry * vertical - grade(0, front + 2))
+    const steps = Math.min(16, Math.ceil(drop / 0.19))
     for (let i = 0; i < steps; i++)
       box(
         tropical ? timber : 0xc4ad90,
-        -1.55,
-        1.55,
-        entry - drop - 3,
-        entry - (i * drop) / steps,
-        front + i * 0.49,
-        front + (i + 1) * 0.49,
+        -0.95,
+        0.95,
+        entry - drop / vertical - 3,
+        entry - (i * drop) / (steps * vertical),
+        front + i * 0.3,
+        front + (i + 1) * 0.3,
       )
   }
   box(wall, -w, w, 0, eave, -d, d)
@@ -274,9 +281,9 @@ export function house(tri, lot, ground) {
         opening(u, 0.05, d - 1, 1, false, true)
       }
       const a = -hand * (w - 1.15)
-      for (const side of sides) post(timber, a + side * 0.78, d + 0.65, -9, 7.3, 0.14)
-      for (let i = 1; i <= 8; i++)
-        box(timber, a - 0.8, a + 0.8, i * 0.74, i * 0.74 + 0.18, d + 0.55, d + 0.78)
+      for (const side of sides) post(timber, a + side * 0.46, d + 0.65, -9, 6.9, 0.08)
+      for (let i = 1; i <= 14; i++)
+        box(timber, a - 0.48, a + 0.48, i * 0.41, i * 0.41 + 0.1, d + 0.55, d + 0.78)
     } else {
       // Some stair towers have a glazed blue cupola.
       if (rng() < 0.52) {
@@ -291,10 +298,10 @@ export function house(tri, lot, ground) {
           face(accent, dome(i, 0.8), dome(i + 1, 0.8), dome(i, Math.PI / 2))
         }
       }
-      const a = -hand * w * 0.53
-      for (const u of [a - 2, a + 2]) for (const v of [-2.7, 2.7]) post(accent, u, v, 5.3, 8.5, 0.14)
+      const a = -hand * w * 0.58
+      for (const u of [a - 1.65, a + 1.65]) for (const v of [-2.7, 2.7]) post(accent, u, v, 5.3, 8.5, 0.14)
       for (let i = -2; i <= 2; i++)
-        box(i % 2 ? cream : accent, a - 2.45, a + 2.45, 8.5, 8.76, i * 1.25 - 0.625, i * 1.25 + 0.625)
+        box(i % 2 ? cream : accent, a - 1.94, a + 1.94, 8.5, 8.76, i * 1.25 - 0.625, i * 1.25 + 0.625)
     }
     return
   }
@@ -367,9 +374,9 @@ export function house(tri, lot, ground) {
   function chimney(side) {
     const u = side * (w - 1.65)
     const stack = id === 5 ? 0x827870 : 0xa34c37
-    post(stack, u, -1.45, eave, ridge + 1.22, 0.78)
-    post(cream, u, -1.45, ridge + 1.22, ridge + 1.67, 0.98)
-    post(slate, u, -1.45, ridge + 1.67, ridge + 1.85, 0.55)
+    post(stack, u, -1.45, eave, ridge + 1.22, 0.46)
+    post(cream, u, -1.45, ridge + 1.22, ridge + 1.67, 0.59)
+    post(slate, u, -1.45, ridge + 1.67, ridge + 1.85, 0.33)
   }
   if (id !== 8 || rng() < 0.6) chimney(hand)
   if (id === 5 && rng() < 0.55) chimney(-hand)

@@ -137,8 +137,8 @@ export function pavementLights(bulbs) {
     uv = []
   for (const [x, y, z, hex] of bulbs) {
     if (y > 20) continue // The control tower's obstruction light faces the sky.
-    const door = y > 10
-    const radius = door ? 17 : y < 0.8 ? 6 : 10
+    const door = y > 4
+    const radius = door ? 12 : y < 0.8 ? 6 : 10
     const color = new T.Color(hex).convertLinearToSRGB().multiplyScalar(door ? 0.4 : y < 0.8 ? 0.17 : 0.32)
     for (const [u, v] of [
       [-1, -1],

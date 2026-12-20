@@ -13,34 +13,43 @@ export function farmsteads(scene) {
     m.box(0xb68868, 0, -14, 0, 54, 27, 48)
     m.box(0xf3cc94, 0, -0.5, 0, 55, 1, 49)
     // Leave a cart entrance between the cypresses, aligned with the lane.
-    m.box(0xd9af78, 0, -1.1, (setback + 20) / 2, 6.6, 2, setback - 26)
-    for (const side of [-1, 1]) m.box(cream, side * 4, 1.4, 24, 1.3, 3.8, 1.3)
-    function house(px, pz, w, h) {
-      m.box(plaster, px, h / 2, pz, w, h, 14)
+    m.box(0xd9af78, 0, -1.1, (setback + 20) / 2, 4.5, 2, setback - 26)
+    for (const side of [-1, 1]) m.box(cream, side * 2.8, 0.98, 24, 0.81, 2.25, 0.81)
+    function house(px, pz, w, storeys) {
+      const h = storeys * 3.1
+      m.box(plaster, px, h / 2, pz, w, h, 10)
       for (const s of [-1, 1]) {
-        m.box(tile, px, h + 1.7, pz + s * 4, w + 2, 1.4, 9.6, 0, 0, s * 0.48)
-        for (let j = 3; j < w; j += 6) {
-          m.box(0x347b77, px - w / 2 + j, h - 3.2, pz + 7.08 * s, 4.2, 3.6, 0.3)
-          m.box(windowColor, px - w / 2 + j, h - 3.2, pz + 7.28 * s, 2.4, 3.6, 0.28)
+        m.box(tile, px, h + 1.2, pz + s * 2.78, w + 1.3, 0.46, 6.48, 0, 0, s * 0.46)
+        for (let floor = 0; floor < storeys; floor++) {
+          const y = floor * 3.1 + 1.7
+          for (let j = -1; j <= 1; j++) {
+            if (!floor && !j && s > 0) continue
+            const x = px + j * w * 0.34
+            m.box(0x347b77, x, y, pz + 5.04 * s, 2.45, 1.65, 0.14)
+            m.box(windowColor, x, y, pz + 5.15 * s, 1.34, 1.59, 0.12)
+          }
         }
         const end = px + (s * w) / 2
-        m.patch(plaster, 1, 1, (u, v) => [end, h + v * 3.8, pz + (u - 0.5) * 14 * (1 - v)])
+        m.patch(plaster, 1, 1, (u, v) => [end, h + v * 2.59, pz + (u - 0.5) * 10 * (1 - v)])
       }
-      m.box(ink, px, 2.4, pz + 7.18, 4, 4.8, 0.48)
-      m.box(0xbf6a43, px - w * 0.3, h + 4, pz - 2, 2.5, 6, 2.5)
-      m.box(cream, px - w * 0.3, h + 7, pz - 2, 3.1, 0.8, 3.1)
+      m.box(ink, px, 1.12, pz + 5.12, 1.42, 2.24, 0.26)
+      m.box(0xbf6a43, px - w * 0.3, h + 2, pz - 1.6, 1, 3.4, 1)
+      m.box(cream, px - w * 0.3, h + 3.78, pz - 1.6, 1.24, 0.24, 1.24)
     }
-    house(-5, -13, 32, 14)
-    house(-13, 12, 18, 9)
-    if (i % 2) house(14, 12, 15, 7)
+    house(-5, -13, 22, 2)
+    house(-13, 12, 14, 1)
+    if (i % 2) house(14, 12, 12, 1)
     // Square dovecote with an overhanging pyramidal roof.
-    m.box(cream, 16, 12, -10, 12, 24, 12)
-    m.box(0xe8ae62, 16, 19, -10, 13, 1, 13)
+    m.box(cream, 16, 5, -10, 6, 10, 6)
+    m.box(0xe8ae62, 16, 8, -10, 6.4, 0.45, 6.4)
+    m.box(ink, 16, 1.06, -7, 1.15, 2.12, 0.23)
     for (const s of [-1, 1]) {
-      m.box(windowColor, 16, 21.5, -10 + s * 6, 4, 3, 0.3)
-      m.box(windowColor, 16 + s * 6, 21.5, -10, 0.3, 3, 4)
+      for (const dx of [-1, 0, 1]) {
+        m.box(ink, 16 + dx, 9, -10 + s * 3, 0.44, 0.56, 0.18)
+        m.box(ink, 16 + s * 3, 9, -10 + dx, 0.18, 0.56, 0.44)
+      }
     }
-    m.put(new T.CylinderGeometry(0, 10.6, 7, 4), tile, 16, 27, -10, 0, Math.PI / 4)
+    m.put(new T.CylinderGeometry(0, 5.1, 3.5, 4), tile, 16, 11.62, -10, 0, Math.PI / 4)
     for (let j = 0; j < 5; j++) {
       if (j === 2) continue
       const h = 16 + 4 * Math.sin(j * 2.7 + i)

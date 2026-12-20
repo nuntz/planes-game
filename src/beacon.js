@@ -87,8 +87,7 @@ function halo() {
 export function lighthouseBeam(scene, tower) {
   const projector = new T.PerspectiveCamera((2 * Math.atan(slope) * 180) / Math.PI, 1, near, far)
   projector.layers.set(sceneryLayer)
-  const origin = sunlight.lantern.value.copy(tower.position)
-  origin.y += 68
+  const origin = tower.localToWorld(sunlight.lantern.value.copy(tower.userData.lantern))
   const beam = shaft(),
     glow = halo()
   const lens = new T.Mesh(
@@ -100,6 +99,7 @@ export function lighthouseBeam(scene, tower) {
       blending: T.AdditiveBlending,
     }),
   )
+  lens.scale.copy(tower.scale)
   lens.position.copy(origin)
   scene.add(beam, glow, lens)
   const direction = new T.Vector3(),
@@ -127,9 +127,9 @@ export function lighthouseBeam(scene, tower) {
     const haze =
       1 - T.MathUtils.smoothstep(distance, sunlight.visibility.value * 0.24, sunlight.visibility.value)
     lens.material.opacity = power * haze * (0.88 + 0.5 * flash)
-    glow.position.copy(origin).addScaledVector(observer, 8.3)
+    glow.position.copy(origin).addScaledVector(observer, 8.3 * tower.scale.x)
     glow.quaternion.copy(camera.quaternion)
-    glow.scale.setScalar((39 + 0.024 * distance) * (1 + 1.1 * flash + 0.32 * weather.mist))
+    glow.scale.setScalar((39 * tower.scale.x + 0.024 * distance) * (1 + 1.1 * flash + 0.32 * weather.mist))
     glow.material.uniforms.intensity.value = power * haze * (0.52 + 1.2 * flash) * clamp((distance - 9) / 36)
   }
   return { projector, update }

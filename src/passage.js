@@ -94,20 +94,30 @@ export function ice(root) {
     for (let i = 0; i < 5; i++) {
       const x = s * (121 + (i % 3) * 18),
         z = i < 3 ? 72 + 10 * Math.sin(i * 5) : -74
-      const size = i === 1 ? 0.65 : 1
-      const penguin = model(m.group, x, 8, z)
-      penguin.group.scale.setScalar(size)
+      // One animated adult and a cluster of companions on each patch of
+      // snow. Batch the companions with the floe to keep draw calls low.
+      const penguin = model(m.group, x, 8.25, z)
       penguin.group.rotation.y = (i < 3 ? 0 : Math.PI) - s * 0.69 + i * 0.21
-      penguin.oval(ink, 0, 12, 0, 7, 12, 7)
-      penguin.oval(cream, 0, 10, 3, 6, 9, 5)
-      penguin.drum(gold, 0, 17, 8, 0, 2.6, 7, 6, 0, Math.PI / 2)
+      penguin.oval(ink, 0, 0.59, 0, 0.3, 0.59, 0.29)
+      penguin.oval(cream, 0, 0.5, 0.13, 0.26, 0.44, 0.2)
+      penguin.drum(gold, 0, 0.88, 0.36, 0, 0.09, 0.32, 6, 0, Math.PI / 2)
       for (const k of [-1, 1]) {
-        penguin.oval(ink, 7 * k, 12, 0, 2.3, 7, 2.3, k * 0.45)
-        penguin.oval(cream, 3 * k, 20, 4, 1.8, 2, 1.5)
-        penguin.oval(ink, 3 * k, 20, 5, 1, 1, 1)
-        penguin.oval(gold, 3 * k, 1, 3, 3, 1.2, 5)
+        penguin.oval(ink, 0.31 * k, 0.55, 0, 0.08, 0.33, 0.1, k * 0.45)
+        penguin.oval(cream, 0.13 * k, 0.98, 0.18, 0.067, 0.073, 0.063)
+        penguin.oval(ink, 0.13 * k, 0.98, 0.22, 0.04, 0.05, 0.04)
+        penguin.oval(gold, 0.14 * k, 0.05, 0.13, 0.14, 0.06, 0.22)
       }
       colony.push(penguin.finish(true))
+      for (let j = 1; j <= 16; j++) {
+        const angle = j * 2.4 + i
+        const px = x + 1.36 * Math.sqrt(j) * Math.sin(angle)
+        const pz = z + Math.sqrt(j) * Math.cos(angle)
+        const h = j % 4 ? 1.12 : 0.62
+        const facing = i < 3 ? 1 : -1
+        m.oval(j % 4 ? ink : 0x647487, px, 8.25 + h / 2, pz, h * 0.25, h / 2, h * 0.24)
+        m.oval(cream, px, 8.25 + h * 0.42, pz + facing * h * 0.12, h * 0.21, h * 0.36, h * 0.16)
+        m.oval(gold, px, 8.25 + h * 0.74, pz + facing * h * 0.24, 0.08, 0.06, h * 0.12)
+      }
     }
   }
   ripples(root, wash)
@@ -118,6 +128,6 @@ export function ice(root) {
       const hop = Math.max(0, Math.sin(t * 1.6 + i * 2.4)) ** 12
       bird.rotation.z = waddle * (0.055 + 0.12 * hop)
       bird.rotation.x = 0.11 * Math.sin(t * 1.7 + i)
-      bird.position.y = 8 + hop * (i % 5 === 1 ? 4 : 1.5)
+      bird.position.y = 8.25 + hop * (i % 5 === 1 ? 0.24 : 0.1)
     })
 }

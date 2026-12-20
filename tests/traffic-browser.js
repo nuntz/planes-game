@@ -35,7 +35,7 @@ export default async function traffic(page, shot) {
     ]) {
       const f = slots[i],
         spec = services[i]
-      const pose = flightPose({}, f, spec.water, time, spec.size)
+      const pose = flightPose({}, f, spec.water, time)
       await approach({
         x: pose.x + 49,
         y: pose.y + 16,

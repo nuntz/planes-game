@@ -1,5 +1,14 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
 
+// Metres from the centreline. The track gauge is measured between the
+// inner faces of the rails, and each wheel runs on the middle of its rail.
+export const railGauge = 1.435
+export const railHead = 0.12
+export const wheelLine = (railGauge + railHead) / 2
+export const laneWidth = 3.5
+export const roadEdge = laneWidth + 0.85
+export const streetEdge = (kind) => (kind === 'road' ? roadEdge : kind === 'track' ? 1.9 : 2.9)
+
 // Survey points follow the hillside contours. Heights are the top
 // of the road or rails, independent of the noise in the hillside below.
 export function path(kind, bridges, points, closed = true) {

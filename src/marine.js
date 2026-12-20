@@ -206,10 +206,12 @@ export function ship(root) {
   ])
     m.beam(ink, [a, h, 0], [b, h, 0], 0.19)
   m.finish(true)
+  // Scale the hull and the origin of its wake together.
+  m.group.scale.setScalar(0.62)
   const trail = wake(root)
   return (time, sky) => {
     const a = time * gullCourse.rate + gullCourse.phase
-    sail(m.group, trail, gullCourse, time, sky, 128)
+    sail(m.group, trail, gullCourse, time, sky, 128 * m.group.scale.x)
     m.group.rotation.x = m.group.rotation.x * 0.4 + 0.038 * Math.sin(time * 0.8)
     m.group.position.y += 0.46 * Math.sin(a * 51)
   }
@@ -352,7 +354,7 @@ export function regatta(root, route, id) {
     const k = (id + j) % 4
     cutters[k] ??= cutter([teal, coral, gold, blue][k])
     const boat = cutters[k].clone(),
-      size = [0.8, 1, 0.68, 0.9][k]
+      size = [0.44, 0.56, 0.36, 0.49][k]
     boat.scale.setScalar(size)
     group.add(boat)
     const trail = wake(group)

@@ -11,7 +11,7 @@ export function sailApproach(time = 5, offset = 2) {
   return {
     time,
     heading: -b.yaw,
-    y: 20,
+    y: 11,
     x: route.x + b.x + offset * Math.cos(b.yaw) + 28 * Math.sin(b.yaw),
     z: route.z + b.z - offset * Math.sin(b.yaw) + 28 * Math.cos(b.yaw),
   }

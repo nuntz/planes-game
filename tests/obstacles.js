@@ -60,10 +60,11 @@ test('cutter collisions follow the moving rig, leaving room beside and above the
 test('airfield structures, the lighthouse and wind turbines are solid but the runway is clear', () => {
   const { x, z } = fields[0]
   const mission = launch(0)
-  assert.equal(pass({ x: x - 65, z: z - 270, y: 70 }, 70, mission), 'Control tower')
+  assert.equal(pass({ x: x - 65, z: z - 270, y: 70 }), undefined)
+  assert.equal(pass({ x: x - 65, z: z - 270, y: 48 }, 70, mission), 'Control tower')
   assert.equal(mission.penalty, 4)
-  assert.equal(pass({ x: x - 76, z: z + 50, y: 32 }), 'Hangar')
-  assert.equal(pass({ x: x - 43, z: z + 30, y: 24.1 }), 'Parked plane')
+  assert.equal(pass({ x: x - 76, z: z + 50, y: 26 }), 'Hangar')
+  assert.equal(pass({ x: x - 43, z: z + 30, y: 25, roll: Math.PI / 2 }), 'Parked plane')
   assert.equal(pass({ x: x + 43, z: z + 316, y: 28 }), 'Windsock')
   assert.equal(pass({ x: 317, z: 534, y: 45 }), 'Lighthouse')
   assert.equal(pass({ x: 539, z: 637, y: height(539, 601) + 66 }), 'Wind turbine')
@@ -139,12 +140,13 @@ test('farm roofs and sandstone spires are solid beneath a clear flight path', ()
 })
 
 test('physical visitors can be hit, but fireworks and rainbows are harmless', () => {
-  function approach(id) {
+  function approach(id, x = 0, y = 580) {
     const event = { x: 0, y: 580, z: 0, heading: 0, id, born: 0, seed: 0 }
-    return pass({ x: 0, y: 580, z: 76, explore: { events: [event] } }, 140)
+    return pass({ x, y, z: 76, explore: { events: [event] } }, 140)
   }
-  assert.equal(approach('balloons'), 'Balloon Jubilee')
-  assert.equal(approach('whale'), 'Cloud Whales')
+  assert.equal(approach('balloons', -10, 569), 'Balloon Jubilee')
+  assert.equal(approach('balloons'), undefined)
+  assert.equal(approach('whale', -7), 'Cloud Whales')
   assert.equal(approach('fireworks'), undefined)
   assert.equal(approach('rainbow'), undefined)
 })

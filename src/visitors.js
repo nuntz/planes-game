@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lights } from './atmosphere.js'
 import { model, cream, ink, gold, coral, teal, blue, light } from './models.js'
 import { TAU, random, clamp } from './world.js'
 
@@ -7,26 +8,27 @@ function balloons(root) {
   for (let i = 0; i < 7; i++) {
     const m = model(root, (i - 3) * 63 + 11 * Math.sin(i * 8), 0, 108 * Math.cos(i * 2.51))
     const color = [coral, blue, gold, teal, 0xf765a7, 0x934bcc, coral][i]
-    const r = 20 + (i % 3) * 5
+    const r = 8.7 + (i % 3) * 1.25
     for (let k = 0; k < 12; k++) {
       const a = (k * TAU) / 12
       const panel = new T.SphereGeometry(r, 4, 12, a, TAU / 12).scale(1, 1.15, 1)
       m.put(panel, k % 2 ? color : cream, 0, 0, 0)
     }
-    m.drum(color, 0, -r * 0.99, 0, r * 0.63, 6, r * 0.62)
-    const burner = model(m.group, 0, -r * 1.7 + 7, 0)
+    m.drum(color, 0, -r * 0.99, 0, r * 0.63, 1.37, r * 0.62)
+    const burner = model(m.group, 0, -r * 1.64 + 1.95, 0)
     burner.group.userData.effect = true
-    burner.drum('*ff9a28', 0, 3, 0, 3.5, 1.7, 6)
-    burner.drum(light, 0, 2, 0, 2.5, 2.1, 4)
+    burner.drum('*ff9a28', 0, 1, 0, 0.64, 0.29, 2)
+    burner.drum(light, 0, 0.7, 0, 0.36, 0.28, 1.4)
     for (const x of [-1, 1])
       for (const z of [-1, 1]) {
-        m.beam(ink, [x * 5, -r * 1.2, z * 5], [x * 4, -r * 1.7, z * 4], 0.45)
-        m.oval(0xe6c786, x * 4, -r * 1.7, z * 5, 1.8, 2.4, 1.8)
+        m.beam(ink, [x * 1.25, -r * 1.2, z], [x, -r * 1.64, z * 0.71], 0.055)
+        m.oval(0xe6c786, x * 0.82, -r * 1.64, z * 0.85, 0.17, 0.31, 0.17)
       }
-    for (let j = 0; j < 3; j++) m.box(0x834923, 0, -r * 1.7 + j * 2 - 3, 0, 11.4, 0.6, 11.4)
-    for (const x of [-2, 2]) m.oval(0xe5a36b, x, -r * 1.7 + 5, 0, 1.4, 1.8, 1.4)
-    m.box(0xb2682b, 0, -r * 1.7, 0, 11, 8, 11)
-    m.box(gold, 0, -r * 1.7 + 4, 0, 12, 2, 12)
+    const y = -r * 1.64
+    m.box(ink, 0, y + 1.98, 0, 2.23, 0.18, 1.83)
+    for (const x of [-0.43, 0.43]) m.oval(0xe5a36b, x, y + 0.98, 0, 0.17, 0.2, 0.17)
+    m.box(0xb2682b, 0, y, 0, 2.32, 1.25, 1.67)
+    m.box(gold, 0, y + 0.58, 0, 2.46, 0.16, 1.8)
     fleet.push({ body: m.finish(), burner: burner.finish() })
   }
   return (t) =>
@@ -41,8 +43,8 @@ function balloons(root) {
 function whale(root) {
   const pod = []
   for (let i = 0; i < 3; i++) {
-    const w = model(root, i ? 155 : -25, 0, [0, -75, 94][i])
-    w.group.scale.setScalar(i ? 0.46 : 1)
+    const w = model(root, i ? 29 : -7, 0, [0, -17, 21][i])
+    w.group.scale.setScalar(i ? 0.066 : 0.14)
     const c = i ? 0x6abce5 : 0x427bdd
     w.oval(c, 0, 0, 0, 87, 37, 39)
     w.oval(cream, -10, -11, 0, 73, 30, 36)
@@ -70,8 +72,7 @@ function whale(root) {
     pod.forEach(({ body: g, tail, plume }, i) => {
       tail.rotation.z = 0.37 * Math.cos(t * 1.36 + i)
       plume.scale.setScalar(Math.max(0.001, Math.sin((t + i) * 1.1)))
-      g.position.x = i ? 155 : -25
-      g.position.y = 23 * Math.cos(t * 0.68 + i * 2)
+      g.position.y = 5 * Math.cos(t * 0.68 + i * 2)
       g.rotation.z = 0.13 * Math.sin(t * 0.68 + i * 2)
       g.rotation.y = 0.16 * Math.sin(t * 0.43)
     })
@@ -80,7 +81,8 @@ function whale(root) {
 function kites(root) {
   const fish = []
   for (let i = 0; i < 6; i++) {
-    const m = model(root, 0, 0, -36 * i)
+    const m = model(root, 0, 0, -11 * i)
+    m.group.scale.setScalar(0.11)
     const c = [coral, blue, gold, teal, 0xc249c8, coral][i]
     m.oval(c, 0, 0, 0, 51, 15, 15)
     m.drum(cream, -47, 0, 0, 9, 9, 6, 12, Math.PI / 2)
@@ -111,8 +113,8 @@ function kites(root) {
         position.setZ(k, rest[3 * k + 2] + 9 * u * Math.cos(a))
       }
       position.needsUpdate = true
-      g.position.x = (i - 2.5) * 51 + 18 * Math.cos(t + i)
-      g.position.y = 39 * Math.sin(i * 2) + 16 * Math.sin(t * 1.5 + i)
+      g.position.x = (i - 2.5) * 16 + 4 * Math.cos(t + i)
+      g.position.y = 12 * Math.sin(i * 2) + 4 * Math.sin(t * 1.5 + i)
       g.rotation.y = 0.23 * Math.sin(t * 0.85 + i)
       g.rotation.z = 0.19 * Math.sin(t * 1.5 + i * 0.8)
     })
@@ -120,6 +122,7 @@ function kites(root) {
 
 function blimp(root) {
   const b = model(root)
+  b.group.scale.setScalar(0.31)
   b.oval(gold, 0, 0, 0, 119, 45, 45)
   for (const x of [-35, 3, 41])
     b.drum(
@@ -182,16 +185,16 @@ function saucers(root) {
         3,
         4,
       )
-    u.group.scale.setScalar(i ? 0.6 : 1)
+    u.group.scale.setScalar(i ? 0.16 : 0.27)
     fleet.push(u.finish())
   }
   return (t) =>
     fleet.forEach((g, i) => {
       const a = t * 0.65 + Math.PI * i
       g.position.set(
-        i ? 142 * Math.cos(a) : 0,
-        27 * Math.sin(t * 1.5 + i) - (i ? 28 : 0),
-        i ? 120 * Math.sin(a) : 0,
+        i ? 43 * Math.cos(a) : 0,
+        8 * Math.sin(t * 1.5 + i) - (i ? 9 : 0),
+        i ? 36 * Math.sin(a) : 0,
       )
       g.rotation.set(0.17 * Math.sin(a), t * (2 + i), 0.22 * Math.cos(a))
     })
@@ -202,21 +205,26 @@ function lanterns(root) {
   const waves = []
   for (let j = 0; j < 4; j++) {
     const m = model(root)
-    for (let i = 0; i < 11; i++) {
-      const x = 360 * (rng() - 0.5),
-        y = 175 * (rng() - 0.5),
-        z = 200 * (rng() - 0.5)
+    // Light bloom keeps the lanterns visible past the size of the paper shells.
+    const flames = []
+    m.group.scale.setScalar(0.075)
+    for (let i = 0; i < 22; i++) {
+      const x = 1260 * (rng() - 0.5),
+        y = 640 * (rng() - 0.5),
+        z = 700 * (rng() - 0.5)
       m.drum(i % 2 ? '*ff8f3f' : '*ff4359', x, y, z, 7, 6, 19, 8)
       m.drum(light, x, y - 8, z, 6.5, 6, 6, 8)
       m.drum(gold, x, y + 10, z, 6, 7, 2, 8)
       m.drum(0xc34327, x, y - 11, z, 7, 5, 3, 8)
       m.drum(0x9b4c23, x, y + 1, z, 7.1, 7.1, 0.65, 8)
       m.beam(light, [x, y - 11, z], [x, y - 17, z], 0.55)
+      flames.push([x, y - 8, z, i % 2 ? 0xffb239 : 0xff643a])
     }
+    m.group.add(lights(flames))
     waves.push(m.finish())
   }
   return (t) =>
-    waves.forEach((p, i) => p.position.set(20 * Math.sin(t * 0.4 + i), 12 * Math.sin(t * 0.14 + i * 1.5), 0))
+    waves.forEach((p, i) => p.position.set(4 * Math.sin(t * 0.4 + i), 5 * Math.sin(t * 0.14 + i * 1.5), 0))
 }
 
 function rainbow(root) {
@@ -263,8 +271,8 @@ function rainbow(root) {
 function manta(root) {
   const school = []
   for (let i = 0; i < 3; i++) {
-    const m = model(root, (i - 1) * 156, 0, i === 1 ? 0 : -95)
-    m.group.scale.setScalar(i === 1 ? 1 : 0.62)
+    const m = model(root, (i - 1) * 17, 0, i === 1 ? 0 : -11)
+    m.group.scale.setScalar(i === 1 ? 0.05 : 0.033)
     m.oval(0x4545a9, 0, 0, 0, 37, 12, 61)
     m.oval(0x7eedff, 0, -4, 0, 35, 10, 59)
     m.beam(0x4046bc, [0, 0, -36], [0, 9, -151], 3)
@@ -281,7 +289,7 @@ function manta(root) {
   }
   return (t) =>
     school.forEach(({ body, wings }, i) => {
-      body.position.y = Math.sin(t * 1.1 + i) * 18
+      body.position.y = Math.sin(t * 1.1 + i) * 2.1
       body.rotation.z = Math.cos(t * 0.7 + i) * 0.23
       wings[0].rotation.z = 0.49 * Math.cos(t * 1.1 + i)
       wings[1].rotation.z = -wings[0].rotation.z

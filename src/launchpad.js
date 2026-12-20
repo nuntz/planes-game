@@ -16,7 +16,7 @@ export function rocket(root) {
       [-45, -9, 127],
       [-60, -26, 174],
     ],
-    15,
+    8,
     0x695864,
   )
   lodge(-69, -27, 204, coral)

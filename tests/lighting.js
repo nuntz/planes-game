@@ -57,7 +57,7 @@ test('the rotating lighthouse projection clears the lantern and sweeps the water
   const camera = new T.PerspectiveCamera()
   const tower = lighthouse()
   const { projector, update } = lighthouseBeam(new T.Scene(), tower)
-  const origin = tower.position.clone().add(new T.Vector3(0, 68, 0))
+  const origin = tower.localToWorld(new T.Vector3(0, 68, 0))
   camera.position.copy(origin).add(new T.Vector3(-260, 30, 100))
   sunlight.lamps.value = 1
   const direction = (time) => {
@@ -68,7 +68,7 @@ test('the rotating lighthouse projection clears the lantern and sweeps the water
   assert.ok(projector.layers.isEnabled(sceneryLayer))
   const axis = new T.Ray(projector.position, first)
   assert.ok(axis.distanceToPoint(origin) < 1e-6)
-  assert.ok(projector.near > projector.position.distanceTo(origin) + 7.2)
+  assert.ok(projector.near > projector.position.distanceTo(origin) + 7.2 * tower.scale.x)
   const sea = axis.distanceToPlane(new T.Plane(new T.Vector3(0, 1, 0), 0))
   assert.ok(sea > projector.near && sea < sunlight.beaconRange.value)
   const opposite = direction(7.5)

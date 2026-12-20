@@ -20,7 +20,7 @@ function tree(kind) {
     part(new T.ConeGeometry(r, top - bottom, 5, 1, true).translate(0, (bottom + top) * 0.5, 0), c)
   }
   const palm = kind === 'palm'
-  const trunk = new T.CylinderGeometry(0.033, 0.064, palm ? 1.38 : 0.97, 4, 1, true)
+  const trunk = new T.CylinderGeometry(0.015, 0.029, palm ? 1.38 : 0.97, 4, 1, true)
   trunk.translate(0, palm ? 0.16 : -0.21, 0)
   if (palm) trunk.rotateZ(-0.13)
   if (kind !== 'cactus' && kind !== 'vines') part(trunk, 0x8f5638)
@@ -98,6 +98,9 @@ export function forest(material) {
   return {
     plant(x, y, z, size, id, tint, kind = species(id, y, tint)) {
       if (!groups.has(kind)) groups.set(kind, [])
+      // Keep the smaller species in proportion to the neighbouring homes.
+      if (kind === 'cactus') size *= 0.34
+      if (kind === 'palm' || kind === 'cypress') size *= 0.68
       groups.get(kind).push({ x, y, z, size, tint })
     },
     addTo(group, cleared) {

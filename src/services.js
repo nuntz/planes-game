@@ -1,3 +1,5 @@
+import { laneWidth } from './routes.js'
+
 // Distances are measured along each piece of track. Trains can take the
 // branch on alternate trips without changing the speed or car spacing.
 const wrap = (d, length) => ((d % length) + length) % length
@@ -71,8 +73,11 @@ export function shuttle(route) {
 
 // A broad, paved turning head at each end lets traffic change lanes on
 // a continuous arc. Spend twice as long per metre through the hairpin.
+export const turnApproach = 24
 export function returnTrip(route) {
-  const radius = 8
+  const radius = 8,
+    lane = laneWidth / 2,
+    approach = turnApproach
   const half = route.length + 2 * Math.PI * radius
   function at(s) {
     const d = wrap(s, half * 2)
@@ -80,12 +85,12 @@ export function returnTrip(route) {
     const along = d % half
     const turn = Math.max(0, along - route.length) / (2 * radius)
     const edge = Math.min(along, route.length - along)
-    const t = Math.max(0, Math.min(1, 1 - edge / 20))
-    const width = 2.54 + (radius - 2.54) * t * t * (3 - 2 * t)
+    const t = Math.max(0, Math.min(1, 1 - edge / approach))
+    const width = lane + (radius - lane) * t * t * (3 - 2 * t)
     const p = route.at(sign > 0 ? along : route.length - along, -sign * width * Math.cos(turn))
     p.x += sign * radius * Math.sin(turn) * Math.sin(p.yaw)
     p.z += sign * radius * Math.sin(turn) * Math.cos(p.yaw)
-    const flare = ((along < route.length / 2 ? 1 : -1) * (radius - 2.54) * 6 * t * (1 - t)) / 20
+    const flare = ((along < route.length / 2 ? 1 : -1) * (radius - lane) * 6 * t * (1 - t)) / approach
     p.yaw += (sign < 0 ? Math.PI : 0) + turn + Math.atan(flare)
     p.slope *= sign * (1 - t)
     return p

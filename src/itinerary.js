@@ -237,8 +237,8 @@ function turnaround(p, trip, port, t, ground) {
   }
 }
 
-export function flightPose(p, trip, water, t, scale) {
-  const ground = water ? 1.85 * scale : 18.68 + 1.81 * scale
+export function flightPose(p, trip, water, t) {
+  const ground = water ? 1.85 : 18.68 + 1.81
   const port = (water ? harbors : fields)[trip.from]
   if (t < trip.depart) turnaround(p, trip, port, t, ground)
   else fly(p, trip, water, t, ground)
@@ -254,8 +254,8 @@ function conflicts(a, first, b, second) {
   const p = {},
     q = {}
   while (t < end) {
-    flightPose(p, a, first.water, t, first.size)
-    flightPose(q, b, second.water, t, second.size)
+    flightPose(p, a, first.water, t)
+    flightPose(q, b, second.water, t)
     const separation = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)
     if (separation < 60) return true
     t += (separation - 40) / 180

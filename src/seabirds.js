@@ -87,7 +87,7 @@ export function seabirds(scene, ground) {
           Math.atan((speed * speed) / (9.81 * radius)),
           'YXZ',
         )
-        pose.scale.setScalar(size)
+        pose.scale.setScalar(0.27 * size)
         pose.updateMatrix()
         birds.setMatrixAt(i, pose.matrix)
       })

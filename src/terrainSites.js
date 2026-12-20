@@ -67,7 +67,7 @@ export function site(root, id) {
       for (const s of [-1, 1]) {
         const dx = width * 0.46 * s * Math.cos(a),
           dz = -width * 0.46 * s * Math.sin(a)
-        m.beam(cream, [x + dx, y + 0.3, z + dz], [tx + dx, ty + 0.3, tz + dz], 0.48)
+        m.beam(cream, [x + dx, y + 0.3, z + dz], [tx + dx, ty + 0.3, tz + dz], 0.2)
       }
       // Brace the mill's high timber trestle where it crosses the ravine.
       const trestle = id === 'mill' && width > 4
@@ -102,10 +102,11 @@ export function site(root, id) {
   }
   function lodge(x, y, z, c) {
     m.box(cream, x, y + 6, z, 32, 12, 22)
-    m.box(windowColor, x, y + 7, z, 32.4, 5, 22.3)
-    m.box(c, x, y + 12, z, 36, 2, 26)
-    m.box(ink, x, y + 4, z + 11.5, 5, 8, 1)
-    for (let j = -2; j <= 2; j++) m.box(cream, x + j * 7, y + 6, z, 1, 11, 23)
+    for (const h of [2, 5.7, 9.4]) m.box(windowColor, x, y + h, z, 32.4, 1.9, 22.3)
+    m.box(c, x, y + 12, z, 36, 1.14, 26)
+    for (let j = -4; j <= 4; j++) m.box(cream, x + j * 3.6, y + 6, z, 0.39, 11, 22.6)
+    m.box(ink, x, y + 1.29, z + 11.5, 2.6, 2.6, 0.6)
+    m.box(c, x, y + 3.12, z + 12, 4.4, 0.27, 2.4)
     m.drum(ink, x + 12, y + 18, z - 6, 0.3, 0.7, 12, 6)
     m.oval('*ff5745', x + 12, y + 24, z - 6, 1, 1, 1)
   }
@@ -137,19 +138,21 @@ export function tramway(root) {
   for (const s of [-1, 1]) {
     m.beam(ink, [94, 22, s * 7], [94, 25, s * 7], 1)
     m.beam(ink, [end - 9, y + 12, s * 7], [end - 9, y + 15, s * 7], 1)
-    m.beam(ink, [94, 25, s * 7], cable(s, 1 / 22), 0.75)
+    m.beam(ink, [94, 25, s * 7], cable(s, 1 / 22), 0.16)
     m.beam(ink, [100, 9, s * 12], [122, 25, s * 12], 0.9)
-    m.beam(ink, [end - 9, y + 15, s * 7], cable(s, 1), 0.68)
+    m.beam(ink, [end - 9, y + 15, s * 7], cable(s, 1), 0.16)
     m.box(0x708298, 105, 9, s * 7, 10, 2, 10)
     m.box(0x708298, end - 19, y - 1, s * 7, 18, 2, 10)
-    for (let i = 1; i < 22; i++) m.beam(ink, cable(s, i / 22), cable(s, (i + 1) / 22), 0.6)
+    for (let i = 1; i < 22; i++) m.beam(ink, cable(s, i / 22), cable(s, (i + 1) / 22), 0.16)
     const cab = model(root)
     cab.group.userData.site = true
-    cab.drum(ink, 0, -3, 0, 0.55, 0.55, 6)
-    cab.box(coral, 0, -10, 0, 13, 10, 9)
-    cab.box(windowColor, 0, -9, 0, 13.3, 5, 9.3)
-    cab.box(cream, 0, -5, 0, 14, 1, 10)
-    for (const x of [-6, 0, 6]) cab.box(coral, x, -9, 0, 0.7, 6, 9.6)
+    // The hanger still spans the full distance from cable to boarding deck.
+    cab.box(ink, 0, 0, 0, 3.5, 0.48, 0.55)
+    for (const side of [-1, 1]) cab.beam(ink, [side * 1.5, 0, 0], [0, -11.6, side * 1.35], 0.16)
+    cab.box(coral, 0, -13.35, 0, 6, 3.3, 3.5)
+    cab.box(windowColor, 0, -13, 0, 6.1, 1.65, 3.56)
+    cab.box(cream, 0, -11.65, 0, 6.32, 0.46, 3.9)
+    for (const x of [-2.9, 0, 2.9]) cab.box(coral, x, -13, 0, 0.24, 1.9, 3.67)
     cars.push(cab.finish())
   }
   m.finish(true)

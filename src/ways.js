@@ -1,6 +1,8 @@
 import { windowColor } from './lighting.js'
 import * as T from 'three'
-import { model, cream, ink, gold } from './models.js'
+import { model, cream, ink, gold, pedestrian, teal, coral } from './models.js'
+import { laneWidth, railGauge, railHead, roadEdge } from './routes.js'
+import { turnApproach } from './services.js'
 import { height, nearStreet } from './world.js'
 
 // Offset every edge, rail and parapet from the same centerline used by
@@ -9,7 +11,7 @@ export function rightOfWay(root, route) {
   const { kind, length, at, bridges } = route
   const road = kind === 'road',
     stone = kind === 'steam'
-  const width = road ? 6.1 : 3.7
+  const width = road ? roadEdge : 2.75
   const m = model(root)
   const terminal = road && !route.closed && !route.join
   const split = route.branch?.join
@@ -53,17 +55,26 @@ export function rightOfWay(root, route) {
       m.drum(windowColor, p.x, p.y + 5.88, p.z, 0.78, 0.56, 1.23, 7)
       m.drum(ink, p.x, p.y + 6.75, p.z, 0.21, 1.04, 0.57, 7)
     }
-  const top = road ? 0 : -0.34
+  const top = road ? 0 : -0.26
   strip(road ? 0x555766 : 0x968578, -width, top, width, top)
   strip(0x5c5050, -width, -2, width, -2)
-  if (road) marks(0xffda77, 0.155, 0.045, 14, 6)
-  else marks(0x503a35, 2.18, -0.24, 1.48, 0.66)
+  if (road) marks(0xffda77, 0.09, 0.045, 11, 4)
+  else marks(0x503a35, 1.35, -0.16, 0.82, 0.3)
   for (const s of [-1, 1]) {
     const edge = s * width
     strip(road ? 0xae9580 : 0x79635a, edge, top, edge, -2)
     if (road) {
       // Leave the mouth of a fork free of paint and roadside posts.
-      const trim = terminal ? 12 : route.join && s < 0 ? 61 : 0
+      if (terminal) {
+        // Paved flares connect both lanes to the wider turning circle.
+        for (const start of [true, false])
+          m.patch(0x555766, 6, 1, (u, v) => {
+            const d = u * turnApproach
+            const outer = width + 5.6 * (1 - u * u * (3 - 2 * u))
+            return point(start ? d : length - d, s * (v ? width : outer), 0.01)
+          })
+      }
+      const trim = terminal ? turnApproach : route.join && s < 0 ? 61 : 0
       const ranges =
         split && s > 0
           ? [
@@ -73,20 +84,22 @@ export function rightOfWay(root, route) {
             ]
           : [[trim, length - trim]]
       for (const [a, b] of ranges) {
-        strip(0xc3b197, s * 5.35, 0.018, edge, 0.018, a, b)
-        strip(cream, s * 4.94, 0.04, s * 5.16, 0.04, a, b)
+        strip(0xc3b197, s * (laneWidth + 0.2), 0.018, edge, 0.018, a, b)
+        strip(cream, s * (laneWidth - 0.08), 0.04, s * (laneWidth + 0.08), 0.04, a, b)
       }
       for (let d = 0; d < length; d += 48) {
         if (junction(d) || (terminal && Math.min(d, length - d) < 25)) continue
-        const p = at(d, s * 5.74)
+        const p = at(d, s * (width - 0.29))
         if (nearStreet(p.x, p.z, 6)) continue
-        m.box(cream, p.x, p.y + 0.69, p.z, 0.32, 1.4, 0.37, 0, p.yaw)
-        m.box(ink, p.x, p.y + 1.11, p.z, 0.35, 0.31, 0.4, 0, p.yaw)
+        m.box(cream, p.x, p.y + 0.5, p.z, 0.16, 1, 0.19, 0, p.yaw)
+        m.box(ink, p.x, p.y + 0.82, p.z, 0.18, 0.21, 0.2, 0, p.yaw)
       }
     } else {
-      strip(0x453633, s * 1.06, -0.32, s * 1.06, 0)
-      strip(0x453633, s * 1.36, -0.32, s * 1.36, 0)
-      strip(0xc6c6bf, s * 1.06, 0, s * 1.36, 0)
+      const inner = (s * railGauge) / 2,
+        outer = inner + s * railHead
+      strip(0x453633, inner, top, inner, 0)
+      strip(0x453633, outer, top, outer, 0)
+      strip(0xc6c6bf, inner, 0, outer, 0)
     }
   }
   for (const [a, b] of bridges) {
@@ -111,8 +124,8 @@ export function rightOfWay(root, route) {
       )
       if (stone) {
         const stonework = 0xbd7653
-        m.box(stonework, p.x, p.y - deep / 2 - 1, p.z, 8, deep, 4.8, 0, p.yaw)
-        m.box(0xeeb37c, p.x, p.y - 17, p.z, 9, 1.5, 6, 0, p.yaw)
+        m.box(stonework, p.x, p.y - deep / 2 - 1, p.z, width * 2.1, deep, 4.8, 0, p.yaw)
+        m.box(0xeeb37c, p.x, p.y - 17, p.z, width * 2.4, 1.5, 6, 0, p.yaw)
         if (i === count) continue
         // Rounded soffit and a contrasting ring of dressed stone.
         const arch = (u, x, offset = 0) => {
@@ -169,10 +182,34 @@ export function rightOfWay(root, route) {
   if (route.service)
     for (const d of [1, length - 1]) {
       const p = at(d)
-      m.box(ink, p.x, p.y + 0.7, p.z, 3.44, 1.46, 1.44, 0, p.yaw)
-      m.box(0xff482f, p.x, p.y + 1.62, p.z, 4.63, 0.82, 0.75, 0, p.yaw)
+      m.box(ink, p.x, p.y + 0.46, p.z, 2.2, 0.95, 1.16, 0, p.yaw)
+      m.box(0xff482f, p.x, p.y + 1.02, p.z, 2.9, 0.48, 0.5, 0, p.yaw)
     }
   return m.finish(true)
+}
+
+// Follow the rail around each bend. Keep a small boarding gap at the
+// train and blend the slope back into the level station forecourt.
+function platform(m, route, d, side, length, back) {
+  const origin = route.at(d)
+  const c = Math.cos(origin.yaw),
+    s = Math.sin(origin.yaw)
+  function point(u, offset, h) {
+    const along = (u - 0.5) * length
+    const p = route.at(d + along, side * offset)
+    const dx = p.x - origin.x,
+      dz = p.z - origin.z
+    return [dx * c - dz * s, p.y - origin.y + h, dx * s + dz * c]
+  }
+  const n = Math.ceil(length / 3)
+  m.patch(0x876759, n, 1, (u, v) => point(u, 1.78, v ? 0.88 : -5))
+  m.patch(cream, n, 1, (u, v) => point(u, v ? 2.11 : 1.78, 0.88))
+  m.patch(0xf0d59e, n, 1, (u, v) => (v ? [side * back, 0.88, (u - 0.5) * length] : point(u, 2.11, 0.88)))
+  m.patch(0x876759, 1, 1, (u, v) => [side * back, v ? 0.88 : -5, (u - 0.5) * length])
+  for (const end of [0, 1])
+    m.patch(0x876759, 1, 1, (u, v) =>
+      u ? [side * back, v ? 0.88 : -5, (end - 0.5) * length] : point(end, 1.78, v ? 0.88 : -5),
+    )
 }
 
 // Both stops sit on the inside of a nearly straight section of track.
@@ -183,28 +220,31 @@ export function station(root, route, distance) {
   const steam = route.kind === 'steam'
   const roof = 0xc93921,
     wood = 0x80442e
-  m.box(0x8d6c5d, -11, -2, 0, 14, 6, steam ? 82 : 108)
-  m.box(0xe0bd8d, -11, 1, 0, 14.2, 0.55, steam ? 82 : 108)
-  m.box(cream, -4.46, 1.3, 0, 0.62, 0.1, steam ? 82 : 108)
+  platform(m, route, distance, -1, steam ? 84 : 112, 18)
   if (steam) {
-    m.box(cream, -13, 5.2, -6, 8, 8, 25)
-    m.box(0x267477, -13, 2.44, -6, 8.2, 2.4, 25.2)
+    m.box(cream, -13, 4.5, -6, 8, 7.4, 25)
+    m.box(0x267477, -13, 1.38, -6, 8.2, 1.2, 25.2)
     for (const z of [-15, -11, -1, 3]) {
-      m.box(wood, -8.93, 5.12, z, 0.35, 3.9, 2.63)
-      m.box(windowColor, -8.68, 5.12, z, 0.28, 3.44, 2.21)
+      for (const y of [2.65, 6.26]) {
+        m.box(wood, -8.93, y, z, 0.35, 2.05, 1.92)
+        m.box(windowColor, -8.68, y, z, 0.28, 1.75, 1.64)
+      }
     }
-    m.box(wood, -8.9, 4.1, -6, 0.4, 5.68, 4.1)
+    m.box(wood, -8.9, 2.11, -6, 0.4, 2.5, 2.1)
     for (const s of [-1, 1]) {
-      m.box(roof, -13 + s * 2.63, 10.24, -6, 6.1, 0.84, 28, -s * 0.46)
-      m.patch(cream, 1, 1, (u, v) => [-13 + 8 * (u - 0.5) * (1 - v), 9.1 + v * 2.1, -6 + 12.5 * s])
+      m.box(roof, -13 + s * 2.63, 9.24, -6, 6.1, 0.84, 28, -s * 0.46)
+      m.patch(cream, 1, 1, (u, v) => [-13 + 8 * (u - 0.5) * (1 - v), 8.1 + v * 2.1, -6 + 12.5 * s])
     }
     m.box(wood, -15, 11.53, 2, 1.81, 6, 2.13)
     m.box(cream, -15, 14.48, 2, 2.14, 0.62, 2.46)
-    m.box(0x17646b, -7.2, 7.65, -6, 5.71, 0.39, 38, -0.12)
-    for (let z = -24; z <= 12; z += 6) m.box(wood, -5.47, 4.36, z, 0.36, 6.4, 0.36)
+    m.box(0x17646b, -6.2, 4.55, -6, 6.61, 0.31, 38, -0.12)
+    for (let z = -24; z <= 12; z += 6) m.box(wood, -4.47, 2.55, z, 0.21, 3.6, 0.21)
+    pedestrian(m, -5.5, 0.88, -2, coral)
+    pedestrian(m, -5.5, 0.88, -1, gold, 0xad633e, 0.78)
+    pedestrian(m, -6.7, 0.88, 6, teal, 0x834934)
     // Raised tank, iron hoops and a spout over the end of the platform.
     for (const side of [-1, 1]) {
-      for (const end of [-1, 1]) m.box(wood, -11 + side * 2.94, 6.15, 28 + end * 2.94, 0.71, 10, 0.71)
+      for (const end of [-1, 1]) m.box(wood, -11 + side * 2.94, 5.95, 28 + end * 2.94, 0.71, 10.4, 0.71)
       m.beam(wood, [-8, 2, 28 + side * 3], [-8, 11, 28 - side * 3], 0.32)
     }
     m.drum(0xbc6838, -11, 14.16, 28, 4.77, 4.77, 7)
@@ -213,7 +253,7 @@ export function station(root, route, distance) {
     m.beam(ink, [-9, 11, 28], [-3, 10, 28], 0.45)
     m.beam(ink, [-3, 10, 28], [-3, 8.5, 28], 0.46)
   } else {
-    m.box(0xb75b33, -12, 6, -27, 11, 9.8, 39)
+    m.box(0xb75b33, -12, 5.85, -27, 11, 10.1, 39)
     m.box(ink, -12, 11.24, -27, 15.5, 0.85, 42)
     for (let j = -41; j < -10; j += 10) {
       m.box(0x586679, -6.31, 4.73, j, 0.52, 7, 7.45)
@@ -222,11 +262,11 @@ export function station(root, route, distance) {
     }
     for (let i = 0; i < 5; i++) {
       const x = i % 2 ? -9 : -14,
-        y = i === 4 ? 7.81 : 3.46,
+        y = i === 4 ? 4.78 : 2.18,
         z = i % 4 > 1 ? 31 : 12
       const c = [0x137b77, 0xdf5623, 0xd69825, 0xbc3722, 0xdb8026][i]
-      m.box(c, x, y, z, 4.36, 4.32, 16.3)
-      for (let j = -7; j <= 7; j++) m.box(c, x, y, z + j, 4.52, 4.44, 0.26)
+      m.box(c, x, y, z, 2.44, 2.59, 12.2)
+      for (let j = -6; j <= 6; j++) m.box(c, x, y, z + j, 2.51, 2.59, 0.18)
     }
   }
   m.finish(true).userData.obstacle = steam ? 'Station' : 'Freight depot'
@@ -239,22 +279,22 @@ export function localStop(root, route, d) {
   const p = route.at(d)
   const m = model(root, p.x, p.y, p.z)
   m.group.rotation.y = p.yaw
-  const x = side * 10
-  m.box(0x876759, x, -2, 0, 10.4, 6, 64)
-  m.box(0xf0d59e, x, 1, 0, 10.6, 0.65, 64)
-  m.box(gold, side * 5.55, 1.34, 0, 0.66, 0.12, 63.7)
-  m.box(color, x, 7.42, 0, 11.6, 0.58, 36)
-  m.box(cream, x, 7, 0, 11.2, 0.44, 35.5)
+  platform(m, route, d, side, 64, 15)
+  const x = side * 8
+  m.box(color, x, 4.65, 0, 9.7, 0.34, 36)
+  m.box(cream, x, 4.4, 0, 9.5, 0.22, 35.5)
   for (let z = -16; z <= 16; z += 8) {
-    m.box(ink, x, 4.07, z, 0.49, 5.74, 0.55)
-    m.box(windowColor, x, 6.52, z, 8, 0.38, 0.67)
+    m.box(ink, x, 2.42, z, 0.24, 4.1, 0.27)
+    m.box(windowColor, x, 4.15, z, 5, 0.25, 0.37)
   }
   for (const s of [-1, 1]) {
-    m.box(color, side * 11, 2.02, 12 * s, 2, 1.35, 5)
-    m.box(ink, x, 3.6, 25 * s, 0.28, 5.5, 0.28)
-    m.box(color, x, 5.5, 25 * s, 0.54, 2.05, 6.5)
-    m.box(cream, x, 5.5, 25 * s, 0.6, 0.41, 4.57)
+    m.box(color, side * 10, 1.03, 12 * s, 0.65, 0.58, 3.2)
+    m.box(ink, x, 2.12, 25 * s, 0.15, 3.5, 0.15)
+    m.box(color, x, 3.45, 25 * s, 0.27, 1.12, 4)
+    m.box(cream, x, 3.45, 25 * s, 0.32, 0.23, 2.8)
   }
+  pedestrian(m, side * 5, 0.88, 3, coral, 0x9e5832)
+  pedestrian(m, side * 5.2, 0.88, 4, gold)
   m.finish(true).userData.obstacle = 'Station'
   const plaza = road.at(0)
   if (Math.hypot(plaza.x - p.x, plaza.z - p.z) > 65) return
@@ -263,10 +303,10 @@ export function localStop(root, route, d) {
   const length = Math.hypot(plaza.x - a.x, plaza.z - a.z) - 12
   const walk = model(root, a.x, p.y, a.z)
   walk.group.rotation.y = yaw
-  const slope = Math.atan2(p.y + 1.15 - plaza.y, length)
-  walk.box(0xc5986c, 0, -3, length / 2, 6.4, 7.6, length + 2, 0, 0, slope)
+  const slope = Math.atan2(p.y + 0.88 - plaza.y, length)
+  walk.box(0xc5986c, 0, -3.32, length / 2, 3.75, 7.52, length + 2, 0, 0, slope)
   for (const s of [-1, 1]) {
-    walk.box(cream, s * 3, 1.44, length / 2, 0.42, 1.61, length, 0, 0, slope)
+    walk.box(cream, s * 1.8, 1, length / 2, 0.19, 1.14, length, 0, 0, slope)
   }
   walk.finish(true).userData.obstacle = 'Footbridge'
 }

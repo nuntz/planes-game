@@ -6,9 +6,28 @@ import { network } from '../src/routes.js'
 import { landmarks } from '../src/explore.js'
 import { landmarksArt } from '../src/landmarks.js'
 import { streetScene } from '../src/streets.js'
-import { villageLots } from '../src/houses.js'
+import { house, villageLots } from '../src/houses.js'
 
 const { streets, lots, farms, turbines } = settlements
+
+test('the front doors of village homes are built to the same human scale across biomes', () => {
+  for (const lot of lots) {
+    // Face the model down +Z on level ground to measure the entrance panels.
+    let door = false
+    house(
+      (a, b, c) => {
+        if (a[2] !== b[2] || a[2] !== c[2] || a[2] <= lot.z) return
+        if (Math.abs(a[0] + b[0] - 2 * lot.x) > 0.001) return
+        const width = Math.abs(b[0] - a[0]),
+          height = Math.abs(c[1] - b[1])
+        if (width >= 0.85 && width <= 1.25 && height >= 2 && height <= 2.3) door = true
+      },
+      { ...lot, angle: 0 },
+      () => lot.y,
+    )
+    assert.ok(door, lot.way.name)
+  }
+})
 
 test('every plot faces a lane on dry ground, outside bridge spans and clear of other buildings', () => {
   const plots = [...lots, ...farms, ...turbines]
@@ -95,12 +114,20 @@ test('incline cars meet halfway, exchange stations, and wait at street level', (
     assert.equal(cars.length, 2)
     animate(0)
     const start = cars.map((c) => c.position.clone())
+    scene.updateMatrixWorld()
+    for (const [i, car] of cars.entries()) {
+      // The boarding edge should be just outside the cabin, at floor level.
+      const across = new T.Vector3(i ? 1.6 : -1.6, 1, 0)
+      const ray = new T.Raycaster(car.localToWorld(across), new T.Vector3(0, -1, 0))
+      const surface = ray.intersectObject(scene)[0]
+      assert.ok(Math.abs(surface.point.y - car.position.y - 0.3) < 0.08, way.name)
+    }
     animate(3)
     cars.forEach((c, i) => assert.ok(c.position.equals(start[i])))
     animate(24)
-    assert.ok(Math.abs(dist(cars[0].position, cars[1].position) - 5.9) < 0.01)
+    assert.ok(Math.abs(dist(cars[0].position, cars[1].position) - 3.9) < 0.01)
     animate(48)
-    cars.forEach((c, i) => assert.ok(dist(c.position, start[1 - i]) < 6))
+    cars.forEach((c, i) => assert.ok(dist(c.position, start[1 - i]) < 4))
     animate(96)
     cars.forEach((c, i) => assert.ok(c.position.equals(start[i])))
   }

@@ -22,7 +22,7 @@ function windTurbine(scene, x, y, z) {
   mast.drum(ink, 0, -4, 0, 6, 10, 13)
   mast.drum(cream, 0, 38, 0, 2, 4, 76)
   mast.drum(teal, 0, 6, 0, 3.9, 4.1, 7)
-  mast.box(ink, 0, 5, 4, 2.3, 5, 0.5)
+  mast.box(ink, 0, 3.62, 4, 1.32, 2.24, 0.5)
   mast.box(cream, 0, 76, -1, 5.6, 5.6, 10)
   mast.box(teal, 0, 76, -5.7, 5.7, 5.7, 1)
   mast.drum(ink, 0, 79.4, -4, 0.5, 0.65, 1.3)

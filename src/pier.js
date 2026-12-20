@@ -1,5 +1,5 @@
 import { ripples } from './ripples.js'
-import { model, cream, ink, gold, coral, teal, blue, light } from './models.js'
+import { model, pedestrian, cream, ink, gold, coral, teal, blue, light } from './models.js'
 import { TAU, random } from './world.js'
 import { windowColor } from './lighting.js'
 
@@ -7,16 +7,16 @@ const timber = 0x814534,
   deck = 14
 
 function kiosk(m, x, y, z, c) {
-  m.box(cream, x, y + 3, z, 13, 6, 9)
+  m.box(cream, x, y + 1.54, z, 6.5, 3.08, 4.5)
   for (const s of [-1, 1]) {
-    m.box(c, x, y + 7.2, z + s * 2.7, 15, 0.7, 6.5, 0, 0, s * 0.5)
-    m.box(timber, x + s * 6, y + 3, z + 4.5, 0.6, 6, 0.6)
-    m.box(windowColor, x, y + 3.6, z + s * 4.55, 9, 3, 0.2)
-    m.box(c, x, y + 2, z + s * 4.9, 11, 0.6, 1.4)
+    m.box(c, x, y + 3.6, z + s * 1.35, 7.5, 0.35, 3.25, 0, 0, s * 0.5)
+    m.box(timber, x + s * 3, y + 1.5, z + 2.25, 0.3, 3, 0.3)
+    m.box(windowColor, x, y + 1.8, z + s * 2.27, 4.5, 1.5, 0.1)
+    m.box(c, x, y + 1, z + s * 2.45, 5.5, 0.3, 0.7)
   }
-  m.drum(c, x, y + 7.4, z, 0, 7.8, 3, 4)
+  m.drum(c, x, y + 3.7, z, 0, 3.9, 1.5, 4)
   for (let i = -4; i <= 4; i++)
-    m.box(i % 2 ? cream : c, x + i * 1.4, y + 5, z + 5.8, 1.4, 0.45, 3.4, 0, 0, 0.31)
+    m.box(i % 2 ? cream : c, x + i * 0.7, y + 2.5, z + 2.9, 0.7, 0.23, 1.7, 0, 0, 0.31)
 }
 
 function promenade(m, start, end, halfWidth, approach = false) {
@@ -62,7 +62,7 @@ function approach(root) {
   promenade(m, -203, -80, 8, true)
   m.box(0xa77b62, -208, 4, 1, 38, 19, 30)
   m.box(0xffcf87, -208, 13.6, 1, 39, 0.8, 31)
-  for (let i = 0; i < 8; i++) m.box(0xcf9565, -227 - i, 12.9 - i * 0.42, 0, 2, 2, 14)
+  for (let i = 0; i < 18; i++) m.box(0xcf9565, -227 - i * 0.43, 12.95 - i * 0.18, 0, 1, 2, 14)
   kiosk(m, -210, 14, -8, teal)
   kiosk(m, -211, 14, 10, coral)
   for (const s of [-1, 1]) {
@@ -82,8 +82,8 @@ function approach(root) {
           z = s * 7
         m.beam(ink, [x, h, z], [x + 246 / 88, next, z], 0.09)
         m.patch([coral, cream, teal, gold][j % 4], 1, 1, (u, v) => [
-          x + 1.3 + (u - 0.5) * 2 * (1 - v),
-          h + (next - h) * u - 2.3 * v,
+          x + 1.3 + (u - 0.5) * 0.7 * (1 - v),
+          h + (next - h) * u - 0.86 * v,
           z + 0.55 * v,
         ])
       }
@@ -96,25 +96,27 @@ function approach(root) {
 function carousel(root, pier) {
   promenade(pier, 80, 143, 31)
   pier.box(cream, 143, 15.4, 0, 0.45, 0.45, 60)
-  const x = 111,
-    turntable = model(root, x, deck, 0)
-  pier.drum(0x873b3a, x, 15, 0, 24, 25, 2, 32)
+  // A 14 m merry-go-round sits in a plaza at the end of the pier.
+  const ride = model(root, 111, deck, 0)
+  ride.group.scale.setScalar(0.28)
+  const turntable = model(ride.group)
+  ride.drum(0x873b3a, 0, 1, 0, 24, 25, 2, 32)
   turntable.drum(gold, 0, 2.55, 0, 23, 23, 1.1, 32)
   turntable.drum(cream, 0, 3.35, 0, 22.6, 22.6, 0.5, 32)
-  pier.drum(teal, x, 28, 0, 7, 7, 25, 16)
-  pier.drum(coral, x, 39, 0, 25, 25, 5, 32)
-  for (const y of [37, 41]) pier.ring(gold, x, y, 0, 25.1, 0.62, Math.PI / 2)
+  ride.drum(teal, 0, 14, 0, 7, 7, 25, 16)
+  ride.drum(coral, 0, 25, 0, 25, 25, 5, 32)
+  for (const y of [23, 27]) ride.ring(gold, 0, y, 0, 25.1, 0.62, Math.PI / 2)
   const horses = []
   for (let i = 0; i < 16; i++) {
     const a = (i * TAU) / 16,
       c = Math.cos(a),
       s = Math.sin(a)
-    pier.patch(i % 2 ? coral : cream, 3, 3, (u, v) => {
+    ride.patch(i % 2 ? coral : cream, 3, 3, (u, v) => {
       const theta = ((i + u) * TAU) / 16
-      return [x + 26 * v * Math.sin(theta), 55 - 14 * v - 2 * Math.sin(Math.PI * v), 26 * v * Math.cos(theta)]
+      return [26 * v * Math.sin(theta), 41 - 14 * v - 2 * Math.sin(Math.PI * v), 26 * v * Math.cos(theta)]
     })
-    pier.oval(light, x + 25 * c, 39, 25 * s, 1, 1, 1)
-    pier.drum(gold, x + 7 * s, 27, 7 * c, 0.56, 0.56, 20, 6)
+    ride.oval(light, 25 * c, 25, 25 * s, 1, 1, 1)
+    ride.drum(gold, 7 * s, 13, 7 * c, 0.56, 0.56, 20, 6)
     if (i % 2) continue
     const color = [cream, 0xbd5a2b, cream, 0x714434][(i / 2) % 4]
     turntable.drum(gold, 16 * s, 13, 16 * c, 0.32, 0.32, 23, 7)
@@ -133,9 +135,26 @@ function carousel(root, pier) {
     horse.finish(true).name = 'Horse'
     horses.push(horse.group)
   }
-  pier.drum(gold, x, 55, 0, 0.5, 3, 5)
-  pier.drum(gold, x, 60, 0, 0.32, 0.32, 10)
-  pier.patch(teal, 5, 1, (u, v) => [x + 11 * u, 64 - 6 * v - u, 1.2 * Math.sin(6 * u)])
+  ride.drum(gold, 0, 41, 0, 0.5, 3, 5)
+  ride.drum(gold, 0, 46, 0, 0.32, 0.32, 10)
+  ride.patch(teal, 5, 1, (u, v) => [11 * u, 50 - 6 * v - u, 1.2 * Math.sin(6 * u)])
+  ride.finish(true)
+  for (const side of [-1, 1]) {
+    kiosk(pier, 111, deck, side * 20, side < 0 ? gold : teal)
+    for (let j = 0; j < 18; j++) {
+      const a = ((j + 0.5) * Math.PI) / 18
+      const px = 111 + 10 * Math.cos(a),
+        pz = side * 10 * Math.sin(a)
+      pier.drum(teal, px, deck + 0.55, pz, 0.1, 0.1, 1.1, 6)
+      if (j !== 17)
+        pier.beam(
+          cream,
+          [px, deck + 1, pz],
+          [111 + 10 * Math.cos(a + Math.PI / 18), deck + 1, side * 10 * Math.sin(a + Math.PI / 18)],
+          0.07,
+        )
+    }
+  }
   turntable.finish(true).name = 'Carousel'
   return (t) => {
     turntable.group.rotation.y = 0.28 * t
@@ -152,8 +171,9 @@ export function pier(root) {
     for (let i = 2; i < 11; i++) wash.push([-203 + (i * 123) / 11, s * 7, 4])
   }
   ripples(root, wash)
+  const axle = 74.6
   const m = model(root),
-    wheel = model(root, 0, 77, 0),
+    wheel = model(root, 0, axle, 0),
     cabins = []
   promenade(m, -80, 80, 31)
   const spin = carousel(root, m)
@@ -165,8 +185,8 @@ export function pier(root) {
     }
     for (const k of [-1, 1]) {
       m.box(ink, s * 30, 15, k * 12, 9, 2.5, 8)
-      m.beam(teal, [s * 30, 16, k * 12], [0, 77, k * 9], 2.1)
-      m.beam(cream, [s * 30, 16, k * 14], [0, 77, k * 11], 0.62)
+      m.beam(teal, [s * 30, 16, k * 12], [0, axle, k * 9], 2.1)
+      m.beam(cream, [s * 30, 16, k * 14], [0, axle, k * 11], 0.62)
       m.beam(teal, [s * 30, 16, k * 12], [s * 20, 16, -k * 12], 1.1)
     }
     wheel.ring(coral, 0, 0, s * 5, 55, 1.05)
@@ -176,11 +196,11 @@ export function pier(root) {
     wheel.drum(gold, 0, 0, s * 12.2, 6, 6, 1, 16, 0, Math.PI / 2)
     wheel.oval(light, 0, 0, s * 13, 3, 3, 1)
     // Boarding platform clear of the moving cars.
-    m.box(teal, 0, 15, s * 10, 30, 2, 9)
-    for (let i = 0; i < 5; i++) m.box(cream, 0, 14.8 - i * 0.2, s * (15 + i), 14, 2, 1.1)
-    for (const x of [-12, 12]) m.box(gold, x, 17, s * 10, 1, 2, 9)
+    m.box(teal, 0, 15, s * 7.3, 30, 2, 9)
+    for (let i = 0; i < 5; i++) m.box(cream, 0, 14.8 - i * 0.2, s * (12 + i), 14, 2, 1.1)
+    for (const x of [-12, 12]) m.box(gold, x, 17, s * 7.3, 1, 2, 9)
   }
-  m.drum(ink, 0, 77, 0, 4, 4, 23, 16, 0, Math.PI / 2)
+  m.drum(ink, 0, axle, 0, 4, 4, 23, 16, 0, Math.PI / 2)
   const count = 20
   for (let i = 0; i < count; i++) {
     const a = (i * TAU) / count
@@ -197,6 +217,7 @@ export function pier(root) {
     wheel.beam(ink, point(55, -5), point(55, 5), 0.6)
     const cab = model(wheel.group, ...point(55, 0)),
       color = [gold, blue, coral, teal, 0xf56b98][i % 5]
+    cab.group.scale.setScalar(0.56)
     cab.drum(color, 0, -5, 0, 4.1, 3, 2, 10)
     cab.drum(windowColor, 0, -2.8, 0, 3.7, 3.9, 2.5, 10)
     cab.drum(color, 0, -1, 0, 2.4, 4.4, 1.3, 10)
@@ -209,20 +230,27 @@ export function pier(root) {
     for (const k of [-1, 1]) {
       const x = s * 47,
         z = k * 20
-      m.drum(ink, x, 16, z, 0.18, 0.18, 4)
-      m.drum(cream, x, 15, z, 2.3, 2.3, 0.3)
+      m.drum(ink, x, 15.49, z, 0.09, 0.09, 3)
+      m.drum(cream, x, 14.76, z, 0.92, 0.92, 0.18)
       for (let j = 0; j < 10; j++)
         m.patch(j % 2 ? cream : s > 0 ? coral : teal, 1, 1, (u, v) => [
-          x + v * 5 * Math.sin(((j + u) * TAU) / 10),
-          19 - 2 * v,
-          z + v * 5 * Math.cos(((j + u) * TAU) / 10),
+          x + v * 2 * Math.sin(((j + u) * TAU) / 10),
+          17 - 0.72 * v,
+          z + v * 2 * Math.cos(((j + u) * TAU) / 10),
         ])
     }
-  for (let i = 0; i < 52; i++) {
+  for (let i = 0; i < 68; i++) {
     const x = i < 20 ? -190 + rng() * 135 : (rng() - 0.5) * 110,
       z = i < 20 ? 8 * rng() - 4 : (i % 2 ? 1 : -1) * (20 + 7 * rng())
-    m.drum([coral, teal, blue, gold, ink][i % 5], x, 14.95, z, 0.5, 0.36, 1.9, 6)
-    m.oval(0xf6b085, x, 16.15, z, 0.45, 0.45, 0.45)
+    pedestrian(
+      m,
+      i < 52 ? x : 98 + 27 * rng(),
+      deck,
+      i < 52 ? z : Math.sign(z) * (11 + 5 * rng()),
+      [coral, teal, blue, gold, ink][i % 5],
+      [0xf6b085, 0x965132, 0xbd7550][i % 3],
+      i % 5 ? 1 : 0.74,
+    )
   }
   m.finish(true)
   wheel.finish(true)

@@ -26,7 +26,7 @@ function temple(root) {
       [186, -26, 6],
       [209, -35, 5],
     ],
-    12,
+    6,
     0xb2835c,
   )
   // A broken colonnade at the foot of the processional road.
@@ -116,8 +116,18 @@ function temple(root) {
         block(limestone, sign * (r - 4), r - 1, 5, 6, 9, 3)
       }
       // Four flights of stairs meet the shrine's four open doorways.
-      for (let j = 0; j < 5; j++)
-        block(j % 2 ? 0xedbd78 : limestone, 0, r + 9 - j * 1.7, 1.2 + j * 2.4, 24, 2.5, 4)
+      // Each terrace rises 8.64 m. Use a continuous stepped surface so
+      // the forty risers can share vertices along the whole flight.
+      m.patch(limestone, 1, 80, (u, v) => {
+        const j = Math.round(v * 80)
+        const x = (u - 0.5) * 24,
+          z = r + 10.5 - (Math.floor(j / 2) * 8.5) / 40
+        return [
+          x * Math.cos(a) + z * Math.sin(a),
+          y + Math.ceil(j / 2) * 0.3,
+          -x * Math.sin(a) + z * Math.cos(a),
+        ]
+      })
     }
   }
   for (const side of [-1, 1]) {
@@ -169,28 +179,29 @@ function mill(root) {
   waterfall(root, slope)
   road(
     [
-      [16, 15, 14],
+      [16, 15, 2],
       [22, 15, 27],
       [70, 15, 25],
       [121, -3, 39],
       [193, -6, 76],
     ],
-    8,
+    5,
     0xd09658,
   )
   terrace(193, -7, 76, 29, 0x86b85c)
   for (const x of [179, 199]) {
     hill.box(cream, x, -2, 78, 14, 10, 12)
     for (const s of [-1, 1]) hill.box(coral, x, 5, 78 + s * 3.4, 17, 1, 9, 0, 0, s * 0.6)
-    hill.box(0x68412e, x, -3.7, 84, 3.6, 6.6, 0.7)
+    hill.box(0x68412e, x, -5.86, 84, 1.35, 2.28, 0.32)
     hill.box(0x793f30, x + 4, 6, 76, 2, 8, 2)
     for (const s of [-1, 1]) {
-      hill.box(windowColor, x + s * 4.4, -2, 84, 2.9, 3.5, 1)
+      for (const y of [-5.2, -1.94, 1.15]) hill.box(windowColor, x + s * 4.4, y, 84, 1.56, 1.68, 0.42)
       hill.patch(cream, 1, 1, (u, v) => [x + s * 7, 3 + 4 * v, 78 + 12 * (u - 0.5) * (1 - v)])
     }
   }
   const m = model(root, 16, 14, -7),
     blades = model(m.group, 0, 60, 30)
+  m.group.scale.setScalar(0.43)
   m.drum(cream, 0, 34, 0, 15, 22, 68, 16)
   m.drum(0x66352e, 0, 67, 0, 23, 22, 5, 16)
   for (let j = 0; j < 3; j++)
@@ -217,12 +228,12 @@ function mill(root) {
     }
   }
   m.ring(cream, 0, 34, 0, 23, 0.6, Math.PI / 2)
-  m.box(0x763f2e, 0, 8, 21, 11, 16, 3)
-  m.oval(0x763f2e, 0, 16, 21, 5.5, 5, 2)
+  m.box(0x763f2e, 0, 4.8, 22.6, 6.1, 6, 2.3)
+  m.oval(0x763f2e, 0, 7.8, 22.5, 3, 2.1, 1.2)
   m.beam(ink, [0, 60, 0], [0, 60, 31], 3)
   for (const s of [-1, 1]) {
-    m.box(0x673023, s * 5, 9, 22, 1.6, 18, 2)
-    m.oval(gold, s * 1.3, 8, 23, 0.75, 0.75, 0.75)
+    m.box(0x673023, s * 2.88, 5, 23, 0.5, 6.6, 1.6)
+    m.oval(gold, s * 0.55, 4.75, 23.8, 0.28, 0.28, 0.28)
   }
   m.ring(cream, 0, 31.5, 0, 23, 0.44, Math.PI / 2)
   for (let i = 0; i < 4; i++) {
@@ -414,13 +425,13 @@ function stars(root) {
   lodge(224, -29, 12, blue)
   road(
     [
-      [60, 13.6, 4],
+      [38, 13.4, 4],
       [97, 13.6, 6],
       [154, -10, 18],
       [183, -25, 26],
       [211, -28, 28],
     ],
-    12,
+    6,
     0x534963,
   )
   for (const x of [192, 225]) {
@@ -435,6 +446,7 @@ function stars(root) {
   }
   hill.finish(true)
   const m = model(root, 0, 13)
+  m.group.scale.setScalar(0.52)
   const dome = model(m.group, 0, 45)
   const brass = 0xea9c32,
     navy = 0x28335e,
@@ -463,7 +475,7 @@ function stars(root) {
     block(navy, 57, 22, 11, 21, 7)
     block(windowColor, 60.6, 22, 8.7, 17, 0.4)
     block(brass, 61, 22, 0.78, 18, 0.55)
-    block(brass, 61, 24, 9, 0.85, 0.55)
+    for (const y of [18, 23, 28]) block(brass, 61, y, 9, 0.69, 0.55)
     block(violet, 58, 35, 10, 3, 5)
     if (i % 3 === 0) {
       block(cream, 62, 23, 13, 28, 6)
@@ -478,8 +490,9 @@ function stars(root) {
     m.box(ink, 0, 15, 66 * s, 14, 19, 2)
     m.box(windowColor, 0, 15, 67.1 * s, 11, 16, 0.6)
     m.box(gold, 0, 15, 67.6 * s, 1, 16, 0.6)
+    for (const h of [11.5, 16.5, 21]) m.box(gold, 0, h, 67.6 * s, 11, 0.6, 0.6)
     m.box(blue, 0, 24, 68 * s, 22, 2, 10)
-    for (let j = 0; j < 6; j++) m.box(cream, 0, 3.55 - j * 0.48, (68 + j * 1.75) * s, 20, 6 - j * 0.95, 2)
+    for (let j = 0; j < 16; j++) m.box(cream, 0, 3.55 - j * 0.18, (68 + j * 0.67) * s, 20, 6 - j * 0.36, 0.76)
     for (const k of [-1, 1]) {
       m.drum(brass, k * 9, 15, s * 71, 0.8, 1.2, 17)
       m.oval(light, k * 9, 25.8, s * 71, 1.65, 1.65, 1.65)

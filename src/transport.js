@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { routes, nearRoute, roads, regionals } from './routes.js'
+import { routes, nearRoute, roads, regionals, laneWidth } from './routes.js'
 import { streetScene } from './streets.js'
 import { settlements, nearStreet } from './world.js'
 import { rightOfWay, station, localStop } from './ways.js'
-import { automobile, train, localTrain } from './vehicles.js'
+import { automobile, train, localTrain, vehicleLength, stackHeight } from './vehicles.js'
 import { diversion, returnTrip, shuttle, timetable } from './services.js'
 import { sunlight, sunlit } from './lighting.js'
 import { cream, gold, coral, blue, teal } from './models.js'
@@ -75,10 +75,10 @@ function steamTrail(parent, schedule) {
       const age = (time + i * interval) % lifetime
       const { way, d } = schedule.trip(time - age)
       const p = way.at(d + 5.6)
-      const radius = (1.18 + age * 1.57) * Math.min(1, (lifetime - age) * 0.9)
+      const radius = (0.74 + age * 1.28) * Math.min(1, (lifetime - age) * 0.9)
       pose.position.set(
         p.x + age * (sky.windX + Math.cos(i * 17)),
-        p.y + 7.24 + 6 * age,
+        p.y + stackHeight + 6 * age,
         p.z + age * (sky.windZ + Math.sin(i * 27)),
       )
       pose.scale.set(radius, radius * 1.18, radius)
@@ -128,7 +128,7 @@ function highway(root, route) {
     const drivers = [false, true].map((truck) => {
       const car = automobile(root, truck ? teal : gold, truck)
       car.userData.obstacle = truck ? 'Truck' : 'Car'
-      const lamp = headlight(root, loop, truck ? 5.8 : 2.9)
+      const lamp = headlight(root, loop, vehicleLength(truck) / 2)
       return (time, sky) => {
         const d = loop.length * (truck ? 0.86 : 0.36) + time * 10.5
         place(car, loop.at(d))
@@ -151,9 +151,9 @@ function highway(root, route) {
     const truck = i === 2
     car.userData.obstacle = truck ? 'Truck' : 'Car'
     const direction = truck ? -1 : 1
-    const lane = -2.54 * direction
+    const lane = (-laneWidth / 2) * direction
     const way = truck ? outer : route
-    const lamp = headlight(root, way, truck ? -5.8 : 2.9, lane)
+    const lamp = headlight(root, way, (direction * vehicleLength(truck)) / 2, lane)
     return (time, sky) => {
       const d = start + (truck ? -44 - 10 * time : 14 * time + i * route.length * 0.48)
       place(car, way.at(d, lane), direction)

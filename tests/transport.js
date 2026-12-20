@@ -1,17 +1,75 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
-import { routes, nearRoute, network, regionals, roads } from '../src/routes.js'
+import { Box3, Scene, Vector3, Raycaster } from 'three'
+import {
+  laneWidth,
+  railGauge,
+  wheelLine,
+  roadEdge,
+  routes,
+  nearRoute,
+  network,
+  regionals,
+  roads,
+} from '../src/routes.js'
 import { height, fields, dist, turn } from '../src/world.js'
+import { automobile, train, localTrain } from '../src/vehicles.js'
+import { rightOfWay, localStop } from '../src/ways.js'
 import { groundTransport } from '../src/transport.js'
 import { timetable, shuttle, diversion, returnTrip } from '../src/services.js'
 import { createObstacles } from '../src/obstacles.js'
 import { launch } from '../src/flight.js'
 
+test('vehicle dimensions fit their lanes and rolling stock sits on standard gauge rails', () => {
+  const scene = new Scene()
+  const bounds = (o) => new Box3().setFromObject(o, true)
+  const car = bounds(automobile(scene, 0, false)).getSize(new Vector3())
+  const truck = bounds(automobile(scene, 0, true)).getSize(new Vector3())
+  assert.ok(car.x > 1.65 && car.x < 2 && car.y < 1.8 && car.z > 4 && car.z < 5)
+  assert.ok(truck.x > 2.3 && truck.x < 2.6 && truck.y < 4 && truck.z > 8 && truck.z < 11)
+  assert.ok((laneWidth - truck.x) / 2 > 0.4)
+  assert.equal(railGauge, 1.435)
+  for (const { body } of [...train(scene, true), ...train(scene, false), ...localTrain(scene, 0)]) {
+    const box = bounds(body)
+    assert.ok(box.max.x < 1.7 && box.max.y < 4.8 && Math.abs(box.min.y) < 0.001)
+    const wheels = new Set()
+    const points = body.children[0].geometry.attributes.position
+    for (let i = 0; i < points.count; i++) {
+      const p = new Vector3().fromBufferAttribute(points, i).applyMatrix4(body.matrixWorld)
+      if (p.y > 0.001) continue
+      assert.ok(Math.abs(Math.abs(p.x) - wheelLine) < 0.11)
+      wheels.add(Math.sign(p.x))
+    }
+    assert.equal(wheels.size, 2)
+  }
+})
+
+test('rail heads and boarding edges follow the grades at every regional stop', () => {
+  for (const route of regionals) {
+    const root = new Scene()
+    rightOfWay(root, route)
+    for (const d of shuttle(route).stops) localStop(root, route, d)
+    root.updateMatrixWorld()
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+    for (const d of shuttle(route).stops) {
+      for (let k = -26; k <= 26; k += 4) {
+        const level = (offset) => {
+          const p = route.at(d + k, route.service.side * offset)
+          ray.ray.origin.set(p.x, p.y + 2, p.z)
+          return ray.intersectObject(root)[0].point.y - p.y
+        }
+        assert.ok(Math.abs(level(wheelLine)) < 0.01)
+        assert.ok(level(1.6) < 0)
+        assert.ok(Math.abs(level(1.95) - 0.88) < 0.02)
+      }
+    }
+  }
+})
+
 test('the rails and road shoulders clear the terrain without cutting through airfields', () => {
   for (const route of network) {
     const road = route.kind === 'road'
-    const edge = road ? 6.1 : 3.7
+    const edge = road ? roadEdge : 2.75
     for (let d = 0; d < route.length; d += 2) {
       const center = route.at(d)
       assert.ok(Math.abs(center.slope) < (road ? 0.12 : 0.06))
@@ -71,15 +129,15 @@ test('moving vehicles, stations, bridge piers and open spans follow the same fli
   assert.equal(hit(routes[1], 447, 4, 0, 0, 20), undefined)
   assert.equal(hit(routes[1], 394.5, -64), 'Railway')
   assert.equal(hit(routes[1], 416, -61), undefined)
-  assert.equal(hit(routes[2], 1216, 2.6, 2.54), 'Truck')
-  assert.equal(hit(routes[2], 1216, 2.6, 2.54, 20), undefined)
-  assert.equal(hit(routes[3], 2260, 1, -2.54), 'Car')
-  assert.equal(hit(routes[3], 2260, 1, -2.54, 20), undefined)
+  assert.equal(hit(routes[2], 1216, 2.6, laneWidth / 2), 'Truck')
+  assert.equal(hit(routes[2], 1216, 2.6, laneWidth / 2, 20), undefined)
+  assert.equal(hit(routes[3], 2260, 1, -(laneWidth / 2)), 'Car')
+  assert.equal(hit(routes[3], 2260, 1, -(laneWidth / 2), 20), undefined)
   for (const route of regionals) {
     const { d } = shuttle(route).trip(0)
-    assert.equal(hit(route, d, 4), 'Train')
-    assert.equal(hit(route, d, 4, 0, 30), undefined)
-    assert.equal(hit(route, route.service.middle, 7, route.service.side * 10), 'Station')
+    assert.equal(hit(route, d, 2.6), 'Train')
+    assert.equal(hit(route, d, 2.6, 0, 30), undefined)
+    assert.equal(hit(route, route.service.middle, 4, route.service.side * 8), 'Station')
   }
 })
 
@@ -91,7 +149,7 @@ test('each branch splits from the main line and rejoins at grade in both lanes',
       [from, from],
       [to, to + way.extra],
     ]) {
-      for (const lane of [-2.54, 0, 2.54]) {
+      for (const lane of [-(laneWidth / 2), 0, laneWidth / 2]) {
         const main = route.at(trunk, lane)
         const a = way.at(branch - 0.01, lane),
           b = way.at(branch + 0.01, lane)
@@ -137,10 +195,10 @@ test('road traffic rounds each turning circle continuously and returns in the op
         b = way.at(d + 0.5)
       assert.ok(dist(a, b) > 0.23 && dist(a, b) < 0.59)
       assert.ok(Math.abs(turn(b.yaw - a.yaw)) < 0.055)
-      assert.ok(dist(a, way.at(d + way.length * 0.5)) > 4.9)
+      assert.ok(dist(a, way.at(d + way.length * 0.5)) > laneWidth - 0.1)
     }
     const mid = route.length / 2
-    assert.ok(dist(way.at(mid), route.at(mid, -2.54)) < 0.001)
-    assert.ok(dist(way.at(way.length / 2 + mid), route.at(mid, 2.54)) < 0.001)
+    assert.ok(dist(way.at(mid), route.at(mid, -(laneWidth / 2))) < 0.001)
+    assert.ok(dist(way.at(way.length / 2 + mid), route.at(mid, laneWidth / 2)) < 0.001)
   }
 })

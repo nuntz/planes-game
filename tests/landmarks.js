@@ -37,7 +37,7 @@ test('carousel horses alternate without hitting the platform or canopy', () => {
     root.updateMatrixWorld()
     for (const horse of horses) {
       const bounds = new T.Box3().setFromObject(horse)
-      assert.ok(bounds.min.y > 17.6 && bounds.max.y < 36.5)
+      assert.ok(bounds.min.y > 14 + 3.6 * 0.28 && bounds.max.y < 14 + 22.5 * 0.28)
     }
   }
   assert.ok((horses[0].position.y - 10.5) * (horses[1].position.y - 10.5) < 0)

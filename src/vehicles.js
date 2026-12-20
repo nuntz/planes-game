@@ -1,4 +1,6 @@
+import * as T from 'three'
 import { model, ink, gold, cream, coral, light } from './models.js'
+import { wheelLine } from './routes.js'
 import { windowColor } from './lighting.js'
 
 const tire = 0x20202f,
@@ -7,6 +9,16 @@ const tire = 0x20202f,
   green = 0x087268
 const across = Math.PI / 2
 
+// Retain the surveyed car lengths and bogie spacing. The original profiles
+// use 5 units across a 3.15 m cab. Only the cross section uses that scale.
+const profile = 0.63
+export const stackHeight = 7.24 * profile
+function railcar(m) {
+  const body = m.finish(true)
+  body.scale.set(profile, profile, 1)
+  return body
+}
+
 // Local +Z is forward. Axle height equals the wheel radius above the rail.
 function chassis(m, length, axles, driver = false) {
   m.box(tire, 0, 1.38, 0, 3.55, 0.65, length)
@@ -14,8 +26,14 @@ function chassis(m, length, axles, driver = false) {
   for (const z of axles) {
     const r = driver && Math.abs(z) < 4 ? 1.11 : 0.69
     for (const s of [-1, 1]) {
-      m.drum(tire, 1.23 * s, r, z, r, r, 0.47, 10, across)
-      m.drum(driver ? red : 0x647284, 1.49 * s, r, z, r * 0.73, r * 0.73, 0.09, 9, across)
+      const x = (wheelLine * s) / profile
+      // Axle cylinders need circular rims in the vertical/longitudinal plane.
+      function wheel(color, radius, depth, offset) {
+        const rim = new T.CylinderGeometry(radius, radius, depth, 12).rotateZ(across).scale(1, 1, profile)
+        m.put(rim, color, x + s * offset, r, z)
+      }
+      wheel(tire, r, 0.32, 0)
+      wheel(driver ? red : 0x647284, r * 0.73, 0.09, 0.17)
     }
   }
 }
@@ -116,42 +134,45 @@ export function train(root, steamLine) {
       for (const s of [-1, 1]) m.box('*ff2819', s * 1.63, 2.6, -length / 2, 0.36, 0.38, 0.32)
     const offset = distance + length / 2
     distance += length + 1.3
-    return { body: m.finish(true), offset, axle: length / 2 - 1.7 }
+    return { body: railcar(m), offset, axle: length / 2 - 1.7 }
   })
 }
 
+export const vehicleLength = (truck) => (truck ? 9.4 : 4.4)
+
 export function automobile(root, paint, truck) {
   const m = model(root)
-  const length = truck ? 11.6 : 5.8
-  m.box(tire, 0, 0.71, 0, 2.54, 0.44, length)
+  const half = vehicleLength(truck) / 2
+  m.box(tire, 0, truck ? 0.53 : 0.43, 0, truck ? 2.3 : 1.74, 0.29, half * 2)
   if (truck) {
-    m.box(paint, 0, 2.36, 4.08, 3.11, 3.02, 3.45)
-    m.box(0x233953, 0, 2.99, 4.11, 3.21, 1.32, 3.52)
-    m.box(paint, 0, 3.93, 4.05, 3.32, 0.38, 3.71)
-    m.box(ink, 0, 1.63, 5.83, 1.8, 0.68, 0.12)
-    m.box(cream, 0, 2.78, -1.85, 3.32, 3.58, 7.97)
-    m.box(paint, 0, 2.15, -1.85, 3.39, 0.52, 8)
+    m.box(paint, 0, 1.83, 3.32, 2.37, 2.36, 2.76)
+    m.box(0x233953, 0, 2.37, 3.34, 2.42, 1.02, 2.8)
+    m.box(paint, 0, 3.04, 3.32, 2.49, 0.32, 2.89)
+    m.box(ink, 0, 1.26, 4.72, 1.38, 0.54, 0.1)
+    m.box(cream, 0, 2.2, -1.45, 2.49, 2.95, 6.5)
+    m.box(paint, 0, 1.7, -1.45, 2.51, 0.43, 6.51)
     for (const s of [-1, 1]) {
-      m.box(paint, 1.56 * s, 2.86, 5.59, 0.25, 1.74, 0.29)
-      m.box(silver, s * 0.23, 2.79, -5.91, 0.09, 3.5, 0.08)
+      m.box(paint, 1.14 * s, 2.28, 4.65, 0.18, 1.36, 0.21)
+      m.box(silver, s * 0.19, 2.2, -4.73, 0.07, 2.9, 0.07)
     }
   } else {
-    m.box(paint, 0, 1.03, 0, 2.64, 0.96, 5.82)
-    m.box(0x1f3f59, 0, 1.84, -0.24, 2.38, 0.98, 3.23)
-    m.box(paint, 0, 2.32, -0.23, 2.41, 0.19, 2.75)
-    m.box(0x1f3f59, 0, 1.82, 1.38, 2.36, 1.1, 0.48, 0, 0, -0.57)
-    m.box(paint, 0, 1.88, -0.28, 2.48, 0.87, 0.19)
-    m.box(silver, 0, 0.76, 2.93, 2.52, 0.25, 0.12)
+    m.box(paint, 0, 0.67, 0, 1.82, 0.64, 4.4)
+    m.box(0x1f3f59, 0, 1.18, -0.18, 1.63, 0.62, 2.39)
+    m.box(paint, 0, 1.5, -0.19, 1.67, 0.12, 2)
+    m.box(0x1f3f59, 0, 1.16, 1, 1.62, 0.71, 0.38, 0, 0, -0.57)
+    m.box(paint, 0, 1.22, -0.21, 1.7, 0.57, 0.14)
+    m.box(silver, 0, 0.47, 2.21, 1.75, 0.16, 0.1)
   }
   for (const s of [-1, 1]) {
-    const r = truck ? 0.66 : 0.48
-    for (const z of truck ? [-4.47, -2.89, 4.09] : [-1.86, 1.87]) {
-      const x = s * (truck ? 1.45 : 1.24)
-      m.drum(tire, x, r, z, r, r, 0.39, 9, across)
-      m.drum(silver, x + s * 0.21, r, z, r * 0.54, r * 0.54, 0.08, 8, across)
+    const r = truck ? 0.51 : 0.32
+    for (const z of truck ? [-3.55, -2.32, 3.34] : [-1.38, 1.39]) {
+      const x = s * (truck ? 1.08 : 0.79)
+      m.drum(tire, x, r, z, r, r, 0.24, 12, across)
+      m.drum(silver, x + s * 0.13, r, z, r * 0.54, r * 0.54, 0.04, 8, across)
     }
-    m.box(light, s * (truck ? 1.21 : 0.92), truck ? 1.53 : 1.19, length / 2, 0.59, 0.37, 0.25)
-    m.box('*ff341b', s * 1.07, 1.21, -length / 2, 0.44, 0.37, 0.25)
+    const lamp = s * (truck ? 0.92 : 0.65)
+    m.box(light, lamp, truck ? 1.21 : 0.76, half, 0.4, 0.23, 0.17)
+    m.box('*ff341b', lamp, truck ? 0.95 : 0.78, -half, 0.31, 0.22, 0.17)
   }
   return m.finish(true)
 }
@@ -184,6 +205,6 @@ export function localTrain(root, color) {
     }
     m.box(silver, 0, 6.23, -end * 3.2, 3.12, 0.37, 5.5)
     for (let j = -2; j <= 2; j++) m.box(ink, 0, 6.46, -end * 3.2 + j, 2.61, 0.16, 0.38)
-    return { body: m.finish(true), offset: -19.3 * end, axle: 6.3 }
+    return { body: railcar(m), offset: -19.3 * end, axle: 6.3 }
   })
 }

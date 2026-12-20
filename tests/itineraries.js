@@ -1,12 +1,31 @@
 import * as T from 'three'
+import { airfield } from '../src/airfield.js'
 import { floatWake } from '../src/marine.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, launch, landingStatus, park, resetLeg } from '../src/flight.js'
-import { fields, height, dist, turn, bearing } from '../src/world.js'
+import { advance, flybyRun, launch, landingStatus, park, resetLeg } from '../src/flight.js'
+import { fields, missions, height, dist, turn, bearing } from '../src/world.js'
 import { createTraffic, services } from '../src/traffic.js'
 import { flightDuration, harbors, flightPose, advanceSchedule, timetable } from '../src/itinerary.js'
 import { conditions, weatherLength } from '../src/weather.js'
+
+test('aircraft keep their wingspan on the apron, on scheduled flights and in every mission role', () => {
+  const traffic = createTraffic(139)
+  for (const kind of [1, 3]) traffic.place(launch(missions.find((m) => m.kind === kind).id))
+  traffic.place(flybyRun(launch(0)))
+  for (const plane of traffic.all) assert.deepEqual(plane.scale.toArray(), [1, 1, 1])
+
+  const field = airfield(fields[0], 0)
+  field.updateMatrixWorld()
+  const parked = field.children.filter((o) => o.userData.obstacle === 'Parked plane')
+  assert.equal(parked.length, 5)
+  for (const plane of parked) {
+    const box = new T.Box3().setFromObject(plane, true)
+    const span = box.max.z - box.min.z
+    assert.ok(span >= 9 && span <= 16)
+    assert.ok(Math.abs(box.min.y - 18.595) < 0.02)
+  }
+})
 
 test('scheduled pilots aim into a crosswind aloft and straighten on the runway', () => {
   const traffic = createTraffic(139)
@@ -30,15 +49,14 @@ test('scheduled pilots aim into a crosswind aloft and straighten on the runway',
 
 test('all 144 island routes clear terrain, follow the nose and meet both surfaces smoothly', () => {
   for (const water of [false, true]) {
-    const ports = water ? harbors : fields,
-      scale = 1.55
+    const ports = water ? harbors : fields
     for (let from = 0; from < 9; from++)
       for (let to = 0; to < 9; to++)
         if (from !== to) {
           const cruise = water ? 56 : 78
           const end = flightDuration(water, from, to, cruise)
           const f = { from, to, cruise, depart: 0, end, altitude: 510, start: -57 }
-          const point = (t) => flightPose({}, f, water, t, scale)
+          const point = (t) => flightPose({}, f, water, t)
           let before = point(0)
           const label = from + ' → ' + to + (water ? ' water' : ' runway')
           assert.ok(
@@ -85,13 +103,14 @@ test('each airframe cycles through taxi, flight, touchdown and another island wi
     for (let i = 0; i < slots.length; i++) {
       const f = slots[i],
         spec = services[i]
-      const p = flightPose({}, f, spec.water, t, spec.size)
+      const p = flightPose({}, f, spec.water, t)
       phases[i].add(p.phase)
       ports[i].add(f.from)
       assert.notEqual(f.from, f.to)
       if (k) assert.ok(dist(p, positions[i]) < 44)
       if (p.phase === 'parked') {
         const port = (spec.water ? harbors : fields)[f.from]
+        assert.equal(p.y, spec.water ? 1.85 : 18.68 + 1.81)
         assert.ok(p.speed < 0.01 && Math.abs(p.x - port.x - 52) < 0.001 && Math.abs(p.z - port.z) < 0.001)
       }
       for (let j = 0; j < i; j++) {
@@ -205,9 +224,9 @@ test('go-arounds keep the original ridge clearance through the whole transition'
       const end = flightDuration(water, from, to, 65)
       const f = { from, to, depart: 0, cruise: 65, end, missed: true, overfly: true, altitude: 550 }
       for (const start of [0, end - 30]) {
-        let prev = flightPose({}, f, water, start, 1.55)
+        let prev = flightPose({}, f, water, start)
         for (let i = 1; i <= 300; i++) {
-          const p = flightPose({}, f, water, start + i / 10, 1.55)
+          const p = flightPose({}, f, water, start + i / 10)
           assert.ok(dist(p, prev) < 7.1)
           assert.ok(p.y > height(p.x, p.z) + 45)
           prev = p
