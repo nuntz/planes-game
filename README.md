@@ -2,6 +2,8 @@
 
 A single-player arcade flying game across nine islands and archipelagos. You start in the air over Azure Bay with a racer, a biplane and a twin prop. Collect 64 more aircraft by completing flights, visiting runways and flying close to other planes.
 
+![A red racer approaching the first gold ring over Azure Bay in the First Flight mission](docs/first-flight.jpg)
+
 ## Play
 
 Play [PLANES! on Cloudflare](https://planes-game.spring-bread-17b4.workers.dev/).
