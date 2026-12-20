@@ -1,4 +1,5 @@
 import './lighting.js'
+import './flightEffects.js'
 import './controls.js'
 import './racing.js'
 import './gear.js'

@@ -20,13 +20,15 @@ const glass = new T.ShaderMaterial({
       vec3 normal=normalize(n), view=normalize(eye);
       vec3 ref=reflect(-view,normal);
       float rim=1.-max(0.,dot(view,normal));
-      vec3 sky=mix(vec3(.055,.51,.85),vec3(.8,.29,.38),dusk);
-      vec3 color=mix(vec3(.008,.021,.065),sky,smoothstep(-.1,1.,ref.y)*.81);
-      color+=vec3(.18,.36,.42)*smoothstep(.45,.9,rim);
+      vec3 sky=mix(vec3(.012,.32,.78),vec3(.62,.15,.29),dusk);
+      vec3 horizon=mix(vec3(.28,.95,1.1),vec3(1.4,.61,.18),dusk);
+      sky=mix(horizon,sky,smoothstep(.01,.68,ref.y));
+      vec3 color=mix(vec3(.004,.013,.053),sky,smoothstep(-.02,.13,ref.y)*.87);
+      color+=vec3(.17,.43,.53)*smoothstep(.45,.9,rim);
       float stripe=abs(ref.x+.34*ref.z+.31);
       color+=vec3(.44,.59,.62)*(1.-smoothstep(.034,.056,stripe))*smoothstep(.1,.58,normal.y);
-      color+=vec3(1.,.91,.68)*smoothstep(.943,.994,dot(ref,sunDir));
-      color *= mix(vec3(1.),vec3(.2,.33,.61),night) * (1.-.48*cloud);
+      color *= mix(vec3(1.),vec3(.105,.23,.54),night) * (1.-.48*cloud);
+      color+=mix(vec3(1.,.91,.68),vec3(.43,.74,1.),night)*smoothstep(.965,.998,dot(ref,sunDir))*(1.-cloud);
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`,
@@ -71,10 +73,45 @@ export function landingLamp(root, x, y, z) {
   root.add(light)
 }
 
+// A tapered exhaust with a string of compression diamonds. Attach to the
+// nozzle so the plume stays aligned with twin engines and rolling wings.
+const exhaust = new T.CylinderGeometry(0.055, 0.29, 3.4, 20, 12, true)
+  .rotateX(Math.PI / 2)
+  .translate(0, 0, 1.7)
+const fire = new T.ShaderMaterial({
+  uniforms: { time: sunlight.time },
+  transparent: true,
+  blending: T.AdditiveBlending,
+  depthWrite: false,
+  side: T.DoubleSide,
+  forceSinglePass: true,
+  vertexShader: `
+    uniform float time;
+    varying float along;
+    void main(){
+      along=uv.y;
+      vec3 p=position;
+      p.xy*=1.+.17*cos(27.*along);
+      p.z*=1.+.038*sin(time*36.);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`,
+  fragmentShader: `
+    varying float along;
+    void main(){
+      float hot=pow(.5+.5*cos(27.*along),4.);
+      vec3 hue=mix(vec3(.36,.88,1.),vec3(.68,.18,1.),along);
+      hue+=vec3(1.,.78,.32)*hot;
+      gl_FragColor=vec4(hue,(.42+.31*hot)*(1.-along));
+      #include <colorspace_fragment>
+    }`,
+})
 export function turbine(root, x, y, z) {
   const core = new T.Mesh(new T.CircleGeometry(0.27, 20), new T.MeshBasicMaterial({ color: 0xff8721 }))
   core.position.set(x, y, z)
   core.name = 'core'
+  const plume = new T.Mesh(exhaust, fire)
+  plume.visible = false
+  core.add(plume)
   root.add(core)
   const glow = lamp(root, x, y, z + 0.12, 0xff8428, 1.2)
   glow.name = 'thrust'

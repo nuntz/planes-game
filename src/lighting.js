@@ -166,6 +166,30 @@ export function sunlit(material, windows = false) {
           float incidence = max(0., dot(normal,normalize(toLamp)));
           outgoingLight += vec3(1.,.78,.39)*beam*(.08+diffuseColor.rgb*(.24+2.2*incidence));
         }
+        #ifdef PHONG
+          // A clear coat reflects the horizon all the way round a bank. Keep
+          // the pilot's silhouette lit by the sky even on the shadow side.
+          vec3 eye = normalize(cameraPosition-sunPosition);
+          vec3 n = normalize((vec4(normal,0.)*viewMatrix).xyz);
+          vec3 ref = reflect(-eye,n);
+          float edge = pow(1.-clamp(dot(n,eye),0.,1.),3.);
+          float sky = smoothstep(-.11,.08,ref.y);
+          float horizon = 1.-smoothstep(.0,.19,abs(ref.y-.06));
+          vec3 rim = mix(vec3(.58,.88,1.),vec3(1.,.55,.23),dusk);
+          rim = mix(rim,vec3(.31,.66,1.),night);
+          float gloss = pow(max(0.,dot(ref,sunDir)),86.);
+          float bright = .25+.75*smoothstep(-.45,.68,dot(n,sunDir));
+          outgoingLight += rim*mix(vec3(1.),diffuseColor.rgb,.65)*bright*(.009*sky+(.028+.14*edge)*horizon+.22*edge+gloss*.58)*(1.-.57*cloud);
+          outgoingLight += diffuseColor.rgb*night*(.13+.12*max(n.y,0.));
+        #else
+          // Cooler air between ridges separates the foreground from the
+          // middle distance, well before the far fog takes over.
+          float range = distance(cameraPosition,sunPosition);
+          float air = smoothstep(270.,2800.,range)*(1.-.76*cloud);
+          vec3 tint = mix(vec3(.135,.48,.82),vec3(.88,.33,.275),dusk);
+          tint = mix(tint,vec3(.044,.09,.23),night);
+          outgoingLight = mix(outgoingLight,tint,.15*air);
+        #endif
         #endif
         #ifdef LIT_WINDOWS
           if (distance(vColor.rgb,windowColor) < .001) {

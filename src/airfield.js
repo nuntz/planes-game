@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coastLayer } from './reflections.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { airplane, fleet, paintGeometry, stationaryPropellers } from './planes.js'
 import { attachGear } from './gear.js'
@@ -7,6 +8,42 @@ import { lights, pavementLights } from './atmosphere.js'
 import { runwaySize, TAU, turnout } from './world.js'
 
 const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), true)
+// Keep the runway in the airfield batch. Coordinates are local so the
+// touchdown marks and paving joints line up at every airport.
+const runway = finish.clone()
+runway.defines = { ...finish.defines }
+runway.onBeforeCompile = (shader) => {
+  finish.onBeforeCompile(shader)
+  const local = 'varying vec3 apron;\n'
+  shader.vertexShader =
+    local + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\napron=position;')
+  shader.fragmentShader =
+    local +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+    if (abs(apron.y-.18)<.001) {
+      vec2 p=apron.xz;
+      vec2 footprint=fwidth(p);
+      float fade=1.-smoothstep(.18,1.3,footprint.x);
+      float grain=sin(p.x*47.+.7*cos(p.y*29.))*cos(p.y*64.-p.x*34.);
+      float joins=abs(fract(p.y/18.+.5)-.5)*18.;
+      float seams=1.-smoothstep(.02,.09+footprint.y,joins);
+      seams*=1.-smoothstep(.09,.48,footprint.y);
+      float strips=sin(p.x*1.05+.12*sin(p.y*.045));
+      float tracks=abs(p.x+.14*sin(p.y*.065)+.08*sin(p.y*.2));
+      float skid=1.-smoothstep(.18,.52,abs(tracks-2.16));
+      skid+=.74*(1.-smoothstep(.08,.49,abs(tracks-3.27)));
+      float zone=smoothstep(90.,280.,abs(p.y))*(1.-smoothstep(290.,348.,abs(p.y)));
+      float rubber=skid*(.6+.22*sin(p.y*.14+p.x)+.18*sin(p.y*.62))+.18*(1.-smoothstep(3.,7.,tracks));
+      diffuseColor.rgb*=.93+.043*strips-.24*seams-.57*zone*rubber*fade;
+      diffuseColor.rgb+=.009*grain*(1.-smoothstep(.016,.086,max(footprint.x,footprint.y)));
+      vec3 view=normalize(cameraPosition-sunPosition);
+      float sheen=.22*pow(1.-abs(view.y),4.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mist*.36,sheen*(.32+rain));
+    }`,
+    )
+}
 const white = 0xfffae5,
   red = 0xf24631,
   trim = 0x324e6a,
@@ -62,13 +99,14 @@ function construction() {
     if (ranges.length) ranges.at(-1)[1] = offset
     ranges.push([offset, null, label])
   }
-  function build() {
-    const mesh = new T.Mesh(mergeGeometries(parts), finish)
+  function build(material = finish) {
+    const mesh = new T.Mesh(mergeGeometries(parts), material)
     if (ranges.length) {
       ranges.at(-1)[1] = mesh.geometry.index.count
       mesh.geometry.userData.solids = ranges
     }
     mesh.layers.enable(sceneryLayer)
+    mesh.layers.enable(coastLayer)
     return mesh
   }
   return { box, drum, build, mark }
@@ -235,7 +273,7 @@ export function airfield(p, i) {
   sock.userData.obstacle = 'Windsock'
   sock.position.set(43, 16.7, 285)
   const spill = pavementLights(bulbs)
-  g.add(build(), lights(bulbs), spill, sock)
+  g.add(build(runway), lights(bulbs), spill, sock)
   g.setWind = ({ speed, windX, windZ }, t) => {
     if (speed > 0.01) sock.rotation.y = Math.atan2(-windZ, windX)
     sock.rotation.z = 0.12 - 1.09 / (1 + speed * 0.8) + 0.045 * Math.sin(6 * t + i)

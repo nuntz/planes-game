@@ -47,6 +47,10 @@ Watch the windsocks, clouds and whitecaps for changes in the wind. The turbines 
 
 The new scenery appears in missions and free flight. On **First Flight**, look to the right of the first gold ring for the chalk arch. To fly through it, switch to free flight, line up with the opening north of the lighthouse and aim for about 60 m above the water.
 
+For a sunset pass, choose **Sunset** and **Clear** from the weather menu. Head north over Azure Bay with the pier to your left. Watch the wheel and the chalk arch ripple across the water, then bank toward the beach to see sunlight moving over the sand beneath the shallows.
+
+![A low flight between the Ferris wheel and the chalk arch in Azure Bay at sunset](docs/azure-bay-sunset.jpg)
+
 For a low pass over the villages, follow the bluff between the Azure Bay runway and the beach. In Palm Atoll, look for a timber jetty linking the thatched bungalows on the south side of the western cay. At night, the chalet windows mark the eastern shore of the Alpine Peaks lake.
 
 | Region | What to look for |

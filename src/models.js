@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coastLayer } from './reflections.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintGeometry } from './planes.js'
 import { sceneryLayer, sunlit } from './lighting.js'
@@ -68,7 +69,10 @@ export function model(parent, x = 0, y = 0, z = 0) {
     ]) {
       if (!parts.length) continue
       const mesh = new T.Mesh(mergeGeometries(parts), mat)
-      if (castsShadow) mesh.layers.enable(sceneryLayer)
+      if (castsShadow) {
+        mesh.layers.enable(sceneryLayer)
+        mesh.layers.enable(coastLayer)
+      }
       group.add(mesh)
       parts.length = 0
     }

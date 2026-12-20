@@ -381,6 +381,7 @@ function frame(t) {
           persist()
         }
         if (event === 'pass') {
+          view.pass(s)
           if (save.audio) gateSound(s)
           showSplit(s, timingRecord(s.id, save, ghost))
           persist()

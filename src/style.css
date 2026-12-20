@@ -168,6 +168,7 @@ label,
 }
 #compass {
   position: absolute;
+  filter: drop-shadow(0 1px 1px #092745cb);
   width: min(26vw, 350px);
   top: var(--edge);
   left: 50%;
@@ -1287,11 +1288,12 @@ button.postcard:hover {
   background: var(--gold);
   color: var(--ink);
 }
-@media (max-width: 720px), (pointer: coarse) {
+/* Phones stack feedback above the gauges. Tablets have room between the controls. */
+@media (max-width: 720px) {
   #launch,
   #split,
   #recover {
-    bottom: 25%;
+    bottom: 23.5%;
     font-size: 14px;
   }
   #split strong {
@@ -1301,11 +1303,44 @@ button.postcard:hover {
     font-size: 12px;
   }
   #notice {
-    bottom: 25%;
+    bottom: 23.5%;
   }
   #toast {
     bottom: auto;
     top: 19%;
+  }
+}
+@media (max-width: 720px) and (min-height: 521px) and (max-height: 819px) {
+  .instruments {
+    bottom: 96px;
+    transform: scale(0.48);
+    transform-origin: bottom right;
+  }
+  .touchButtons {
+    bottom: 20px;
+  }
+  #launch,
+  #split,
+  #recover,
+  #notice {
+    bottom: 160px;
+    min-height: 36px;
+  }
+}
+@media (max-width: 720px) and (max-height: 660px) and (min-height: 521px) {
+  #stick {
+    bottom: 12px;
+  }
+  #hud:has(#launch:not([hidden])) .instruments {
+    display: none;
+  }
+  #launch {
+    bottom: max(124px, 22%);
+  }
+}
+@media (max-width: 360px) {
+  .corner {
+    transform: scale(0.59);
   }
 }
 @media (max-height: 520px) {

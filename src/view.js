@@ -3,115 +3,20 @@ import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
+import { gateSparks, ring, trail } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { airplane, attachPropellers, fleet } from './planes.js'
 import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
 import { createObstacles } from './obstacles.js'
+import { seaReflections } from './reflections.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
-import { missions, dist, TAU, clamp, mix, height } from './world.js'
+import { missions, dist, clamp, mix, height } from './world.js'
 import { target, runway } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
-function ring(action, active) {
-  const group = new T.Group()
-  const color = action === 'roll' ? 0xff3389 : action === 'boost' ? 0x00dcff : 0xffbe10
-  function arc(radius, width, c, alpha, from = 0, angle = TAU) {
-    const mesh = new T.Mesh(
-      new T.TorusGeometry(radius, width, 8, Math.ceil((96 * angle) / TAU), angle),
-      new T.MeshBasicMaterial({ color: c, opacity: alpha, transparent: alpha < 1, depthWrite: alpha === 1 }),
-    )
-    mesh.rotation.z = from
-    group.add(mesh)
-  }
-  if (!active) {
-    arc(1, 0.038, color, 0.84)
-    arc(0.96, 0.009, 0xfffee0, 0.76)
-    return group
-  }
-  arc(1, 0.047, color, 1)
-  arc(1, 0.082, color, 0.24)
-  arc(0.948, 0.009, 0xfffee0, 1)
-  for (let i = 0; i < 8; i++) arc(1, 0.05, 0xffffed, 1, (i * TAU) / 8 - 0.067, 0.134)
-  // Four inward pointers make the live ring distinct against cloud or snow.
-  const positions = []
-  for (let i = 0; i < 4; i++) {
-    const a = (i * TAU) / 4
-    for (const edge of [-0.105, 0.105])
-      for (const [x, y] of [
-        [edge, 1.19],
-        [0, 1.085],
-        [0, 1.155],
-        [edge, 1.19],
-        [0, 1.155],
-        [edge, 1.26],
-      ])
-        positions.push(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y, 0)
-  }
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  const pointers = new T.Mesh(geometry, new T.MeshBasicMaterial({ color, side: T.DoubleSide }))
-  group.add(pointers)
-  group.userData.pointers = pointers
-  return group
-}
 const v = new T.Vector3()
-function trail(scene, w, opacity) {
-  const g = new T.BufferGeometry(),
-    a = new Float32Array(34 * 3),
-    al = [],
-    ix = []
-  for (let i = 0; i <= 16; i++) {
-    al.push(1, 1, 1, opacity * (1 - i / 16), 1, 1, 1, opacity * (1 - i / 16))
-    if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 + 1, i * 2 - 1)
-  }
-  g.setIndex(ix)
-  g.setAttribute('position', new T.BufferAttribute(a, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(al, 4))
-  const m = new T.Mesh(
-    g,
-    new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexColors: true }),
-  )
-  m.frustumCulled = false
-  scene.add(m)
-  // Keep the exhaust where it was emitted as an aircraft pitches over a ridge.
-  const history = Array.from({ length: 17 }, () => new T.Vector3())
-  const tip = new T.Vector3()
-  let started = false
-  return (obj, x, len, swell = 0) => {
-    m.visible = obj.visible && len > 0
-    if (!m.visible) {
-      started = false
-      return
-    }
-    m.material.opacity = (1 - 0.47 * sunlight.night.value) * (obj.userData.fade ?? 1)
-    if (x) tip.set(x, obj.userData.tip[0], obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)
-    else tip.copy(obj.position)
-    const spacing = len / 16
-    if (!started || history[0].distanceToSquared(tip) > 100 ** 2) {
-      history.forEach((point, i) =>
-        point
-          .set(0, 0, i * spacing)
-          .applyQuaternion(obj.quaternion)
-          .add(tip),
-      )
-      started = true
-    }
-    history[0].copy(tip)
-    for (let i = 1; i < history.length; i++) {
-      const distance = history[i].distanceTo(history[i - 1])
-      if (distance > spacing) history[i].lerp(history[i - 1], 1 - spacing / distance)
-    }
-    for (let i = 0; i <= 16; i++) {
-      const size = w * (1 + i * 0.24 + swell)
-      v.copy(history[i])
-      for (let j = 0; j < 2; j++)
-        a.set([v.x + (j - 0.5) * size, v.y + (j - 0.5) * size * 0.55, v.z], 6 * i + j * 3)
-    }
-    g.attributes.position.needsUpdate = true
-  }
-}
 export function createView(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -133,6 +38,8 @@ export function createView(canvas) {
     traffic = createTraffic(),
     burst = createBurst(scene)
   scene.add(...traffic.all)
+  const sparks = gateSparks(scene)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sights = createSights(scene)
   const rain = rainCurtain(scene)
   const beacons = trafficLights(scene, traffic.all)
@@ -155,7 +62,7 @@ export function createView(canvas) {
   const rings = Array.from({ length: 5 }, (_, i) => ['', 'roll', 'boost'].map((a) => ring(a, !i)))
   for (const g of rings.flat()) scene.add(g)
   const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
-  const trails = [trail(scene, 0.134, 0.68), trail(scene, -0.134, 0.68)]
+  const trails = [trail(scene, 0.134, 0.68), trail(scene, 0.134, 0.68)]
   const propellers = traffic.all.map(attachPropellers)
   const playerWash = floatWake(scene)
   const arrivals = traffic.planes.map((plane, i) => {
@@ -216,6 +123,7 @@ export function createView(canvas) {
   stream.frustumCulled = false
   scene.add(stream)
   const shadows = shadowPass(renderer, scene, land.projector)
+  const reflectSea = seaReflections(renderer, scene)
   const finishes = new Map()
   let player,
     bank = 0,
@@ -247,6 +155,7 @@ export function createView(canvas) {
     }
     player.visible = !crash
     burst(crash)
+    sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
     const gear = player.gear && playerGear(s, ready)
     const altitude = gear?.altitude ?? s.y,
       pitch = gear?.pitch ?? s.pitch
@@ -260,7 +169,10 @@ export function createView(canvas) {
     player.children.forEach((c) => {
       if (c.name === 'thrust' || c.name === 'core') c.visible = running
       if (c.name === 'thrust') c.scale.setScalar((s.boost ? 2.9 : 1.42) + 0.08 * Math.sin(47 * t))
-      if (c.name === 'core') c.material.color.set(s.boost ? 0xfff1ba : 0xff8b27)
+      if (c.name === 'core') {
+        c.material.color.set(s.boost ? 0xfff1ba : 0xff8b27)
+        c.children[0].visible = s.boost
+      }
     })
     player.updateMatrixWorld()
     const span = player.userData.span
@@ -393,8 +305,12 @@ export function createView(canvas) {
       )
     }
     shadows(player.position, exploring(s), sky.dayTime)
+    reflectSea(camera, t)
     renderer.render(scene, camera)
     return crash ? undefined : active
   }
-  return { render, traffic, obstacles: createObstacles(land.solids, sights) }
+  function pass(s) {
+    sparks.emit(s, player, missions[s.id].route[s.progress - 1].action)
+  }
+  return { render, pass, traffic, obstacles: createObstacles(land.solids, sights) }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coastLayer } from './reflections.js'
 import { height, random, TAU } from './world.js'
 import { sceneryLayer } from './lighting.js'
 import { basaltFalls } from './falls.js'
@@ -49,6 +50,7 @@ function formation(scene, material, name, build, zone = 0) {
   const mesh = new T.Mesh(geo, material)
   mesh.name = name
   mesh.layers.enable(sceneryLayer)
+  mesh.layers.enable(coastLayer)
   scene.add(mesh)
   return mesh
 }

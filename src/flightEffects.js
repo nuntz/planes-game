@@ -1,0 +1,280 @@
+import * as T from 'three'
+import { sunlight } from './lighting.js'
+import { random, TAU } from './world.js'
+
+// The marker bands and traveling glints share one continuous surface.
+// Compute the edge softness in pixels so the pattern stays crisp at range.
+const rim = new T.TorusGeometry(1, 0.052, 16, 128)
+const bloom = new T.RingGeometry(0.83, 1.17, 128)
+function gateColor(action) {
+  return action === 'roll' ? 0xff3389 : action === 'boost' ? 0x00dcff : 0xffbe10
+}
+
+export function ring(action, active) {
+  const group = new T.Group()
+  const color = gateColor(action)
+  if (!active) {
+    group.add(
+      new T.Mesh(
+        new T.TorusGeometry(1, 0.036, 6, 80),
+        new T.MeshBasicMaterial({ color, opacity: 0.86, transparent: true, depthWrite: false }),
+      ),
+    )
+    return group
+  }
+  const uniforms = { ink: { value: new T.Color(color) }, time: sunlight.time, night: sunlight.night }
+  group.add(
+    new T.Mesh(
+      rim,
+      new T.ShaderMaterial({
+        uniforms,
+        vertexShader: `
+      varying vec2 coord;
+      void main(){
+        coord=uv*6.2831853;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+        fragmentShader: `
+      uniform float time;
+      uniform vec3 ink;
+      varying vec2 coord;
+      void main(){
+        float side=cos(coord.y);
+        float band=cos(8.*coord.x);
+        float aa=min(.19,max(.008,fwidth(band)*.55));
+        float white=smoothstep(.87-aa,.87+aa,band);
+        float flash=pow(max(0.,cos(3.*coord.x-2.7*time)),38.);
+        float glint=1.-smoothstep(.0,.24,abs(side+.52));
+        vec3 paint=ink*mix(1.17,.45,smoothstep(.16,.96,side));
+        paint=mix(paint,vec3(1.,.97,.78),.32*glint+.48*flash);
+        paint=mix(paint,vec3(1.,1.,.91),max(white,smoothstep(.68,.89,-side)));
+        gl_FragColor=vec4(paint,1.);
+        #include <colorspace_fragment>
+      }`,
+      }),
+    ),
+  )
+  group.add(
+    new T.Mesh(
+      bloom,
+      new T.ShaderMaterial({
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        vertexShader: `
+      varying vec2 xy;
+      void main(){
+        xy=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+        fragmentShader: `
+      uniform vec3 ink;
+      uniform float night;
+      varying vec2 xy;
+      void main(){
+        float edge=abs(length(xy)-1.);
+        float aura=1.-smoothstep(.014,.16,edge);
+        gl_FragColor=vec4(ink,aura*aura*(.48+.26*night));
+        #include <colorspace_fragment>
+      }`,
+      }),
+    ),
+  )
+  // Four inward pointers make the live ring distinct against cloud or snow.
+  const positions = []
+  for (let i = 0; i < 4; i++) {
+    const a = (i * TAU) / 4
+    for (const edge of [-0.105, 0.105])
+      for (const [x, y] of [
+        [edge, 1.19],
+        [0, 1.085],
+        [0, 1.155],
+        [edge, 1.19],
+        [0, 1.155],
+        [edge, 1.26],
+      ])
+        positions.push(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y, 0)
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  const pointers = new T.Mesh(geometry, new T.MeshBasicMaterial({ color, side: T.DoubleSide }))
+  group.add(pointers)
+  group.userData.pointers = pointers
+  return group
+}
+// Expand the recorded path towards the camera in the shader. The trail
+// keeps its width when the plane banks and when viewed from either side.
+export function trail(scene, width, opacity) {
+  const g = new T.BufferGeometry()
+  const paths = new T.BufferAttribute(new Float32Array(34 * 3), 3)
+  const directions = new T.BufferAttribute(new Float32Array(34 * 3), 3)
+  const coords = [],
+    ix = []
+  for (let i = 0; i <= 16; i++) {
+    coords.push(-1, i / 16, 1, i / 16)
+    if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 + 1, i * 2 - 1)
+  }
+  g.setIndex(ix)
+  g.setAttribute('position', paths)
+  g.setAttribute('direction', directions)
+  g.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
+  const uniforms = {
+    opacity: { value: opacity },
+    width: { value: width },
+    power: { value: 0 },
+    night: sunlight.night,
+    dusk: sunlight.dusk,
+  }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    forceSinglePass: true,
+    vertexShader: `
+      attribute vec3 direction;
+      varying vec2 shape;
+      uniform float width, power;
+      void main(){
+        shape=uv;
+        vec4 p=viewMatrix*vec4(position,1.);
+        vec3 across=cross(p.xyz,mat3(viewMatrix)*direction);
+        float radius=width*(.63+uv.y*3.2+power*.61);
+        p.xyz+=across*(uv.x*radius/max(length(across),.00001));
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader: `
+      varying vec2 shape;
+      uniform float night, dusk, power, opacity;
+      void main(){
+        float core=1.-abs(shape.x);
+        float soft=core*core*(3.-2.*core);
+        vec3 hue=mix(vec3(.88,.98,1.),vec3(1.,.72,.54),dusk);
+        hue=mix(hue,vec3(.21,.78,1.),night*.54+power*.39);
+        float hot=power*core*(1.-shape.y);
+        gl_FragColor=vec4(hue+hot,opacity*soft*(1.-shape.y)*(1.-.54*night+.48*hot));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const m = new T.Mesh(g, material)
+  m.frustumCulled = false
+  scene.add(m)
+  // Keep the exhaust where it was emitted as an aircraft pitches over a ridge.
+  const history = Array.from({ length: 17 }, () => new T.Vector3())
+  const tip = new T.Vector3(),
+    tangent = new T.Vector3()
+  let started = false
+  return (obj, x, len, swell = 0) => {
+    m.visible = obj.visible && len > 0
+    if (!m.visible) {
+      started = false
+      return
+    }
+    uniforms.opacity.value = opacity * (obj.userData.fade ?? 1)
+    uniforms.power.value = swell
+    if (x) tip.set(x, obj.userData.tip[0], obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)
+    else tip.copy(obj.position)
+    const spacing = len / 16
+    if (!started || history[0].distanceToSquared(tip) > 100 ** 2) {
+      history.forEach((point, i) =>
+        point
+          .set(0, 0, i * spacing)
+          .applyQuaternion(obj.quaternion)
+          .add(tip),
+      )
+      started = true
+    }
+    history[0].copy(tip)
+    for (let i = 1; i < history.length; i++) {
+      const distance = history[i].distanceTo(history[i - 1])
+      if (distance > spacing) history[i].lerp(history[i - 1], 1 - spacing / distance)
+    }
+    for (let i = 0; i <= 16; i++) {
+      const point = history[i]
+      tangent.subVectors(history[Math.min(i + 1, 16)], history[Math.max(i - 1, 0)])
+      for (let j = i * 2; j <= i * 2 + 1; j++) {
+        paths.setXYZ(j, point.x, point.y, point.z)
+        directions.setXYZ(j, tangent.x, tangent.y, tangent.z)
+      }
+    }
+    paths.needsUpdate = true
+    directions.needsUpdate = true
+  }
+}
+
+// A perfect pass sheds a short fan of light from each wingtip. Record the
+// crossing pose once so the sparks keep their momentum as the pilot turns.
+export function gateSparks(scene) {
+  const rng = random(304)
+  const seeds = []
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 14; i++) seeds.push(side * (0.18 + rng()), rng() - 0.48, rng())
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(seeds, 3))
+  const uniforms = {
+    age: { value: 0 },
+    speed: { value: 0 },
+    tip: { value: new T.Vector3() },
+    tint: { value: new T.Color() },
+  }
+  const sparks = new T.Points(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+      uniform vec3 tip;
+      uniform float age, speed;
+      varying float fade;
+      void main(){
+        float seed=position.z;
+        vec3 p=tip;
+        p.x*=sign(position.x);
+        p+=age*vec3(position.x*10.,position.y*17.,9.+seed*12.-speed);
+        vec4 eye=modelViewMatrix*vec4(p,1.);
+        eye.xyz-=age*age*4.9*viewMatrix[1].xyz;
+        gl_Position=projectionMatrix*eye;
+        float spark=.77+.23*sin(27.*age+seed*23.);
+        gl_PointSize=clamp((95.+seed*215.)*spark/max(1.,-eye.z),3.,33.);
+        fade=1.-smoothstep(.09+seed*.21,.62,age);
+      }`,
+      fragmentShader: `
+      uniform vec3 tint;
+      varying float fade;
+      void main(){
+        vec2 xy=abs(gl_PointCoord-.5)*2.;
+        float r=length(xy);
+        float core=1.-smoothstep(.1,.46,r+min(xy.x,xy.y)*3.);
+        float ray=1.-smoothstep(.25,.98,r+min(xy.x,xy.y)*4.);
+        float halo=max(1.-r,0.);
+        gl_FragColor=vec4(mix(tint,vec3(1.),core),fade*min(1.,halo*halo*.72+ray));
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  sparks.frustumCulled = false
+  sparks.visible = false
+  scene.add(sparks)
+  let crossing, start
+  return {
+    emit(s, plane, action) {
+      if (!s.streak || !plane) return
+      crossing = s
+      start = s.time
+      sparks.position.copy(s)
+      sparks.rotation.set(s.pitch, -s.heading, -s.bank - s.roll, 'YXZ')
+      uniforms.speed.value = s.speed
+      uniforms.tip.value.set(plane.userData.span, ...plane.userData.tip)
+      uniforms.tint.value.set(gateColor(action))
+    },
+    update(s, enabled) {
+      const age = s.time - start
+      sparks.visible = enabled && s === crossing && age >= 0 && age < 0.62
+      if (sparks.visible) uniforms.age.value = age
+      else crossing = null
+    },
+  }
+}

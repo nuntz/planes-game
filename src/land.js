@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coastLayer, seaMirror } from './reflections.js'
 import { fields, random, height, regionAt, clamp, TAU } from './world.js'
 import { lampIntensity, lightDirection, shadeGLSL, sceneryLayer, sunlight, sunlit } from './lighting.js'
 import { landmarks } from './explore.js'
@@ -68,13 +69,16 @@ const ground = sunlit(
 )
 const terrainMaterial = biomeMaterial(ground)
 const ocean = new T.ShaderMaterial({
-  uniforms: sunlight,
+  uniforms: { ...sunlight, ...seaMirror },
   vertexShader: `
+ uniform mat4 coastMatrix;
+ varying vec4 mirrorUV;
  attribute float depth;
  varying float h;
  varying vec3 pos;
  void main(){
   pos=position;h=depth;
+  mirrorUV=coastMatrix*vec4(position,1.);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`,
   fragmentShader: `
@@ -83,6 +87,9 @@ const ocean = new T.ShaderMaterial({
  varying float h;
  varying vec3 pos;
  uniform vec2 wind;
+ uniform sampler2D coastImage;
+ uniform float coastStrength;
+ varying vec4 mirrorUV;
  float hash(vec2 p){
   vec3 q=fract(p.xyx * vec3(.1031,.103,.0973));
   q+=dot(q,q.yzx+33.33);
@@ -119,7 +126,15 @@ const ocean = new T.ShaderMaterial({
   float polar = smoothstep(3100.,4800.,min(-p.x,-p.y));
   c=mix(c,mix(vec3(.016,.12,.26),vec3(.24,.79,.91),shoal),polar);
   c=mix(c,c*vec3(.65,.68,.82)+vec3(.095,.028,.13),dusk);
-  c+=.011*swell+.021*sin(p.x*.007+p.y*.015);
+  c+=.009*swell+.018*sin(p.x*.007+p.y*.015);
+  // Crossed wave trains focus moving bands of light on the shallow seabed.
+  if (shoal>.12 && d<1450.) {
+    vec2 bed=p*.28+vec2(.68*sin(p.y*.34+time),.52*cos(p.x*.29-time));
+    float a=sin(bed.x+.54*bed.y+time*.76)+sin(bed.y*1.28-time*.87);
+    float b=cos(bed.x*.87-bed.y-time*.62)+cos(bed.x*.53+bed.y*.34+time*.42);
+    float net=1.-smoothstep(.025,.27+min(.35,fwidth(a-b)),abs(a-b));
+    c+=vec3(.11,.22,.17)*net*shoal*(1.-smoothstep(520.,1450.,d));
+  }
   // Broken ribbons of reflected sky, tapering away at the horizon.
   vec2 w=sea*vec2(.083,.41)+vec2(time*.2,sin(sea.x*.28+time)*.29);
   w.x+=hash(vec2(floor(w.y),0.));
@@ -143,12 +158,27 @@ const ocean = new T.ShaderMaterial({
   c*=lightFilter(pos) * mix(vec3(1.),vec3(.08,.105,.26),night);
   c=mix(c,mist*.44,cloud*.53);
   float fresnel=pow(1.-abs(view.y),4.);
-  c=mix(c,mist,.36*fresnel);
+  vec3 sky=mix(mist*.54, mist, fresnel);
+  sky=mix(sky,vec3(1.,.37,.23),dusk*.42*(1.-night));
+  float mirror=0.;
+  if (coastStrength>0. && mirrorUV.w>0. && d<3200.) {
+    vec2 uv=mirrorUV.xy/mirrorUV.w*.5+.5;
+    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+    vec2 warp=vec2(crest+.54*swell,1.6*crest+swell+fleck*1.7);
+    uv+=warp*(.005+.00078*breeze)*(1.-.74*smoothstep(350.,2200.,d));
+    vec4 coastColor=texture2D(coastImage,uv);
+    mirror=coastStrength*(1.-smoothstep(.45,.5,edge))*(1.-smoothstep(1850.,3200.,d));
+    vec3 reflected=coastColor.rgb*vec3(.43,.56,.69)*mix(vec3(1.),vec3(.09,.13,.32),night);
+    sky=sky*(1.-coastColor.a*mirror)+reflected*mirror;
+    mirror*=coastColor.a;
+  }
+  c=mix(c,sky,(.05+.46*fresnel+.26*mirror)*(1.-.83*min(1.,surf)));
+
   float chop=sin(dot(p,vec2(.17,.93))+time*1.6+crest);
   vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
   float shine=max(0.,dot(reflect(-view,n),sunDir));
   vec3 highlight=mix(mix(vec3(1.,.95,.75),vec3(1.,.5,.14),dusk),vec3(.34,.6,1.),night);
-  c+=highlight*(1.-.93*cloud)*(1.-.83*lagoonMask)*((.46-.31*night)*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
+  c+=highlight*(1.-.93*mirror)*(1.-.93*cloud)*(1.-.83*lagoonMask)*((.46-.31*night)*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
   float beam=beaconLight(pos);
   c+=vec3(.14,.19,.18)*landingLight(pos)*(.6+.4*crest+fleck);
   if (beam>0.) {
@@ -167,6 +197,7 @@ function geometry(pos, colors, zones) {
   g.setAttribute('region', new T.Uint8BufferAttribute(zones, 1))
   const mesh = new T.Mesh(g, terrainMaterial)
   mesh.layers.enable(sceneryLayer)
+  mesh.layers.enable(coastLayer)
   return mesh
 }
 // Leave clearings for the hilltop buildings, roads and lower stations.
@@ -438,20 +469,42 @@ export function landscape(scene) {
   varying vec3 dir;
   uniform float dusk, frost, haze, night, cloud, time;
   uniform vec3 solar, lunar, mist;
+  uniform vec2 drift;
   float hash(vec2 p) {
     vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
     q+=dot(q,q.yzx+33.33);
     return fract((q.x+q.y)*q.z);
   }
+  float wisps(vec2 p){
+    vec2 i=floor(p), u=fract(p);
+    u=u*u*(3.-2.*u);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
+               mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
+  }
   void main(){
    vec3 v=normalize(dir);
-   float f=pow(clamp(v.y*2.45,0.,1.),.69);
-   vec3 color=mix(vec3(.48,.85,1.),vec3(.008,.25,.75),f);
-   color=mix(color,mix(vec3(.82,.93,1.),vec3(.1,.42,.8),f),frost);
-   vec3 horizon=mix(vec3(1.,.38,.13), vec3(1.,.58,.55),smoothstep(-.4,.4,solar.x));
-   color=mix(color,mix(horizon,vec3(.235,.115,.54),f),dusk);
+   float f=1.-exp(-max(0.,v.y)*4.6);
+   float g=max(dot(v,solar),0.);
+   vec3 color=mix(vec3(.43,.88,1.),vec3(.004,.104,.56),f);
+   color+=vec3(-.048,.13,.095)*sin(f*3.14159);
+   color=mix(color,mix(vec3(.82,.93,1.),vec3(.04,.27,.69),f),frost);
+   vec3 horizon=mix(vec3(1.45,.38,.09), vec3(1.25,.52,.36),smoothstep(-.4,.4,solar.x));
+   vec3 duskSky=mix(horizon,vec3(.36,.116,.39),smoothstep(.0,.34,v.y));
+   duskSky=mix(duskSky,vec3(.023,.039,.24),smoothstep(.17,.69,v.y));
+   duskSky+=vec3(.45,.12,.03)*pow(g,9.);
+   color=mix(color,duskSky,dusk);
    color=mix(color,vec3(.53,.76,.87),haze*.55);
-   color=mix(color,mix(vec3(.081,.13,.31),vec3(.004,.009,.062),f),night);
+   color=mix(color,mix(vec3(.072,.115,.285),vec3(.001,.003,.028),f),night);
+   // High, windswept brushstrokes above the solid banks. Intersect a distant
+   // horizontal layer so they hold their position through banks and loops.
+   if (v.y>.025 && cloud<1.) {
+     vec2 p=(v.xz/v.y+(cameraPosition.xz-drift*1.7)/12000.)*vec2(1.25,2.38);
+     p.y+=sin(p.x*1.7)*1.8+.65*wisps(p*.7);
+     float vapor=wisps(p)*.58+wisps(p*vec2(2.3,3.8))*.28+wisps(p*vec2(5.,9.))*.14;
+     float veil=smoothstep(.52,.79,vapor)*smoothstep(.025,.14,v.y);
+     vec3 silk=mix(vec3(1.),vec3(1.45,.61,.34),dusk);
+     color=mix(color,silk,veil*(.19+.18*dusk)*(1.-night));
+   }
    // Stereographic coordinates keep the stars fixed while the camera banks.
    if(night>0. && v.y>0.) {
      vec2 p=v.xz/(1.+v.y)*84.;
@@ -477,8 +530,8 @@ export function landscape(scene) {
        }
      }
    }
-   float g=max(dot(v,solar),0.);
-   color+=vec3(1.,.82,.47)*(.38*pow(g,12.)+.6*pow(g,118.)+1.6*smoothstep(.9978,.9982,g))*(1.-night);
+   color+=vec3(1.,.75,.39)*(.25*pow(g,16.)+.48*pow(g,128.)+.68*pow(g,570.))*(1.-night);
+   color=mix(color,vec3(1.5,1.28,.94),smoothstep(.9978,.9982,g)*(1.-night));
    float m=max(dot(v,lunar),0.);
    color+=vec3(.6,.81,1.)*night*(.17*pow(m,38.)+.31*pow(m,264.));
    if (m>.9986 && night>0.) {
@@ -500,40 +553,53 @@ export function landscape(scene) {
   sky.renderOrder = -20
   scene.add(sky)
   const rng = random(4032)
-  const cloudMat = new T.MeshLambertMaterial({
-    color: 0xfffaff,
-    flatShading: true,
-    emissive: 0x545877,
+  const cloudMat = new T.MeshBasicMaterial({
     transparent: true,
   })
   cloudMat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, sunlight)
     // Wrap a whole bank together beyond the horizon. Dissolve close clouds
     // before they can obscure the aircraft or a mission target.
+    const varyings = 'varying vec3 puff, ray; varying float cloudFade;\n'
     shader.vertexShader =
-      'attribute vec2 bank; uniform vec2 drift; varying float cloudFade;\n' +
+      varyings +
+      'attribute vec3 bank; uniform vec2 drift;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
-        vec2 relative = bank + drift - cameraPosition.xz;
+        vec2 relative = bank.xz + drift - cameraPosition.xz;
         vec2 offset = drift - 16000. * floor(relative / 16000. + .5);
-        vec4 mvPosition = instanceMatrix * vec4(transformed,1.);
-        mvPosition.xz += offset;
-        mvPosition = modelViewMatrix * mvPosition;
+        vec4 center = instanceMatrix * vec4(transformed,1.);
+        center.xz += offset;
+        ray = center.xyz-cameraPosition;
+        puff = position;
+        puff.y = mix(position.y, (center.y-bank.y)/260.-.88, .52);
+        vec4 mvPosition = viewMatrix * center;
         gl_Position = projectionMatrix * mvPosition;
-        float d = length(mvPosition.xyz);
+        float d = length(ray);
         cloudFade = smoothstep(325.,1350.,d)*(1.-smoothstep(5900.,7050.,d));
       `,
       )
     shader.fragmentShader =
-      'uniform float cloud, night; varying float cloudFade;\n' +
+      varyings +
+      'uniform float cloud, night, dusk; uniform vec3 sunDir;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-      float top=dot((vec4(normal,0.) * viewMatrix).xyz,vec3(0.,1.,0.));
-      outgoingLight += vec3(.42,.33,.23)*smoothstep(-.47,.44,top);
-      outgoingLight *= mix(vec3(1.),vec3(.045,.075,.19),night)*(1.-.69*cloud);
       if(cloudFade < .01) discard;
+      vec3 face=normalize(cross(dFdx(ray),dFdy(ray)));
+      vec3 n=normalize(mix(puff,face,.38));
+      vec3 v=normalize(ray);
+      float light=smoothstep(-.82,.77,dot(n,sunDir)*.72+puff.y*.74);
+      float rim=pow(1.-clamp(dot(-v,n),0.,1.),3.);
+      vec3 base=mix(vec3(.27,.43,.69),vec3(.31,.14,.36),dusk);
+      vec3 crown=mix(vec3(1.17,1.13,1.04),vec3(1.65,.71,.36),dusk);
+      base=mix(base,vec3(.014,.024,.075),night);
+      crown=mix(crown,vec3(.15,.25,.5),night);
+      float back=pow(max(0.,dot(v,sunDir)),5.);
+      outgoingLight=mix(base,crown,light);
+      outgoingLight+=crown*(.12+back*.71)*rim;
+      outgoingLight*=1.-.72*cloud;
       diffuseColor.a *= cloudFade;
       #include <opaque_fragment>
     `,
@@ -554,16 +620,20 @@ export function landscape(scene) {
     const bx = i < 45 ? Math.cos(a) * d : (rng() - 0.5) * 16000
     const bz = i < 45 ? Math.sin(a) * d : (rng() - 0.5) * 16000
     for (let j = 0; j < 10; j++) {
-      banks.push(bx, bz)
+      banks.push(bx, y, bz)
       let c = new T.Object3D(),
         size = (j < 7 ? 85 : 122) + rng() * 162
-      c.scale.set(size * (1.03 + rng() * 0.64), size * (j < 7 ? 0.46 : 0.88), size)
-      c.position.set(bx + (j < 7 ? j - 3 : j - 8) * 145, y + size * (j < 7 ? 0.36 : 0.92), bz + rng() * 125)
+      c.scale.set(
+        size * (1.03 + rng() * 0.64),
+        size * (j < 7 ? 0.51 : 0.99 + 0.25 * Math.sin(i * 7 + j)),
+        size,
+      )
+      c.position.set(bx + (j < 7 ? j - 3 : j - 8) * 145, y + size * (j < 7 ? 0.37 : 1.07), bz + rng() * 125)
       c.updateMatrix()
       clouds.setMatrixAt(10 * i + j, c.matrix)
     }
   }
-  shape.setAttribute('bank', new T.InstancedBufferAttribute(new Float32Array(banks), 2))
+  shape.setAttribute('bank', new T.InstancedBufferAttribute(new Float32Array(banks), 3))
   clouds.frustumCulled = false
   clouds.renderOrder = -1
   scene.add(clouds)

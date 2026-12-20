@@ -1,0 +1,111 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { trail, gateSparks } from '../src/flightEffects.js'
+import { coastLayer, mirrorView, seaMirror, seaReflections } from '../src/reflections.js'
+import { aircraftLayer } from '../src/lighting.js'
+
+test('a banked mirror sees the same sea-level point as a reflection of the coast', () => {
+  const camera = new T.PerspectiveCamera(61, 1.76, 0.32, 11500)
+  const mirror = new T.PerspectiveCamera()
+  for (const bank of [-0.7, 0, 0.4]) {
+    camera.position.set(75, 170, -44)
+    camera.rotation.set(-0.27, 0.32, bank, 'YXZ')
+    camera.updateMatrixWorld()
+    mirrorView(camera, mirror)
+    const peak = new T.Vector3(-36, 134, -686)
+    const below = new T.Vector3(75, -170, -44)
+    const point = below.clone().lerp(peak, -below.y / (peak.y - below.y))
+    assert.ok(Math.abs(point.y) < 1e-9)
+    const a = peak.project(mirror),
+      b = point.project(mirror)
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1e-9)
+    assert.ok(Math.abs(mirror.matrixWorld.determinant() - 1) < 1e-9)
+  }
+})
+
+test('the sea skips high flights and reuses a still projection without rendering the sea into itself', () => {
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera()
+  let draws = 0,
+    target = null,
+    alpha = 1
+  const renderer = {
+    setRenderTarget: (t) => (target = t),
+    getClearAlpha: () => alpha,
+    setClearAlpha: (a) => (alpha = a),
+    render: (world, view) => {
+      assert.ok(world.overrideMaterial)
+      assert.ok(view.layers.isEnabled(coastLayer) && view.layers.isEnabled(aircraftLayer))
+      assert.ok(!view.layers.isEnabled(0))
+      assert.equal(alpha, 0)
+      assert.equal(target.texture, seaMirror.coastImage.value)
+      draws++
+    },
+  }
+  const draw = seaReflections(renderer, scene)
+  function at(y, t) {
+    camera.position.y = y
+    camera.updateMatrixWorld()
+    draw(camera, t)
+    assert.equal(scene.overrideMaterial, null)
+    assert.equal(target, null)
+    assert.equal(alpha, 1)
+  }
+  at(1100, 0)
+  assert.equal(draws, 0)
+  assert.equal(seaMirror.coastStrength.value, 0)
+  at(14, 0.01)
+  at(14, 0.15)
+  assert.equal(draws, 1)
+  at(21, 0.16)
+  assert.equal(draws, 2)
+})
+
+test('wingtip vapor stays attached in a roll and never draws a line back to a crash', () => {
+  const scene = new T.Scene(),
+    player = new T.Group()
+  const vapor = trail(scene, 0.13, 0.68)
+  player.userData.tip = [0.3, 0.1]
+  const mesh = scene.children[0]
+  const path = mesh.geometry.getAttribute('position')
+  player.rotation.z = Math.PI / 2
+  player.updateMatrixWorld()
+  vapor(player, 6, 12)
+  const tip = new T.Vector3().fromBufferAttribute(path, 0)
+  assert.ok(tip.distanceTo(new T.Vector3(-0.3, 6, 0.1)) < 0.0001)
+  player.visible = false
+  vapor(player, 6, 12)
+  assert.ok(!mesh.visible)
+  player.visible = true
+  player.position.x = 5400
+  player.updateMatrixWorld()
+  vapor(player, 6, 47, 1)
+  assert.ok(mesh.visible)
+  for (let i = 0; i < path.count; i++) assert.ok(path.getX(i) > 5399)
+})
+
+test('only a centered pass emits wing sparks, which stay at the passing pose and expire on retry', () => {
+  const scene = new T.Scene()
+  const effect = gateSparks(scene)
+  const plane = { userData: { span: 6, tip: [0.2, 0.5] } }
+  const s = { x: 80, y: 90, z: 10, time: 7, heading: 0.4, pitch: 0, bank: 0, roll: 0, speed: 62 }
+  const sparks = scene.children[0]
+  effect.emit(s, plane, '')
+  effect.update(s, true)
+  assert.equal(sparks.visible, false)
+  s.streak = 1
+  effect.emit(s, plane, 'roll')
+  s.x += 5
+  s.time += 0.2
+  effect.update(s, true)
+  assert.equal(sparks.visible, true)
+  assert.equal(sparks.position.x, 80)
+  effect.update(s, false)
+  effect.update(s, true)
+  assert.equal(sparks.visible, false)
+  effect.emit(s, plane, 'boost')
+  s.time += 0.7
+  effect.update(s, true)
+  assert.equal(sparks.visible, false)
+})
