@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { routes, nearRoute, roads, regionals } from './routes.js'
+import { streetScene } from './streets.js'
+import { settlements, nearStreet } from './world.js'
 import { rightOfWay, station, localStop } from './ways.js'
 import { automobile, train, localTrain } from './vehicles.js'
 import { diversion, returnTrip, shuttle, timetable } from './services.js'
@@ -161,21 +163,28 @@ function highway(root, route) {
   return (time, sky) => drivers.forEach((drive) => drive(time, sky))
 }
 export function groundTransport(scene) {
-  const lines = [...routes, ...regionals, ...roads].map((route) => {
+  const lines = [...routes, ...regionals, ...roads, ...settlements.streets].map((route) => {
     const bounds = new T.Box3().setFromPoints(route.samples)
     if (route.branch) bounds.union(new T.Box3().setFromPoints(route.branch.samples))
+    if (route.wharf) bounds.expandByScalar(75)
+    const local = settlements.streets.includes(route)
     const road = route.kind === 'road'
     let group, move
     function position(time, sky) {
       if (!group) {
         group = new T.Group()
         scene.add(group)
-        rightOfWay(group, route).userData.obstacle = road ? 'Road' : 'Railway'
-        if (route.branch) rightOfWay(group, route.branch).userData.obstacle = road ? 'Road' : 'Railway'
-        move = road ? highway(group, route) : railway(group, route)
+        if (local) {
+          group.userData.obstacle = route.kind === 'incline' ? 'Hill railway' : 'Road'
+          move = streetScene(group, route)
+        } else {
+          rightOfWay(group, route).userData.obstacle = road ? 'Road' : 'Railway'
+          if (route.branch) rightOfWay(group, route.branch).userData.obstacle = road ? 'Road' : 'Railway'
+          move = road ? highway(group, route) : railway(group, route)
+        }
       }
       group.visible = true
-      move(time, sky)
+      move?.(time, sky)
       return group
     }
     return {
@@ -194,7 +203,7 @@ export function groundTransport(scene) {
       }
     },
     solids(s, sky, visit) {
-      if (!nearRoute(s.x, s.z, 35)) return
+      if (!nearRoute(s.x, s.z, 35) && !nearStreet(s.x, s.z, 35)) return
       for (const line of lines) {
         if (line.bounds.distanceToPoint(s) > 145) continue
         visit(line.position(s.time + (s.parkedTime || 0)), 'Train')

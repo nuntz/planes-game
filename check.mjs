@@ -49,7 +49,7 @@ try {
   if (process.argv.includes('beacon')) await (await import('./tests/beacon-browser.js')).default(p, shot)
   if (process.argv.includes('shadows')) await (await import('./tests/shadows-browser.js')).default(p, shot)
   if (process.argv.includes('scenery')) await (await import('./tests/scenery.js')).default(p, shot)
-  for (const kind of ['landscapes', 'houses', 'transport', 'network']) {
+  for (const kind of ['landscapes', 'houses', 'transport', 'network', 'streets']) {
     if (process.argv.includes(kind)) await (await import('./tests/landscapes.js')).default(p, shot, kind)
   }
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)

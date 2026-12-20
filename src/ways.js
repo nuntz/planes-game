@@ -1,7 +1,7 @@
 import { windowColor } from './lighting.js'
 import * as T from 'three'
 import { model, cream, ink, gold } from './models.js'
-import { height } from './world.js'
+import { height, nearStreet } from './world.js'
 
 // Offset every edge, rail and parapet from the same centerline used by
 // the wheels. The full route is baked into a single vertex-colored mesh.
@@ -79,6 +79,7 @@ export function rightOfWay(root, route) {
       for (let d = 0; d < length; d += 48) {
         if (junction(d) || (terminal && Math.min(d, length - d) < 25)) continue
         const p = at(d, s * 5.74)
+        if (nearStreet(p.x, p.z, 6)) continue
         m.box(cream, p.x, p.y + 0.69, p.z, 0.32, 1.4, 0.37, 0, p.yaw)
         m.box(ink, p.x, p.y + 1.11, p.z, 0.35, 0.31, 0.4, 0, p.yaw)
       }

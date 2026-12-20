@@ -1,0 +1,107 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { fields, settlements, height, nearStreet, dist } from '../src/world.js'
+import { network } from '../src/routes.js'
+import { landmarks } from '../src/explore.js'
+import { landmarksArt } from '../src/landmarks.js'
+import { streetScene } from '../src/streets.js'
+import { villageLots } from '../src/houses.js'
+
+const { streets, lots, farms, turbines } = settlements
+
+test('every plot faces a lane on dry ground, outside bridge spans and clear of other buildings', () => {
+  const plots = [...lots, ...farms, ...turbines]
+  const radius = (p) => (farms.includes(p) ? 34 : turbines.includes(p) ? 8 : 12)
+  for (const [i, p] of plots.entries()) {
+    assert.ok(network.includes(p.way) || streets.includes(p.way))
+    assert.ok(p.d >= 0 && p.d <= p.way.length)
+    assert.ok(!p.way.bridges.some(([a, b]) => p.d >= a && p.d <= b))
+    const q = p.way.at(p.d)
+    const gate = { x: p.x + Math.sin(p.angle) * p.setback, z: p.z + Math.cos(p.angle) * p.setback, y: p.y }
+    assert.ok(dist(gate, q) < 1.5, p.way.name)
+    for (let d = 0; d < p.setback - 5; d += 2) {
+      const h = height(p.x + d * Math.sin(p.angle), p.z + d * Math.cos(p.angle))
+      assert.ok(h > 0 && Math.abs(h - p.y) < 3, p.way.name)
+    }
+    for (const other of plots.slice(0, i))
+      assert.ok(Math.hypot(p.x - other.x, p.z - other.z) > radius(p) + radius(other))
+  }
+  const lagoon = streets.find((s) => s.name === 'Lagoon jetty')
+  const tip = lagoon.at(lagoon.length)
+  const huts = villageLots(-1, 3, 1500).filter((p) => p.water)
+  assert.equal(huts.length, 6)
+  for (const hut of huts) {
+    assert.ok(Math.abs(hut.x + 16 * Math.sin(hut.angle) - tip.x) < 0.01)
+    assert.ok(hut.z > tip.z && hut.z <= tip.z + 90)
+  }
+})
+
+test('all airfields meet a service street and local roads clear the terrain without elevated spans', () => {
+  for (const field of fields)
+    assert.ok(streets.some((s) => dist(s.at(0), { x: field.x - 52, y: 18.61, z: field.z - 270 }) < 0.1))
+  for (const s of streets) {
+    const railway = s.kind === 'incline'
+    assert.equal(s.bridges.length, 0)
+    for (let d = 0; d < s.length; d += 2) {
+      for (const side of [-1, 0, 1]) {
+        const p = s.at(d, side * (railway ? 6 : 4))
+        const h = p.y - height(p.x, p.z)
+        assert.ok(h > 0 && h < 3.4, s.name)
+        assert.ok(nearStreet(p.x, p.z, 8))
+        if (!railway) assert.ok(Math.abs(Math.tan(p.slope)) < 0.23, s.name)
+      }
+    }
+    if (s.wharf) {
+      const { x, y, z, yaw } = s.wharf
+      assert.ok(height(x + 67 * Math.sin(yaw), z + 67 * Math.cos(yaw)) <= y - 4, s.name)
+    }
+  }
+})
+
+test('the six built landmarks have unobstructed approaches into their entrance courts', () => {
+  for (const [id, x, z, y] of [
+    ['pier', -452, -175, 11],
+    ['temple', 5775, 7305, 630],
+    ['rocket', -5945, 6139, 497],
+    ['mill', -5912, 92, 209],
+    ['castle', 470, -5872, 518],
+    ['stars', 6210, -5972, 210],
+  ]) {
+    const landmark = landmarks.find((p) => p.id === id)
+    const way = streets.find((s) => s.name === landmark.name)
+    const uphill = way.kind === 'incline'
+    assert.ok(dist(way.at(uphill ? way.length : 0), { x, y, z }) < 1)
+    const root = new T.Group()
+    landmarksArt[id](root)
+    root.position.set(landmark.x, landmark.base, landmark.z)
+    root.updateMatrixWorld()
+    const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0))
+    for (let d = 2; d <= 150; d += 2) {
+      const p = way.at(uphill ? way.length - d : d)
+      ray.ray.origin.set(p.x, p.y + 60, p.z)
+      const hit = ray.intersectObject(root)[0]
+      assert.ok(!hit || hit.point.y < p.y + 0.3, landmark.name)
+    }
+  }
+})
+
+test('incline cars meet halfway, exchange stations, and wait at street level', () => {
+  for (const way of streets.filter((s) => s.kind === 'incline')) {
+    assert.ok(streets.some((s) => s.kind !== 'incline' && dist(s.at(s.length), way.at(0)) < 0.01))
+    const scene = new T.Group()
+    const animate = streetScene(scene, way)
+    const cars = scene.children.filter((obj) => obj.userData.obstacle === 'Hill railway')
+    assert.equal(cars.length, 2)
+    animate(0)
+    const start = cars.map((c) => c.position.clone())
+    animate(3)
+    cars.forEach((c, i) => assert.ok(c.position.equals(start[i])))
+    animate(24)
+    assert.ok(Math.abs(dist(cars[0].position, cars[1].position) - 5.9) < 0.01)
+    animate(48)
+    cars.forEach((c, i) => assert.ok(dist(c.position, start[1 - i]) < 6))
+    animate(96)
+    cars.forEach((c, i) => assert.ok(c.position.equals(start[i])))
+  }
+})

@@ -1,74 +1,8 @@
 import { Color } from 'three'
-import { random, regionAt } from './world.js'
+import { random, regionAt, settlements } from './world.js'
 import { windowColor } from './lighting.js'
 
-// Small settlements follow contours near the sights. Bearings in degrees,
-// measured from +Z toward +X. The rest of the homes face down their slopes.
-const villages = [
-  // Azure Bay, along the bluff above the airfield beach.
-  [-276, 440, 118],
-  [-252, 461, 94],
-  [-285, 470, 65],
-  [-254, 493, 76],
-  [-281, 516, 60],
-  [-254, 531, 96],
-  [-285, 552, 25],
-  [-262, 574, 65],
-  // Sunset Keys, on the southern bank of the oasis.
-  [4449, 313, 131],
-  [4477, 303, 155],
-  [4474, 334, 125],
-  [4522, 310, 189],
-  [4552, 302, 202],
-  [4526, 341, 196],
-  [4553, 332, 221],
-  // Emerald Reach, in the saddle below the limestone towers.
-  [6142, 5443, 16],
-  [6174, 5437, 7],
-  [6207, 5432, 25],
-  [6237, 5444, 58],
-  [6160, 5469, -8],
-  [6194, 5467, 9],
-  [6223, 5477, 46],
-  // Copper Canyon, stepped around an open court.
-  [-6672, 6084, 114],
-  [-6660, 6114, 83],
-  [-6671, 6145, 41],
-  [-6639, 6076, 12],
-  [-6609, 6083, -36],
-  [-6604, 6116, -85],
-  [-6622, 6142, -134],
-  // Mist Isles, sheltered behind the headland.
-  [-6960, -1102, 11],
-  [-6926, -1107, 45],
-  [-6893, -1096, 61],
-  [-6962, -1070, -9],
-  [-6933, -1075, 30],
-  [-6903, -1061, 79],
-  // Polar Sound, above the ice shelf.
-  [-6441, -5974, 191],
-  [-6411, -5971, 166],
-  [-6381, -5975, 185],
-  [-6423, -5945, 140],
-  [-6391, -5944, 169],
-  [-6362, -5940, 206],
-  // Alpine Peaks, overlooking the hanging lake.
-  [-1114, -5708, -151],
-  [-1084, -5714, -172],
-  [-1053, -5727, -127],
-  [-1033, -5705, -95],
-  [-1096, -5680, -159],
-  [-1064, -5687, -141],
-  [-1045, -5662, -125],
-  // Lavender Cape, below the dovecote.
-  [5215, -6698, 18],
-  [5249, -6700, -11],
-  [5280, -6703, 20],
-  [5312, -6706, 18],
-  [5240, -6671, -25],
-  [5268, -6668, 9],
-  [5297, -6676, 28],
-].map(([x, z, angle]) => ({ x, z, angle: (angle * Math.PI) / 180 }))
+const villages = [...settlements.lots]
 
 // Palm Atoll. Bungalows share a jetty running from the cay out into the lagoon.
 const jettyX = -138,
@@ -171,7 +105,7 @@ function builder(tri, x, base, z, c, s) {
 
 // Village plots follow the same terrain triangles as the steps. Leave a
 // break in the boundary for a path, even where the crop rows run across it.
-function yard(id, grade, base, face, box, wall) {
+function yard(id, grade, base, face, box, wall, lot) {
   const garden = id === 0 || id === 7 || id === 8
   const stone = id === 5 || id === 7
   const soil = id === 8 ? 0xb4b55c : id === 1 ? 0xe9bd76 : id === 4 ? 0xcd7043 : 0
@@ -190,6 +124,10 @@ function yard(id, grade, base, face, box, wall) {
       )
     }
   }
+  // Carry the path out of the garden gate to the actual edge of the lane.
+  const end = lot.setback - (lot.way.kind === 'road' ? 5 : 3.4)
+  const curb = (u) => [u, lot.y - base + 0.07, end]
+  face(paving, surface(-1.5, 12), surface(1.5, 12), curb(1.8), curb(-1.8))
   if (id === 2 || id === 6) return
   const border = garden && !stone ? 0x377239 : stone ? 0x817970 : wall
   for (const side of [-1, 1]) {
@@ -209,15 +147,12 @@ function yard(id, grade, base, face, box, wall) {
 
 // Emit directly into the terrain batch, including its collision ranges.
 // All dimensions are local metres with the entrance on the +Z wall.
-export function house(tri, { x, z, angle, water }, ground) {
+export function house(tri, lot, ground) {
+  const { x, z, angle, water } = lot
   const id = regionAt(x, z).id
   const rng = random(Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663))
   const pick = (a) => a[Math.floor(rng() * a.length)]
   const [wall, roof, accent] = styles[id].map(pick)
-  const village = angle !== undefined
-  const slopeX = ground(x - 6, z) - ground(x + 6, z),
-    slopeZ = ground(x, z - 6) - ground(x, z + 6)
-  angle ??= Math.hypot(slopeX, slopeZ) < 0.8 ? rng() * Math.PI * 2 : Math.atan2(slopeX, slopeZ)
   const c = Math.cos(angle),
     s = Math.sin(angle)
   const grade = (u, v) => ground(x + c * u + s * v, z - s * u + c * v)
@@ -231,7 +166,7 @@ export function house(tri, { x, z, angle, water }, ground) {
   const walkout = !tropical && base - grade(0, d) >= 3.65
   const entry = walkout ? -3.6 : 0
   const { box, face, post } = builder(tri, x, base, z, c, s)
-  if (village && !water) yard(id, grade, base, face, box, wall)
+  if (!water) yard(id, grade, base, face, box, wall, lot)
   const sides = [-1, 1]
   const trim = tropical || id === 7 ? timber : cream
   const tall = id === 7 || (!walkout && !tropical && !flat && id !== 5 && rng() < 0.46)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { coastLayer, seaMirror } from './reflections.js'
-import { fields, random, height, regionAt, clamp, TAU } from './world.js'
+import { fields, random, height, settlements, nearStreet, regionAt, clamp, TAU } from './world.js'
 import { lampIntensity, lightDirection, shadeGLSL, sceneryLayer, sunlight, sunlit } from './lighting.js'
 import { landmarks } from './explore.js'
 import { house, villageLots } from './houses.js'
@@ -233,10 +233,11 @@ function clearing(x, z, r) {
       return false
   }
 }
+const corridor = (x, z, r) => nearRoute(x, z, r) || nearStreet(x, z, r)
 const L = 1500
 function tile(ix, iz, near) {
   // Resolve narrow shorelines and cliffs close up. Keep the original
-  // spacing for the random forest and cabin samples.
+  // spacing for the random forest samples.
   const fine =
     near &&
     ((ix >= 2 && ix <= 3 && (iz === -1 || iz === 0)) ||
@@ -273,7 +274,7 @@ function tile(ix, iz, near) {
       if (length2 <= longest) continue
       const x = (p[0] + q[0]) / 2,
         z = (p[2] + q[2]) / 2
-      if (nearRoute(x, z, 10 + Math.sqrt(length2) / 2)) {
+      if (corridor(x, z, 10 + Math.sqrt(length2) / 2)) {
         longest = length2
         edge = [p, q, r, x, z]
       }
@@ -348,7 +349,7 @@ function tile(ix, iz, near) {
               trees.plant(cx, y, cz, 15 + 15 * plants(), 2, plants(), 'vines')
           }
           color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
-          if (near && nearRoute(cx, cz, 63)) hillside(a, b, c, color, zone)
+          if (near && corridor(cx, cz, 63)) hillside(a, b, c, color, zone)
           else tri(a, b, c, color, zone)
         }
       }
@@ -361,7 +362,7 @@ function tile(ix, iz, near) {
       if (fine && iz < -1 && h > lakeLevel + 4 && h < 451 && basin(x, z) < 1.43 && plants() < 0.36)
         trees.plant(x, h, z, 11 + plants() * 15, 7, plants(), 'spruce')
       if (fine && (i % 2 || j % 2)) continue
-      if (near && h > -7 && h < 9 && detail() < 0.2 && !nearRoute(x, z, 25)) {
+      if (near && h > -7 && h < 9 && detail() < 0.2 && !corridor(x, z, 25)) {
         const color = regionAt(x, z).id === 6 ? snow : new T.Color('#829099')
         rock(x, h, z, 6 + detail() * 7, color)
         rock(x + 9, h - 1, z + 5, 4 + detail() * 3, color)
@@ -394,46 +395,13 @@ function tile(ix, iz, near) {
             }
             if (!clearing(tx, tz, r)) trees.plant(tx, ty, tz, size, r.id, tint)
           }
-        } else {
-          // A cabin needs a buildable patch under all four corners.
-          if (
-            clearing(x, z, r) ||
-            nearRoute(x, z, 26) ||
-            [-7, 7].some((dx) => [-5, 5].some((dz) => Math.abs(height(x + dx, z + dz) - h) > 5))
-          )
-            continue
-          // Avoid duplicated edge samples and leave space for neighbouring roofs.
-          if (
-            Math.min(i, j, m - i, m - j) * spacing >= 25 &&
-            !lots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 26 ** 2)
-          )
-            lots.push({ x, z })
         }
       }
     }
 
-  // Sample the actual triangles under the foundations. Near a ridge the
-  // coarse, jittered mesh can sit several metres above the height field.
-  function grade(x, z) {
-    const col = Math.floor(x / spacing) - ix * m,
-      row = Math.floor(z / spacing) - iz * m
-    for (let j = Math.max(0, row - 1); j <= Math.min(row + 1, m - 1); j++)
-      for (let i = Math.max(0, col - 1); i <= Math.min(col + 1, m - 1); i++) {
-        const k = j * (m + 1) + i
-        const [ax, ay, az] = grid[k + 1],
-          [bx, by, bz] = grid[k + m + 1]
-        for (const [cx, cy, cz] of [grid[k], grid[k + m + 2]]) {
-          const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
-          const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det
-          const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det
-          if (u >= 0 && v >= 0 && u + v <= 1) return u * ay + v * by + (1 - u - v) * cy
-        }
-      }
-    return height(x, z)
-  }
   for (const lot of lots) {
     const start = pos.length / 3
-    house(tri, lot, grade)
+    house(tri, lot, height)
     solids.push([start, pos.length / 3, 'Cabin'])
   }
   // Skirts close cracks at changes in terrain detail.
@@ -462,7 +430,8 @@ function tile(ix, iz, near) {
     root,
     (x, z) =>
       nearRoute(x, z, 21) ||
-      lots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.angle === undefined ? 16 : 19) ** 2),
+      nearStreet(x, z, 12) ||
+      lots.some((p) => p.water && (p.x - x) ** 2 + (p.z - z) ** 2 < 19 ** 2),
   )
   const sea = new T.BufferGeometry()
   sea.setAttribute('position', new T.Float32BufferAttribute(water, 3))
@@ -678,15 +647,7 @@ export function landscape(scene) {
   const sweep = lighthouseBeam(scene, beacon)
   scene.add(...bases, beacon)
   const rotors = []
-  for (let [x, z] of [
-    [539, 601],
-    [623, 486],
-    [708, 398],
-    [751, 287],
-    [-912, -224],
-    [-967, -350],
-    [-1047, -436],
-  ]) {
+  for (const { x, z } of settlements.turbines) {
     const h = height(x, z)
     if (h < 4) continue
     rotors.push(windTurbine(scene, x, h, z))

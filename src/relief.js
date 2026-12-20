@@ -37,6 +37,13 @@ export function basin(x, z) {
 }
 
 export function relief(x, z, h) {
+  // Broad moraine below the castle and a saddle joining the cape's two
+  // orchards. Both are dry land all the way to the foot of the hill.
+  if (z < -5000) {
+    const spur = (cx, cz, width, depth, top) => top * (1 - ((x - cx) / width) ** 2 - ((z - cz) / depth) ** 2)
+    if (x > 400 && x < 1000) h = Math.max(h, spur(715, -5454, 355, 161, 24))
+    if (x > 5900 && x < 6650) h = Math.max(h, spur(6290, -6450, 282, 358, 99))
+  }
   if (x > 3250 && x < 5520 && Math.abs(z) < 1770 && h > 0) {
     // Sweeping dune crests with a long windward face and a steep slip face.
     const wave = x / 286 + 0.35 * Math.sin(z / 224 + x / 520) + 0.07 * Math.cos(z / 83)

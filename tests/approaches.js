@@ -2,7 +2,7 @@ import { pose } from '../src/explore.js'
 import { sailingRoutes } from '../src/marine.js'
 
 // A tall pine on the slope east of Azure Bay.
-export const treeApproach = { x: 609, y: 140, z: 196, heading: 0 }
+export const treeApproach = { x: 639, y: 140, z: 299, heading: 0 }
 
 // Approach across the beam of the middle cutter.
 export function sailApproach(time = 5, offset = 2) {

@@ -31,8 +31,8 @@ function pass(approach, steps = 70, flight = freeFlight(launch(0))) {
 test('trees, cabin roofs and rocks follow the streamed landscape', () => {
   assert.equal(pass(treeApproach), 'Tree')
   assert.equal(pass({ ...treeApproach, y: 170 }), undefined)
-  assert.equal(pass({ x: 497.44, y: 93.2, z: 79.85 }, 34), 'Cabin')
-  assert.equal(pass({ x: 408.58, y: 14.97, z: 72.96 }, 34), 'Rock')
+  assert.equal(pass({ x: 453, y: 90, z: 70 }, 34), 'Cabin')
+  assert.equal(pass({ x: 1411, y: 14, z: 342 }, 34), 'Rock')
 })
 
 test('the lagoon bungalows and jetty are solid with room to fly between the roofs', () => {

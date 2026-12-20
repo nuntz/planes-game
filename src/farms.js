@@ -1,28 +1,20 @@
 import * as T from 'three'
-import { height } from './world.js'
+import { settlements } from './world.js'
 import { model, cream, ink } from './models.js'
 import { windowColor } from './lighting.js'
 
-// Gentle slopes beside the junctions of the farm tracks on Lavender Cape.
-const sites = [
-  [5184, -6796],
-  [4448, -6997],
-  [5924, -6979],
-  [4253, -6087],
-  [6199, -7783],
-  [7641, -6641],
-  [5195, -4831],
-]
-
 export function farmsteads(scene) {
-  const farms = sites.map(([x, z], i) => {
-    const m = model(scene, x, height(x, z) + 7, z)
-    m.group.rotation.y = Math.atan2(0.6, 0.8)
+  const farms = settlements.farms.map(({ x, y, z, angle, setback }, i) => {
+    const m = model(scene, x, y + 0.18, z)
+    m.group.rotation.y = angle
     const tile = [0xda5531, 0xb84e34, 0xe97035][i % 3]
     const plaster = i % 2 ? 0xffd782 : cream
     // Retaining wall and courtyard. The foundation continues into the hill.
     m.box(0xb68868, 0, -14, 0, 54, 27, 48)
     m.box(0xf3cc94, 0, -0.5, 0, 55, 1, 49)
+    // Leave a cart entrance between the cypresses, aligned with the lane.
+    m.box(0xd9af78, 0, -1.1, (setback + 20) / 2, 6.6, 2, setback - 26)
+    for (const side of [-1, 1]) m.box(cream, side * 4, 1.4, 24, 1.3, 3.8, 1.3)
     function house(px, pz, w, h) {
       m.box(plaster, px, h / 2, pz, w, h, 14)
       for (const s of [-1, 1]) {
@@ -50,6 +42,7 @@ export function farmsteads(scene) {
     }
     m.put(new T.CylinderGeometry(0, 10.6, 7, 4), tile, 16, 27, -10, 0, Math.PI / 4)
     for (let j = 0; j < 5; j++) {
+      if (j === 2) continue
       const h = 16 + 4 * Math.sin(j * 2.7 + i)
       m.drum(0x24604b, -24 + j * 11, h * 0.5, 22, 0, 2.7, h, 6)
     }

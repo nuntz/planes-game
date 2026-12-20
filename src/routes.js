@@ -2,7 +2,7 @@ import { CatmullRomCurve3, Vector3 } from 'three'
 
 // Survey points follow the hillside contours. Heights are the top
 // of the road or rails, independent of the noise in the hillside below.
-function path(kind, bridges, points, closed = true) {
+export function path(kind, bridges, points, closed = true) {
   const curve = new CatmullRomCurve3(
     points.map((p) => new Vector3(...p)),
     closed,
@@ -44,8 +44,7 @@ export const routes = [
     'steam',
     [
       [-118, 68],
-      [148, 504],
-      [657, 957],
+      [736, 880],
     ],
     [
       [451, 79, 615],
@@ -65,10 +64,7 @@ export const routes = [
   ),
   path(
     'diesel',
-    [
-      [180, 609],
-      [2250, 2424],
-    ],
+    [[180, 609]],
     [
       [-7310, 115, 5510],
       [-7150, 115, 5605],
@@ -90,7 +86,7 @@ export const routes = [
   ),
   path(
     'road',
-    [[1160, 1350]],
+    [],
     [
       [-630, 94, 343],
       [-598, 81, 473],
@@ -203,8 +199,8 @@ export const branches = [
       [-7280, 115, 6262],
     ],
     [
-      [70, 805],
-      [850, 1390],
+      [232, 735],
+      [915, 1342],
     ],
   ),
   branch(
@@ -221,7 +217,7 @@ export const branches = [
       [-1000, 119, 229],
       [-865, 114, 207],
     ],
-    [[38, 361]],
+    [[164, 324]],
   ),
   branch(
     3,
@@ -234,7 +230,7 @@ export const branches = [
       [5105, 250, -6780],
       [5078, 257.45, -6864],
     ],
-    [[72, 231]],
+    [],
   ),
 ]
 // Diesel passenger services link coastal settlements on open track.
@@ -260,7 +256,7 @@ export const regionals = [
   ),
   path(
     'diesel',
-    [[793, 1410]],
+    [[851, 1340]],
     [
       [6720, 81, -557],
       [6850, 85, -538],
@@ -281,10 +277,7 @@ export const regionals = [
   ),
   path(
     'diesel',
-    [
-      [735, 968],
-      [1124, 1275],
-    ],
+    [],
     [
       [-6600, 105, 1590],
       [-6589, 105, 1410],
@@ -306,10 +299,7 @@ export const regionals = [
 export const roads = [
   path(
     'road',
-    [
-      [220, 353],
-      [1745, 1820],
-    ],
+    [],
     [
       [7240, 96, 915],
       [7320, 96, 925],
@@ -329,10 +319,7 @@ export const roads = [
   ),
   path(
     'road',
-    [
-      [380, 504],
-      [1130, 1308],
-    ],
+    [[1130, 1308]],
     [
       [-6555, 105, 1540],
       [-6510, 112, 1430],
@@ -367,7 +354,7 @@ export const roads = [
   ),
   path(
     'road',
-    [[385, 811]],
+    [[426, 584]],
     [
       [-6481, 64, -5995],
       [-6490, 64, -5880],
@@ -383,7 +370,7 @@ export const roads = [
   ),
   path(
     'road',
-    [[112, 251]],
+    [[147, 224]],
     [
       [5090, 115, -6505],
       [5000, 115, -6540],
@@ -440,14 +427,14 @@ function nearest(x, z, radius) {
 export function nearRoute(x, z, radius) {
   return !!nearest(x, z, radius)
 }
-export function grade(x, z, ground) {
+export function grade(x, z, ground, width = 41) {
   const p = nearest(x, z, 41)
   if (!p) return ground
   const dx = x - p.x,
     dz = z - p.z
   const along = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)
   const y = p.y + along * Math.tan(p.slope) - 1.55
-  const blend = Math.min(1, (41 - Math.hypot(dx, dz)) / 27)
+  const blend = Math.max(0, Math.min(1, (width - Math.hypot(dx, dz)) / (width - 12)))
   // Cut a bench and feather the shoulders into the natural hillside.
   // Keep the valley floor under a bridge open for low passes.
   let fill = 1

@@ -75,7 +75,7 @@ For a sunset pass, choose **Sunset** and **Clear** from the weather menu. Head n
 
 ![A low flight between the Ferris wheel and the chalk arch in Azure Bay at sunset](docs/azure-bay-sunset.jpg)
 
-For a low pass over the villages, follow the bluff between the Azure Bay runway and the beach. In Palm Atoll, look for a timber jetty linking the thatched bungalows on the south side of the western cay. At night, the chalet windows mark the eastern shore of the Alpine Peaks lake.
+Follow the lane behind Azure Bay’s hangars to the ticket booths at Carousel Pier. Look for strings of flags above the village streets. In Palm Atoll, follow the sandy cart track from the striped ferry landing to a timber jetty shared by six thatched bungalows. At night, chalet windows mark the shore of the Alpine Peaks lake.
 
 | Region | What to look for |
 | --- | --- |
@@ -126,7 +126,9 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Island traffic.** Watch the yellow taxi lines on the east side of each runway. Arriving planes slow down, turn off onto the apron, stop briefly and taxi back for their next flight. Look south of Azure Bay for floatplanes on the water. Trips between islands vary each flight and resume with your save. Traffic keeps moving when you park. Pilots can wait for you to clear the runway or go around on approach.
 
-**Trains and country roads.** Follow the dashed railways and solid roads on the map or radar to explore 27.5 km of routes across seven regions. Azure Bay’s steam passenger train and Copper Canyon’s yellow diesel freight train take the longer branch on alternate trips. Look for the steam plume above the coastal arches and the freight train on the steel trestles.
+**Hill railways.** In Emerald Reach, follow the winding road from the airfield to the foot of the Temple of the Sun. A diesel winch hauls a pair of cars that pass each other halfway up the mountain. Look for the same arrangement below Canyon Launchpad and at Highwind Castle, where the upper platform meets the cable cars to the summit.
+
+**Trains and country roads.** Follow the dashed railways and solid roads on the map or radar to explore 47.2 km of routes across all nine regions. Azure Bay’s steam passenger train and Copper Canyon’s yellow diesel freight train take the longer branch on alternate trips. Look for the steam plume above the coastal arches and the freight train on the steel trestles.
 
 In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a middle stop and reverse at the end stations. Each line has a footpath from one platform to a road. Follow delivery trucks through the forks in Azure Bay and Lavender Cape, or look for cars rounding the turning circles in Emerald Reach and Polar Sound. Headlights and lit carriage windows stand out after sunset.
 
@@ -144,6 +146,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.
+- `node check.mjs streets` checks the new approaches to villages, hill railways, the ferry landing and landmark courtyards. Use `VIEWS=ferry,launch-rail,mill-road node check.mjs streets` for a short tour.
 - `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.
 - `node check.mjs transport` checks the steam and freight loops, their stops and the original country roads in Chromium. Use `VIEWS=evening-express,cape-night node check.mjs transport` for dusk and night views.
 - `node check.mjs network` checks the branches, regional trains, stations, country roads and map. Use `VIEWS=keys-express,coast-arches,village-road node check.mjs network` for a shorter tour.

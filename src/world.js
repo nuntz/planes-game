@@ -1,5 +1,5 @@
-import { grade } from './routes.js'
-import { dunes, farmland, relief } from './relief.js'
+import { earthworks, plan } from './settlements.js'
+import { dunes, farmland, relief, lakeLevel, basin } from './relief.js'
 
 export const TAU = Math.PI * 2
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -77,8 +77,13 @@ export function turnout(u) {
   return { x: 52 * u * u * (3 - 2 * u), z: 94 * (1 - u), slope: (52 * 6 * u * (1 - u)) / 94 }
 }
 
+export const settlements = plan(fields)
+const works = earthworks(settlements)
+export const nearStreet = works.near
 export function height(x, z) {
-  return grade(x, z, naturalHeight(x, z))
+  const natural = naturalHeight(x, z)
+  if (natural === lakeLevel && basin(x, z) <= 1) return natural
+  return works.grade(x, z, natural)
 }
 function naturalHeight(x, z) {
   let f = 1e5,
