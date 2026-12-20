@@ -1,5 +1,7 @@
 import { fields, runwaySize, missions, dist, clamp, bearing, height, mix, turn, TAU } from './world.js'
 import { fleet } from './planes.js'
+import { checkpoint, goldSpeed, ringCourse } from './racing.js'
+import { windExposure, verticalWind } from './weather.js'
 
 export const topSpeed = 112
 export function launch(id, plane = 0) {
@@ -140,17 +142,19 @@ export function resetLeg(s) {
     miss: '',
     failed: false,
     near: false,
+    streak: 0,
   })
   s.penalty += 4
 }
 export function goldTime(m) {
-  return m.kind === 3 ? m.goal * 1.18 + 5 : m.length / 68
+  return m.kind === 3 ? m.goal * 1.18 + 5 : m.length / goldSpeed
 }
 export function score(s) {
   const m = missions[s.id],
     time = s.time + s.penalty
   return {
     time,
+    splits: s.splits,
     stars: time < goldTime(m) ? 3 : time < (m.kind === 3 ? m.goal * 1.6 + 10 : m.length / 49) ? 2 : 1,
   }
 }
@@ -230,7 +234,7 @@ function attitude(s, p, steer, lift, dt, sky, clearance) {
     pitch = lift * 0.68,
     exposure = 0
   if (sky?.speed) {
-    exposure = clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3) * (s.run ? 0.35 : 1)
+    exposure = windExposure(s, clearance)
     const sin = Math.sin(s.heading),
       cos = Math.cos(s.heading)
     const cross = sky.windX * cos + sky.windZ * sin
@@ -314,6 +318,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const alighting = p.frame === 6 && s.y < 31 && landingStatus(s) === 'water'
   if (alighting) s.pitch = Math.max(s.pitch, -0.055 - 0.022 * Math.max(0, s.y - 2))
   const x0 = s.x,
+    y0 = s.y,
     z0 = s.z,
     v = s.speed * dt
   s.x += v * Math.cos(s.pitch) * Math.sin(s.heading)
@@ -323,7 +328,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     const drift = dt * exposure
     s.x += sky.windX * drift
     s.z += sky.windZ * drift
-    s.y = Math.min(2450, s.y + sky.draft * drift * clamp((clearance - 35) / 45))
+    s.y = Math.min(2450, s.y + verticalWind(sky, clearance) * drift)
   }
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9750) {
     s.heading = bearing(s, { x: 0, z: 0 })
@@ -379,19 +384,24 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   if (m.kind === 3) {
     s.near = d < 180
     if (s.near) s.progress += dt
-  } else if (d < m.radius) {
-    // Require a crossing of the ring's plane. Roundup instead uses proximity.
+  } else if (m.kind === 1 ? d < m.radius : d < m.radius + v + 1) {
+    // Measure precision exactly at the ring plane, even during a fast dive.
     const side = (x, z) => (x - g.x) * Math.sin(g.heading) - (z - g.z) * Math.cos(g.heading)
-    const crossed = m.kind === 1 || side(x0, z0) * side(s.x, s.z) <= 0
-
-    if (g.action === 'roll' && !s.rollReady) s.miss = 'Roll now · Q / E'
-    else if (g.action === 'boost' && !s.boost) s.miss = 'Boost now · Shift'
-    else if (crossed) {
+    const from = side(x0, z0),
+      to = side(s.x, s.z)
+    if (m.kind !== 1 && (from * to > 0 || from === to)) return
+    const t = m.kind === 1 ? 1 : from / (from - to)
+    const offset = Math.hypot(mix(x0, s.x, t) - g.x, mix(y0, s.y, t) - g.y, mix(z0, s.z, t) - g.z)
+    if (offset >= m.radius) return
+    if (g.action === 'roll' && !s.rollReady) s.miss = 'Roll required'
+    else if (g.action === 'boost' && !s.boost) s.miss = 'Boost required'
+    else {
+      checkpoint(s, offset)
       passed = true
       s.progress++
       s.miss = ''
     }
-  } else if (d > m.radius + 5) s.miss = ''
+  }
   if (s.progress >= m.goal) {
     s.done = true
     s.progress = m.goal
@@ -450,8 +460,8 @@ export function runway(s, visited) {
 // The gold medal pace plane flies the same lines every run.
 export function pacePlane(s) {
   const m = missions[s.id]
-  if (!m || ![0, 4, 5].includes(m.kind) || s.done) return
-  let distance = (s.time + s.penalty) * 68
+  if (!ringCourse(m) || s.done) return
+  let distance = (s.time + s.penalty) * goldSpeed
   let prev,
     a = m.start
   for (const [i, b] of m.route.entries()) {

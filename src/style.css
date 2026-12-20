@@ -419,36 +419,64 @@ kbd:last-of-type {
   #stick {
     position: absolute;
     bottom: 24px;
-    left: 26px;
-    width: 113px;
-    height: 113px;
+    left: clamp(14px, 5vw, 26px);
+    width: clamp(96px, 29vw, 116px);
+    aspect-ratio: 1;
     border-radius: 50%;
     background: #07284b45;
     border: 2px solid #fff9;
     display: grid;
     place-items: center;
+    box-shadow:
+      inset 0 0 18px #03284780,
+      0 2px 6px #03284730;
+  }
+  #stick::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border: 5px solid #fffd;
+    border-radius: 50%;
+    mask: repeating-conic-gradient(from -4deg, black 0 8deg, transparent 8deg 90deg);
   }
   #stick i {
     width: 44px;
     height: 44px;
-    background: #fffc;
+    background: linear-gradient(#fff, #d7f1ffdf);
+    box-shadow: 0 3px 8px #041d4277;
     border-radius: 50%;
   }
   .touchButtons {
     position: absolute;
-    right: 20px;
-    bottom: 40px;
+    right: clamp(12px, 4vw, 25px);
+    bottom: 39px;
     display: flex;
+    align-items: center;
     gap: 7px;
   }
   .touchButtons button {
-    width: 55px;
-    height: 55px;
+    width: clamp(48px, 15vw, 62px);
+    aspect-ratio: 1;
     border-radius: 50%;
-    font-size: 13px;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+  }
+  .touchButtons svg {
+    width: 18px;
+    height: 18px;
   }
   .touchButtons button:nth-child(3) {
+    width: clamp(58px, 18vw, 74px);
+    border: 2px solid #ffcf32b8;
     color: var(--gold);
+    font-size: 13px;
+  }
+  .touchButtons button:nth-child(3) svg {
+    width: 23px;
+    height: 23px;
   }
   #radar {
     bottom: 158px;
@@ -889,6 +917,9 @@ p {
 }
 #clock {
   position: absolute;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
   top: calc(100% + 9px);
   left: 0;
   font-variant-numeric: tabular-nums;
@@ -915,6 +946,12 @@ p {
   border-radius: 50%;
   border: 2px solid white;
 }
+#aim.centered i {
+  background: #63ffdb;
+  box-shadow:
+    0 0 0 3px #063959c9,
+    0 0 10px #63ffdb;
+}
 #aim:before,
 #aim:after {
   content: '';
@@ -926,13 +963,7 @@ p {
   position: fixed;
   inset: 0;
   opacity: 0;
-  box-shadow: inset 0 0 72px #ffdb5fbf;
-}
-
-@media (max-width: 620px), (max-height: 500px) {
-  #clock {
-    display: none;
-  }
+  box-shadow: inset 0 0 68px var(--accent);
 }
 
 #conditions,
@@ -996,6 +1027,9 @@ p {
 }
 .pitch > div {
   flex: 1;
+}
+.pitch > span {
+  flex-basis: 7em;
 }
 .pitch + .keys {
   margin-top: 14px;
@@ -1183,5 +1217,186 @@ button.postcard:hover {
   }
   #album {
     top: calc(var(--edge) + 96px);
+  }
+}
+
+/* Keep the flight line open. Timing and feedback sit outside the reticle. */
+#clock.personal span,
+#split b.ahead {
+  color: #66ffdb;
+}
+#marker.now b {
+  background: var(--accent);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px white;
+}
+#marker.armed b {
+  color: #81ffdd;
+}
+#launch,
+#split,
+#recover {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(14%, 96px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  gap: 10px;
+  border-radius: 24px;
+  min-height: 44px;
+  padding: 0 19px;
+  font-weight: 850;
+}
+#launch i {
+  width: 13px;
+  height: 15px;
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+#split {
+  color: #fff;
+  background: linear-gradient(105deg, #0c2a48f7, #061f3cec);
+  border: 1px solid #ffffff60;
+  border-left: 5px solid var(--accent);
+  border-radius: 8px 20px 20px 8px;
+  box-shadow: 0 3px 12px #0923414a;
+  font-variant-numeric: tabular-nums;
+}
+#split strong {
+  font: italic 800 25px/1 var(--display);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+#split b {
+  font-size: 14px;
+  padding-left: 10px;
+  border-left: 1px solid #ffffff45;
+}
+#recover {
+  color: var(--gold);
+}
+#recover span {
+  color: white;
+  padding-right: 10px;
+  border-right: 1px solid #ffffff50;
+}
+#touch button:active {
+  background: var(--gold);
+  color: var(--ink);
+}
+@media (max-width: 720px), (pointer: coarse) {
+  #launch,
+  #split,
+  #recover {
+    bottom: 25%;
+    font-size: 14px;
+  }
+  #split strong {
+    font-size: 21px;
+  }
+  #split b {
+    font-size: 12px;
+  }
+  #notice {
+    bottom: 25%;
+  }
+  #toast {
+    bottom: auto;
+    top: 19%;
+  }
+}
+@media (max-height: 520px) {
+  #launch,
+  #split,
+  #recover {
+    bottom: 6%;
+    min-height: 36px;
+  }
+  #notice {
+    bottom: 17%;
+  }
+  #toast {
+    bottom: 27%;
+    top: auto;
+  }
+  #marker i {
+    height: 10px;
+    width: 19px;
+  }
+}
+
+.resultTime {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0;
+  font: italic 800 30px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.resultTime b,
+.restartKey {
+  color: #b6d3ea;
+  font: 750 13px 'Figtree Variable';
+}
+.item .perfectRun,
+.resultTime .perfectRun {
+  color: #66ffdb;
+}
+.scorecard {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 4px;
+  background: #04173199;
+  border-radius: 14px;
+  padding: 13px 4px;
+  margin: 16px 0;
+  color: #b6d3ea;
+  font-size: 12px;
+}
+.scorecard strong {
+  display: block;
+  margin-top: 5px;
+  font: 800 clamp(17px, 4vw, 21px)/1 var(--display);
+  color: white;
+}
+.stars span {
+  display: inline-block;
+  color: #ffffff35;
+}
+.stars .lit {
+  color: var(--gold);
+  text-shadow: 0 0 15px #ffce3466;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stars .lit {
+    animation: star 420ms 160ms both;
+  }
+  .stars .lit:nth-child(2) {
+    animation-delay: 310ms;
+  }
+  .stars .lit:nth-child(3) {
+    animation-delay: 460ms;
+  }
+}
+@keyframes star {
+  from {
+    transform: scale(0.4) rotate(-25deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.28) rotate(6deg);
+    opacity: 1;
+  }
+  to {
+    transform: none;
+  }
+}
+@media (pointer: coarse) {
+  body:not(.keyboard) .restartKey {
+    display: none;
   }
 }

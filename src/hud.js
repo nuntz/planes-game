@@ -3,6 +3,7 @@ import { goldTime, landingStatus } from './flight.js'
 import { missions, regions, regionAt, height, bearing, clamp, turn, TAU, fields } from './world.js'
 import { exploring, landmarks, postcards, discoveryPosition } from './explore.js'
 import { chartColor } from './land.js'
+import { split, raceTime } from './racing.js'
 
 export const $ = (id) => document.getElementById(id)
 const glyphs = {
@@ -14,6 +15,8 @@ const glyphs = {
   mute: '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/>',
   pause: '<path fill="currentColor" d="M6 5h3v14H6zM15 5h3v14h-3z"/>',
   boost: '<path fill="currentColor" d="m14 2-11 12h8l-2 8 12-13h-9Z"/>',
+  brake: '<path d="M5 5v14m7-14v14m7-14v14" stroke-width="3"/>',
+  roll: '<path d="M21 12a9 9 0 1 0-3 6.7M21 5v7h-7"/><path d="m6 14 12-4"/>',
   speed:
     '<path d="M3 18a10 10 0 1 1 18 0M12 15l5-7M4 13h1m2-6 1 1m4-3v1m7 7h1"/><circle cx="12" cy="15" r="1"/>',
   altitude: '<path d="m2 19 7-12 4 7 3-5 6 10zm15-17v5m-2-3 2-2 2 2"/>',
@@ -44,7 +47,7 @@ export function setupHUD() {
  <div class="row"><i>${icon('flag')}</i><strong id="title"></strong><b id="count"></b></div>
  <div id="hint"></div><div id="segments"></div>
  </button>
- <div id="clock" class="glass"></div></div><div id="aim"><i></i></div><div id="ping"></div>
+ <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
  <canvas id="compass" width="680" height="118"></canvas>
  <nav>
  <button class="glass" data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span>Hangar</span><b id="total"></b></button>
@@ -65,8 +68,11 @@ export function setupHUD() {
  <div id="controls" class="glass">
  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Steer</span><span><kbd>Shift</kbd> Boost</span><span><kbd>Space</kbd> Brake</span><span><kbd>Q</kbd><kbd>E</kbd> Roll</span><span><kbd>C</kbd> Camera</span>
  </div>
- <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-key="Space" class="glass">Brake</button><button data-key="KeyE" class="glass">Roll</button><button data-key="ShiftLeft" class="glass">Boost</button></div></div>
+ <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-key="Space" class="glass">${icon('brake')}Brake</button><button data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
  <div id="marker"><b></b><i></i></div>
+ <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
+ <div id="split" hidden><strong></strong><b></b></div>
+ <button id="recover" class="glass" hidden><span></span>Retry leg · +4 s</button>
  <div id="notice" class="glass"></div>
  <div id="toast" class="glass"></div>
  </div>
@@ -239,8 +245,57 @@ const landingHints = {
 function setText(node, value) {
   if (node.textContent !== value) node.textContent = value
 }
+let splitUntil = 0
+export function showSplit(s, record) {
+  const m = missions[s.id]
+  const action = m.route[s.progress - 1].action
+  const color = action === 'boost' ? '#4aefff' : action === 'roll' ? '#ff82b6' : gold
+  const result = $('split')
+  const { label, delta } = split(s, record)
+  const verdict =
+    m.kind === 1
+      ? 'Joined'
+      : s.streak
+        ? 'Perfect'
+        : action === 'roll'
+          ? 'Rolled'
+          : action === 'boost'
+            ? 'Boosted'
+            : 'Clear'
+  result.firstChild.textContent = verdict + (s.streak > 1 ? ' ×' + s.streak : '')
+  result.lastChild.textContent = (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2) + ' s · ' + label
+  result.lastChild.classList.toggle('ahead', delta < 0)
+  result.style.setProperty('--accent', color)
+  result.hidden = false
+  splitUntil = s.time + 1.65
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  $('ping').style.setProperty('--accent', color)
+  $('ping').animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' })
+  $('count').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320 })
+  result.animate(
+    [
+      { translate: '0 10px', opacity: 0 },
+      { translate: '0 0', opacity: 1 },
+    ],
+    { duration: 150, easing: 'ease-out' },
+  )
+}
+function flightHint(s, m, g, climb) {
+  if (s.parked) return (climb ? 'Press ' + climb : 'Push up') + ' or boost to take off'
+  if (s.run) return 'Near misses · Pass within 10 m'
+  if (g?.action === 'boost')
+    return climb ? 'Hold Shift through the blue ring' : 'Hold Boost through the blue ring'
+  if (g?.action === 'roll') return climb ? 'Roll through the ring · Q / E' : 'Tap Roll near the pink ring'
+  if (m?.kind === 3) return s.near ? 'In formation · Match throttle' : 'Catch the leader · Stay within 180 m'
+  if (!climb && m?.kind === 2) return 'Tap Roll at the pink rings'
+  if (!climb && m?.kind === 4) return 'Hold Boost at the blue rings'
+  if (m) return m.description
+  if (g?.region !== undefined) return 'Explore ' + regions[g.region].name + ' · Follow the diamond'
+  if (g) return 'Fly over ' + regions[g.field].name + ' runway below 110 m'
+  return 'All runways found · Look for turquoise diamonds'
+}
 let old = ''
-export function updateHUD(s, active, save, ready, crash, traffic, sky) {
+export function updateHUD(s, active, save, ready, crash, traffic, sky, record) {
   $('album').hidden = !exploring(s)
   if (exploring(s)) setText($('album').lastElementChild, save.cards.length + ' / ' + postcards.length)
   setText($('localTime'), fmt(sky.hour * 60).padStart(5, '0'))
@@ -253,6 +308,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
     g = active?.g
   const touch = touchControls.matches && !document.body.classList.contains('keyboard')
   const climb = touch ? '' : save.climbKey
+  const launch = $('launch')
+  launch.hidden = !ready || !!crash || s.parked || s.takeoff || s.done || !!$('toast').textContent
+  if (!launch.hidden) setText(launch.lastChild, touch ? 'Tap to fly' : 'Press Enter to fly')
   const key = [
     climb,
     s.id,
@@ -260,7 +318,6 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
     s.nearMisses,
     save.nearMisses,
     s.progress | 0,
-    s.miss,
     s.near,
     s.done,
     s.parked,
@@ -284,26 +341,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
       : m
         ? Math.floor(s.progress) + ' / ' + m.goal
         : save.visited.length + ' / 9'
-    const action = g?.action
-    $('hint').textContent = s.parked
-      ? `${climb ? 'Press ' + climb : 'Push up'} or boost to take off`
-      : s.run
-        ? 'Near misses · Pass within 10 m'
-        : s.miss ||
-          (action === 'boost'
-            ? 'Hold Shift through the blue ring'
-            : action === 'roll'
-              ? 'Roll through the ring · Q / E'
-              : m?.kind === 3
-                ? s.near
-                  ? 'In formation · Match throttle'
-                  : 'Catch the leader · Stay within 180 m'
-                : m?.description ||
-                  (g?.region !== undefined
-                    ? 'Explore ' + regions[g.region].name + ' · Follow the diamond'
-                    : g
-                      ? 'Fly over ' + regions[g.field].name + ' runway below 110 m'
-                      : 'All runways found · Look for turquoise diamonds'))
+    $('hint').textContent = flightHint(s, m, g, climb)
     $('segments').innerHTML =
       m || s.run
         ? Array.from(
@@ -312,16 +350,22 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
           ).join('')
         : ''
   }
-  $('total').textContent = fleetSize(save) + ' / ' + fleet.length
-  $('location').textContent = regionAt(s.x, s.z).name
-  $('speed').textContent = Math.round(s.speed * 3.6)
-  $('alt').textContent = Math.round(s.y)
+  setText($('total'), fleetSize(save) + ' / ' + fleet.length)
+  setText($('location'), regionAt(s.x, s.z).name)
+  setText($('speed'), String(Math.round(s.speed * 3.6)))
+  setText($('alt'), String(Math.round(s.y)))
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
   $('controls').classList.toggle('away', s.time > 8 && !ready)
   $('clock').hidden = ready || !m
-  if (m) $('clock').innerHTML = fmt(s.time + s.penalty) + ' <span>★ ' + fmt(goldTime(m)) + '</span>'
-  $('aim').hidden = ready || !m || !active?.aim
+  if (m) {
+    const clock = $('clock')
+    setText(clock.firstChild, raceTime(s.time + s.penalty).slice(0, -1))
+    setText(clock.lastChild, record ? 'Best ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
+    clock.classList.toggle('personal', !!record)
+  }
+  $('aim').hidden = ready || !m || !active?.aim || s.parked || s.takeoff || (active.d < 30 && m.kind !== 3)
   if (active?.aim) {
+    $('aim').classList.toggle('centered', !!active.centered)
     $('aim').style.top = active.aim.y + 'px'
     $('aim').style.left = active.aim.x + 'px'
   }
@@ -330,25 +374,25 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
   const marker = $('marker')
   marker.hidden = !active || s.parked || s.takeoff
   let alert = ''
+  let retry = ''
   if (active && !s.parked && !s.takeoff) {
     let { pos, radius, d } = active
     let angle = turn(bearing(s, g) - s.heading)
-    const outside = !pos || pos.x < 45 || pos.x > innerWidth - 45 || pos.y < 25 || pos.y > innerHeight - 42
     const action = g.action
-    const x = outside
-      ? !pos
-        ? angle < 0
-          ? 46
-          : innerWidth - 46
-        : clamp(pos.x, 46, innerWidth - 46)
-      : pos.x
+    const edge = action || g.region !== undefined ? 68 : 48
+    const outside =
+      !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
+    const x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
     const y = outside
-      ? clamp(pos?.y || innerHeight * 0.48, 120, innerHeight - 130)
+      ? clamp(pos?.y ?? innerHeight * 0.48, 120, innerHeight - 130)
       : Math.max(109, pos.y - radius - 12)
-    marker.hidden = !outside && d < 130 && m?.kind !== 3
+    marker.hidden = !outside && d < 130 && m?.kind !== 3 && !action
+    const cue = (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
+    marker.classList.toggle('armed', !!cue)
+    marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
     marker.firstChild.textContent =
       (g.region !== undefined ? '◆ ' : '') +
-      (action ? action.toUpperCase() + ' · ' : '') +
+      (action ? (cue ? '✓ ' : '') + action.toUpperCase() + ' · ' : '') +
       Math.round(d) +
       ' m'
     marker.style.cssText =
@@ -368,8 +412,10 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
       'rotate(' +
       (outside ? (!pos || Math.abs(angle) > 0.62 ? (angle < 0 ? 90 : -90) : pos.y < 100 ? 180 : 0) : 0) +
       'deg)'
-    if (m && Math.abs(angle) > 1.8) alert = 'Turn back · R to retry this leg'
-    if (m?.kind === 3 && d > 495) alert = 'Falling behind · Boost or press R to regroup'
+    if (m && (Math.abs(angle) > 1.8 || (m.kind === 3 && d > 495))) {
+      retry = s.miss || (m.kind === 3 && d > 495 ? 'Boost to catch up' : 'Turn back')
+      if (!touch) alert = retry + ' · R to retry (+4 s)'
+    }
   }
   if (s.y - height(s.x, s.z) < 55 || s.y < 45) alert = climb ? 'Pull up · ' + climb : 'Pull up'
   alert = landingHints[landingStatus(s)] ?? alert
@@ -380,5 +426,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky) {
     if (crash.pose.obstacle) alert += ' · ' + crash.pose.obstacle
     if (m) alert += ' · +4 s'
   }
-  $('notice').textContent = alert
+  if (alert) launch.hidden = true
+  $('recover').hidden = !touch || !retry || !!alert || ready
+  if (!$('recover').hidden) setText($('recover').firstChild, retry)
+  if (s.time >= splitUntil || retry || ready || alert || $('toast').textContent) $('split').hidden = true
+  setText($('notice'), alert)
 }

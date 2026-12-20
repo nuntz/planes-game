@@ -5,7 +5,9 @@ const b = ipad ? await webkit.launch() : await chromium.launch({ args: ['--enabl
 try {
   const errors = []
   const p = await b.newPage(
-    ipad ? devices['iPad Pro 11 landscape'] : { viewport: { width: 1440, height: 900 } },
+    ipad
+      ? devices['iPad Pro 11 landscape']
+      : { viewport: { width: 1440, height: 900 }, hasTouch: process.argv.includes('touch') },
   )
   p.on('response', (r) => {
     if (r.status() >= 400) console.log(r.status(), r.url())
@@ -52,6 +54,7 @@ try {
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
+  if (process.argv.includes('race')) await (await import('./tests/race-browser.js')).default(p, shot)
   if (process.argv.includes('reward')) await (await import('./tests/reward.js')).default(p, shot)
   if (process.argv.includes('collision')) await (await import('./tests/collisions.js')).default(p, shot)
   if (process.argv.includes('traffic')) await (await import('./tests/traffic-browser.js')).default(p, shot)

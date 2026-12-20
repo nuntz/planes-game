@@ -1,5 +1,6 @@
 import './lighting.js'
 import './controls.js'
+import './racing.js'
 import './gear.js'
 import './itineraries.js'
 import './obstacles.js'

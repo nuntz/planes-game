@@ -25,6 +25,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Q / E | Roll left / right |
 | C or drag the sky | Change chase view or look around |
 | R | Retry the current leg with a four-second penalty, or restart Flyby Run |
+| Shift + R | Restart a mission from the first checkpoint with a fresh clock |
 | M / H | Flight map / hangar |
 | J | Open or close Postcards during missions and free flight |
 | F | Sound |
@@ -76,12 +77,18 @@ Choose **Pause → Free flight** to continue from your current position. Turquoi
 
 Each of the 54 flights awards a different aircraft on first completion. Pick a region and flight on the map to jump to the starting line. Switching routes replaces the current attempt. The hangar lets you preview locked planes, jump to their unlock flight or switch to any owned plane midair.
 
-- **Circuit** — Cross gold rings in order. The translucent pace plane flies the three-star time.
+- **Circuit** — Cross gold rings in order.
 - **Roundup** — Approach the circling planes in order. Each one breaks out of its orbit and joins your V formation.
 - **Airshow** — Roll as you approach each pink ring.
 - **Pursuit** — Boost to catch the lead plane. Stay within 180 m to accumulate formation time. Cruise speed matches the leader while close.
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain all three ring types together.
+
+On ring courses, the small sight turns mint when your current path and the wind line you up for a **Perfect** pass. Cross within 30% of the ring radius from center to keep the streak going. A check mark on a pink or blue ring tells you when your roll or boost is ready. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
+
+Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Older records use gold pace until you beat them.
+
+Chain every ring in a single streak to earn a **Perfect** badge on the flight map. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
 
 In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
 
@@ -102,6 +109,7 @@ Progress, postcards, best times, aircraft, sound settings and your active flight
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.
 - `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.

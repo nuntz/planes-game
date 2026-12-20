@@ -4,7 +4,8 @@ import { regions, missions } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { times, forecast, conditions } from './weather.js'
-import { score } from './flight.js'
+import { score, goldTime } from './flight.js'
+import { raceTime, ringCourse } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export function unlocked(id, save) {
@@ -113,7 +114,7 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
-export function menu(panel, s, save, selection, earned) {
+export function menu(panel, s, save, selection, earned, hasGhost) {
   const host = $('overlay')
   host.hidden = !panel
   if (!panel) {
@@ -184,11 +185,12 @@ export function menu(panel, s, save, selection, earned) {
      .filter((q) => q.region === r)
      .map(
        (q) =>
-         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${q.name}<small>${save.records[q.id] ? stars(save.records[q.id].stars) : q.type}</small></button>`,
+         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${q.name}<small>${save.records[q.id]?.longest === q.goal ? '<b class="perfectRun">Perfect</b> ' : ''}${save.records[q.id] ? stars(save.records[q.id].stars) : q.type}</small></button>`,
      )
      .join('')}</div>
    <p>${m.description} · ${m.kind === 3 ? m.goal + ' s' : (m.length / 1000).toFixed(1) + ' km'}<br>
-   ${record ? 'Best time ' + fmt(record.time) : 'Earn the ' + fleet[m.id + 3].name + ' · ' + fleet[m.id + 3].type}</p>
+   ${record ? 'Best ' + raceTime(record.time) : 'Earn the ' + fleet[m.id + 3].name + ' · ' + fleet[m.id + 3].type} · ★ ${raceTime(goldTime(m))}
+   ${record?.longest ? '<br>Best streak · ' + record.longest + ' / ' + m.goal + ' rings' : ''}</p>
    <button class="primary" data-launch="${m.id}">${m.id === s.id && !s.done ? 'Restart' : 'Start'} flight ${icon('arrow')}</button>
    <button class="secondary" ${save.visited.includes(r.id) ? 'data-park' : 'data-free'}="${r.id}">${save.visited.includes(r.id) ? 'Free flight · Start on runway' : 'Free flight · Track runway'}</button>
    </div></div>`
@@ -213,16 +215,36 @@ export function menu(panel, s, save, selection, earned) {
     const m = missions[s.id],
       result = score(s)
     const finale = Object.keys(save.records).length === missions.length && earned
+    const best = save.records[s.id]
+    const delta = s.improvement ?? result.time - best.time
+    const timeNote = s.improvement
+      ? 'New best · −' + delta.toFixed(2) + ' s'
+      : earned
+        ? 'First finish'
+        : delta > 0
+          ? '+' + delta.toFixed(2) + ' s from best'
+          : 'Matched best'
     html =
       head(
-        finale ? (total === fleet.length ? 'Fleet complete' : 'Tour complete') : 'Flight complete',
+        finale
+          ? total === fleet.length
+            ? 'Fleet complete'
+            : 'Tour complete'
+          : s.longest === m.goal
+            ? 'Perfect flight'
+            : 'Flight complete',
         total + ' / ' + fleet.length + ' planes',
       ) +
       `
    <div class="reward">
-   <div id="showroom"></div><div class="stars">${stars(result.stars)}</div>
-   <h2>${earned ? 'Unlocked' : 'Flown'} · ${fleet[s.id + 3].name}</h2>
-   <p>${m.name} · ${fmt(result.time)} · Best ${fmt(save.records[s.id].time)}</p>
+   <div id="showroom"></div><div class="stars" aria-label="${result.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="${result.stars >= i ? 'lit' : ''}">★</span>`).join('')}</div>
+   <h2>${earned ? 'Unlocked · ' + fleet[s.id + 3].name : m.name}</h2>
+   <div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
+   <div class="scorecard">
+   <div>Best time<strong>${raceTime(best.time)}</strong></div>
+   <div>Gold time<strong>${raceTime(goldTime(m))}</strong></div>
+   ${ringCourse(m) && s.perfect != null ? `<div>Perfect<strong>${s.perfect} / ${m.goal}</strong></div><div>Streak<strong>×${s.longest}</strong></div>` : `<div>Crashes<strong>${s.crashes}</strong></div><div>Penalty<strong>+${s.penalty} s</strong></div>`}
+   </div>
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${finale ? 'Free' : 'Next'} flight with ${fleet[s.id + 3].name} ${icon('arrow')}</button>
    <div class="pair"><button class="secondary" data-launch="${m.id}">Retry</button><button class="secondary" data-panel="map">Flight map</button></div></div>`
   } else {
@@ -232,7 +254,7 @@ export function menu(panel, s, save, selection, earned) {
       `
   <div class="pause">
   <h2>${fleet[s.plane].name} · ${s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight'}</h2>
-  <p>${s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.'}</p>
+  <p>${s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.'}</p>
   <div class="conditions">
     <div role="group" aria-label="Time of day">${Object.entries(times)
       .map(
@@ -247,7 +269,6 @@ export function menu(panel, s, save, selection, earned) {
       )
       .join('')}</div>
   </div>
-  <p>Pick a starting sky. Time and weather change as you fly. Steer against the wind arrow to correct drift.</p>
   <div class="conditions pitch">
     <span id="pitchLabel">Keyboard pitch</span>
     <div role="group" aria-labelledby="pitchLabel">
@@ -255,6 +276,16 @@ export function menu(panel, s, save, selection, earned) {
       <button data-climb="S" aria-pressed="${save.climbKey === 'S'}">S or ↓ to climb</button>
     </div>
   </div>
+  ${
+    ringCourse(missions[s.id])
+      ? `<div class="conditions pitch">
+    <span>Ghost plane</span>
+    <div role="group" aria-label="Ghost plane">
+      ${[['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']].map(([value, label]) => `<button data-pace="${value}" aria-pressed="${(save.pace === 'best' && !hasGhost ? 'gold' : save.pace) === value}">${label}</button>`).join('')}
+    </div>
+  </div>`
+      : ''
+  }
   <div class="keys">${[
     ['↑ / ↓', 'Adjust pitch'],
     ['A / D', 'Turn left / right'],
@@ -272,8 +303,9 @@ export function menu(panel, s, save, selection, earned) {
   <p class="touchHelp">Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.</p>
   <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>
   <div class="pair"><button class="secondary" data-panel="hangar">Hangar</button><button class="secondary" data-panel="map">Flight map</button></div>
-  ${s.run ? '' : `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length} / ${postcards.length}</button>`}
-  <div class="pair"><button class="secondary" data-free="-1">Free flight</button><button class="secondary" data-retry="1">${s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg'}</button></div>
+  <div class="pair"><button class="secondary" data-free="-1">Free flight</button>
+  ${s.run ? '<button class="secondary" data-retry>Restart run</button>' : `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length}/${postcards.length}</button>`}</div>
+  ${missions[s.id] ? `<div class="pair"><button class="secondary" data-retry>Retry leg · +4 s</button><button class="secondary" data-launch="${s.id}">Restart flight<span class="restartKey">Shift + R</span></button></div>` : s.run ? '' : '<button class="secondary" data-retry>Recover</button>'}
   ${s.run ? '' : `<button class="secondary" data-run>Flyby Run · ${save.nearMisses >= flybyGoal ? save.nearMisses + ' near misses' : progress + ' for Sundog'}</button>`}
   <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="View on GitHub (opens in a new tab)">
     ${icon('github')} View on GitHub ${icon('external')}
@@ -288,5 +320,5 @@ export function menu(panel, s, save, selection, earned) {
     if (scroll != null) $('fleet').scrollTop = scroll
     else $('fleet').querySelector('.selected').scrollIntoView({ block: 'nearest' })
   }
-  if (panel === 'complete') showPlane(s.id + 3)
+  if (panel === 'complete') showPlane(earned ? s.id + 3 : s.plane)
 }

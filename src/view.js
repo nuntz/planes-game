@@ -11,9 +11,10 @@ import { createObstacles } from './obstacles.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
 import { missions, dist, TAU, clamp, mix, height } from './world.js'
-import { target, runway, pacePlane } from './flight.js'
+import { target, runway } from './flight.js'
+import { aimAtGate, ringCourse } from './racing.js'
 
-function ring(action) {
+function ring(action, active) {
   const group = new T.Group()
   const color = action === 'roll' ? 0xff3389 : action === 'boost' ? 0x00dcff : 0xffbe10
   function arc(radius, width, c, alpha, from = 0, angle = TAU) {
@@ -24,10 +25,35 @@ function ring(action) {
     mesh.rotation.z = from
     group.add(mesh)
   }
+  if (!active) {
+    arc(1, 0.038, color, 0.84)
+    arc(0.96, 0.009, 0xfffee0, 0.76)
+    return group
+  }
   arc(1, 0.047, color, 1)
   arc(1, 0.082, color, 0.24)
   arc(0.948, 0.009, 0xfffee0, 1)
   for (let i = 0; i < 8; i++) arc(1, 0.05, 0xffffed, 1, (i * TAU) / 8 - 0.067, 0.134)
+  // Four inward pointers make the live ring distinct against cloud or snow.
+  const positions = []
+  for (let i = 0; i < 4; i++) {
+    const a = (i * TAU) / 4
+    for (const edge of [-0.105, 0.105])
+      for (const [x, y] of [
+        [edge, 1.19],
+        [0, 1.085],
+        [0, 1.155],
+        [edge, 1.19],
+        [0, 1.155],
+        [edge, 1.26],
+      ])
+        positions.push(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y, 0)
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  const pointers = new T.Mesh(geometry, new T.MeshBasicMaterial({ color, side: T.DoubleSide }))
+  group.add(pointers)
+  group.userData.pointers = pointers
   return group
 }
 const v = new T.Vector3()
@@ -51,6 +77,7 @@ function trail(scene, w, opacity) {
   scene.add(m)
   // Keep the exhaust where it was emitted as an aircraft pitches over a ridge.
   const history = Array.from({ length: 17 }, () => new T.Vector3())
+  const tip = new T.Vector3()
   let started = false
   return (obj, x, len, swell = 0) => {
     m.visible = obj.visible && len > 0
@@ -59,27 +86,26 @@ function trail(scene, w, opacity) {
       return
     }
     m.material.opacity = (1 - 0.47 * sunlight.night.value) * (obj.userData.fade ?? 1)
-    if (!x) {
-      const spacing = len / 16
-      if (!started || history[0].distanceToSquared(obj.position) > 100 ** 2) {
-        history.forEach((point, i) =>
-          point
-            .set(0, 0, i * spacing)
-            .applyQuaternion(obj.quaternion)
-            .add(obj.position),
-        )
-        started = true
-      }
-      history[0].copy(obj.position)
-      for (let i = 1; i < history.length; i++) {
-        const distance = history[i].distanceTo(history[i - 1])
-        if (distance > spacing) history[i].lerp(history[i - 1], 1 - spacing / distance)
-      }
+    if (x) tip.set(x, obj.userData.tip[0], obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)
+    else tip.copy(obj.position)
+    const spacing = len / 16
+    if (!started || history[0].distanceToSquared(tip) > 100 ** 2) {
+      history.forEach((point, i) =>
+        point
+          .set(0, 0, i * spacing)
+          .applyQuaternion(obj.quaternion)
+          .add(tip),
+      )
+      started = true
+    }
+    history[0].copy(tip)
+    for (let i = 1; i < history.length; i++) {
+      const distance = history[i].distanceTo(history[i - 1])
+      if (distance > spacing) history[i].lerp(history[i - 1], 1 - spacing / distance)
     }
     for (let i = 0; i <= 16; i++) {
       const size = w * (1 + i * 0.24 + swell)
-      if (x) v.set(x, obj.userData.tip[0], (i * len) / 16 + obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)
-      else v.copy(history[i])
+      v.copy(history[i])
       for (let j = 0; j < 2; j++)
         a.set([v.x + (j - 0.5) * size, v.y + (j - 0.5) * size * 0.55, v.z], 6 * i + j * 3)
     }
@@ -126,7 +152,7 @@ export function createView(canvas) {
     }
   })
   const contrails = traffic.planes.map(() => trail(scene, 0.85, 0.62))
-  const rings = Array.from({ length: 5 }, () => ['', 'roll', 'boost'].map((a) => ring(a)))
+  const rings = Array.from({ length: 5 }, (_, i) => ['', 'roll', 'boost'].map((a) => ring(a, !i)))
   for (const g of rings.flat()) scene.add(g)
   const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
   const trails = [trail(scene, 0.134, 0.68), trail(scene, -0.134, 0.68)]
@@ -167,15 +193,18 @@ export function createView(canvas) {
       }
     }
   })
-  const rival = airplane(1, true)
+  const rival = new T.Mesh(
+    airplane(1, true).children[0].geometry,
+    new T.MeshBasicMaterial({
+      color: 0xffce30,
+      transparent: true,
+      opacity: 0.64,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  )
   rival.userData.ghost = true
-  rival.children[0].material = new T.MeshBasicMaterial({
-    color: 0xffce30,
-    transparent: true,
-    opacity: 0.64,
-    depthWrite: false,
-    side: T.DoubleSide,
-  })
+  rival.userData.id = 1
   scene.add(rival)
   const streaks = new T.BufferGeometry(),
     streak = new Float32Array(60 * 6)
@@ -198,7 +227,7 @@ export function createView(canvas) {
     a.applyMatrix4(camera.projectionMatrix)
     return { x: (a.x + 1) * innerWidth * 0.5, y: (1 - a.y) * innerHeight * 0.5 }
   }
-  function render(s, t, dt, ready, mode, orbit = 0, visited = [], crash = null, sky, alwaysRainbow) {
+  function render(s, t, dt, ready, mode, orbit = 0, visited = [], crash = null, sky, alwaysRainbow, pace) {
     if (player?.userData.id !== s.plane) {
       if (player) scene.remove(player)
       player = airplane(s.plane)
@@ -290,9 +319,17 @@ export function createView(canvas) {
       plane.updateMatrixWorld()
       fn(plane, 0, 120 * clamp((plane.position.y - 220) / 280))
     })
-    const pace = pacePlane(s)
-    rival.visible = !!pace && !ready && dist(s, pace) > 18
+    const gap = pace ? dist(s, pace) : 0
+    rival.visible = gap > 12 && gap < 2600
     if (rival.visible) {
+      const id = pace.plane ?? 1
+      if (rival.userData.id !== id) {
+        rival.userData.id = id
+        rival.geometry = airplane(id, true).children[0].geometry
+      }
+      rival.material.color.set(pace.plane === undefined ? 0xffce30 : 0x53ffe9)
+      rival.material.opacity =
+        0.62 * T.MathUtils.smoothstep(gap, 12, 40) * (1 - T.MathUtils.smoothstep(gap, 1700, 2600))
       rival.position.copy(pace)
       rival.rotation.set(pace.pitch, -pace.heading, -pace.bank, 'YXZ')
     }
@@ -338,17 +375,22 @@ export function createView(canvas) {
       else r.rotation.set(0, -g.heading, 0)
       r.scale.setScalar(m.radius)
       if (!j) {
+        r.userData.pointers.rotation.z = g.action === 'roll' ? s.time * 1.2 : Math.PI / 4
         let pos = project(g)
         const radius = chase ? 28 : pos ? Math.abs(project({ ...g, y: g.y + m.radius })?.y - pos.y) : 0
         active = { pos, radius, g, d: dist(s, g) }
       }
     })
-    if (active) {
-      active.aim = project({
-        x: s.x + 300 * Math.sin(s.heading) * Math.cos(s.pitch),
-        z: s.z - 300 * Math.cos(s.heading) * Math.cos(s.pitch),
-        y: s.y + 300 * Math.sin(s.pitch),
-      })
+    if (active && m) {
+      const sight = ringCourse(m) && aimAtGate(s, active.g, sky, m.radius)
+      active.centered = sight?.centered
+      active.aim = project(
+        sight?.point || {
+          x: s.x + 300 * Math.sin(s.heading) * Math.cos(s.pitch),
+          z: s.z - 300 * Math.cos(s.heading) * Math.cos(s.pitch),
+          y: s.y + 300 * Math.sin(s.pitch),
+        },
+      )
     }
     shadows(player.position, exploring(s), sky.dayTime)
     renderer.render(scene, camera)

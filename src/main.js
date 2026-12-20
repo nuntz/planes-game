@@ -1,11 +1,12 @@
 import './style.css'
-import { setupHUD, updateHUD, $, icon, toast } from './hud.js'
-import { launch, park, advance, resetLeg, freeFlight, flybyRun, flyby, score } from './flight.js'
+import { setupHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
+import { launch, park, advance, resetLeg, freeFlight, flybyRun, flyby, score, pacePlane } from './flight.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
-import { motor, wake, sound, impactSound } from './audio.js'
+import { motor, wake, sound, impactSound, gateSound } from './audio.js'
+import { recordPose, replayPose, saveGhost, loadGhost, finishRace, timingRecord } from './racing.js'
 import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
 import { dayLength, weatherLength, times, tickWeather, conditions } from './weather.js'
@@ -20,6 +21,7 @@ let save = {
   nearMisses: 0,
   audio: true,
   climbKey: 'W',
+  pace: 'best',
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
@@ -30,6 +32,7 @@ const sky = conditions(save)
 const view = createView($('world'))
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.flight || launch(firstUnfinished(), save.plane)
+let ghost = loadGhost(s.id, save.records[s.id])
 let crash = null,
   ready = true,
   mode = 0,
@@ -41,6 +44,7 @@ let crash = null,
   axis = null
 const keys = flightKeys()
 const touchKeys = new Map()
+const taps = new Set()
 let stick = { x: 0, y: 0 }
 const focusFlight = () => $('world').focus({ preventScroll: true })
 const beep = (notes) => {
@@ -52,6 +56,13 @@ function persist() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(save))
   } catch {
+    // Drop optional replay data before sacrificing a checkpoint or unlock.
+    if (save.flight?.trace) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ ...save, flight: { ...s, trace: undefined } }))
+        return
+      } catch {}
+    }
     toast('Progress could not be saved on this device')
   }
 }
@@ -72,6 +83,7 @@ if (!s.run && !s.time && !s.explore) {
 function clear() {
   keys.clear()
   touchKeys.clear()
+  taps.clear()
   drag = null
   axis = null
   stick = { x: 0, y: 0 }
@@ -79,6 +91,8 @@ function clear() {
 }
 function open(name, index) {
   clear()
+  $('hud').inert = !!name
+  $('split').hidden = true
   if (!name && s.done) {
     s = freeFlight(s)
     ready = true
@@ -88,17 +102,18 @@ function open(name, index) {
   panel = name
   selection =
     index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
-  menu(panel, s, save, selection, earned)
+  menu(panel, s, save, selection, earned, !!ghost)
   if (panel) motor(s, false)
   else focusFlight()
   persist()
 }
 function start(id, plane = s.plane) {
+  $('toast').textContent = ''
   s = launch(id, plane)
+  ghost = loadGhost(id, save.records[id])
   ready = true
   orbit = 0
   open('')
-  toast('Steer or press Enter to fly')
 }
 function startRun() {
   s = flybyRun(s)
@@ -109,16 +124,17 @@ function startRun() {
 }
 function retry() {
   if (s.run) return startRun()
+  $('toast').textContent = ''
   crash = null
   resetLeg(s)
   view.traffic.reset(s)
   open('')
   ready = true
-  toast('Ready · Steer to fly')
 }
 function go() {
   if (ready) {
     ready = false
+    recordPose(s)
     $('toast').textContent = ''
     beep([440, 660])
   }
@@ -131,9 +147,14 @@ document.addEventListener('click', (e) => {
   }
   const data = b.dataset
   b.blur()
+  if ('go' in data) {
+    focusFlight()
+    go()
+  }
   if (b.id === 'sound') setSound(true)
-  if ('hour' in data || 'weather' in data || 'climb' in data) {
-    if ('climb' in data) save.climbKey = data.climb
+  if ('hour' in data || 'weather' in data || 'climb' in data || 'pace' in data) {
+    if ('pace' in data) save.pace = data.pace
+    else if ('climb' in data) save.climbKey = data.climb
     else {
       if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
       else save.weatherTime = Number(data.weather) * weatherLength
@@ -157,7 +178,7 @@ document.addEventListener('click', (e) => {
   if ('select' in data) open('hangar', +data.select)
   if ('map' in data) open('map', +data.map)
   if ('launch' in data) start(+data.launch)
-  if ('retry' in data) retry()
+  if ('retry' in data || b.id === 'recover') retry()
   if ('run' in data) startRun()
   if ('park' in data) {
     s = park(s, +data.park)
@@ -244,7 +265,10 @@ addEventListener(
       mode = (mode + 1) % 3
       toast(['Chase', 'Wide', 'Overhead'][mode])
     }
-    if (k === 'KeyR') retry()
+    if (k === 'KeyR') {
+      if (e.shiftKey && missions[s.id]) start(s.id)
+      else retry()
+    }
     if (fly) {
       focusFlight()
       keys.press(k)
@@ -261,6 +285,7 @@ addEventListener('pointerdown', (e) => {
   let key = e.target.closest('[data-key]')
   if (key) {
     touchKeys.set(e.pointerId, key.dataset.key)
+    taps.add(key.dataset.key)
     key.setPointerCapture(e.pointerId)
     go()
   } else if (e.target.closest('#stick')) {
@@ -278,11 +303,15 @@ function move(e) {
   if (drag?.id === e.pointerId) orbit = ((e.clientX - drag.x) * 5) / innerWidth
   if (e.pointerId === axis) {
     const box = $('stick').getBoundingClientRect()
-    let dx = e.clientX - box.left - box.width / 2,
+    const dx = e.clientX - box.left - box.width / 2,
       dy = e.clientY - box.top - box.height / 2,
-      len = Math.max(39, Math.hypot(dx, dy))
-    stick = { x: dx / len, y: -dy / len }
-    $('stick').firstChild.style.transform = 'translate(' + stick.x * 39 + 'px,' + -stick.y * 39 + 'px)'
+      len = Math.hypot(dx, dy),
+      travel = (box.width - $('stick').firstChild.offsetWidth) / 2,
+      amount = clamp((len - 3) / (travel - 3))
+    const scale = (amount * (0.55 + 0.45 * amount)) / (len || 1)
+    stick = { x: dx * scale, y: -dy * scale }
+    $('stick').firstChild.style.transform =
+      'translate(' + stick.x * travel + 'px,' + -stick.y * travel + 'px)'
   }
 }
 addEventListener('pointermove', move)
@@ -304,10 +333,13 @@ addEventListener('blur', () => {
 })
 function input(dt) {
   const held = (...codes) =>
-    +codes.some((k) => keys.active(k) || (touchKeys.size && [...touchKeys.values()].includes(k)))
+    +codes.some(
+      (k) => keys.active(k) || taps.has(k) || (touchKeys.size && [...touchKeys.values()].includes(k)),
+    )
   const boost = held('ShiftLeft', 'ShiftRight')
   const brake = held('Space')
   const roll = held('KeyE') - held('KeyQ')
+  taps.clear()
   const { steer, lift } = keys.step(dt, save.climbKey)
   return { steer: stick.x || steer, lift: stick.y || lift, boost, brake, roll }
 }
@@ -330,6 +362,7 @@ function frame(t) {
         const previous = s.nearMisses || 0
         tickWeather(save, step, sky)
         const event = advance(s, input(step), step, view.traffic, sky, view.obstacles)
+        recordPose(s)
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {
@@ -348,10 +381,9 @@ function frame(t) {
           persist()
         }
         if (event === 'pass') {
-          beep([523, 659, 784])
+          if (save.audio) gateSound(s)
+          showSplit(s, timingRecord(s.id, save, ghost))
           persist()
-          $('ping').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' })
-          $('count').animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 360 })
         } else if (event === 'crash' || event === 'collision') {
           if (save.audio) impactSound()
           crash = { pose: view.traffic.impact, age: 0, owner: s, midair: event === 'collision' }
@@ -361,9 +393,10 @@ function frame(t) {
         } else if (event === 'complete') {
           const record = score(s)
           earned = !save.records[s.id]
-          if (earned || save.records[s.id].time > record.time) save.records[s.id] = record
+          const faster = finishRace(s, save.records, record)
           beep([523, 659, 784, 1047, 1319])
           open('complete')
+          if (faster) saveGhost(s)
         }
         if (s.run && view.traffic.course.at(-1).position.z > s.z + 70) {
           s = freeFlight(s)
@@ -402,8 +435,27 @@ function frame(t) {
     }
     motor(s, save.audio && !ready && !panel && !s.parked && !crash, sky)
     const pose = crash?.pose || s
-    const active = view.render(pose, elapsed, dt, ready, mode, orbit, save.visited, crash, sky, save.rainbow)
-    updateHUD(pose, active, save, ready, crash, view.traffic.all, sky)
+    const record = timingRecord(s.id, save, ghost)
+    const pace =
+      save.pace === 'off' || ready || crash || s.done
+        ? null
+        : record && ghost
+          ? replayPose(ghost, s.time + s.penalty)
+          : pacePlane(s)
+    const active = view.render(
+      pose,
+      elapsed,
+      dt,
+      ready,
+      mode,
+      orbit,
+      save.visited,
+      crash,
+      sky,
+      save.rainbow,
+      pace,
+    )
+    updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record)
     painted = true
   }
   requestAnimationFrame(frame)

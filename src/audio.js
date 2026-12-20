@@ -133,6 +133,25 @@ export function sound(notes) {
   })
 }
 
+export function gateSound(s) {
+  if (!ctx) return
+  // Climb a pentatonic scale on successive centered gates. A short sweep
+  // of filtered wind gives faster passes a sharper leading edge.
+  const root = [392, 523, 587, 659, 784, 880, 1047][Math.min(6, s.streak || 0)]
+  sound(s.streak ? [root, root * 1.25, root * 1.5] : [root, root * 1.5])
+  const t = ctx.currentTime
+  const source = ctx.createBufferSource()
+  source.buffer = noiseBuffer
+  const volume = gain(ctx.destination, 0)
+  volume.gain.linearRampToValueAtTime((0.09 * s.speed) / topSpeed, t + 0.055)
+  volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.45)
+  const rush = filter(volume, 'bandpass', 2200)
+  rush.frequency.exponentialRampToValueAtTime(260, t + 0.32)
+  source.connect(rush)
+  source.start(t)
+  source.stop(t + 0.46)
+}
+
 export function impactSound() {
   if (!ctx) return
   const t = ctx.currentTime,

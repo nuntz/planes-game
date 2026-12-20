@@ -1,5 +1,12 @@
 import { clamp, mix, TAU } from './world.js'
 
+// Wind eases in above the surface and as the respawn shield wears off.
+export function windExposure(s, clearance) {
+  return clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3) * (s.run ? 0.35 : 1)
+}
+
+export const verticalWind = (sky, clearance) => sky.draft * clamp((clearance - 35) / 45)
+
 export const dayLength = 480
 export const times = { Dawn: 6, Day: 10, Sunset: 18, Night: 0 }
 export const weatherLength = 72
