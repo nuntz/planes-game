@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { flightKeys } from '../src/keyboard.js'
 import { launch, advance } from '../src/flight.js'
 
-test('S to climb swaps only W and S and keeps the same gradual response', () => {
+test('inverted pitch reverses both W/S and the arrow keys with the same gradual response', () => {
   const normal = flightKeys()
   const inverted = flightKeys()
   for (const [a, b] of [
     ['KeyW', 'KeyS'],
     ['KeyS', 'KeyW'],
-    ['ArrowUp', 'ArrowUp'],
-    ['ArrowDown', 'ArrowDown'],
+    ['ArrowUp', 'ArrowDown'],
+    ['ArrowDown', 'ArrowUp'],
   ]) {
     normal.press(a)
     inverted.press(b)
@@ -22,6 +22,11 @@ test('S to climb swaps only W and S and keeps the same gradual response', () => 
   }
   inverted.press('KeyW')
   inverted.press('ArrowUp')
+  normal.press('KeyS')
+  assert.equal(inverted.step(1 / 60, 'S').lift, normal.step(1 / 60).lift)
+  inverted.clear()
+  inverted.press('KeyW')
+  inverted.press('ArrowDown')
   assert.equal(inverted.step(1 / 60, 'S').lift, 0)
 })
 

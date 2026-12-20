@@ -12,13 +12,13 @@ Open **dist/Planes.html** in a WebGL 2 browser. This file contains the entire ga
 
 Press **Enter** or tap the sky to start straight and level. Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
-For aircraft-style pitch, open **Pause → WASD pitch** and select **S up · W down**. Pull back with **S** to climb or take off, and push forward with **W** to dive. The game remembers your choice on this device. Arrow keys and the touch stick keep their usual directions.
+For aircraft-style pitch, open **Pause → Keyboard pitch** and select **S or ↓ to climb**. Pull back with **S** or **↓** to climb or take off, and push forward with **W** or **↑** to dive. The game remembers your choice on this device. The touch stick keeps its usual direction.
 
 On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD or the arrows. Press **P** to pause or resume without an Escape key. Tap the sky again to switch back to touch controls.
 
 | Control | Action |
 | --- | --- |
-| W / S or up / down | Climb / dive by default |
+| W / S or ↑ / ↓ | Climb / dive by default, reversed with inverted pitch |
 | A / D or left / right | Turn |
 | Shift | Boost. Release to recharge |
 | Space | Brake and tighten turns |
@@ -110,7 +110,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs beacon` checks the lighthouse sweep, night approaches, mist and daylight in WebGL. Add `quick` for just the initial view, runway and lantern.
 - `node check.mjs shadows` measures how smoothly hangar shadows move across the runway at sunset from a fixed viewpoint. Add `ipad` to check the WebKit tablet profile.
 - `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
-- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `inverted` to select **S up · W down** and check that the setting survives a reload.
+- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.

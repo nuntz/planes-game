@@ -17,14 +17,15 @@ export default async function landing(page, shot) {
   await page.reload()
   await page.waitForSelector('#notice:text("Clear to land")')
   const inverted = process.argv.includes('inverted')
-  const climb = inverted ? 's' : 'w'
-  const dive = inverted ? 'w' : 's'
+  const climbKey = inverted ? 'S' : 'W'
+  const [up, down] = process.argv.includes('arrows') ? ['ArrowUp', 'ArrowDown'] : ['w', 's']
+  const [takeoff, dive] = inverted ? [down, up] : [up, down]
   if (inverted) {
     await page.keyboard.press('p')
-    const pitch = page.getByRole('group', { name: 'WASD pitch' })
+    const pitch = page.getByRole('group', { name: 'Keyboard pitch' })
     const selected = pitch.locator('[aria-pressed="true"]')
     assert.equal(await selected.getAttribute('data-climb'), 'W')
-    await pitch.getByRole('button', { name: 'S up · W down' }).click()
+    await pitch.getByRole('button', { name: 'S or ↓ to climb' }).click()
     assert.equal(await selected.getAttribute('data-climb'), 'S')
     await shot('pitch')
     await page.keyboard.press('p')
@@ -39,15 +40,12 @@ export default async function landing(page, shot) {
   await page.reload()
   await page.waitForSelector('#title:text("On runway")')
   await page.keyboard.press('p')
-  assert.equal(
-    await page.locator('[data-climb][aria-pressed="true"]').getAttribute('data-climb'),
-    climb.toUpperCase(),
-  )
+  assert.equal(await page.locator('[data-climb][aria-pressed="true"]').getAttribute('data-climb'), climbKey)
   await page.keyboard.press('p')
-  await page.waitForSelector(`#hint:text("Press ${climb.toUpperCase()} or boost")`)
-  await page.keyboard.down(climb)
+  await page.waitForSelector(`#hint:text("Press ${climbKey} or boost")`)
+  await page.keyboard.down(takeoff)
   await page.waitForFunction(() => Number(document.getElementById('alt').textContent) > 55)
-  await page.keyboard.up(climb)
+  await page.keyboard.up(takeoff)
   await page.keyboard.press('p')
   const resumed = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).flight, key)
   assert.equal(resumed.id, 0)
