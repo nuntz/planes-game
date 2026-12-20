@@ -1,159 +1,148 @@
 import * as T from 'three'
 import { random, clamp, TAU } from './world.js'
 import { sunlight } from './lighting.js'
+import { cloudShapes, extent, origin } from './cloudShapes.js'
+import { cloudMaterial, cloudPass } from './cloudMaterial.js'
 
-export function cloudLayer(scene) {
+const wrap = (x) => x - 16000 * Math.round(x / 16000)
+const half = extent.clone().multiplyScalar(0.5)
+
+function skyBanks() {
   const rng = random(4032)
-  const cloudMat = new T.MeshBasicMaterial({
-    transparent: true,
-    depthWrite: false,
-  })
-  cloudMat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, sunlight)
-    // Wrap an entire bank at once. As the outside shell softens,
-    // the camera samples the same ellipsoids for interior visibility.
-    const varyings = 'varying vec3 puff, ray; varying float cloudFade, fogBank; varying vec3 localEye;\n'
-    shader.vertexShader =
-      varyings +
-      'attribute vec3 bank; uniform vec2 drift;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-        vec2 relative = bank.xz + drift - cameraPosition.xz;
-        vec2 offset = drift - 16000. * floor(relative / 16000. + .5);
-        vec4 center = instanceMatrix * vec4(transformed,1.);
-        center.xz += offset;
-        ray = center.xyz-cameraPosition;
-        puff = position;
-        if(bank.y>=800.)puff.y = mix(position.y, (center.y-bank.y)/260.-.88, .52);
-        vec4 mvPosition = viewMatrix * center;
-        gl_Position = projectionMatrix * mvPosition;
-        float d = length(ray);
-        cloudFade = smoothstep(24.,214.,d)*(1.-smoothstep(5900.,7050.,d));
-        fogBank=1.-step(800.,bank.y);
-        // In unit-sphere space the chord length falls to zero at the
-        // silhouette, even on the long, flattened valley banks.
-        localEye=ray/vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
-      `,
-      )
-    shader.fragmentShader =
-      varyings +
-      'uniform float cloud, night, dusk, immersion; uniform vec3 mist; uniform vec3 sunDir;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      if(cloudFade < .01) discard;
-      vec3 face=normalize(cross(dFdx(ray),dFdy(ray)));
-      vec3 n=normalize(mix(puff,face,.38));
-      vec3 v=normalize(ray);
-      float light=smoothstep(-.82,.77,dot(n,sunDir)*.72+puff.y*.74);
-      float rim=pow(1.-clamp(dot(-v,n),0.,1.),3.);
-      vec3 base=mix(vec3(.27,.43,.69),vec3(.31,.14,.36),dusk);
-      vec3 crown=mix(vec3(1.17,1.13,1.04),vec3(1.65,.71,.36),dusk);
-      base=mix(base,vec3(.014,.024,.075),night);
-      crown=mix(crown,vec3(.15,.25,.5),night);
-      float back=pow(max(0.,dot(v,sunDir)),5.);
-      outgoingLight=mix(base,crown,light);
-      outgoingLight+=crown*(.12+back*.71)*rim;
-      outgoingLight*=1.-.72*cloud;
-      float alpha=cloudFade*(1.-.62*immersion);
-      if(fogBank>.5){
-        float chord=abs(dot(normalize(localEye),normalize(puff)));
-        alpha*=.35*smoothstep(.04,.93,chord);
-        outgoingLight=mix(mist,crown*(1.-.6*cloud),.33);
-      }
-      diffuseColor.a *= alpha;
-      #include <opaque_fragment>
-    `,
-      )
-  }
-  const shape = new T.IcosahedronGeometry(1, 1)
   const banks = []
-  const volumes = []
-  const lowBanks = [
+  function add(x, y, z, shape, scale, rise, yaw, fog = false) {
+    const size = new T.Vector3(scale, scale * rise, scale * (0.73 + rng() * 0.44))
+    const matrix = new T.Matrix4().makeRotationY(yaw).scale(size)
+    const position = new T.Vector3(x, y + (half.y - 5) * size.y, z)
+    const inverse = new T.Matrix3().setFromMatrix4(matrix).invert()
+    banks.push({
+      position,
+      basis: matrix,
+      matrix: matrix.clone(),
+      inverse,
+      offset: origin(shape),
+      fog,
+      distance: 0,
+    })
+  }
+  // Frame the first flight with two taller banks and a gap out to sea.
+  add(-1560, 865, -2680, 6, 16, 1.08, -0.24)
+  add(1780, 848, -2260, 4, 14, 1, 0.31)
+  add(-1689, 938, -4117, 5, 15, 1, 0.11)
+  add(480, 1070, -3980, 1, 12, 0.77, 0.24)
+  add(-530, 790, -3100, 0, 7.8, 0.63, -0.2)
+  for (let i = 0; i < 360 && banks.length < 117; i++) {
+    const x = (rng() - 0.5) * 16000,
+      z = (rng() - 0.5) * 16000
+    const y = 820 + rng() ** 2 * 1610
+    if (Math.hypot(x, z) < 2500 || (Math.abs(x) < 2200 && z < 0 && z > -4900)) continue
+    if (banks.some(({ position: p }) => wrap(p.x - x) ** 2 + wrap(p.z - z) ** 2 < 1090 ** 2)) continue
+    const shape = Math.floor(rng() * 8)
+    add(x, y, z, shape, 11 + rng() * 8, 0.71 + rng() * 0.64, rng() * TAU)
+  }
+  // Fragments peeling off the edges give the eye smaller landmarks for speed.
+  for (const { position: p } of banks.slice(0, 75)) {
+    const a = rng() * TAU
+    add(
+      p.x + 840 * Math.cos(a),
+      p.y - 295,
+      p.z + 840 * Math.sin(a),
+      Math.floor(rng() * 3),
+      4 + rng() * 5,
+      0.52 + rng() * 0.4,
+      a,
+    )
+  }
+  for (const [x, y, z] of [
     [-7870, 241, -980],
     [-6820, 335, 75],
     [-480, 486, -7520],
     [-920, 582, -6030],
     [5220, 375, 5020],
     [-5480, 332, -7380],
-  ]
-  const clouds = new T.InstancedMesh(shape, cloudMat, (85 + lowBanks.length) * 10)
-  for (let i = 0; i < 85 + lowBanks.length; i++) {
-    let a = rng() * TAU,
-      d = 3000 + rng() * 2800,
-      y = 880 + rng() ** 2 * 1800
-    if (i === 44) {
-      a = -1.96
-      d = 4450
-      y = 938
-    }
-    let bx = i < 45 ? Math.cos(a) * d : (rng() - 0.5) * 16000
-    let bz = i < 45 ? Math.sin(a) * d : (rng() - 0.5) * 16000
-    const low = lowBanks[i - 85]
-    if (low) [bx, y, bz] = low
-    const bank = new T.Vector3(bx, y, bz)
-    for (let j = 0; j < 10; j++) {
-      banks.push(bx, y, bz)
-      let c = new T.Object3D(),
-        size = (j < 7 ? 85 : 122) + rng() * 162
-      c.scale.set(
-        size * (1.03 + rng() * 0.64),
-        size * (j < 7 ? 0.51 : 0.99 + 0.25 * Math.sin(i * 7 + j)),
-        size,
-      )
-      c.position.set(bx + (j < 7 ? j - 3 : j - 8) * 145, y + size * (j < 7 ? 0.37 : 1.07), bz + rng() * 125)
-      if (low) {
-        c.scale.set(size * 1.12, size * 0.24, size * 0.69)
-        c.position.y = y + size * 0.11
-      }
-      volumes.push({ position: c.position, scale: c.scale, bank })
-      c.updateMatrix()
-      clouds.setMatrixAt(10 * i + j, c.matrix)
-    }
-  }
-  shape.setAttribute('bank', new T.InstancedBufferAttribute(new Float32Array(banks), 3))
-  clouds.frustumCulled = false
-  clouds.renderOrder = -1
-  scene.add(clouds)
+  ])
+    add(x, y, z, 0, 17, 0.18, 0.1, true)
+  return banks
+}
 
-  sunlight.cloudMask.value = shadowMask(volumes)
+export function cloudLayer(scene) {
+  const banks = skyBanks()
+  const { sample } = cloudShapes()
+  const box = new T.BoxGeometry(extent.x, extent.y, extent.z).translate(half.x, half.y, half.z)
+  const cells = new T.InstancedBufferAttribute(new Float32Array(banks.length * 4), 4)
+  box.setAttribute('cell', cells)
+  const clouds = new T.InstancedMesh(box, cloudMaterial(), banks.length)
+  clouds.frustumCulled = false
+  update.render = cloudPass(scene, clouds)
+  sunlight.cloudMask.value = shadowMask(banks)
   const storm = lightning(scene)
-  return (camera, t, weather) => {
+  const delta = new T.Vector3()
+  const visible = []
+  const size = new T.Vector3()
+  return update
+  function update(camera, t, weather) {
     storm(camera, t, weather)
     let opacity = 0
-    for (const { position: p, scale: r, bank } of volumes) {
-      const dx =
-        p.x - camera.x + weather.driftX - 16000 * Math.round((bank.x - camera.x + weather.driftX) / 16000)
-      if (Math.abs(dx) > r.x * 1.5) continue
-      const dz =
-        p.z - camera.z + weather.driftZ - 16000 * Math.round((bank.z - camera.z + weather.driftZ) / 16000)
-      const distance = (dx / r.x) ** 2 + ((p.y - camera.y) / r.y) ** 2 + (dz / r.z) ** 2
-      const density = clamp((1.8 - distance) / 1.46)
-      opacity = Math.max(opacity, density * density * (3 - 2 * density) * (bank.y < 800 ? 0.48 : 1))
+    visible.length = 0
+    for (const bank of banks) {
+      const { position: p, basis, matrix, inverse, offset, fog } = bank
+      // Rain fronts broaden and lower the cloud base. Use exactly the
+      // same stretch in the world-to-density transform below.
+      const rain = fog ? 0 : weather.rain
+      const spread = 1 + 0.47 * rain
+      const y = p.y - 105 * rain
+      const x = wrap(p.x - camera.x + weather.driftX),
+        z = wrap(p.z - camera.z + weather.driftZ)
+      delta.set(-x, camera.y - y, -z)
+      bank.distance = delta.lengthSq()
+      if (bank.distance >= 7900 ** 2) continue
+      size.set(spread, 1, spread)
+      matrix
+        .copy(basis)
+        .scale(size)
+        .setPosition(camera.x + x, y, camera.z + z)
+      visible.push(bank)
+      if (bank.distance > 2000 ** 2) continue
+      const q = delta.divide(size).applyMatrix3(inverse).add(half)
+      const density = T.MathUtils.smoothstep(sample(offset, q.x, q.y, q.z), -2.2, 4.5)
+      opacity = Math.max(opacity, density * (fog ? 0.48 : 1))
     }
+    // Back-to-front alpha compositing, still a single instanced draw.
+    visible.sort((a, b) => b.distance - a.distance)
+    clouds.count = visible.length
+    for (let i = 0; i < visible.length; i++) {
+      const { matrix, offset, fog } = visible[i]
+      clouds.setMatrixAt(i, matrix)
+      cells.setXYZW(i, offset.x, offset.y, offset.z, Number(fog))
+    }
+    clouds.instanceMatrix.needsUpdate = cells.needsUpdate = true
     return opacity
   }
 }
 
-// Bake two soft cloud footprints for the two main altitude bands. The
-// projection tracks the sun and drift in the lighting shader.
-function shadowMask(volumes) {
+// Project the same density field into two soft, wrapping shadow layers.
+// The lighting shader moves these with the wind and the sun.
+function shadowMask(banks) {
   const size = 256,
     unit = 16000 / size
   const data = new Uint8Array(size * size * 2)
-  for (const { position: p, scale: r, bank } of volumes) {
-    if (bank.y < 800) continue
+  const { sample } = cloudShapes()
+  const q = new T.Vector3()
+  for (const { position: p, inverse, offset, fog } of banks) {
+    if (fog) continue
     const layer = p.y > 1650 ? 1 : 0
     const x = p.x / unit,
       z = p.z / unit
-    const sx = r.x / unit,
-      sz = r.z / unit
-    for (let i = Math.floor(x - 2 * sx); i <= x + 2 * sx; i++)
-      for (let j = Math.floor(z - 2 * sz); j <= z + 2 * sz; j++) {
-        const q = ((i + 0.5 - x) / sx) ** 2 + ((j + 0.5 - z) / sz) ** 2
-        const index = ((i & (size - 1)) + size * (j & (size - 1))) * 2 + layer
-        data[index] = Math.max(data[index], 255 * clamp(1 - q * 0.29))
+    for (let i = Math.floor(x) - 18; i <= x + 18; i++)
+      for (let j = Math.floor(z) - 18; j <= z + 18; j++) {
+        q.set((i + 0.5 - x) * unit, 0, (j + 0.5 - z) * unit)
+          .applyMatrix3(inverse)
+          .add(half)
+        if (q.x < 0 || q.x > extent.x || q.z < 0 || q.z > extent.z) continue
+        const index = ((i & 255) + size * (j & 255)) * 2 + layer
+        let depth = 0
+        for (let y = 9; y < 60; y += 6) depth += clamp((sample(offset, q.x, y, q.z) + 2.4) / 6)
+        data[index] = Math.max(data[index], 255 * clamp(depth * 0.38))
       }
   }
   const texture = new T.DataTexture(data, size, size, T.RGFormat)

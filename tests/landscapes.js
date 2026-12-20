@@ -6,7 +6,7 @@ import { dayLength } from '../src/weather.js'
 // Approach each formation from a reproducible point in free flight.
 export default async function landscapes(page, shot, kind = 'landscapes') {
   const original = page.viewportSize()
-  await page.setViewportSize({ width: 1100, height: 690 })
+  if (kind !== 'clouds') await page.setViewportSize({ width: 1100, height: 690 })
   await page.addInitScript(() => {
     const save = sessionStorage.getItem('landscape')
     sessionStorage.removeItem('landscape')
@@ -14,7 +14,14 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
   })
   const views = process.env.VIEWS?.split(',')
   const routes =
-    kind === 'streets'
+    kind === 'clouds' ? [
+      [0, 'cloud-sunset', 1000, 640, 550, -0.29, 0.38, 18],
+      [0, 'cloud-tower', -1370, 1050, -1370, -0.16, 0.32],
+      [0, 'cloud-glory', -1640, 1790, -2790, -2.52, -0.76],
+      [7, 'cloud-interior', -1689, 1042, -4040, 0.57, -0.22],
+      [0, 'cloud-squall', -1560, 810, -1900, -0.03, 0.3, 10, 0, 360],
+      [0, 'cloud-moon', -700, 770, -380, 0.22, 0.36, 0],
+    ] : kind === 'streets'
       ? [
           [3, 'ferry', -344, 68, 5500, 0.85, -0.32],
           [0, 'pier-road', -345, 173, 198, -0.55, -0.43],
@@ -128,6 +135,12 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     const error = await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError())
     assert.equal(error, 0, name)
     await shot(name)
+    if (kind === 'clouds' && name === 'cloud-interior') {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await shot('cloud-portrait')
+      assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
+      await page.setViewportSize(original)
+    }
   }
   if (kind === 'network' || views?.includes('watersheds')) {
     await page.keyboard.press('m')

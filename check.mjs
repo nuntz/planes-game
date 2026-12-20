@@ -39,13 +39,14 @@ try {
   const r = await p.goto(url)
   assert.ok(r.ok())
   await p.waitForSelector('#count:text("0 / 8")')
-  if (delivery || french) {
+  const localShots = delivery || french || process.argv.includes('clouds')
+  if (localShots) {
     const { mkdir } = await import('node:fs/promises')
     await mkdir('node_modules/.cache/planes-check', { recursive: true })
   }
   const shot = async (name) => {
     await p.waitForTimeout(450)
-    await p.screenshot({ path: (delivery || french ? 'node_modules/.cache/planes-check/' : '/tmp/') + name + '.jpg', quality: 91 })
+    await p.screenshot({ path: (localShots ? 'node_modules/.cache/planes-check/' : '/tmp/') + name + '.jpg', quality: 91 })
   }
   await shot('game')
   if (french) await (await import('./tests/french-browser.js')).default(p, shot)
@@ -57,7 +58,7 @@ try {
   if (process.argv.includes('beacon')) await (await import('./tests/beacon-browser.js')).default(p, shot)
   if (process.argv.includes('shadows')) await (await import('./tests/shadows-browser.js')).default(p, shot)
   if (process.argv.includes('scenery')) await (await import('./tests/scenery.js')).default(p, shot)
-  for (const kind of ['landscapes', 'houses', 'transport', 'network', 'streets']) {
+  for (const kind of ['landscapes', 'houses', 'transport', 'network', 'streets', 'clouds']) {
     if (process.argv.includes(kind)) await (await import('./tests/landscapes.js')).default(p, shot, kind)
   }
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)

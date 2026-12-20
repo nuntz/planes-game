@@ -583,12 +583,13 @@ export function landscape(scene) {
    // High, windswept brushstrokes above the solid banks. Intersect a distant
    // horizontal layer so they hold their position through banks and loops.
    if (v.y>.025 && cloud<1.) {
-     vec2 p=(v.xz/v.y+(cameraPosition.xz-drift*1.7)/12000.)*vec2(1.25,2.38);
-     p.y+=sin(p.x*1.7)*1.8+.65*wisps(p*.7);
-     float vapor=wisps(p)*.58+wisps(p*vec2(2.3,3.8))*.28+wisps(p*vec2(5.,9.))*.14;
-     float veil=smoothstep(.52,.79,vapor)*smoothstep(.025,.14,v.y);
+     vec2 p=(v.xz/v.y+(cameraPosition.xz-drift*1.7)/12000.)*vec2(1.17,2.25);
+     p.y+=sin(p.x*1.07)*.7+.8*wisps(p*.7);
+     float strands=wisps(p*vec2(2.,7.))*.67+wisps(p*vec2(4.,19.))*.33;
+     float vapor=wisps(p)*.57+wisps(p*vec2(1.7,3.8))*.23+strands*.2;
+     float veil=smoothstep(.5,.81,vapor)*smoothstep(.04,.23,v.y)*(.25+strands);
      vec3 silk=mix(vec3(1.),vec3(1.45,.61,.34),dusk);
-     color=mix(color,silk,veil*(.19+.18*dusk)*(1.-night));
+     color=mix(color,silk,veil*(.22+.11*dusk)*(1.-night));
    }
    // Stereographic coordinates keep the stars fixed while the camera banks.
    if(night>0. && v.y>0.) {
@@ -627,8 +628,16 @@ export function landscape(scene) {
      vec3 moon=vec3(.95,.99,1.)-vec3(.21,.12,.04)*(crater+.36*(q.x-q.y));
      color=mix(color,moon,night*smoothstep(.9986,.9988,m));
    }
-   float band=sin(v.x*13.+v.z*6.+time*.08)+sin(v.z*18.-v.x*3.+time*.12);
-   color=mix(color,mist*(1.-f*(.56+.08*band)),cloud);
+   if (cloud>.001) {
+     // The broad rain ceiling moves with the front. Draw its folds above
+     // the horizon, behind the volumetric towers and the local rain.
+     vec2 p=v.xz/(.24+max(0.,v.y))+(cameraPosition.xz-drift)/3800.;
+     float mass=wisps(p*.73);
+     vec2 fold=p*vec2(1.85,3.1)+mass*2.;
+     float band=mass*.48+wisps(fold)*.31+wisps(fold*2.6)*.14+wisps(fold*5.7)*.07;
+     vec3 rainSky=mist*(1.-f*(.19+.74*smoothstep(.27,.78,band)));
+     color=mix(color,rainSky,cloud);
+   }
    color=mix(mist,color,smoothstep(-.015,.11,v.y));
    color=mix(color,mist,.94*immersion)+vec3(.55,.69,.91)*flash;
    gl_FragColor=vec4(color,1.);
@@ -727,6 +736,7 @@ export function landscape(scene) {
         tiles.delete(key)
       }
   }
+  update.clouds = cloudCover.render
   update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
     transport.solids(s, sky, visit)

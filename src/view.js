@@ -323,6 +323,7 @@ export function createView(canvas) {
     }
     shadows(player.position, exploring(s), sky.dayTime)
     reflectSea(camera, t)
+    land.clouds(renderer, camera, camera.position.distanceTo(player.position))
     renderer.render(scene, camera)
     return crash ? undefined : active
   }

@@ -71,7 +71,9 @@ Tap the time in the top right or press **P** to jump to dawn, day, sunset or nig
 
 The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
 
-You can fly through the clouds. Expect visibility to drop inside a bank and watch for lightning in squalls. The lightning effect respects the reduced motion setting on your device.
+You can fly through the clouds. Watch the wisps race past your wings as visibility drops inside a bank. When rain rolls in, the clouds spread out and their bases drop. Lightning in squalls respects the reduced motion setting on your device.
+
+For a pilot’s **glory**, choose **Day** and **Clear**. Climb above a cloud with the sun behind you and look down toward your plane’s shadow. A faint ring of rainbow colors can appear on the cloud.
 
 Watch the windsocks, clouds and whitecaps for changes in the wind. The turbines around Azure Bay and the sails at Cloudmill Falls turn faster as the wind picks up. In a crosswind, island traffic points slightly into the wind to stay on course.
 
@@ -81,7 +83,9 @@ The new scenery appears in missions and free flight. On **First Flight**, look t
 
 For a sunset pass, choose **Sunset** and **Clear** from the weather menu. Head north over Azure Bay with the pier to your left. Watch the wheel and the chalk arch ripple across the water, then bank toward the beach to see sunlight moving over the sand beneath the shallows.
 
-![A low flight between the Ferris wheel and the chalk arch in Azure Bay at sunset](docs/azure-bay-sunset.jpg)
+Climb to about 650 m on the east side of the bay and turn northwest to catch the last light on the clouds.
+
+![A red racer flying toward the setting sun between pink cloud towers over Azure Bay](docs/azure-bay-sunset.jpg)
 
 Follow the lane behind Azure Bay’s hangars to the ticket booths at Carousel Pier. Look for strings of flags above the village streets. In Palm Atoll, follow the sandy cart track from the striped ferry landing to a timber jetty shared by six thatched bungalows. At night, chalet windows mark the shore of the Alpine Peaks lake.
 
@@ -191,6 +195,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.
 - `node check.mjs transport` checks the steam and freight loops, their stops and the original country roads in Chromium. Use `VIEWS=evening-express,cape-night node check.mjs transport` for dusk and night views.
 - `node check.mjs network` checks the branches, regional trains, stations, country roads and map. Use `VIEWS=keys-express,coast-arches,village-road node check.mjs network` for a shorter tour.
+- `node check.mjs clouds` captures a sunset, a cloud tower, a pilot’s glory, the inside of a cloud, a squall and moonlight. The screenshots go in `node_modules/.cache/planes-check`.
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=slot,veil,dam,volcano,fjord,watersheds node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,plaza,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
