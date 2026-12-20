@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { height, random, TAU } from './world.js'
 import { sceneryLayer } from './lighting.js'
+import { basaltFalls } from './falls.js'
+import { ripples } from './ripples.js'
 
 // Join successive polygonal cross sections. Each coast is a single static
 // mesh shared by the sun, the camera and the wing collision checks.
-function formation(scene, material, name, build) {
+function formation(scene, material, name, build, zone = 0) {
   const points = [],
     colors = []
   const tint = new T.Color()
@@ -23,10 +25,26 @@ function formation(scene, material, name, build) {
       for (let k = 0; k < 3; k++) colors.push(tint.r, tint.g, tint.b)
     }
   }
-  build(strip, cap)
+  const surf = []
+  function crown(x, y, z, radius, color) {
+    const loop = (r, h) =>
+      Array.from({ length: 6 }, (_, i) => [
+        x + r * Math.sin((i * TAU) / 6),
+        h,
+        z + r * Math.cos((i * TAU) / 6) * 0.83,
+      ])
+    const middle = loop(radius, y + radius * 0.23)
+    const top = loop(radius * 0.5, y + radius * 0.78)
+    strip(loop(radius * 0.6, y - radius * 0.57), middle, 0x256747)
+    strip(middle, top, color)
+    cap(top, color)
+  }
+  build(strip, cap, surf, crown)
+  if (surf.length) ripples(scene, surf)
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setAttribute('region', new T.BufferAttribute(new Uint8Array(points.length / 3).fill(zone), 1))
   geo.computeBoundingBox()
   const mesh = new T.Mesh(geo, material)
   mesh.name = name
@@ -35,8 +53,10 @@ function formation(scene, material, name, build) {
   return mesh
 }
 
-function chalk(strip, cap) {
+function chalk(strip, cap, surf, crown) {
   const rng = random(618)
+  const scrub = random(92)
+  surf.push([181, -177, 109, 123], [447, -178, 143, 157])
   // Undercut chalk cliffs. The tunnel runs north/south over open water.
   let last
   for (const [x, floor, top, width] of [
@@ -79,6 +99,16 @@ function chalk(strip, cap) {
     const face = [0x998b7e, 0xe2c3a2, rng() < 0.5 ? 0xffebbe : 0xf5d8b2, 0xd7af8a, 0xfff0cc, 0x73ae38]
     if (last) strip(last, row, [...face, 0x95d33d, ...face.reverse(), 0x937562])
     else cap(row, 0xdec5a1)
+    // Small wind-pruned groves on the turf, clear of the opening.
+    if (x > 160 && x < 520 && (x < 250 || x > 345)) {
+      for (let i = 0; i < 8; i++) {
+        const u = scrub()
+        const y = row[6][1] * u + row[7][1] * (1 - u)
+        const pz = row[6][2] * u + row[7][2] * (1 - u)
+        const r = 4 + scrub() * 8
+        crown(x, y, pz, r, i === 2 ? 0xffba28 : i % 2 ? 0x8ac833 : 0x429f41)
+      }
+    }
     last = row
   }
   cap(last, 0xcdb899)
@@ -96,6 +126,7 @@ function chalk(strip, cap) {
     [384, -401, 20, 63],
     [361, -430, 12, 26],
   ]) {
+    surf.push([x, z, 2.25 * radius, 2.25 * radius])
     const ring = Array.from({ length: 8 }, (_, i) => {
       const a = (TAU * i) / 8,
         r = radius * (0.82 + 0.35 * rng())
@@ -118,8 +149,10 @@ function chalk(strip, cap) {
   }
 }
 
-function basalt(strip, cap) {
+function basalt(strip, cap, surf, crown) {
   const rng = random(3928)
+  const moss = random(732)
+  surf.push([-6898, -323, 79, 104])
   const rock = [0x49536a, 0x394059, 0x59617b, 0x384756]
   // A hexagonal joint pattern, broken into staircases along the inlet.
   for (let j = 0; j < 28; j++) {
@@ -128,12 +161,17 @@ function basalt(strip, cap) {
     for (let i = 0; i < 15; i++) {
       const x = -7150 + (i + (j % 2) / 2) * 15 * Math.sqrt(3)
       const d = edge - x
-      if (d < -65 - 39 * rng()) continue
+      const channel = Math.abs(z + 331) < 36
+      if (d < -65 - 39 * rng() && !channel) continue
       const taper = Math.min(1, (28 - j) / 6, (j + 1) / 6)
-      const h = Math.max(
-        4,
-        16 * Math.round((taper * (d * 0.65 + 56 + 28 * Math.cos(j / 3) + 34 * rng())) / 16),
-      )
+      let h = Math.max(4, 16 * Math.round((taper * (d * 0.65 + 56 + 28 * Math.cos(j / 3) + 34 * rng())) / 16))
+      // Leave a ledge under each pool and a clear plunge to sea level.
+      if (channel) {
+        if (x > -6966) continue
+        h = x < -7070 ? 189 : 97
+      } else if (Math.abs(z + 331) < 72) {
+        h = x < -7070 ? Math.max(205, h) : x < -6966 ? 104 + 24 * moss() : Math.min(50, h)
+      }
       if (height(x, z) > h + 18) continue
       const hex = (r, y) =>
         Array.from({ length: 6 }, (_, k) => {
@@ -142,15 +180,69 @@ function basalt(strip, cap) {
         })
       const shoulder = hex(14.9, h - 2)
       const top = hex(13.4, h)
-      strip(hex(15, -14), shoulder, rock[Math.floor(rng() * rock.length)])
-      strip(shoulder, top, 0x748491)
-      cap(top, h > 108 && rng() < 0.68 ? 0x87b458 : 0x85939b)
+      const green = !channel && h > 25 && moss() < 0.65
+      const toe = hex(15, Math.min(h - 3, 7))
+      strip(hex(15, -14), toe, 0x1c3946)
+      strip(toe, shoulder, rock[Math.floor(rng() * rock.length)])
+      strip(shoulder, top, green ? 0x548846 : 0x748491)
+      cap(top, green ? 0x93c448 : 0x85939b)
+      if (green && moss() < 0.49) crown(x, h, z, 6 + 5 * moss(), 0x55a33f)
+      if (d < -47 && height(x, z) < 0) surf.push([x, z, 35, 36])
     }
   }
 }
 
-function packIce(strip, cap) {
+// Isolated columns on the flanks of the northern mesa. Hard caprock
+// protects a slender neck of softer sandstone above each scree fan.
+function hoodoos(strip, cap) {
+  const rng = random(3157)
+  for (const [x, z, width, top] of [
+    [-7230, 4970, 57, 358],
+    [-7160, 5020, 42, 287],
+    [-7310, 5004, 32, 228],
+    [-7197, 5080, 26, 146],
+    [-7130, 5110, 37, 201],
+    [-6415, 5100, 67, 566],
+    [-6361, 5166, 44, 489],
+    [-6470, 5205, 32, 409],
+    [-6330, 5250, 39, 354],
+    [-6504, 5251, 28, 319],
+  ]) {
+    const ring = Array.from({ length: 10 }, (_, j) => {
+      const a = (TAU * j) / 10
+      const r = width * (0.77 + rng() * 0.41)
+      return [r * Math.sin(a), r * Math.cos(a)]
+    })
+    const floor = height(x, z)
+    let last
+    for (const [fraction, size, tint] of [
+      [0, 2.4],
+      [0.28, 1.12, 0xe78043],
+      [0.4, 0.77, 0xcd5030],
+      [0.62, 0.69, 0xeb7738],
+      [0.86, 0.46, 0xd9562d],
+      [0.91, 0.75, 0x953c30],
+      [0.98, 0.81, 0xc9552e],
+      [1, 0.69, 0xffaa52],
+    ]) {
+      const row = ring.map(([dx, dz]) => {
+        const px = x + dx * size,
+          pz = z + dz * size
+        const y = fraction
+          ? floor + (top - floor) * fraction + 6 * rng()
+          : Math.min(floor, height(px, pz)) - 55
+        return [px, y, pz]
+      })
+      if (last) strip(last, row, tint)
+      last = row
+    }
+    cap(last, 0xffb85b)
+  }
+}
+
+function packIce(strip, cap, surf) {
   const rng = random(873)
+  const shards = random(1827)
   function floe(x, z, w, d, h) {
     const outline = Array.from({ length: 8 }, (_, i) => {
       const a = (TAU * (i + rng() * 0.43)) / 8,
@@ -170,6 +262,30 @@ function packIce(strip, cap) {
       last = row
     }
     cap(last, 0xfaffff)
+    surf.push([x, z, 1.65 * w, 1.65 * d])
+    if (h < 48) return
+    // Broken seracs tilt out from the packed shelf behind the blue face.
+    for (let i = 0; i < 10; i++) {
+      const cx = x + (shards() - 0.5) * w * 1.6,
+        cz = z + (shards() - 0.4) * d
+      const peak = h * (0.86 + shards() * 0.49)
+      const width = 10 + 18 * shards()
+      const lean = 19 * (shards() - 0.5)
+      const base = [],
+        crest = [],
+        snow = []
+      for (let j = 0; j < 5; j++) {
+        const dx = Math.sin((TAU * j) / 5) * width,
+          dz = Math.cos((TAU * j) / 5) * width
+        const y = peak + dx * 0.35 + dz * 0.18
+        base.push([cx + dx, -7, cz + dz])
+        crest.push([cx + dx * 0.65 + lean, y - 6, cz + dz * 0.7])
+        snow.push([cx + dx * 0.49 + lean, y, cz + dz * 0.58])
+      }
+      strip(base, crest, [0x5eb9df, 0xb1ecff, 0x73cde4, 0xacdeff, 0xd1faff])
+      strip(crest, snow, 0xdaefff)
+      cap(snow, 0xf5ffff)
+    }
   }
   // A calving front with a trail of smaller fragments down the sound.
   for (let i = 0; i < 8; i++) {
@@ -192,14 +308,18 @@ function packIce(strip, cap) {
 
 export function coasts(scene, material) {
   const meshes = [
-    formation(scene, material, 'Chalk arch', chalk),
+    formation(scene, material, 'Chalk arch', chalk, 9),
+    formation(scene, material, 'Sandstone spires', hoodoos, 4),
     formation(scene, material, 'Basalt columns', basalt),
     formation(scene, material, 'Pack ice', packIce),
+    basaltFalls(scene),
   ]
+  for (const mesh of meshes) mesh.updateWorldMatrix(true, false)
+  const bounds = meshes.map((mesh) => new T.Box3().setFromObject(mesh))
   const point = new T.Vector3()
   return (s, visit) => {
     point.copy(s)
-    for (const mesh of meshes)
-      if (mesh.geometry.boundingBox.distanceToPoint(point) < 40) visit(mesh, mesh.name)
+    for (let i = 0; i < meshes.length; i++)
+      if (bounds[i].distanceToPoint(point) < 40) visit(meshes[i], meshes[i].name)
   }
 }

@@ -23,7 +23,7 @@ function tree(kind) {
   const trunk = new T.CylinderGeometry(0.033, 0.064, palm ? 1.38 : 0.97, 4, 1, true)
   trunk.translate(0, palm ? 0.16 : -0.21, 0)
   if (palm) trunk.rotateZ(-0.13)
-  if (kind !== 'cactus') part(trunk, 0x8f5638)
+  if (kind !== 'cactus' && kind !== 'vines') part(trunk, 0x8f5638)
   if (palm) {
     for (let i = 0; i < 8; i++) {
       const angle = (i * TAU) / 8,
@@ -39,6 +39,15 @@ function tree(kind) {
       )
       leaf.rotateY(angle).translate(0.11, 0, 0)
       part(leaf, i % 2 ? 0x1b9166 : 0x8aca43)
+    }
+  } else if (kind === 'vines') {
+    part(new T.IcosahedronGeometry(1).scale(0.55, 0.38, 0.49), 0x229451)
+    part(new T.IcosahedronGeometry(1).scale(0.39, 0.24, 0.41).translate(0.1, 0.21, 0), 0x7bc536)
+    for (let i = 0; i < 3; i++) {
+      const a = (i * TAU) / 3
+      const strand = new T.ConeGeometry(0.13, 0.67 + i * 0.23, 4, 1, true)
+      strand.rotateZ(Math.PI).translate(0.31 * Math.cos(a), -0.35 - i * 0.11, 0.31 * Math.sin(a))
+      part(strand, i % 2 ? 0x387e37 : 0x498b39)
     }
   } else if (kind === 'cypress') {
     cone(0.13, 1.14, 0.138, 0x1b6651)
@@ -77,6 +86,7 @@ function tree(kind) {
 function species(id, y, tint) {
   if (id === 6 || (id === 7 && y > 320)) return 'snow'
   if (id === 3 || (id === 1 && y < 110) || (id === 2 && y < 60)) return 'palm'
+  if (id === 0 && y < 115 && tint < 0.43) return 'canopy'
   if (id === 2) return 'canopy'
   if (id === 4) return 'cactus'
   if (id === 8) return 'lilac'

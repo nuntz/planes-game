@@ -48,15 +48,15 @@ The new scenery appears in missions and free flight. On **First Flight**, look t
 
 | Region | What to look for |
 | --- | --- |
-| Azure Bay | Grass-topped chalk cliffs and sea stacks on the east shore |
-| Sunset Keys | Long, curling dune ridges on the western islands |
-| Emerald Reach | Forested limestone towers rising out of the northern strait |
-| Palm Atoll | A deep blue hole surrounded by coral shallows just northwest of Turtle Lagoon |
-| Copper Canyon | Bands of sandstone around flat-topped mesas, with cacti on the lower slopes |
-| Mist Isles | A staircase of hexagonal basalt columns west of Cloudmill Falls |
-| Polar Sound | A blue ice front breaking into smaller floes northwest of Penguin Passage |
-| Alpine Peaks | A turquoise lake tucked into the ridge west of Highwind Castle |
-| Lavender Cape | Rows of lavender, wheat and cypress trees on the outer hills |
+| Azure Bay | Gulls circling the chalk arch, sea stacks and golden wildflowers along the coast |
+| Sunset Keys | A palm-fringed oasis between the dune ridges on the western islands |
+| Emerald Reach | Hanging vines on the limestone towers of the northern strait |
+| Palm Atoll | Two narrow sand cays and coral gardens around the blue hole northwest of Turtle Lagoon |
+| Copper Canyon | Clusters of caprock spires on either side of the northern mesa |
+| Mist Isles | Twin cascades spilling over mossy basalt columns west of Cloudmill Falls |
+| Polar Sound | Jagged blue ice northwest of Penguin Passage. Choose a clear night to see the aurora. |
+| Alpine Peaks | A ring of snowy peaks and lakeside spruce groves west of Highwind Castle |
+| Lavender Cape | Terracotta roofs and stone courtyards among the lavender and wheat fields |
 
 ## Explore in free flight
 
@@ -98,7 +98,7 @@ Progress, postcards, best times, aircraft, sound settings and your active flight
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
-- `node check.mjs landscapes` captures a flight over each region's distinctive terrain and checks for WebGL errors.
+- `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
 - `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.

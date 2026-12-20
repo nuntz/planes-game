@@ -87,11 +87,21 @@ test('the chalk arch is open over the water and solid at the crown and pillars',
 
 test('low passes strike coastal formations while higher passes clear them', () => {
   const channel = { x: -6800, z: -300, y: 56, heading: -Math.PI / 2 }
-  assert.equal(pass(channel, 210), 'Basalt columns')
+  assert.equal(pass(channel, 210), 'Basalt falls')
+  assert.equal(pass({ ...channel, z: -380 }, 210), 'Basalt columns')
   assert.equal(pass({ ...channel, y: 320 }, 210), undefined)
   const sound = { x: -7100, z: -5940, y: 47 }
   assert.equal(pass(sound, 270), 'Pack ice')
   assert.equal(pass({ ...sound, y: 174 }, 270), undefined)
+})
+
+test('farm roofs and sandstone spires are solid beneath a clear flight path', () => {
+  const farm = { x: 5184, z: -6728, y: 264 }
+  assert.equal(pass(farm, 100), 'Farmstead')
+  assert.equal(pass({ ...farm, y: 310 }, 100), undefined)
+  const cap = { x: -6415, z: 5200, y: 551 }
+  assert.equal(pass(cap, 135), 'Sandstone spires')
+  assert.equal(pass({ ...cap, y: 605 }, 135), undefined)
 })
 
 test('physical visitors can be hit, but fireworks and rainbows are harmless', () => {

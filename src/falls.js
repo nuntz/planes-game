@@ -102,8 +102,7 @@ const water = new T.ShaderMaterial({
 
 // Water carries its travel time rather than a texture stretched down the
 // cliff. Ripples compress in the pools and accelerate over the two lips.
-export function waterfall(root, { m, ground }) {
-  const rng = random(4398)
+function waterCourse(root) {
   const positions = [],
     flow = [],
     index = []
@@ -123,20 +122,6 @@ export function waterfall(root, { m, ground }) {
       prev = start
     }
   }
-  function rock(x, y, z, w, h, d, c) {
-    const g = new T.DodecahedronGeometry(1)
-      .rotateY(6 * rng())
-      .rotateX(0.45 * rng())
-      .scale(w, h, d)
-    m.put(g, c, x, y, z)
-  }
-  const slate = [0x455764, 0x546b70, 0x647677, 0x54646a]
-  function bank(x, y, z, w, green) {
-    const h = w * (0.53 + rng() * 0.64)
-    rock(x, y, z, w, h, w * (0.73 + rng() * 0.48), slate[Math.floor(4 * rng())])
-    if (green) rock(x, y + 0.72 * h, z, w * 0.86, h * 0.38, w * 0.82, 0x73af57)
-  }
-
   function reach(path, start, foam, west = false) {
     const rows = []
     let seconds = start
@@ -172,6 +157,65 @@ export function waterfall(root, { m, ground }) {
     strip(rows)
     return start + duration
   }
+  function finish() {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('flow', new T.Float32BufferAttribute(flow, 4))
+    geometry.setIndex(index)
+    const mesh = new T.Mesh(geometry, water)
+    mesh.userData.site = true
+    root.add(mesh)
+    return mesh
+  }
+  return { reach, drop, finish }
+}
+
+// The basalt springs face east. Both shelves end just beyond the beveled
+// edge of their supporting columns, with a free fall into the next pool.
+export function basaltFalls(scene) {
+  const root = new T.Group()
+  scene.add(root)
+  root.position.set(-7074, 0, -331)
+  root.rotation.y = Math.PI / 2
+  const { reach, drop, finish } = waterCourse(root)
+  const spring = [
+    [0, 192, -64, 2],
+    [0, 191, -38, 16],
+    [0, 190, 16, 19],
+  ]
+  const basin = [
+    [0, 100, 58, 22],
+    [1, 99, 81, 26],
+    [-4, 98, 120, 24],
+  ]
+  const impact = [-8, -1, 166, 32]
+  const lip = reach(spring, 0, [0.82, 0.26, 0.58])
+  const pool = drop(spring.at(-1), basin[0], lip)
+  const exit = reach(basin, pool, [0.94, 0.37, 0.57])
+  drop(basin.at(-1), impact, exit)
+  const mesh = finish()
+  mesh.name = 'Basalt falls'
+  spray(root, [basin[0], impact], random(3691))
+  return mesh
+}
+
+export function waterfall(root, { m, ground }) {
+  const rng = random(4398)
+  const { reach, drop, finish } = waterCourse(root)
+  function rock(x, y, z, w, h, d, c) {
+    const g = new T.DodecahedronGeometry(1)
+      .rotateY(6 * rng())
+      .rotateX(0.45 * rng())
+      .scale(w, h, d)
+    m.put(g, c, x, y, z)
+  }
+  const slate = [0x455764, 0x546b70, 0x647677, 0x54646a]
+  function bank(x, y, z, w, green) {
+    const h = w * (0.53 + rng() * 0.64)
+    rock(x, y, z, w, h, w * (0.73 + rng() * 0.48), slate[Math.floor(4 * rng())])
+    if (green) rock(x, y + 0.72 * h, z, w * 0.86, h * 0.38, w * 0.82, 0x73af57)
+  }
+
   const crest = reach(upper, 0, [0.58, 0.22, 0.06, 0.02, 0.06, 0.15, 0.22, 0.15, 0.23, 0.46])
   const step = drop(upper.at(-1), shelf[0], crest)
   const lip = reach(shelf, step, [0.89, 0.61, 0.28, 0.49])
@@ -309,13 +353,7 @@ export function waterfall(root, { m, ground }) {
     bank(x, -77, z, 11, true)
     fir(x, -70, z, 14)
   }
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('flow', new T.Float32BufferAttribute(flow, 4))
-  geometry.setIndex(index)
-  const mesh = new T.Mesh(geometry, water)
-  mesh.userData.site = true
-  root.add(mesh)
+  finish()
   spray(root, [shelf[0], lower[0]], rng)
 }
 

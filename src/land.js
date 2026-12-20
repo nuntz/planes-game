@@ -12,7 +12,10 @@ import {
 import { landmarks } from './explore.js'
 import { forest } from './trees.js'
 import { coasts } from './coasts.js'
-import { basin, dunes, farmland, lakeLevel } from './relief.js'
+import { farmsteads } from './farms.js'
+import { seabirds } from './seabirds.js'
+import { biomeMaterial, surface } from './biomes.js'
+import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
 import { airfield, lighthouse } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
 import { model, cream, ink, coral, teal } from './models.js'
@@ -70,50 +73,7 @@ const ground = sunlit(
   new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
   true,
 )
-// Keep bands continuous across triangles and tile boundaries. Only ground
-// faces opt in, so nearby cabins, trees and rocks retain their own paint.
-const terrainMaterial = ground.clone()
-terrainMaterial.onBeforeCompile = (shader) => {
-  ground.onBeforeCompile(shader)
-  shader.vertexShader =
-    'attribute float region; flat varying float zone;\n' +
-    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nzone=region;')
-  shader.fragmentShader =
-    'flat varying float zone;\n' +
-    shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-    if (zone == 1.) {
-      float ripple = sunPosition.x*1.2+1.65*sin(sunPosition.z*.09)+sin(sunPosition.x*.11);
-      diffuseColor.rgb *= 1.+.078*cos(ripple)*(1.-smoothstep(1.,3.,fwidth(ripple)));
-    } else if (zone == 4.) {
-      float bed = sunPosition.y + 10.*sin(sunPosition.x*.009) + 6.*cos(sunPosition.z*.013);
-      float seam = fract(bed / 138.);
-      float band = smoothstep(.31,.32,seam)-smoothstep(.46,.47,seam);
-      diffuseColor.rgb *= .91 + .09*cos(bed*.28);
-      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.55,.26),band*.8);
-      if (seam > .77 && seam < .82) diffuseColor.rgb *= vec3(.69,.42,.46);
-    } else if (zone == 7.) {
-      vec2 p = sunPosition.xz - drift*.15;
-      float ripple = sin(p.y*1.5+1.9*sin(p.x*.24)+time);
-      diffuseColor.rgb += vec3(.18,.24,.28)*smoothstep(.83,1.,ripple)*smoothstep(.58,1.,cos(p.x*.38+time*.4));
-    } else if (zone == 8.) {
-      // Lavender, pasture and wheat separated by narrow farm tracks.
-      vec2 p = mat2(.8,.6,-.6,.8)*sunPosition.xz;
-      p.y += 29.*sin(p.x*.008);
-      vec2 parcel = p/vec2(234.,157.);
-      vec2 edge = abs(fract(parcel)-.5);
-      float crop = mod(dot(floor(parcel),vec2(3.,7.)),9.);
-      vec3 bloom = crop < 2. ? vec3(.97,.62,.11) : crop < 4. ? vec3(.43,.68,.12) :
-                   crop < 6. ? vec3(.46,.18,.85) : vec3(.76,.33,.91);
-      float u = p.y*.115;
-      float furrow = smoothstep(.18,.34,abs(fract(u)-.5));
-      float rows = mix(furrow,.48,smoothstep(.2,.65,fwidth(u)));
-      float track = smoothstep(.48,.49,max(edge.x,edge.y));
-      diffuseColor.rgb *= mix(bloom*(1.-.37*rows),vec3(.92,.69,.38),track);
-    }`,
-    )
-}
+const terrainMaterial = biomeMaterial(ground)
 const ocean = new T.ShaderMaterial({
   uniforms: sunlight,
   vertexShader: `
@@ -147,14 +107,22 @@ const ocean = new T.ShaderMaterial({
   vec3 c=mix(vec3(.006,.175,.47),vec3(.008,.75,.71),shoal);
   c=mix(c,vec3(.33,.97,.81),smoothstep(-25.,0.,coast));
   vec2 lagoon = p - vec2(-94.,5840.);
-  if (dot(lagoon,lagoon)<490000.) {
-    float patchiness = sin(p.x*.071+sin(p.y*.054)*2.)+cos(p.y*.095+sin(p.x*.081));
-    float coral = smoothstep(.12,1.5,patchiness+.68*hash(floor(p*.37)));
-    float reef = smoothstep(-39.,-15.,h)*(1.-smoothstep(-6.,0.,h));
-    float radial = length(lagoon);
-    c = mix(c,vec3(.016,.34,.32),reef*coral*.73*(1.-smoothstep(375.,510.,radial)));
-    c = mix(c,vec3(.004,.035,.24),(1.-smoothstep(-105.,-35.,h))*(1.-smoothstep(200.,310.,radial)));
+  float lagoonMask=1.-smoothstep(475.,730.,length(lagoon));
+  if (lagoonMask>0.) {
+    vec2 q = p + 16.*sin(p.yx*.034)+8.*cos(p.xy*.059+p.yx*.026);
+    float patchiness = sin(q.x*.062+sin(q.y*.048)*2.)+cos(q.y*.081+sin(q.x*.071));
+    float branches = sin(q.y*.22+.8*sin(p.x*.29))+sin(q.x*.21+cos(p.y*.17));
+    float coral = smoothstep(.12,1.06,patchiness+.32*branches);
+    float reef = smoothstep(-39.,-11.,h)*(1.-smoothstep(-6.,0.,h))*lagoonMask;
+    vec3 garden=mix(vec3(.009,.28,.27),vec3(.74,.35,.22),smoothstep(1.,2.,patchiness+.48*branches+sin(q.y*.038)));
+    vec3 floorColor=mix(vec3(.006,.33,.49),vec3(.012,.93,.77),smoothstep(-68.,-9.,h));
+    floorColor=mix(floorColor,vec3(.92,1.,.71),smoothstep(-8.,1.,h));
+    c=mix(c,floorColor,lagoonMask);
+    c=mix(c,garden,reef*coral*.91);
+    c=mix(c,vec3(.003,.018,.165),lagoonMask*(1.-smoothstep(-108.,-38.,h)));
   }
+  float pool=1.-smoothstep(190.,310.,length(p-vec2(4540.,70.)));
+  c=mix(c,mix(vec3(.002,.19,.25),vec3(.05,.92,.72),smoothstep(-48.,0.,h)),pool);
   float polar = smoothstep(3100.,4800.,min(-p.x,-p.y));
   c=mix(c,mix(vec3(.016,.12,.26),vec3(.24,.79,.91),shoal),polar);
   c=mix(c,c*vec3(.65,.68,.82)+vec3(.095,.028,.13),dusk);
@@ -177,7 +145,7 @@ const ocean = new T.ShaderMaterial({
   }
   float ripple=sin(coast*1.15-time*1.6+swell*.32);
   float surf=1.-smoothstep(.5,3.,abs(coast+2.));
-  surf+=smoothstep(.65,.98,ripple)*smoothstep(-24.,-3.,coast)*.67;
+  surf+=smoothstep(.65,.98,ripple)*smoothstep(-24.,-3.,coast)*(.67-.52*max(lagoonMask,pool));
   c=mix(c,vec3(.85,1.,.98),min(1.,surf));
   c*=lightFilter(pos) * mix(vec3(1.),vec3(.08,.105,.26),night);
   c=mix(c,mist*.44,cloud*.53);
@@ -187,7 +155,7 @@ const ocean = new T.ShaderMaterial({
   vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
   float shine=max(0.,dot(reflect(-view,n),sunDir));
   vec3 highlight=mix(mix(vec3(1.,.95,.75),vec3(1.,.5,.14),dusk),vec3(.34,.6,1.),night);
-  c+=highlight*(1.-.93*cloud)*((.46-.31*night)*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
+  c+=highlight*(1.-.93*cloud)*(1.-.83*lagoonMask)*((.46-.31*night)*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
   float beam=beaconLight(pos);
   c+=vec3(.14,.19,.18)*landingLight(pos)*(.6+.4*crest+fleck);
   if (beam>0.) {
@@ -241,8 +209,16 @@ function clearing(x, z, r) {
 }
 const L = 1500
 function tile(ix, iz, near) {
+  // Resolve narrow shorelines and cliffs close up. Keep the original
+  // spacing for the random forest and cabin samples.
+  const fine =
+    near &&
+    ((ix >= 2 && ix <= 3 && (iz === -1 || iz === 0)) ||
+      (ix >= 3 && ix <= 5 && iz === 3) ||
+      ((ix === -1 || ix === 0) && iz === 3) ||
+      ((ix === -2 || ix === -1) && (iz === -5 || iz === -4)))
   const root = new T.Group(),
-    m = near ? 48 : 16,
+    m = fine ? 96 : near ? 48 : 16,
     spacing = L / m,
     rng = random(ix * 1193 + iz * 10037 + 53)
   const pos = [],
@@ -279,6 +255,7 @@ function tile(ix, iz, near) {
     solids.push([start, pos.length / 3, 'Rock'])
   }
   const trees = forest(ground)
+  const plants = random(ix * 8317 + iz * 7949 + 7)
   const detail = random(ix * 31337 + iz * 9151 + 704)
   for (let j = 0; j <= m; j++)
     for (let i = 0; i <= m; i++) {
@@ -312,33 +289,25 @@ function tile(ix, iz, near) {
           else color.lerp(new T.Color(r.rock), clamp(y * 0.0015 + Math.sin(x * 0.006) * 0.09))
           const cx = (a[0] + b[0] + c[0]) / 3,
             cz = (a[2] + b[2] + c[2]) / 3
-          let zone = 0
-          if (r.id === 1 && dunes(cx, cz) > 0.2) {
-            color.set(slope < 0.77 ? 0xe3934b : 0xffcc70)
-            zone = 1
-          } else if (r.id === 2 && slope < 0.62) {
-            color.set(0x707d75)
-          } else if (r.id === 4 && y > 14) {
-            color.set(slope > 0.85 ? 0xffaf59 : 0xd36137)
-            zone = 4
-          } else if (r.id === 6) {
-            color.set(slope > 0.77 ? 0xf6ffff : 0x7fbada)
-          } else if (r.id === 7 && basin(cx, cz) < 1.55) {
-            const radius = basin(cx, cz)
-            if (y === lakeLevel) {
-              color.set(0x007ab0).lerp(shallow, clamp((radius - 0.29) * 1.6))
-              zone = 7
-            } else if (radius < 1.11 && y >= lakeLevel && y < lakeLevel + 12) color.set(0x8cd8cf)
-            else if (y > 473 && slope > 0.41) color.copy(snow)
-            else color.set(0x738499)
-          } else if (r.id === 8 && farmland(cx, cz) > 0.32 && y > 24 && slope > 0.66) {
-            color.set(0xffffff)
-            zone = 8
+          const zone = surface(color, r.id, cx, y, cz, slope)
+          if (near && zone === 2 && slope < 0.46 && y > 28 && y < 465) {
+            const green = Math.cos(cx / 38 + y / 70) + Math.sin(cz / 22) + 0.56 * Math.sin(cx / 12)
+            if (green + plants() + 1.1 * slope > 1.15)
+              trees.plant(cx, y, cz, 15 + 15 * plants(), 2, plants(), 'vines')
           }
           color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
           tri(a, b, c, color, zone)
         }
       }
+      if (fine && h > 3 && h < 39) {
+        if (iz === 3 && Math.abs(x) < 520 && z < 5650 && z > 5390 && plants() < 0.49)
+          trees.plant(x, h, z, 13 + plants() * 16, 3, plants())
+        if ((iz === 0 || iz === -1) && oasis(x, z) < 1.53 && plants() < 0.55)
+          trees.plant(x, h, z, 16 + plants() * 14, 1, plants())
+      }
+      if (fine && iz < -1 && h > lakeLevel + 4 && h < 451 && basin(x, z) < 1.43 && plants() < 0.36)
+        trees.plant(x, h, z, 11 + plants() * 15, 7, plants(), 'spruce')
+      if (fine && (i % 2 || j % 2)) continue
       if (near && h > -7 && h < 9 && detail() < 0.2) {
         const color = regionAt(x, z).id === 6 ? snow : new T.Color('#829099')
         rock(x, h, z, 6 + detail() * 7, color)
@@ -501,6 +470,21 @@ export function landscape(scene) {
      float r=length(fract(p)-center);
      float star=1.-smoothstep(.026,.084+.066*seed,r);
      color+=vec3(.77,.89,1.)*star*step(.8,seed)*night*night*smoothstep(.02,.18,v.y)*(.77+.23*sin(seed*350.+time*1.7));
+     // Two folded curtains of aurora over Polar Sound. The green lower
+     // edge follows the folds and fades to violet at higher elevations.
+     if(frost>0.) {
+       float a = atan(v.x,-v.z);
+       for (int i=0;i<2;i++) {
+         float bend = 3.*a+float(i)*2.6+time*.065;
+         float phase = 2.*sin(bend)+.7*sin(3.*bend+time*.09);
+         float bottom = .21+.11*float(i)+.053*phase;
+         float y = v.y-bottom;
+         float rays = .63+.16*cos(53.*a+phase*4.)+.12*sin(139.*a+phase*5.-time*.43);
+         float curtain = smoothstep(-.04,.03,y)*(1.-smoothstep(.0,.29,y));
+         vec3 hue = mix(vec3(.025,.92,.46),vec3(.42,.09,.81),smoothstep(.025,.21,y));
+         color += hue*curtain*rays*(.31+.22*sin(bend))*frost*night*night;
+       }
+     }
    }
    float g=max(dot(v,solar),0.);
    color+=vec3(1.,.82,.47)*(.38*pow(g,12.)+.6*pow(g,118.)+1.6*smoothstep(.9978,.9982,g))*(1.-night);
@@ -592,7 +576,9 @@ export function landscape(scene) {
   clouds.frustumCulled = false
   clouds.renderOrder = -1
   scene.add(clouds)
-  const coastalSolids = coasts(scene, ground)
+  const coastalSolids = coasts(scene, terrainMaterial)
+  const farmSolids = farmsteads(scene)
+  const gulls = seabirds(scene, ground)
   const bases = fields.map(airfield)
   const beacon = lighthouse()
   const sweep = lighthouseBeam(scene, beacon)
@@ -652,6 +638,7 @@ export function landscape(scene) {
     sunlight.drift.value.set(weather.driftX, weather.driftZ)
     sunlight.wind.value.set(weather.windX, weather.windZ)
     sunlight.time.value = t
+    gulls(camera, t, weather)
     rotors.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {
       b.visible = b.position.distanceTo(camera.position) < 3600
@@ -680,6 +667,7 @@ export function landscape(scene) {
   update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
     coastalSolids(s, visit)
+    farmSolids(s, visit)
     // Include neighbouring tiles: canopies and wingtips cross tile boundaries.
     if (s.y < 600) {
       for (let i = Math.floor((s.x - 48) / L); i <= Math.floor((s.x + 48) / L); i++)

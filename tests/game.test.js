@@ -39,6 +39,46 @@ import { conditions, tickWeather, weatherLength, forecast, dayLength } from '../
 import { control } from './pilot.js'
 import { flightKeys } from '../src/keyboard.js'
 import { lakeLevel } from '../src/relief.js'
+import { basaltFalls } from '../src/falls.js'
+
+test('the oasis is enclosed and the reef has two dry cays separated by a channel', () => {
+  assert.ok(height(4540, 70) < -40)
+  for (let i = 0; i < 48; i++) {
+    const a = (TAU * i) / 48
+    assert.ok(height(4540 + 206 * Math.cos(a), 70 + 330 * Math.sin(a)) > 0)
+  }
+  assert.ok(height(-190, 5500) > 5)
+  assert.ok(height(55, 5505) > 5)
+  assert.ok(height(-15, 5500) < 0)
+})
+
+test('the two basalt falls accelerate down to the sea between the columns', () => {
+  const mesh = basaltFalls(new T.Scene())
+  const { position, flow } = mesh.geometry.attributes
+  let time = -1,
+    y = Infinity,
+    x = -Infinity,
+    drops = 0,
+    lip
+  for (let i = 0; i < position.count; i++) {
+    if (flow.getX(i) !== 0) continue
+    const p = mesh.localToWorld(new T.Vector3().fromBufferAttribute(position, i))
+    const t = flow.getY(i)
+    assert.ok(t >= time && p.y <= y && p.x >= x)
+    if (flow.getZ(i) > 0) {
+      if (!lip) {
+        drops++
+        lip = { time, y }
+      }
+      assert.ok(Math.abs(lip.y - p.y - 4.905 * (t - lip.time) ** 2) < 0.001)
+    } else lip = undefined
+    time = t
+    y = p.y
+    x = p.x
+  }
+  assert.equal(drops, 2)
+  assert.ok(y <= 0)
+})
 
 test('the atoll reef is submerged around a deep hole and the alpine lake has a level surface', () => {
   for (let i = 0; i < 32; i++) {
