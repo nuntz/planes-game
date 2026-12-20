@@ -91,11 +91,64 @@ function approach(root) {
   m.finish(true).userData.site = true
 }
 
+// The fixed canopy shelters a revolving platform. Alternate mounts rise
+// and fall in opposite phases, sliding along the full-height brass poles.
+function carousel(root, pier) {
+  promenade(pier, 80, 143, 31)
+  pier.box(cream, 143, 15.4, 0, 0.45, 0.45, 60)
+  const x = 111,
+    turntable = model(root, x, deck, 0)
+  pier.drum(0x873b3a, x, 15, 0, 24, 25, 2, 32)
+  turntable.drum(gold, 0, 2.55, 0, 23, 23, 1.1, 32)
+  turntable.drum(cream, 0, 3.35, 0, 22.6, 22.6, 0.5, 32)
+  pier.drum(teal, x, 28, 0, 7, 7, 25, 16)
+  pier.drum(coral, x, 39, 0, 25, 25, 5, 32)
+  for (const y of [37, 41]) pier.ring(gold, x, y, 0, 25.1, 0.62, Math.PI / 2)
+  const horses = []
+  for (let i = 0; i < 16; i++) {
+    const a = (i * TAU) / 16,
+      c = Math.cos(a),
+      s = Math.sin(a)
+    pier.patch(i % 2 ? coral : cream, 3, 3, (u, v) => {
+      const theta = ((i + u) * TAU) / 16
+      return [x + 26 * v * Math.sin(theta), 55 - 14 * v - 2 * Math.sin(Math.PI * v), 26 * v * Math.cos(theta)]
+    })
+    pier.oval(light, x + 25 * c, 39, 25 * s, 1, 1, 1)
+    pier.drum(gold, x + 7 * s, 27, 7 * c, 0.56, 0.56, 20, 6)
+    if (i % 2) continue
+    const color = [cream, 0xbd5a2b, cream, 0x714434][(i / 2) % 4]
+    turntable.drum(gold, 16 * s, 13, 16 * c, 0.32, 0.32, 23, 7)
+    const horse = model(turntable.group, 16 * s, 11, 16 * c)
+    horse.group.rotation.y = a
+    horse.oval(color, 0, 0, 0, 4.3, 1.85, 1.55)
+    horse.oval(color, 3, 2, 0, 1.2, 3, 1.25, -0.4)
+    horse.oval(color, 4.6, 4, 0, 2.1, 1.1, 1.1, -0.2)
+    horse.oval(ink, -4, -0.8, 0, 2.4, 0.75, 0.9, 0.48)
+    horse.box(i % 4 ? teal : coral, -0.5, 0.5, 0, 3, 2.8, 3.3)
+    for (const k of [-1, 1]) {
+      horse.oval(ink, 4.4, 4.4, k, 0.32, 0.32, 0.32)
+      horse.drum(color, 3.8, 5.4, 0.54 * k, 0, 0.46, 1.6, 5)
+      for (const j of [-1, 1]) horse.box(color, j * 3, -2.4, k * 0.87, 0.84, 4, 0.77, 0.48 * j)
+    }
+    horse.finish(true).name = 'Horse'
+    horses.push(horse.group)
+  }
+  pier.drum(gold, x, 55, 0, 0.5, 3, 5)
+  pier.drum(gold, x, 60, 0, 0.32, 0.32, 10)
+  pier.patch(teal, 5, 1, (u, v) => [x + 11 * u, 64 - 6 * v - u, 1.2 * Math.sin(6 * u)])
+  turntable.finish(true).name = 'Carousel'
+  return (t) => {
+    turntable.group.rotation.y = 0.28 * t
+    horses.forEach((horse, i) => (horse.position.y = 10.5 + 1.65 * Math.sin(1.9 * t + i * Math.PI)))
+  }
+}
+
 export function pier(root) {
   approach(root)
   const wash = []
   for (const s of [-1, 1]) {
     for (let i = 0; i <= 14; i++) wash.push([-80 + (i * 160) / 14, s * 30, 5])
+    for (let i = 1; i <= 6; i++) wash.push([80 + i * 10.5, s * 30, 5])
     for (let i = 2; i < 11; i++) wash.push([-203 + (i * 123) / 11, s * 7, 4])
   }
   ripples(root, wash)
@@ -103,13 +156,13 @@ export function pier(root) {
     wheel = model(root, 0, 77, 0),
     cabins = []
   promenade(m, -80, 80, 31)
+  const spin = carousel(root, m)
   for (const s of [-1, 1]) {
     for (const z of [-20, 20]) {
       kiosk(m, 66 * s, deck, z, z < 0 ? teal : coral)
       m.drum(ink, 80 * s, 5, z, 1.1, 1.35, 23, 8)
       m.box(cream, 79.6 * s, 15.4, z, 0.38, 0.38, 21)
     }
-    m.box(cream, 80, 15.4, 0, 0.4, 0.4, 20)
     for (const k of [-1, 1]) {
       m.box(ink, s * 30, 15, k * 12, 9, 2.5, 8)
       m.beam(teal, [s * 30, 16, k * 12], [0, 77, k * 9], 2.1)
@@ -137,6 +190,9 @@ export function pier(root) {
       for (const k of [-1, 1])
         wheel.beam(coral, point(55, s * 5), point(51, s * 5, (k * Math.PI) / count), 0.48)
       wheel.oval(light, ...point(55, s * 6), 0.9, 0.9, 0.9)
+    }
+    for (const s of [-1, 1]) {
+      wheel.patch(i % 2 ? gold : coral, 1, 1, (u, v) => point(7 + 10 * v, s * 9.6, (u - 0.5) * 0.3 * (1 - v)))
     }
     wheel.beam(ink, point(55, -5), point(55, 5), 0.6)
     const cab = model(wheel.group, ...point(55, 0)),
@@ -171,6 +227,7 @@ export function pier(root) {
   m.finish(true)
   wheel.finish(true)
   return (t) => {
+    spin(t)
     wheel.group.rotation.z = t * 0.035
     cabins.forEach((c, i) => (c.rotation.z = -t * 0.035 + 0.024 * Math.sin(t * 1.5 + i)))
   }

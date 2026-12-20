@@ -3,10 +3,12 @@ import { freeFlight, launch } from '../src/flight.js'
 import { landmarks, visitors, pose, gullCourse } from '../src/explore.js'
 import { sailingRoutes } from '../src/marine.js'
 
-export default async function coast(page, shot) {
+export default async function coast(page, shot, tour = false) {
   await page.addInitScript(() => {
     const save = sessionStorage.getItem('coast')
-    if (save) localStorage.setItem('planes.airclub.v1', save)
+    sessionStorage.removeItem('coast')
+    if (save === 'empty') localStorage.removeItem('planes.airclub.v1')
+    else if (save) localStorage.setItem('planes.airclub.v1', save)
   })
   async function view(id, p, dx, dz, alt, aim, dayTime = 210, time = 5, events = []) {
     if (process.env.VIEWS && !process.env.VIEWS.split(',').includes(id)) return
@@ -15,7 +17,7 @@ export default async function coast(page, shot) {
       x: p.x + dx,
       y: (p.base || 0) + alt,
       z: p.z + dz,
-      heading: Math.atan2(-dx, dz) + 0.19,
+      heading: Math.atan2(-dx, dz) + (tour ? 0.34 : 0.19),
       pitch: (0.144 - Math.atan2(alt - aim, Math.hypot(dx, dz))) / 0.85,
       time,
       explore: { next: 1000, events, seed: 3, launch: 0 },
@@ -29,6 +31,28 @@ export default async function coast(page, shot) {
     await page.waitForSelector('#album')
     assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
     await shot('coast-' + id)
+  }
+  if (tour) {
+    // Offset the chase camera to keep the aircraft clear of each subject.
+    const original = page.viewportSize()
+    const originalSave = await page.evaluate(() => localStorage.getItem('planes.airclub.v1'))
+    await page.setViewportSize({ width: 1100, height: 690 })
+    const [pier, ship, temple, lagoon, pad, mill, ice, castle, dome] = landmarks
+    const gull = pose(gullCourse, 5)
+    await view('sun', temple, 111, 244, 166, 55)
+    await view('lagoon', { ...lagoon, z: lagoon.z - 112 }, -100, 379, 209, 9)
+    await view('gantry', pad, 106, 245, 140, 75)
+    await view('ignition', pad, 101, 303, 145, 107, 210, 13.5)
+    await view('moonwatch', dome, 151, 182, 145, 63)
+    await view('keep', castle, 88, 201, 117, 61)
+    await view('passage', ice, 100, 430, 135, 46)
+    await view('cloudmill', mill, 83, 192, 104, 53)
+    await view('scarlet', { x: ship.x + gull.x, z: ship.z + gull.z }, 23, 208, 83, 38)
+    await view('carousel', pier, 69, 215, 97, 58, 365)
+    await page.setViewportSize(original)
+    await page.evaluate((save) => sessionStorage.setItem('coast', save ?? 'empty'), originalSave)
+    await page.reload()
+    return
   }
   const r = sailingRoutes()[0]
   const b = pose(r.courses[1], 5)

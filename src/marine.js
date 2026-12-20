@@ -109,6 +109,26 @@ export function ship(root) {
       m.box(windowColor, -55 + j * 5, 18, s * 10.1, 3.6, 4, 0.3)
       m.box(windowColor, -58.1, 18, j * 3 - 7.5, 0.3, 4, 2)
     }
+  // Lanterns and a gilded stern gallery sit above the captain's cabin.
+  for (const side of [-1, 1]) {
+    m.box(0x69372c, -43, 23.55, side * 10, 33, 1, 1)
+    m.box(gold, -43, 27, side * 10, 33, 0.7, 0.8)
+    for (let j = 0; j <= 8; j++) m.drum(ink, -59 + 4 * j, 25, side * 10, 0.25, 0.38, 4, 6)
+    m.drum(ink, -57, 28, side * 10, 0.7, 0.7, 4, 6)
+    m.drum('*ffcd5e', -57, 31, side * 10, 1.55, 1.25, 3.6, 6)
+    m.drum(ink, -57, 33.2, side * 10, 0.7, 2, 1.5, 6)
+    m.box(gold, -58.75, 18, side * 9.6, 1.6, 9, 1.6)
+    // A pair of clinker-built tenders with dark wells and cross benches.
+    m.oval(0x7e3720, 15, 15, side * 10, 11, 3.5, 3.9)
+    m.oval(cream, 15, 17, side * 10, 10.5, 2.1, 3.55)
+    m.oval(ink, 15, 17.65, side * 10, 9.7, 1.65, 3)
+    for (const x of [10, 15, 20]) m.box(0xba6934, x, 19.2, side * 10, 1.25, 0.6, 5.8)
+    m.beam(ink, [46, 14, side * 6], [88, 29, 0], 0.27)
+    m.beam(ink, [60, 7, side * 2], [88, 29, 0], 0.3)
+  }
+  m.box(gold, -59, 27, 0, 0.8, 0.8, 21)
+  m.box(0x85492b, -59, 24, 0, 1, 2, 21)
+  for (let j = -2; j <= 2; j++) m.drum(ink, -59, 25, j * 4, 0.25, 0.38, 4, 6)
   m.beam(0x74341c, [44, 14, 0], [90, 30, 0], 1.2)
   for (const [x, top] of [
     [-38, 77],
@@ -118,6 +138,17 @@ export function ship(root) {
     m.drum(0x633d2b, x, top / 2 + 7, 0, 0.6, 1.46, top - 14)
     m.drum(gold, x, top - 5, 0, 1.3, 1.3, 1.5)
     m.drum(0x7c3b25, x, top - 29, 0, 4, 2.5, 4)
+    m.drum(gold, x, top - 27, 0, 4.2, 4.2, 0.8)
+    m.oval(gold, x, top + 0.6, 0, 1, 1, 1)
+    for (const s of [-1, 1]) {
+      m.beam(ink, [x, top - 2, 0], [x - 8 * s, top - 9, (x === -38 ? 14 : 18) * s], 0.19)
+      m.beam(
+        ink,
+        [x - 8 * s, top - 9, (x === -38 ? 14 : 18) * s],
+        [x - 8 * s, top - 31, (x === -38 ? 19.7 : 25) * s],
+        0.16,
+      )
+    }
     for (const s of [-1, 1]) {
       for (const k of [-1, 1]) m.beam(ink, [x + 7 * k, 14, s * (x === 35 ? 7 : 12)], [x, top - 26, 0], 0.21)
       for (let i = 0; i < 12; i++) {
@@ -148,8 +179,16 @@ export function ship(root) {
       2 * Math.sin(7 * u),
     ])
     if (x === 0) {
-      m.oval(cream, -10, top - 5, -0.6, 3, 3, 1.1)
-      for (const k of [-1, 1]) m.oval(ink, -10 + k, top - 5, 0.6, 0.55, 0.68, 0.5)
+      // Apply the emblem to the curved flag so it reads from both sides.
+      for (const s of [-1, 1]) {
+        m.patch(cream, 8, 2, (u, v) => {
+          const a = TAU * u,
+            x = 10 + 3 * v * Math.cos(a)
+          return [-x, top - 5.8 + 3 * v * Math.sin(a), 2 * Math.sin(0.35 * x) + s * 0.4]
+        })
+        for (const k of [-1, 1])
+          m.oval(ink, -10 + k, top - 5.5, 2 * Math.sin(0.35 * (10 - k)) + s * 0.77, 0.59, 0.8, 0.45)
+      }
     }
   }
   for (let j = 0; j < 2; j++) {
@@ -166,7 +205,7 @@ export function ship(root) {
     [0, 35, 84],
   ])
     m.beam(ink, [a, h, 0], [b, h, 0], 0.19)
-  m.finish()
+  m.finish(true)
   const trail = wake(root)
   return (time, sky) => {
     const a = time * gullCourse.rate + gullCourse.phase

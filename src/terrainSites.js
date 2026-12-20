@@ -69,13 +69,34 @@ export function site(root, id) {
           dz = -width * 0.46 * s * Math.sin(a)
         m.beam(cream, [x + dx, y + 0.3, z + dz], [tx + dx, ty + 0.3, tz + dz], 0.48)
       }
-      for (let j = 0; j < length / 16; j++) {
-        const u = (j * 16) / length,
+      // Brace the mill's high timber trestle where it crosses the ravine.
+      const trestle = id === 'mill' && width > 4
+      const spans = Math.ceil(length / 16)
+      for (let j = 0; j < spans; j++) {
+        const u = trestle ? j / spans : (j * 16) / length,
           px = mix(x, tx, u),
           pz = mix(z, tz, u),
           top = mix(y, ty, u) - 1
         const h = Math.max(3, top - ground(px, pz) + 17)
-        m.box(0x73656a, px, top - h / 2, pz, width * 0.71, h, 6, 0, a)
+        if (!trestle) {
+          m.box(0x73656a, px, top - h / 2, pz, width * 0.71, h, 6, 0, a)
+          continue
+        }
+        m.box(0x653c2b, px, top - 1, pz, width + 1.6, 2.2, 2.5, 0, a)
+        for (const side of [-1, 1]) {
+          const edge = (k, dy) => [
+            mix(x, tx, k / spans) + side * width * 0.4 * Math.cos(a),
+            mix(y, ty, k / spans) + dy,
+            mix(z, tz, k / spans) - side * width * 0.4 * Math.sin(a),
+          ]
+          m.beam(0x794225, edge(j, -h - 1), edge(j, 2), 0.8)
+          m.beam(cream, edge(j, 2), edge(j + 1, 2), 0.42)
+          m.beam(0x603727, edge(j, -2), edge(j + 1, -2), 1)
+          if (h > 12) {
+            m.beam(0xa36239, edge(j, -12), edge(j + 1, -3), 0.75)
+            m.beam(0x834327, edge(j, -3), edge(j + 1, -12), 0.75)
+          }
+        }
       }
     }
   }
