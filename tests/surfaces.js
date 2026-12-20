@@ -92,3 +92,27 @@ test('elevons mix analog pitch with roll, limit travel and give the same pose at
   panels(plane).forEach((part, i) => assert.ok(aft(part).distanceTo(pose[i]) < 1e-8))
   assert.ok(aft(right).y > aft(left).y && aft(left).y > 0)
 })
+
+test('a livery recolors the airframe and hinged panels without changing the hull or factory model', (t) => {
+  const original = model(t, 0)
+  const painted = airplane(0, false, 'lagoon')
+  const stock = airplane(0)
+  assert.equal(painted.userData.livery, 'lagoon')
+  assert.equal(stock.userData.livery, 'factory')
+  assert.deepEqual(painted.userData.hull, original.userData.hull)
+  assert.equal(painted.userData.span, original.userData.span)
+  assert.equal(painted.children.length, original.children.length)
+  let wing = false, body = false
+  for (const [i, part] of painted.children.entries()) {
+    const base = original.children[i]
+    if (!part.geometry?.attributes.color) continue
+    assert.equal(stock.children[i].geometry, base.geometry)
+    assert.deepEqual(part.geometry.attributes.position.array, base.geometry.attributes.position.array)
+    const colors = part.geometry.attributes.color.array
+    if (colors.some((n, k) => n !== base.geometry.attributes.color.array[k])) {
+      if (part.userData.hinge) wing = true
+      else body = true
+    }
+  }
+  assert.ok(wing && body)
+})

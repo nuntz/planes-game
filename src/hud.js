@@ -344,7 +344,9 @@ function showBindings(mode) {
     .join('')
 }
 function flightHint(s, m, g, climb, mode) {
+  if (s.unloading) return 'Braking · Unloading cargo'
   if (s.parked) return (mode === 'keyboard' ? 'Press ' + climb : climb || 'Push up') + ' or boost to take off'
+  if (s.delivery) return 'Land at ' + regions[s.delivery.to].name + ' · Line up N/S'
   if (s.run) return 'Near misses · Pass within 10 m'
   if (g?.action === 'boost')
     return (
@@ -419,6 +421,8 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     climb,
     s.id,
     s.run,
+    s.delivery?.to,
+    s.unloading,
     s.nearMisses,
     save.nearMisses,
     s.progress | 0,
@@ -431,22 +435,23 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   ].join('/')
   if (old !== key) {
     old = key
-    $('title').textContent = flaring
-      ? 'Landing'
-      : s.parked
-        ? s.afloat
-          ? 'On water'
-          : 'On runway'
-        : s.run
-          ? 'Flyby Run'
-          : m?.name || 'Free flight'
-    $('count').textContent = s.run
-      ? save.nearMisses >= flybyGoal
-        ? '× ' + s.nearMisses
-        : save.nearMisses + ' / ' + flybyGoal
-      : m
-        ? Math.floor(s.progress) + ' / ' + m.goal
-        : save.visited.length + ' / 9'
+    $('objective').dataset.panel = s.delivery ? 'deliveries' : 'map'
+    let title = m?.name || 'Free flight'
+    if (s.run) title = 'Flyby Run'
+    if (s.parked) title = s.afloat ? 'On water' : 'On runway'
+    if (s.delivery) title = s.parked ? regions[s.delivery.to].name : 'Delivery'
+    if (flaring) title = 'Landing'
+    if (s.unloading) title = 'Delivered'
+    $('title').textContent = title
+    $('count').textContent = s.delivery || s.unloading
+      ? '✈'
+      : s.run
+        ? save.nearMisses >= flybyGoal
+          ? '× ' + s.nearMisses
+          : save.nearMisses + ' / ' + flybyGoal
+        : m
+          ? Math.floor(s.progress) + ' / ' + m.goal
+          : save.visited.length + ' / 9'
     $('hint').textContent = flaring ? 'Flare' : flightHint(s, m, g, climb, mode)
     $('segments').innerHTML =
       m || s.run

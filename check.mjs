@@ -1,5 +1,6 @@
 import { chromium, webkit, devices } from 'playwright'
 import assert from 'node:assert/strict'
+const delivery = process.argv.includes('delivery')
 const ipad = process.argv.includes('ipad')
 const b = ipad ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
@@ -37,11 +38,16 @@ try {
   const r = await p.goto(url)
   assert.ok(r.ok())
   await p.waitForSelector('#count:text("0 / 8")')
+  if (delivery) {
+    const { mkdir } = await import('node:fs/promises')
+    await mkdir('node_modules/.cache/planes-check', { recursive: true })
+  }
   const shot = async (name) => {
     await p.waitForTimeout(450)
-    await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
+    await p.screenshot({ path: (delivery ? 'node_modules/.cache/planes-check/' : '/tmp/') + name + '.jpg', quality: 91 })
   }
   await shot('game')
+  if (delivery) await (await import('./tests/delivery-browser.js')).default(p, shot)
   if (process.argv.includes('coast')) await (await import('./tests/coast.js')).default(p, shot)
   if (process.argv.includes('landmarks')) await (await import('./tests/coast.js')).default(p, shot, true)
   if (process.argv.includes('explore')) await (await import('./tests/explore.js')).default(p, shot)

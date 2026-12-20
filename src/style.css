@@ -1547,3 +1547,90 @@ section.tuning {
     flex-basis: 5.7em;
   }
 }
+
+/* Delivery board and fleet paints */
+.dispatchInfo {
+  width: 49%;
+  align-self: center;
+}
+.dispatchInfo #chart {
+  width: 100%;
+}
+#chart button.arrival {
+  background: #9affde;
+  color: var(--ink);
+}
+#chart button:disabled {
+  cursor: default;
+}
+.deliveries .info label, .delivered label, .routeProgress b {
+  color: var(--gold);
+}
+.deliveries .routes {
+  gap: 4px;
+}
+.deliveries .item {
+  padding: 8px 12px;
+  gap: 8px;
+}
+.deliveries .item b {
+  color: var(--gold);
+  width: 79px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.deliveries .item:disabled {
+  opacity: .66;
+  cursor: default;
+  transform: none;
+}
+.deliveries .item:disabled b {
+  color: #b6d3ea;
+}
+.deliveries .item svg {
+  width: 14px;
+  height: 14px;
+}
+.fare, .routeProgress {
+  margin: 14px 0 0;
+  color: #cfe4fa;
+  font-size: 14px;
+}
+.routeProgress {
+  text-align: center;
+}
+.delivered {
+  max-width: 490px;
+}
+.delivered h2 {
+  font-size: 44px;
+  color: var(--gold);
+}
+.paint .routes {
+  margin-top: 0;
+}
+.paint .item i {
+  width: 46px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid #fff4;
+  background: linear-gradient(118deg, var(--paint) 46%,var(--trim) 46% 57%,var(--paint) 57% 62%,var(--trim) 62% 67%,var(--paint) 67%);
+}
+@media (max-width: 620px) {
+  .dispatchInfo {
+    width: 100%;
+  }
+  .dispatchInfo #chart {
+    max-width: 270px;
+    margin: auto;
+  }
+  .deliveries .routes {
+    margin-top: 8px;
+  }
+  .deliveries .item {
+    padding: 7px;
+  }
+}

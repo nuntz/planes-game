@@ -114,6 +114,22 @@ Try a low pass along the boardwalk at Carousel Pier, then head north up Azure Ba
 
 Choose **Pause → Free flight** to continue from your current position. Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcards** to track it, then select it again to return to runway guidance. In free flight, discoveries refill boost and give you rainbow trails for 18 seconds. Collect all 18 cards to unlock permanent rainbow trails in free flight.
 
+## Inter-island deliveries
+
+Open **Map → Deliveries** or **Pause → Deliveries**. Pick a departure on the map, choose a destination and press **Deliver**. You can start at any of the nine runways. Starting a new flight replaces the current attempt. Deliveries have their own progression, separate from the 54 campaign flights, best times, ghosts and aircraft rewards.
+
+For a first trip, choose **Sunset Keys → Lavender Cape**. Hold climb to take off and head north. Climb to about 260 m for the crossing, follow the gold marker and line up with the runway. Release boost and brake as you descend. Payment arrives when the wheels touch the destination runway. Flying over it, landing on water or stopping elsewhere won’t finish the job. Tap the flight objective to review or cancel a delivery.
+
+| Routes | Runway distance | Deliveries required |
+| --- | --- | ---: |
+| Local | Up to 7 km | 0 |
+| Regional | Over 7 km through 10 km | 2 |
+| Long haul | Over 10 km | 5 |
+
+All 72 routes are repeatable. Each completed trip counts, even if you spend your coins. The base fare is 10 coins per kilometre, rounded to the nearest coin. Flying and landing each add up to half the base fare, rounded separately. A direct flight with no recoveries or extra stops earns the full flying bonus. For the landing bonus, keep the wings level, line up with the centerline and descend gently.
+
+Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned plane. Preview the paint, buy it once, then choose **Apply to fleet**. Lagoon Express costs 45 coins, Mango Tango 130, Glacier Mail 250 and Midnight Star 460. You can switch between owned paints and the original factory colors for free. Paint has no effect on performance, collisions or timing.
+
 ## Earn more planes
 
 Each of the 54 flights awards a different aircraft on first completion. Pick a region and flight on the map to jump to the starting line. Switching routes replaces the current attempt. The hangar lets you preview locked planes, jump to their unlock flight or switch to any owned plane midair.
@@ -149,7 +165,7 @@ In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a 
 
 **Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet. Choose **Pause → Flyby Run** to practice against nine oncoming planes. Steer just above or beside them. Starting the run replaces your current flight. After the final pass you enter free flight.
 
-Progress, postcards, best times, aircraft, sound settings and your active flight save in local browser storage. Use the same browser profile and address to resume. Clearing site data clears your hangar.
+Progress, postcards, best times, aircraft, deliveries, coins, owned and applied liveries, sound settings and your active flight save in local browser storage. Use the same browser profile and address to resume. Clearing site data clears your hangar.
 
 ## World scale
 
@@ -160,6 +176,7 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the delivery and paint after reload. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.

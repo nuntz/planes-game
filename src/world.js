@@ -72,6 +72,13 @@ for (let r of regions) {
 }
 export { fields }
 export const runwaySize = { width: 58, length: 880 }
+export function runwayIndex(point) {
+  return fields.findIndex((field) =>
+    Math.abs(point.x - field.x) <= runwaySize.width / 2 &&
+    Math.abs(point.z - field.z) <= runwaySize.length / 2
+  )
+}
+
 // The pavement markings and the aircraft follow the same turnout, from
 // the centerline (u=0) to the stopping point on the east apron (u=1).
 export function turnout(u) {

@@ -1,6 +1,7 @@
 import {
   fields,
   runwaySize,
+  runwayIndex,
   missions,
   dist,
   clamp,
@@ -11,6 +12,7 @@ import {
   turn,
   TAU,
 } from './world.js'
+import { dispatch } from './deliveries.js'
 import { reach } from './watersheds.js'
 import { fleet } from './planes.js'
 import { checkpoint, goldSpeed, ringCourse } from './racing.js'
@@ -114,6 +116,11 @@ export function target(s, index = s.progress) {
   }
 }
 export function resetLeg(s) {
+  if (s.unloading) return
+  if (s.delivery) {
+    if (!s.delivery.departed) return
+    s.delivery.recoveries++
+  }
   delete s.gear
   delete s.landing
   const m = missions[s.id]
@@ -186,10 +193,16 @@ export function park(s, field) {
     parked: true,
   }
 }
+export function startDelivery(s, account, from, to) {
+  const delivery = dispatch(account, from, to)
+  if (!delivery) return
+  return { ...park(s, from), delivery, deliveryField: from, field: to }
+}
+
 const rolloutDeceleration = 18
 function runwayRemaining(s) {
   const half = runwaySize.length / 2
-  const field = fields.find((p) => Math.abs(s.x - p.x) <= runwaySize.width / 2 && Math.abs(s.z - p.z) <= half)
+  const field = fields[runwayIndex(s)]
   if (!field) return null
   return half + (s.z - field.z) * Math.sign(Math.cos(s.heading))
 }
@@ -317,7 +330,8 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.parked) {
     // A late touchdown may leave enough room to stop but not accelerate again.
     const turnAround = !s.afloat && runwayRemaining(s) < 100
-    if ((lift > 0 || boost) && (!turnAround || s.speed === 0)) {
+    const unloading = s.unloading || (s.delivery && touchdownAge(s) < 0)
+    if (!unloading && (lift > 0 || boost) && (!turnAround || s.speed === 0)) {
       if (turnAround) s.heading = s.heading === 0 ? Math.PI : 0
       if (s.landing) s.landing.power = s.time + (s.parkedTime || 0)
       s.parked = false
@@ -332,6 +346,10 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
       s.speed = Math.max(0, s.speed - dt * drag)
       s.x += s.speed * dt * Math.sin(s.heading)
       s.z -= s.speed * dt * Math.cos(s.heading)
+      if (s.unloading && s.speed === 0) {
+        delete s.unloading
+        return 'delivered'
+      }
       if (s.afloat) {
         const hit = checkContact(s, traffic, sky, obstacles, false)
         if (hit) return hit
@@ -361,7 +379,10 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
       const contact = checkContact(s, traffic, sky, obstacles, height(s.x, s.z) >= s.y - 1.8)
       if (contact) return contact
     }
-    if (s.y >= 34) s.takeoff = s.afloat = false
+    if (s.y >= 34) {
+      s.takeoff = s.afloat = false
+      if (s.delivery) s.delivery.departed = true
+    }
     return
   }
   // Triggers vary throttle and fuel use together. A key or mouse button
@@ -400,6 +421,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     s.z += sky.windZ * drift
     s.y = Math.min(2450, s.y + verticalWind(sky, clearance) * drift)
   }
+  if (s.delivery) s.delivery.flown += Math.hypot(s.x - x0, s.z - z0)
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9750) {
     s.heading = bearing(s, { x: 0, z: 0 })
     s.bank = 0
@@ -467,6 +489,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
 export function freeFlight(s, field = -1) {
   const f = launch(-1, s.plane)
   const next = { ...f, x: s.x, y: s.y, z: s.z, heading: s.heading, field }
+  if (s.deliveryField !== undefined) next.deliveryField = s.deliveryField
   // Keep the ship, launch sequence and visitors in place when leaving a course.
   if (s.explore) Object.assign(next, { explore: s.explore, time: s.time })
   if (s.itineraries)
@@ -485,7 +508,13 @@ export function flybyRun(s) {
   return { ...launch(-1, s.plane), x: 0, y: 1440, z: 1100, heading: 0, run: true }
 }
 export function flyby(s, visited) {
-  if (s.id !== -1 || s.run) return
+  // A delivery can place a pilot on an unvisited runway. Require a
+  // subsequent free-flight pass before awarding its aircraft.
+  if (s.deliveryField !== undefined) {
+    if (runwayIndex(s) === s.deliveryField) return
+    delete s.deliveryField
+  }
+  if (s.id !== -1 || s.run || s.delivery) return
   for (const [id, p] of fields.entries()) {
     if (!visited.includes(id) && Math.abs(s.x - p.x) < 74 && Math.abs(s.z - p.z) < 402 && s.y < 110) {
       visited.push(id)
@@ -495,7 +524,7 @@ export function flyby(s, visited) {
   }
 }
 export function runway(s, visited) {
-  let id = s.field
+  let id = s.delivery?.to ?? s.field
   if (id < 0 || id === undefined) {
     let distance = Infinity
     fields.forEach((p, i) => {

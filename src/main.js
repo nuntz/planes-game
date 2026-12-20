@@ -1,8 +1,11 @@
 import './style.css'
+import { migrateCourier, buyLivery, equipLivery, deliver, offersFrom } from './deliveries.js'
 import { setupHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
-import { launch, park, advance, resetLeg, freeFlight, flybyRun, flyby, score, pacePlane } from './flight.js'
+import {
+  launch, park, startDelivery, advance, resetLeg, freeFlight, flybyRun, flyby, score, pacePlane,
+} from './flight.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { clamp, missions } from './world.js'
+import { clamp, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
 import { motor, wake, sound, impactSound, gateSound } from './audio.js'
@@ -30,6 +33,7 @@ let save = {
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
 } catch {}
+const courier = migrateCourier(save)
 const settings = (save.controls = { ...defaults, ...save.controls })
 const sky = conditions(save)
 const view = createView($('world'))
@@ -37,7 +41,7 @@ const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.flight || launch(firstUnfinished(), save.plane)
 let ghost = loadGhost(s.id, save.records[s.id])
 let crash = null,
-  ready = true,
+  ready = !s.unloading,
   mode = 0,
   panel = '',
   selection = 0,
@@ -134,6 +138,11 @@ function open(name, index) {
   selection =
     index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
   if (name === 'tuning') selection = index ?? (device === 'gamepad' ? 'gamepad' : 'mouse')
+  if (name === 'deliveries') {
+    const from = s.delivery?.from ?? index?.from ?? regionAt(s.x, s.z).id
+    selection = { from, to: s.delivery?.to ?? index?.to ?? offersFrom(from)[0].to }
+  }
+  if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
   menu(panel, s, save, selection, earned, !!ghost)
   if (panel) {
     motor(s, false)
@@ -161,6 +170,7 @@ function startRun() {
   )
 }
 function retry() {
+  if (s.unloading) return
   if (s.run) return startRun()
   $('toast').textContent = ''
   crash = null
@@ -224,6 +234,33 @@ document.addEventListener('click', (e) => {
     if (s.guide === +data.guide) delete s.guide
     else s.guide = +data.guide
     open('')
+  }
+  if ('origin' in data) open('deliveries', { from: +data.origin })
+  if ('destination' in data) open('deliveries', { from: selection.from, to: +data.destination })
+  if ('dispatch' in data && !s.delivery) {
+    const flight = startDelivery(s, courier, selection.from, selection.to)
+    if (!flight) return
+    s = flight
+    ghost = null
+    ready = false
+    orbit = 0
+    $('toast').textContent = ''
+    open('')
+  }
+  if ('cancelDelivery' in data) {
+    delete s.delivery
+    s.field = -1
+    open('deliveries')
+  }
+  if ('paint' in data) open('paint', { plane: +data.paint, id: courier.equipped })
+  if ('swatch' in data) open('paint', { ...selection, id: data.swatch })
+  if ('buy' in data && buyLivery(courier, data.buy)) {
+    beep([659, 988])
+    open('paint', selection)
+  }
+  if ('equip' in data && equipLivery(courier, data.equip)) {
+    beep([523, 784, 1047])
+    open('paint', selection)
   }
   if ('select' in data) open('hangar', +data.select)
   if ('map' in data) open('map', +data.map)
@@ -505,6 +542,15 @@ function frame(t) {
         if (event === 'touchdown') {
           beep([392, 523, 659])
           buzz(85, s.afloat ? 0.15 : 0.23)
+          if (s.delivery) {
+            if (deliver(s, courier)) beep([523, 659, 784, 1047])
+            else toast('Cargo still aboard · Land at ' + regions[s.delivery.to].name)
+            persist()
+          }
+        }
+        if (event === 'delivered') {
+          open('delivered')
+          break
         }
         if (event === 'pass') {
           view.pass(s)
@@ -585,6 +631,7 @@ function frame(t) {
       save.rainbow,
       pace,
       lookHeight,
+      courier.equipped,
     )
     updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true

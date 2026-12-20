@@ -149,10 +149,11 @@ export function createView(canvas) {
     alwaysRainbow,
     pace,
     lookHeight = 0,
+    finish = 'factory',
   ) {
-    if (player?.userData.id !== s.plane) {
+    if (player?.userData.id !== s.plane || player.userData.livery !== finish) {
       if (player) scene.remove(player)
-      player = airplane(s.plane)
+      player = airplane(s.plane, false, finish)
       player.userData.id = s.plane
       scene.add(player)
       player.gear = attachGear(player, fleet[s.plane])
