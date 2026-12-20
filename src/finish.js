@@ -61,6 +61,16 @@ export function lamp(root, x, y, z, color, size) {
   return light
 }
 
+const lens = new T.SphereGeometry(1, 16, 10).scale(0.114, 0.114, 0.044)
+const reflector = new T.MeshPhongMaterial({ color: 0xc2d9e4, emissive: 0xfff3d6, emissiveIntensity: 0 })
+export function landingLamp(root, x, y, z) {
+  const light = new T.Mesh(lens, reflector)
+  light.name = 'landing'
+  light.position.set(x, y, z)
+  lamp(light, 0, 0, -0.048, 0xfff3d6, 2).visible = false
+  root.add(light)
+}
+
 export function turbine(root, x, y, z) {
   const core = new T.Mesh(new T.CircleGeometry(0.27, 20), new T.MeshBasicMaterial({ color: 0xff8721 }))
   core.position.set(x, y, z)

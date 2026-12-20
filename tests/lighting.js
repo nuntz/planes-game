@@ -3,8 +3,55 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { lighthouse } from '../src/airfield.js'
 import { lighthouseBeam } from '../src/beacon.js'
-import { lampIntensity, lightDirection, sceneryLayer, shadowPass, sunlight } from '../src/lighting.js'
+import {
+  lampIntensity,
+  lightDirection,
+  sceneryLayer,
+  shadowPass,
+  sunlight,
+  updateLandingLights,
+} from '../src/lighting.js'
 import { conditions, daylight, dayLength, weatherLength } from '../src/weather.js'
+
+test('landing lights follow the wings while only the glare changes with camera angle', () => {
+  const camera = new T.PerspectiveCamera()
+  const plane = new T.Group()
+  plane.landingLights = [-2, 2].map((x) => {
+    const lens = new T.Mesh(undefined, new T.MeshPhongMaterial())
+    lens.add(new T.Sprite())
+    lens.position.set(x, 0, -1.5)
+    plane.add(lens)
+    return lens
+  })
+  plane.position.set(-440, 45, 910)
+  plane.rotation.set(-0.08, 1.3, 0.2, 'YXZ')
+  plane.updateMatrixWorld()
+  sunlight.lamps.value = 1
+  for (const z of [-18, 18]) {
+    camera.position.set(0, 4, z).applyMatrix4(plane.matrixWorld)
+    updateLandingLights(plane, camera, 45)
+    assert.equal(sunlight.landingPower.value, 1)
+    for (const [i, lens] of plane.landingLights.entries()) {
+      assert.deepEqual(
+        sunlight.landingOrigins.value[i],
+        lens.position.clone().applyMatrix4(plane.matrixWorld),
+      )
+      assert.ok(lens.material.emissiveIntensity > 0)
+      assert.equal(lens.children[0].visible, z < 0)
+    }
+  }
+  for (const [altitude, lamps, visible] of [
+    [150, 1, true],
+    [45, 0, true],
+    [45, 1, false],
+  ]) {
+    plane.visible = visible
+    sunlight.lamps.value = lamps
+    updateLandingLights(plane, camera, altitude)
+    assert.equal(sunlight.landingPower.value, 0)
+    assert.ok(plane.landingLights.every((lens) => lens.material.emissiveIntensity === 0))
+  }
+})
 
 test('the rotating lighthouse projection clears the lantern and sweeps the water once per revolution', () => {
   const camera = new T.PerspectiveCamera()

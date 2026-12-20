@@ -1,4 +1,4 @@
-import { sunlight, shadowPass, aircraftLayer, sunlit } from './lighting.js'
+import { sunlight, shadowPass, aircraftLayer, sunlit, updateLandingLights } from './lighting.js'
 import { guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
@@ -218,6 +218,7 @@ export function createView(canvas) {
       player.userData.id = s.plane
       scene.add(player)
       player.gear = attachGear(player, fleet[s.plane])
+      player.landingLights = player.children.filter((part) => part.name === 'landing')
       player.traverse((part) => {
         if (!part.isMesh || part.material.transparent) return
         part.layers.enable(aircraftLayer)
@@ -273,15 +274,7 @@ export function createView(canvas) {
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
     land(camera, t, sky, s.time)
-    // Aim just below the nose. Use the rendered attitude through the flare,
-    // so the pool settles onto the runway as the nose wheel comes down.
-    sunlight.landingPower.value = crash
-      ? 0
-      : sunlight.lamps.value * (1 - T.MathUtils.smoothstep(altitude, 70, 145))
-    if (sunlight.landingPower.value > 0) {
-      player.localToWorld(sunlight.landingOrigin.value.set(0, -0.46, -3.5))
-      sunlight.landingDir.value.set(0, -0.093, -1).normalize().applyQuaternion(player.quaternion)
-    }
+    updateLandingLights(player, camera, altitude)
     const freeFlight = sights(s, sky)
     if (!crash) traffic.place(s)
     for (const fade of crossings) fade(s)

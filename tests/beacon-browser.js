@@ -39,6 +39,41 @@ export default async function beacon(page, shot) {
   }
   await view('runway', -440, 45, 1010, 0)
   await view('taxi', -440, 21, 702, 0)
+  const { width, height } = page.viewportSize()
+  await page.mouse.move(width * 0.18, height * 0.44)
+  await page.mouse.down()
+  for (const [angle, name] of [
+    [1.8, 'side'],
+    [2.4, 'quarter'],
+    [Math.PI, 'front'],
+  ]) {
+    await page.mouse.move(width * (0.18 + angle / 5), height * 0.44)
+    await check(name)
+  }
+  // In the head-on view each wing should have a bright white source.
+  const lit = await page.locator('#world').evaluate(
+    (canvas) =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          const gl = canvas.getContext('webgl2')
+          const h = gl.drawingBufferHeight
+          const size = Math.round(0.05 * h)
+          const pixels = new Uint8Array(size * size * 4)
+          resolve(
+            [-1, 1].map((side) => {
+              const x = gl.drawingBufferWidth / 2 + side * h * 0.128 - size / 2
+              gl.readPixels(x, h * 0.29, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+              let bright = 0
+              for (let i = 0; i < pixels.length; i += 4)
+                if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 220) bright++
+              return bright > 0.02 * size * size
+            }),
+          )
+        })
+      }),
+  )
+  assert.deepEqual(lit, [true, true])
+  await page.mouse.up()
   await view('tower', 210, 115, 720, 0.12)
   if (process.argv.includes('quick')) return
   await page.evaluate(() => {

@@ -30,7 +30,7 @@ export const sunlight = {
   lantern: { value: new T.Vector3() },
   beaconPower: { value: 0 },
   beaconRange: { value: 0 },
-  landingOrigin: { value: new T.Vector3() },
+  landingOrigins: { value: [new T.Vector3(), new T.Vector3()] },
   landingDir: { value: new T.Vector3() },
   landingPower: { value: 0 },
   sunDir: { value: new T.Vector3() },
@@ -47,6 +47,24 @@ export const sunlight = {
   frost: { value: 0 },
   haze: { value: 0 },
 }
+const eye = new T.Vector3()
+export function updateLandingLights(plane, camera, altitude) {
+  const power = plane.visible ? sunlight.lamps.value * (1 - T.MathUtils.smoothstep(altitude, 70, 145)) : 0
+  sunlight.landingPower.value = power
+  const dir = sunlight.landingDir.value.set(0, -0.093, -1).normalize().applyQuaternion(plane.quaternion)
+  // The lenses and their pools follow the rendered attitude through the flare.
+  // Only the glare depends on where the camera is looking from.
+  for (const [i, light] of plane.landingLights.entries()) {
+    const origin = sunlight.landingOrigins.value[i].setFromMatrixPosition(light.matrixWorld)
+    light.material.emissiveIntensity = 1.7 * power
+    const glare = light.children[0]
+    const facing = eye.subVectors(camera.position, origin).normalize().dot(dir)
+    glare.material.opacity = power * T.MathUtils.smoothstep(facing, -0.22, 0.46)
+    glare.scale.setScalar(0.92 + 1.08 * T.MathUtils.smoothstep(facing, 0.2, 0.94))
+    glare.visible = glare.material.opacity > 0
+  }
+}
+
 // The same projection drives airborne scattering, the pool on the sea and
 // light on solid objects. The depth comparison masks rays behind the coast.
 export const beamGLSL = `
@@ -74,17 +92,19 @@ uniform float shadowBlend;
 uniform vec3 sunDir;
 uniform float time, dusk, frost, haze, night, cloud, rain, visibility, lamps;
 uniform vec3 mist;
-uniform vec3 landingOrigin, landingDir;
+uniform vec3 landingOrigins[2], landingDir;
 uniform float landingPower;
 float landingLight(vec3 p) {
   if(landingPower<=0.) return 0.;
-  vec3 ray=p-landingOrigin;
+  vec3 ray=p-landingOrigins[0];
   float reach=dot(ray,landingDir);
   if(reach<=0. || reach>=185.) return 0.;
-  vec3 offset=ray-reach*landingDir;
-  float width=2.4+.28*reach;
-  float pool=1.-smoothstep(.012,1.,dot(offset,offset)/(width*width));
-  return landingPower*pool*smoothstep(0.,7.,reach)*(1.-smoothstep(33.,185.,reach));
+  // Parallel beams share the same forward distance. Their pools merge ahead.
+  vec3 along=reach*landingDir;
+  vec3 a=ray-along, b=p-landingOrigins[1]-along;
+  float width=1.2+.29*reach;
+  vec2 pools=1.-smoothstep(.012,1.,vec2(dot(a,a),dot(b,b))/(width*width));
+  return landingPower*.5*(pools.x+pools.y)*smoothstep(0.,5.,reach)*(1.-smoothstep(33.,185.,reach));
 }
 float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias) {
   vec3 q = (projection * vec4(p,1.)).xyz;

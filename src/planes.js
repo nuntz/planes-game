@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { canopy, lamp, turbine } from './finish.js'
+import { canopy, lamp, landingLamp, turbine } from './finish.js'
 import { TAU, mix } from './world.js'
 
 const frames = [
@@ -269,6 +269,15 @@ export function airplane(id = 0, simple = false) {
     }
     // Trace the flap hinges directly on the wing's tapered upper surface.
     if (!simple) {
+      if (!tail && y === wingY) {
+        // Follow the leading edge, outboard of the propeller discs and nacelles.
+        const distance = twin ? (jet ? 3.2 : 4.18) : 2.15
+        const [x, cy, cz] = section(distance / len)[0]
+        oval(seam, x, cy, cz + 0.14, 0.194, 0.153, 0.35)
+        tube(metal, x, cy, cz - 0.16, 0.163, 0.12, 0.151)
+        tube(ink, x, cy, cz - 0.224, 0.133, 0.026)
+        landingLamp(root, x, cy, cz - 0.238)
+      }
       function patch(t0, t1, u0, u1, shade, face = 2) {
         function point(t, u) {
           const row = section(t)
