@@ -32,15 +32,45 @@ test('carousel horses alternate without hitting the platform or canopy', () => {
   const carousel = root.getObjectByName('Carousel')
   const horses = carousel.children.filter((part) => part.name === 'Horse')
   assert.equal(horses.length, 8)
+  const rest = horses[0].position.y
+  const down = new T.Vector3(0, -1, 0),
+    up = new T.Vector3(0, 1, 0)
+  const ray = new T.Raycaster()
+  const platform = carousel.children.filter((part) => part.isMesh)
+  const canopy = carousel.parent.children.filter((part) => part.isMesh)
   for (let i = 0; i < 32; i++) {
     update(i * 0.15)
     root.updateMatrixWorld()
     for (const horse of horses) {
-      const bounds = new T.Box3().setFromObject(horse)
-      assert.ok(bounds.min.y > 14 + 3.6 * 0.28 && bounds.max.y < 14 + 22.5 * 0.28)
+      // Sample the actual ride surfaces just beside the brass pole.
+      const centre = horse.localToWorld(new T.Vector3(1, 0, 0))
+      ray.set(centre, down)
+      const floor = ray.intersectObjects(platform)[0].point.y
+      ray.set(centre, up)
+      const ceiling = ray.intersectObjects(canopy)[0].point.y
+      const bounds = new T.Box3().setFromObject(horse, true)
+      assert.ok(bounds.min.y > floor && bounds.max.y < ceiling)
+      const height = bounds.max.y - bounds.min.y
+      assert.ok(height > 4 && height < 7)
     }
   }
-  assert.ok((horses[0].position.y - 10.5) * (horses[1].position.y - 10.5) < 0)
+  assert.ok((horses[0].position.y - rest) * (horses[1].position.y - rest) < 0)
+})
+
+test('waving adults stand out on the ice on both sides of each entrance', () => {
+  const root = new T.Group()
+  landmarksArt.ice(root)
+  const banks = new Set()
+  for (const bird of root.getObjectsByProperty('name', 'Penguin')) {
+    const bounds = new T.Box3().setFromObject(bird, true)
+    const height = bounds.max.y - bounds.min.y
+    assert.ok(height >= 3.5 && height <= 5)
+    const { x, z } = bird.position
+    // Keep the birds on the flat snow out in front of the ice wall.
+    assert.ok(Math.abs(z) > 65 && Math.hypot(Math.abs(x) - 140, Math.abs(z) - 69) < 40)
+    banks.add([Math.sign(x), Math.sign(z)].join(','))
+  }
+  assert.equal(banks.size, 4)
 })
 
 test('Highwind clock follows the selected time even when the flight is paused', () => {

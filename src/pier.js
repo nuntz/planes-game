@@ -82,8 +82,8 @@ function approach(root) {
           z = s * 7
         m.beam(ink, [x, h, z], [x + 246 / 88, next, z], 0.09)
         m.patch([coral, cream, teal, gold][j % 4], 1, 1, (u, v) => [
-          x + 1.3 + (u - 0.5) * 0.7 * (1 - v),
-          h + (next - h) * u - 0.86 * v,
+          x + 1.3 + (u - 0.5) * 1.55 * (1 - v),
+          h + (next - h) * u - 1.38 * v,
           z + 0.55 * v,
         ])
       }
@@ -91,66 +91,94 @@ function approach(root) {
   m.finish(true).userData.site = true
 }
 
+function mount(turntable, angle, coat, mane, saddle) {
+  const x = 20 * Math.sin(angle),
+    z = 20 * Math.cos(angle)
+  turntable.drum(gold, x, 15, z, 0.38, 0.38, 23, 7)
+  const horse = model(turntable.group, x, 12, z)
+  horse.group.rotation.y = angle
+  horse.oval(mane, -4.8, -0.45, 0, 2.6, 0.87, 0.83, 0.46)
+  horse.oval(mane, 2.16, 2.64, 0, 1.27, 3.25, 1.22, -0.52)
+  horse.oval(coat, 0, 0, 0, 4.45, 2, 1.67)
+  horse.oval(coat, 3.15, 2.13, 0, 1.45, 3.18, 1.3, -0.4)
+  horse.oval(coat, 4.87, 4.28, 0, 2.33, 1.29, 1.18, -0.31)
+  horse.oval(saddle, 6, 3.92, 0, 0.38, 1.22, 1.11, -0.31)
+  horse.box(gold, -0.51, 0.56, 0, 3.8, 3.2, 3.55)
+  horse.box(saddle, -0.51, 0.95, 0, 3.55, 3.18, 3.68)
+  for (const k of [-1, 1]) {
+    horse.oval(ink, 4.45, 4.64, k, 0.35, 0.35, 0.32)
+    horse.drum(coat, 3.79, 5.45, 0.56 * k, 0, 0.52, 2, 5)
+    horse.oval(gold, -0.51, 0.64, 1.84 * k, 0.72, 0.72, 0.17)
+    // Stagger the hooves and bend the leading knee in a rising gallop.
+    const side = k * 0.89
+    const knee = [4.6, -1.34 + 0.98 * k, side]
+    const front = [4.1 - k, -3.35 + 1.14 * k, side]
+    const back = [-4.46 + 1.36 * k, -4.15 - 0.56 * k, side]
+    horse.beam(coat, [2.31, 0, side], knee, 0.59)
+    horse.beam(coat, knee, front, 0.47)
+    horse.beam(coat, [-2.61, 0, side], back, 0.59)
+    for (const hoof of [front, back]) horse.drum(mane, ...hoof, 0.58, 0.72, 0.98, 6)
+  }
+  return horse.finish(true)
+}
+
 // The fixed canopy shelters a revolving platform. Alternate mounts rise
 // and fall in opposite phases, sliding along the full-height brass poles.
 function carousel(root, pier) {
   promenade(pier, 80, 143, 31)
   pier.box(cream, 143, 15.4, 0, 0.45, 0.45, 60)
-  // A 14 m merry-go-round sits in a plaza at the end of the pier.
+  // Keep the mounts near the outer edge and the eaves high so pilots
+  // looking down across the plaza can see the gallop under the canopy.
   const ride = model(root, 111, deck, 0)
-  ride.group.scale.setScalar(0.28)
+  ride.group.scale.setScalar(0.52)
   const turntable = model(ride.group)
   ride.drum(0x873b3a, 0, 1, 0, 24, 25, 2, 32)
-  turntable.drum(gold, 0, 2.55, 0, 23, 23, 1.1, 32)
-  turntable.drum(cream, 0, 3.35, 0, 22.6, 22.6, 0.5, 32)
+  turntable.drum(gold, 0, 2.55, 0, 24, 24, 1.1, 32)
+  turntable.drum(cream, 0, 3.35, 0, 23.7, 23.7, 0.5, 32)
   ride.drum(teal, 0, 14, 0, 7, 7, 25, 16)
-  ride.drum(coral, 0, 25, 0, 25, 25, 5, 32)
-  for (const y of [23, 27]) ride.ring(gold, 0, y, 0, 25.1, 0.62, Math.PI / 2)
+  ride.drum(coral, 0, 27, 0, 22, 22, 3, 32)
+  for (const y of [25.5, 28.5]) ride.ring(gold, 0, y, 0, 22.1, 0.61, Math.PI / 2)
   const horses = []
+  const liveries = [
+    [cream, ink, coral],
+    [0xe77539, 0x692c36, teal],
+    [0xffcc52, 0xab3426, blue],
+    [0xf8ffff, blue, 0xe82b72],
+  ]
   for (let i = 0; i < 16; i++) {
     const a = (i * TAU) / 16,
       c = Math.cos(a),
       s = Math.sin(a)
     ride.patch(i % 2 ? coral : cream, 3, 3, (u, v) => {
       const theta = ((i + u) * TAU) / 16
-      return [26 * v * Math.sin(theta), 41 - 14 * v - 2 * Math.sin(Math.PI * v), 26 * v * Math.cos(theta)]
+      return [23 * v * Math.sin(theta), 41 - 13 * v - 2 * Math.sin(Math.PI * v), 23 * v * Math.cos(theta)]
     })
-    ride.oval(light, 25 * c, 25, 25 * s, 1, 1, 1)
-    ride.drum(gold, 7 * s, 13, 7 * c, 0.56, 0.56, 20, 6)
+    ride.oval(light, 22 * c, 27, 22 * s, 1, 1, 1)
+    ride.drum(gold, 7 * s, 14.5, 7 * c, 0.56, 0.56, 22, 6)
     if (i % 2) continue
-    const color = [cream, 0xbd5a2b, cream, 0x714434][(i / 2) % 4]
-    turntable.drum(gold, 16 * s, 13, 16 * c, 0.32, 0.32, 23, 7)
-    const horse = model(turntable.group, 16 * s, 11, 16 * c)
-    horse.group.rotation.y = a
-    horse.oval(color, 0, 0, 0, 4.3, 1.85, 1.55)
-    horse.oval(color, 3, 2, 0, 1.2, 3, 1.25, -0.4)
-    horse.oval(color, 4.6, 4, 0, 2.1, 1.1, 1.1, -0.2)
-    horse.oval(ink, -4, -0.8, 0, 2.4, 0.75, 0.9, 0.48)
-    horse.box(i % 4 ? teal : coral, -0.5, 0.5, 0, 3, 2.8, 3.3)
-    for (const k of [-1, 1]) {
-      horse.oval(ink, 4.4, 4.4, k, 0.32, 0.32, 0.32)
-      horse.drum(color, 3.8, 5.4, 0.54 * k, 0, 0.46, 1.6, 5)
-      for (const j of [-1, 1]) horse.box(color, j * 3, -2.4, k * 0.87, 0.84, 4, 0.77, 0.48 * j)
-    }
-    horse.finish(true).name = 'Horse'
-    horses.push(horse.group)
+    const horse = mount(turntable, a, ...liveries[(i / 2) % liveries.length])
+    horse.name = 'Horse'
+    horses.push(horse)
   }
   ride.drum(gold, 0, 41, 0, 0.5, 3, 5)
   ride.drum(gold, 0, 46, 0, 0.32, 0.32, 10)
   ride.patch(teal, 5, 1, (u, v) => [11 * u, 50 - 6 * v - u, 1.2 * Math.sin(6 * u)])
   ride.finish(true)
+  const fence = 16
+  for (let i = 0; i < 8; i++)
+    pier.box(i % 2 ? cream : coral, 98.35 - 0.38 * i, deck + 0.11 * (8 - i), 0, 0.74, 0.22 * (8 - i), 4)
   for (const side of [-1, 1]) {
-    kiosk(pier, 111, deck, side * 20, side < 0 ? gold : teal)
-    for (let j = 0; j < 18; j++) {
+    kiosk(pier, 111, deck, side * 23, side < 0 ? gold : teal)
+    for (let j = 0; j < 17; j++) {
       const a = ((j + 0.5) * Math.PI) / 18
-      const px = 111 + 10 * Math.cos(a),
-        pz = side * 10 * Math.sin(a)
+      const px = 111 + fence * Math.cos(a),
+        pz = side * fence * Math.sin(a)
       pier.drum(teal, px, deck + 0.55, pz, 0.1, 0.1, 1.1, 6)
-      if (j !== 17)
+      if (j !== 16)
         pier.beam(
           cream,
           [px, deck + 1, pz],
-          [111 + 10 * Math.cos(a + Math.PI / 18), deck + 1, side * 10 * Math.sin(a + Math.PI / 18)],
+          [111 + fence * Math.cos(a + Math.PI / 18), deck + 1, side * fence * Math.sin(a + Math.PI / 18)],
           0.07,
         )
     }
@@ -158,7 +186,7 @@ function carousel(root, pier) {
   turntable.finish(true).name = 'Carousel'
   return (t) => {
     turntable.group.rotation.y = 0.28 * t
-    horses.forEach((horse, i) => (horse.position.y = 10.5 + 1.65 * Math.sin(1.9 * t + i * Math.PI)))
+    horses.forEach((horse, i) => (horse.position.y = 12 + 2 * Math.sin(1.9 * t + i * Math.PI)))
   }
 }
 
@@ -242,11 +270,13 @@ export function pier(root) {
   for (let i = 0; i < 68; i++) {
     const x = i < 20 ? -190 + rng() * 135 : (rng() - 0.5) * 110,
       z = i < 20 ? 8 * rng() - 4 : (i % 2 ? 1 : -1) * (20 + 7 * rng())
+    const angle = 0.33 + 0.34 * Math.floor((i - 52) / 2)
+    const radius = i < 52 ? 0 : 17 + 1.5 * rng()
     pedestrian(
       m,
-      i < 52 ? x : 98 + 27 * rng(),
+      i < 52 ? x : 111 + radius * Math.cos(angle),
       deck,
-      i < 52 ? z : Math.sign(z) * (11 + 5 * rng()),
+      i < 52 ? z : Math.sign(z) * radius * Math.sin(angle),
       [coral, teal, blue, gold, ink][i % 5],
       [0xf6b085, 0x965132, 0xbd7550][i % 3],
       i % 5 ? 1 : 0.74,

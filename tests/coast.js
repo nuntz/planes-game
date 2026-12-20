@@ -67,7 +67,10 @@ export default async function coast(page, shot, tour = false) {
   await view('shore', { x: -310, z: -175 }, 95, 228, 169, 23)
   await view('wheel', pier, 63, 149, 61, 65)
   await view('plaza', { ...pier, x: pier.x + 111 }, 19, 54, 35, 17)
-  await view('colony', { ...landmarks[6], x: landmarks[6].x + 122, z: landmarks[6].z + 72 }, -13, 36, 21, 9)
+  await view('plaza-pass', { ...pier, x: pier.x + 111 }, 36, 120, 55, 19)
+  const colony = { ...landmarks[6], x: landmarks[6].x + 125, z: landmarks[6].z + 86 }
+  await view('colony', colony, -13, 36, 21, 9)
+  await view('colony-pass', colony, -35, 116, 50, 10)
   await view('gate', { x: -396, z: -175 }, 61, 87, 57, 16)
   await view('night', pier, 23, 168, 85, 55, 0)
   await view('cascade', { ...landmarks[5], x: -6149, z: 102 }, -57, 108, 1, -33)

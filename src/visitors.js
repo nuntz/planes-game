@@ -43,8 +43,8 @@ function balloons(root) {
 function whale(root) {
   const pod = []
   for (let i = 0; i < 3; i++) {
-    const w = model(root, i ? 29 : -7, 0, [0, -17, 21][i])
-    w.group.scale.setScalar(i ? 0.066 : 0.14)
+    const w = model(root, i ? 53 : -7, 0, [0, -32, 39][i])
+    w.group.scale.setScalar(i ? 0.13 : 0.26)
     const c = i ? 0x6abce5 : 0x427bdd
     w.oval(c, 0, 0, 0, 87, 37, 39)
     w.oval(cream, -10, -11, 0, 73, 30, 36)
@@ -72,7 +72,7 @@ function whale(root) {
     pod.forEach(({ body: g, tail, plume }, i) => {
       tail.rotation.z = 0.37 * Math.cos(t * 1.36 + i)
       plume.scale.setScalar(Math.max(0.001, Math.sin((t + i) * 1.1)))
-      g.position.y = 5 * Math.cos(t * 0.68 + i * 2)
+      g.position.y = 10 * Math.cos(t * 0.68 + i * 2)
       g.rotation.z = 0.13 * Math.sin(t * 0.68 + i * 2)
       g.rotation.y = 0.16 * Math.sin(t * 0.43)
     })
@@ -81,8 +81,8 @@ function whale(root) {
 function kites(root) {
   const fish = []
   for (let i = 0; i < 6; i++) {
-    const m = model(root, 0, 0, -11 * i)
-    m.group.scale.setScalar(0.11)
+    const m = model(root, 0, 0, -19 * i)
+    m.group.scale.setScalar(0.2)
     const c = [coral, blue, gold, teal, 0xc249c8, coral][i]
     m.oval(c, 0, 0, 0, 51, 15, 15)
     m.drum(cream, -47, 0, 0, 9, 9, 6, 12, Math.PI / 2)
@@ -113,8 +113,8 @@ function kites(root) {
         position.setZ(k, rest[3 * k + 2] + 9 * u * Math.cos(a))
       }
       position.needsUpdate = true
-      g.position.x = (i - 2.5) * 16 + 4 * Math.cos(t + i)
-      g.position.y = 12 * Math.sin(i * 2) + 4 * Math.sin(t * 1.5 + i)
+      g.position.x = (i - 2.5) * 28 + 4 * Math.cos(t + i)
+      g.position.y = 21 * Math.sin(i * 2) + 7 * Math.sin(t * 1.5 + i)
       g.rotation.y = 0.23 * Math.sin(t * 0.85 + i)
       g.rotation.z = 0.19 * Math.sin(t * 1.5 + i * 0.8)
     })
@@ -185,16 +185,16 @@ function saucers(root) {
         3,
         4,
       )
-    u.group.scale.setScalar(i ? 0.16 : 0.27)
+    u.group.scale.setScalar(i ? 0.25 : 0.42)
     fleet.push(u.finish())
   }
   return (t) =>
     fleet.forEach((g, i) => {
       const a = t * 0.65 + Math.PI * i
       g.position.set(
-        i ? 43 * Math.cos(a) : 0,
+        i ? 58 * Math.cos(a) : 0,
         8 * Math.sin(t * 1.5 + i) - (i ? 9 : 0),
-        i ? 36 * Math.sin(a) : 0,
+        i ? 48 * Math.sin(a) : 0,
       )
       g.rotation.set(0.17 * Math.sin(a), t * (2 + i), 0.22 * Math.cos(a))
     })
@@ -207,7 +207,7 @@ function lanterns(root) {
     const m = model(root)
     // Light bloom keeps the lanterns visible past the size of the paper shells.
     const flames = []
-    m.group.scale.setScalar(0.075)
+    m.group.scale.setScalar(0.12)
     for (let i = 0; i < 22; i++) {
       const x = 1260 * (rng() - 0.5),
         y = 640 * (rng() - 0.5),
@@ -271,27 +271,32 @@ function rainbow(root) {
 function manta(root) {
   const school = []
   for (let i = 0; i < 3; i++) {
-    const m = model(root, (i - 1) * 17, 0, i === 1 ? 0 : -11)
-    m.group.scale.setScalar(i === 1 ? 0.05 : 0.033)
+    const m = model(root, (i - 1) * 36, 0, i === 1 ? 0 : -25)
+    m.group.scale.setScalar(i === 1 ? 0.17 : 0.115)
     m.oval(0x4545a9, 0, 0, 0, 37, 12, 61)
-    m.oval(0x7eedff, 0, -4, 0, 35, 10, 59)
+    m.oval(0x7eedff, 0, -5, 3, 36, 11, 61)
     m.beam(0x4046bc, [0, 0, -36], [0, 9, -151], 3)
     const wings = []
     for (const s of [-1, 1]) {
-      m.oval(ink, s * 19, 7, 42, 5, 5, 6)
+      m.oval(cream, s * 19, 7, 42, 7, 7, 7)
+      m.oval(ink, s * 19, 7, 46, 5, 5, 6)
       m.oval(0x666ace, s * 24, -3, 47, 6, 6, 29)
       const wing = model(m.group, s * 17, 0, 0)
-      wing.oval(0x5959ce, s * 35, 0, 0, 56, 6, 33, 0, s * 0.36)
-      for (let k = 1; k <= 5; k++) wing.oval('*57fbff', s * (13 * k), 6, 20 - 4 * k, 3, 2, 4)
+      wing.oval(0x5959ce, s * 35, 0, 0, 56, 7, 33, 0, s * 0.36)
+      wing.oval(0x73faff, s * 35, -3, 3, 55, 6, 33, 0, s * 0.36)
+      for (let k = 1; k <= 5; k++) wing.oval('*57fbff', s * (13 * k), 6, 20 - 4 * k, 4, 3, 5)
       wings.push(wing.finish())
     }
     school.push({ body: m.finish(), wings })
   }
   return (t) =>
     school.forEach(({ body, wings }, i) => {
-      body.position.y = Math.sin(t * 1.1 + i) * 2.1
+      // Pitch into each rise to show the pale underside even on a head-on pass.
+      const stroke = t * 1.1 + i
+      body.position.y = Math.sin(stroke) * 5.5
+      body.rotation.x = -0.24 * Math.cos(stroke)
       body.rotation.z = Math.cos(t * 0.7 + i) * 0.23
-      wings[0].rotation.z = 0.49 * Math.cos(t * 1.1 + i)
+      wings[0].rotation.z = 0.56 * Math.cos(stroke)
       wings[1].rotation.z = -wings[0].rotation.z
     })
 }

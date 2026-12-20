@@ -144,7 +144,7 @@ export function airfield(p, i) {
   for (let j = -60; j <= 60; j += 20) bulbs.push([74, 0.6, j, 0x599aff])
   for (let s of [-1, 1]) {
     box(0x687688, 30 * s, 0, 0, 2, 0.31, 875)
-    box(white, 16 * s, 0.23, 0, 0.46, 0.16, 875)
+    box(white, 16 * s, 0.23, 0, 0.68, 0.16, 875)
     for (let x = -24; x <= 24; x += 6) bulbs.push([x, 0.76, 435 * s, 0x32ffab])
     for (let x = -12; x <= 12; x += 4) box(white, x, 0.23, s * 410, 1.9, 0.16, 40)
     for (let z = -420; z <= 420; z += 30) {
@@ -175,7 +175,7 @@ export function airfield(p, i) {
       }
     }
   }
-  for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 0.68, 0.16, 25)
+  for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 1.12, 0.16, 25)
   box(yellow, -35, 0.135, 0, 0.44, 0.12, 470)
   // The staff walk runs just behind the parked tails, from the tower to
   // the hangar side doors. Keep paint and paving out of the collision mesh.
@@ -291,7 +291,7 @@ export function airfield(p, i) {
   box(trim, 41, 1.7, 318.7, 3, 0.5, 0.16)
   marker()
   const sock = fabric.build()
-  sock.scale.setScalar(0.35)
+  sock.scale.setScalar(0.54)
   sock.userData.obstacle = 'Windsock'
   sock.position.set(43, 10.02, 285)
   const spill = pavementLights(bulbs)

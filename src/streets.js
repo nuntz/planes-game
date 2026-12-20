@@ -100,8 +100,8 @@ function festival(m, way, d, paint) {
     const p = way.at(d, s * (streetEdge(way.kind) + 1.05))
     m.drum(ink, p.x, p.y + 2.75, p.z, 0.08, 0.13, 7.2, 7)
     m.oval(windowColor, p.x, p.y + 6.48, p.z, 0.31, 0.38, 0.31)
-    m.drum(cream, p.x, p.y + 2.55, p.z, 0.39, 0.39, 0.16, 12, 0, Math.PI / 2)
-    m.drum(paint, p.x, p.y + 2.55, p.z, 0.31, 0.31, 0.19, 12, 0, Math.PI / 2)
+    m.drum(cream, p.x, p.y + 2.55, p.z, 0.58, 0.58, 0.16, 12, 0, Math.PI / 2)
+    m.drum(paint, p.x, p.y + 2.55, p.z, 0.44, 0.44, 0.19, 12, 0, Math.PI / 2)
   }
   function tie(x, drop = 0) {
     const p = way.at(d, x)
@@ -112,7 +112,7 @@ function festival(m, way, d, paint) {
     const x = (i - 4) * pitch
     m.beam(ink, tie(x - pitch / 2), tie(x + pitch / 2), 0.048)
     const color = [paint, gold, cream, coral, teal][i % 5]
-    m.patch(color, 1, 1, (u, v) => tie(x + (u - 0.5) * (1 - v) * 0.5, v * 0.67))
+    m.patch(color, 1, 1, (u, v) => tie(x + (u - 0.5) * (1 - v) * pitch * 0.86, v * 1.12))
   }
 }
 // A timber landing, a striped ticket canopy and a little launch moored

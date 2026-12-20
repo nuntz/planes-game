@@ -140,7 +140,7 @@ Progress, postcards, best times, aircraft, sound settings and your active flight
 
 ## World scale
 
-One world unit equals one metre. Each aircraft keeps its wingspan on the apron, in traffic and in the air. For scale, a village storey is 2.8 m, a main road lane is 3.5 m wide and the rails are 1.435 m apart. The islands are close together for short flights, and the giant turtles are deliberately larger than life.
+One world unit equals one metre. Each aircraft keeps its wingspan on the apron, in traffic and in the air. For scale, a village storey is 2.8 m, a main road lane is 3.5 m wide and the rails are 1.435 m apart. The islands are close together for short flights. Wildlife, carousel horses and flying encounters use exaggerated proportions so their silhouettes read from the cockpit. Adult penguins stand about 4 m tall. Cars stay within their lanes and use contrasting roofs to stand out from above.
 
 ## Verification
 

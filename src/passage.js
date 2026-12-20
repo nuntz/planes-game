@@ -3,6 +3,71 @@ import { model, cream, ink, gold } from './models.js'
 import { ripples } from './ripples.js'
 import { TAU, random } from './world.js'
 
+const snow = 8.25
+// Each group starts with a waving adult. The remaining triples give
+// offsets across and along the floe, then the bird's height in metres.
+const families = [
+  [
+    114,
+    82,
+    [
+      [-5, -3, 3.9],
+      [5, 2, 2.4],
+      [8, 6, 2.6],
+    ],
+  ],
+  [
+    136,
+    94,
+    [
+      [-6, 1, 3.8],
+      [5, -4, 4.1],
+      [-3, 5, 2.4],
+      [4, 5, 2.6],
+    ],
+  ],
+  [
+    158,
+    78,
+    [
+      [4, 5, 4.1],
+      [-5, 1, 2.7],
+    ],
+  ],
+]
+
+// Draw in units of body height. The broad white bib, orange feet and
+// outstretched flippers keep the outline legible against blue ice.
+function penguin(m, x, y, z, height, yaw, chick = false, waving = false) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw)
+  function part(color, dx, dy, dz, w, h, d, tilt = 0) {
+    m.oval(
+      color,
+      x + height * (dx * c + dz * s),
+      y + height * dy,
+      z + height * (dz * c - dx * s),
+      height * w,
+      height * h,
+      height * d,
+      tilt,
+      yaw,
+    )
+  }
+  const down = chick ? 0x596b83 : ink
+  part(down, 0, 0.41, 0, 0.32, 0.39, 0.28)
+  part(cream, 0, 0.4, 0.11, 0.275, 0.34, 0.22)
+  part(0x101e38, 0, 0.78, 0.025, 0.27, 0.23, 0.24)
+  for (const side of [-1, 1]) {
+    const raised = waving && side === 1
+    part(down, side * 0.37, raised ? 0.64 : 0.46, 0, 0.076, 0.25, 0.105, side * (raised ? -1 : 0.77))
+    part(0xff9017, side * 0.15, 0.05, 0.14, 0.15, 0.06, 0.22)
+    part(cream, side * 0.105, 0.78, 0.191, 0.115, 0.129, 0.08)
+    part(ink, side * 0.104, 0.8, 0.255, 0.046, 0.059, 0.04)
+  }
+  part(gold, 0, 0.71, 0.29, 0.113, 0.067, 0.135)
+}
+
 export function ice(root) {
   const m = model(root),
     rng = random(390)
@@ -91,32 +156,25 @@ export function ice(root) {
       m.drum(0xf4ffff, x, 7, z, r * 0.91, r, 2.5, 7)
       wash.push([x, z, r * 1.62])
     }
-    for (let i = 0; i < 5; i++) {
-      const x = s * (121 + (i % 3) * 18),
-        z = i < 3 ? 72 + 10 * Math.sin(i * 5) : -74
-      // One animated adult and a cluster of companions on each patch of
-      // snow. Batch the companions with the floe to keep draw calls low.
-      const penguin = model(m.group, x, 8.25, z)
-      penguin.group.rotation.y = (i < 3 ? 0 : Math.PI) - s * 0.69 + i * 0.21
-      penguin.oval(ink, 0, 0.59, 0, 0.3, 0.59, 0.29)
-      penguin.oval(cream, 0, 0.5, 0.13, 0.26, 0.44, 0.2)
-      penguin.drum(gold, 0, 0.88, 0.36, 0, 0.09, 0.32, 6, 0, Math.PI / 2)
-      for (const k of [-1, 1]) {
-        penguin.oval(ink, 0.31 * k, 0.55, 0, 0.08, 0.33, 0.1, k * 0.45)
-        penguin.oval(cream, 0.13 * k, 0.98, 0.18, 0.067, 0.073, 0.063)
-        penguin.oval(ink, 0.13 * k, 0.98, 0.22, 0.04, 0.05, 0.04)
-        penguin.oval(gold, 0.14 * k, 0.05, 0.13, 0.14, 0.06, 0.22)
-      }
-      colony.push(penguin.finish(true))
-      for (let j = 1; j <= 16; j++) {
-        const angle = j * 2.4 + i
-        const px = x + 1.36 * Math.sqrt(j) * Math.sin(angle)
-        const pz = z + Math.sqrt(j) * Math.cos(angle)
-        const h = j % 4 ? 1.12 : 0.62
-        const facing = i < 3 ? 1 : -1
-        m.oval(j % 4 ? ink : 0x647487, px, 8.25 + h / 2, pz, h * 0.25, h / 2, h * 0.24)
-        m.oval(cream, px, 8.25 + h * 0.42, pz + facing * h * 0.12, h * 0.21, h * 0.36, h * 0.16)
-        m.oval(gold, px, 8.25 + h * 0.74, pz + facing * h * 0.24, 0.08, 0.06, h * 0.12)
+    // Leave open snow between families on both approaches. Only the
+    // waving adults need pivots. The other birds batch with the floe.
+    for (const face of [-1, 1]) {
+      for (const [offset, distance, companions] of families) {
+        const x = s * offset,
+          z = face * (distance + 4 * detail())
+        const yaw = Math.atan2(-s * (0.15 + 0.6 * detail()), face)
+        const adult = model(m.group, x, snow, z)
+        adult.group.rotation.y = yaw
+        penguin(adult, 0, 0, 0, 4.6, 0, false, true)
+        adult.finish(true).name = 'Penguin'
+        colony.push(adult.group)
+        m.oval(0x90c8e3, x, snow, z, 1.85, 0.06, 1.36)
+        for (const [dx, dz, h] of companions) {
+          const px = x + s * (dx + detail()),
+            pz = z + face * (dz + 2 * detail())
+          penguin(m, px, snow, pz, h, yaw + 1.5 * (detail() - 0.5), h < 3)
+          m.oval(0x90c8e3, px, snow, pz, 0.4 * h, 0.05, 0.31 * h)
+        }
       }
     }
   }
@@ -128,6 +186,6 @@ export function ice(root) {
       const hop = Math.max(0, Math.sin(t * 1.6 + i * 2.4)) ** 12
       bird.rotation.z = waddle * (0.055 + 0.12 * hop)
       bird.rotation.x = 0.11 * Math.sin(t * 1.7 + i)
-      bird.position.y = 8.25 + hop * (i % 5 === 1 ? 0.24 : 0.1)
+      bird.position.y = snow + hop * (i % 3 === 1 ? 0.84 : 0.42)
     })
 }

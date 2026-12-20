@@ -89,13 +89,15 @@ export const cream = 0xfff1cd,
   blue = 0x326dda
 export const light = '*fff3a1'
 
-// A 1.74 m pedestrian, facing local +Z. Batch clothing with the scenery.
+// Broad shoulders and caps keep the crowds legible from the air.
 export function pedestrian(m, x, y, z, shirt, skin = 0xe3a475, size = 1) {
+  size *= 1.14
   for (const side of [-1, 1]) {
-    m.box(ink, x + side * 0.11 * size, y + 0.4 * size, z, 0.17 * size, 0.8 * size, 0.23 * size)
-    m.box(shirt, x + side * 0.27 * size, y + size, z, 0.13 * size, 0.59 * size, 0.2 * size, side * 0.1)
+    m.box(ink, x + side * 0.12 * size, y + 0.4 * size, z, 0.17 * size, 0.8 * size, 0.23 * size)
+    m.box(shirt, x + side * 0.33 * size, y + size, z, 0.17 * size, 0.59 * size, 0.2 * size, side * 0.1)
   }
-  m.drum(shirt, x, y + 1.06 * size, z, 0.27 * size, 0.21 * size, 0.69 * size, 6)
-  m.oval(skin, x, y + 1.55 * size, z, 0.17 * size, 0.19 * size, 0.17 * size)
-  m.drum(ink, x, y + 1.68 * size, z, 0.14 * size, 0.18 * size, 0.13 * size, 6)
+  m.drum(shirt, x, y + 1.06 * size, z, 0.34 * size, 0.24 * size, 0.69 * size, 6)
+  m.oval(skin, x, y + 1.55 * size, z, 0.22 * size, 0.21 * size, 0.22 * size)
+  m.drum(ink, x, y + 1.68 * size, z, 0.18 * size, 0.24 * size, 0.17 * size, 6)
+  m.drum(shirt, x, y + 1.72 * size, z + 0.07 * size, 0.25 * size, 0.26 * size, 0.09 * size, 7)
 }
