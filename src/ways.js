@@ -11,9 +11,15 @@ export function rightOfWay(root, route) {
     stone = kind === 'steam'
   const width = road ? 6.1 : 3.7
   const m = model(root)
+  const terminal = road && !route.closed && !route.join
+  const split = route.branch?.join
+  function junction(d) {
+    if (route.join) return Math.min(d, length - d) < 62
+    return split && (Math.abs(d - split.from - 28) < 35 || Math.abs(d - split.to + 28) < 35)
+  }
   function point(d, x, h) {
     const p = at(d, x)
-    return [p.x, p.y + h, p.z]
+    return [p.x, p.y + h + (route.join ? 0.068 : 0), p.z]
   }
   function strip(color, x, y, tx, ty, a = 0, b = length) {
     m.patch(color, Math.ceil((b - a) / 4), 1, (u, v) => point(a + u * (b - a), v ? tx : x, v ? ty : y))
@@ -24,6 +30,7 @@ export function rightOfWay(root, route) {
     const n = Math.round(length / pitch)
     for (let j = 0; j < n; j++) {
       const d = (j * length) / n
+      if ((terminal && Math.min(d, length - d) < 18) || (route.join && junction(d))) continue
       const a = point(d, -width, y),
         b = point(d + size, -width, y)
       const c = point(d + size, width, y),
@@ -35,6 +42,17 @@ export function rightOfWay(root, route) {
     g.computeVertexNormals()
     m.put(g, color, 0, 0, 0)
   }
+  if (terminal)
+    for (const d of [0, length]) {
+      const p = at(d)
+      m.drum(0xb9ab90, p.x, p.y - 1, p.z, 14, 14.6, 2.14, 24)
+      m.drum(0x555766, p.x, p.y + 0.08, p.z, 13.1, 13.1, 0.1, 24)
+      m.drum(cream, p.x, p.y + 0.3, p.z, 4.14, 4.25, 0.52, 16)
+      m.drum(0x7db443, p.x, p.y + 0.57, p.z, 3.9, 3.9, 0.11, 16)
+      m.drum(ink, p.x, p.y + 3, p.z, 0.13, 0.26, 5, 7)
+      m.drum(windowColor, p.x, p.y + 5.88, p.z, 0.78, 0.56, 1.23, 7)
+      m.drum(ink, p.x, p.y + 6.75, p.z, 0.21, 1.04, 0.57, 7)
+    }
   const top = road ? 0 : -0.34
   strip(road ? 0x555766 : 0x968578, -width, top, width, top)
   strip(0x5c5050, -width, -2, width, -2)
@@ -44,9 +62,22 @@ export function rightOfWay(root, route) {
     const edge = s * width
     strip(road ? 0xae9580 : 0x79635a, edge, top, edge, -2)
     if (road) {
-      strip(0xc3b197, s * 5.35, 0.018, edge, 0.018)
-      strip(cream, s * 4.94, 0.04, s * 5.16, 0.04)
+      // Leave the mouth of a fork free of paint and roadside posts.
+      const trim = terminal ? 12 : route.join && s < 0 ? 61 : 0
+      const ranges =
+        split && s > 0
+          ? [
+              [0, split.from],
+              [split.from + 61, split.to - 61],
+              [split.to, length],
+            ]
+          : [[trim, length - trim]]
+      for (const [a, b] of ranges) {
+        strip(0xc3b197, s * 5.35, 0.018, edge, 0.018, a, b)
+        strip(cream, s * 4.94, 0.04, s * 5.16, 0.04, a, b)
+      }
       for (let d = 0; d < length; d += 48) {
+        if (junction(d) || (terminal && Math.min(d, length - d) < 25)) continue
         const p = at(d, s * 5.74)
         m.box(cream, p.x, p.y + 0.69, p.z, 0.32, 1.4, 0.37, 0, p.yaw)
         m.box(ink, p.x, p.y + 1.11, p.z, 0.35, 0.31, 0.4, 0, p.yaw)
@@ -124,7 +155,7 @@ export function rightOfWay(root, route) {
       }
     }
   }
-  if (!road) {
+  if (!road && route.closed) {
     // A pair of semaphore signals on the approach to the longest spans.
     for (const d of stone ? [115, 618] : [141, 2204]) {
       const p = at(d, 5.45)
@@ -134,6 +165,12 @@ export function rightOfWay(root, route) {
       m.oval(gold, p.x, p.y + 7.5, p.z, 0.5, 0.5, 0.5)
     }
   }
+  if (route.service)
+    for (const d of [1, length - 1]) {
+      const p = at(d)
+      m.box(ink, p.x, p.y + 0.7, p.z, 3.44, 1.46, 1.44, 0, p.yaw)
+      m.box(0xff482f, p.x, p.y + 1.62, p.z, 4.63, 0.82, 0.75, 0, p.yaw)
+    }
   return m.finish(true)
 }
 
@@ -192,4 +229,43 @@ export function station(root, route, distance) {
     }
   }
   m.finish(true).userData.obstacle = steam ? 'Station' : 'Freight depot'
+}
+
+// Regional halts have a short covered platform. The nearest one to the
+// road also has a pedestrian connection to its turning circle.
+export function localStop(root, route, d) {
+  const { color, side, road } = route.service
+  const p = route.at(d)
+  const m = model(root, p.x, p.y, p.z)
+  m.group.rotation.y = p.yaw
+  const x = side * 10
+  m.box(0x876759, x, -2, 0, 10.4, 6, 64)
+  m.box(0xf0d59e, x, 1, 0, 10.6, 0.65, 64)
+  m.box(gold, side * 5.55, 1.34, 0, 0.66, 0.12, 63.7)
+  m.box(color, x, 7.42, 0, 11.6, 0.58, 36)
+  m.box(cream, x, 7, 0, 11.2, 0.44, 35.5)
+  for (let z = -16; z <= 16; z += 8) {
+    m.box(ink, x, 4.07, z, 0.49, 5.74, 0.55)
+    m.box(windowColor, x, 6.52, z, 8, 0.38, 0.67)
+  }
+  for (const s of [-1, 1]) {
+    m.box(color, side * 11, 2.02, 12 * s, 2, 1.35, 5)
+    m.box(ink, x, 3.6, 25 * s, 0.28, 5.5, 0.28)
+    m.box(color, x, 5.5, 25 * s, 0.54, 2.05, 6.5)
+    m.box(cream, x, 5.5, 25 * s, 0.6, 0.41, 4.57)
+  }
+  m.finish(true).userData.obstacle = 'Station'
+  const plaza = road.at(0)
+  if (Math.hypot(plaza.x - p.x, plaza.z - p.z) > 65) return
+  const a = route.at(d, side * 15)
+  const yaw = Math.atan2(plaza.x - a.x, plaza.z - a.z)
+  const length = Math.hypot(plaza.x - a.x, plaza.z - a.z) - 12
+  const walk = model(root, a.x, p.y, a.z)
+  walk.group.rotation.y = yaw
+  const slope = Math.atan2(p.y + 1.15 - plaza.y, length)
+  walk.box(0xc5986c, 0, -3, length / 2, 6.4, 7.6, length + 2, 0, 0, slope)
+  for (const s of [-1, 1]) {
+    walk.box(cream, s * 3, 1.44, length / 2, 0.42, 1.61, length, 0, 0, slope)
+  }
+  walk.finish(true).userData.obstacle = 'Footbridge'
 }

@@ -155,3 +155,35 @@ export function automobile(root, paint, truck) {
   }
   return m.finish(true)
 }
+
+// Short diesel multiple unit with a driver's cab at each end. The roof
+// radiator and exhaust sit above the engine compartment of each motor car.
+export function localTrain(root, color) {
+  return [-1, 0, 1].map((end) => {
+    const m = model(root)
+    chassis(m, 18, [-7.05, -5.57, 5.57, 7.05])
+    m.box(color, 0, 2.57, 0, 4.46, 1.92, 18)
+    m.box(cream, 0, 4.58, 0, 4.4, 2.24, 17.96)
+    m.box(ink, 0, 5.86, 0, 4.65, 0.47, 18.18)
+    for (let i = -3; i <= 3; i++) {
+      if (i === end * 3 && end) continue
+      if (Math.abs(i) === 2) {
+        m.box(color, 0, 3.6, i * 2.35, 4.58, 3.97, 1.9)
+        m.box(windowColor, 0, 4.45, i * 2.35, 4.66, 1.52, 1.38)
+      } else m.box(windowColor, 0, 4.56, i * 2.35, 4.52, 1.6, 2.09)
+    }
+    if (end) {
+      m.box(color, 0, 3.88, end * 7.85, 4.53, 3.63, 2.57)
+      m.box(0x163858, 0, 4.6, end * 7.87, 4.59, 1.77, 2.65)
+      m.box(cream, 0, 3.37, end * 9.17, 4.44, 0.58, 0.25)
+      m.box(ink, 0, 4.64, end * 9.22, 0.2, 1.81, 0.2)
+      for (const s of [-1, 1]) m.box(light, s * 1.56, 2.66, end * 9.17, 0.68, 0.43, 0.19)
+      m.drum(tire, 0, 6.21, end * 4.3, 1.34, 1.34, 0.3)
+      m.drum(silver, 0, 6.37, end * 4.3, 0.85, 0.85, 0.13)
+      m.drum(tire, 1.1, 6.43, end * 2.44, 0.28, 0.32, 0.85)
+    }
+    m.box(silver, 0, 6.23, -end * 3.2, 3.12, 0.37, 5.5)
+    for (let j = -2; j <= 2; j++) m.box(ink, 0, 6.46, -end * 3.2 + j, 2.61, 0.16, 0.38)
+    return { body: m.finish(true), offset: -19.3 * end, axle: 6.3 }
+  })
+}

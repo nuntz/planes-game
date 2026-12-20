@@ -124,7 +124,9 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Island traffic.** Watch the yellow taxi lines on the east side of each runway. Arriving planes slow down, turn off onto the apron, stop briefly and taxi back for their next flight. Look south of Azure Bay for floatplanes on the water. Trips between islands vary each flight and resume with your save. Traffic keeps moving when you park. Pilots can wait for you to clear the runway or go around on approach.
 
-**Trains and country roads.** Follow the steam plume past Azure Bay’s lighthouse to find the passenger train crossing the stone arches. It stops at a small station beside a water tower. Over the western mesas of Copper Canyon, look for a yellow diesel hauling freight across a steel trestle. Cars and delivery trucks share two quiet roads, one west of Azure Bay’s airfield and one through the fields northwest of Lavender Cape’s observatory. Look for headlights and lit carriage windows after sunset.
+**Trains and country roads.** Follow the dashed railways and solid roads on the map or radar to explore 27.5 km of routes across seven regions. Azure Bay’s steam passenger train and Copper Canyon’s yellow diesel freight train take the longer branch on alternate trips. Look for the steam plume above the coastal arches and the freight train on the steel trestles.
+
+In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a middle stop and reverse at the end stations. Each line has a footpath from one platform to a road. Follow delivery trucks through the forks in Azure Bay and Lavender Cape, or look for cars rounding the turning circles in Emerald Reach and Polar Sound. Headlights and lit carriage windows stand out after sunset.
 
 **Watch for traffic.** Red dots on the radar show planes near your altitude. Cruising planes bank into turns, climb ahead of ridges and descend on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic and scenery. You still need to clear the ground and water. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
 
@@ -141,7 +143,8 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.
 - `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.
-- `node check.mjs transport` checks both railways, their stops and the two roads in Chromium. Use `VIEWS=evening-express,cape-night node check.mjs transport` for dusk and night views.
+- `node check.mjs transport` checks the steam and freight loops, their stops and the original country roads in Chromium. Use `VIEWS=evening-express,cape-night node check.mjs transport` for dusk and night views.
+- `node check.mjs network` checks the branches, regional trains, stations, country roads and map. Use `VIEWS=keys-express,coast-arches,village-road node check.mjs network` for a shorter tour.
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.

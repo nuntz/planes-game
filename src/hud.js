@@ -3,6 +3,7 @@ import { goldTime, landingStatus } from './flight.js'
 import { missions, regions, regionAt, height, bearing, clamp, turn, TAU, fields } from './world.js'
 import { exploring, landmarks, postcards, discoveryPosition } from './explore.js'
 import { chartColor } from './land.js'
+import { network } from './routes.js'
 import { split, raceTime } from './racing.js'
 
 export const $ = (id) => document.getElementById(id)
@@ -97,6 +98,23 @@ export function atlas() {
       img.data.set([c.r * l, c.g * l, c.b * l, 255], (j * size + i) * 4)
     }
   ctx.putImageData(img, 0, 0)
+  // Bake the routes into the shared chart once, below all flight markers.
+  ctx.translate(size / 2, size / 2)
+  const scale = size / 20000
+  for (const route of network) {
+    const road = route.kind === 'road'
+    ctx.beginPath()
+    for (const p of route.samples) ctx.lineTo(p.x * scale, p.z * scale)
+    if (route.closed) ctx.closePath()
+    ctx.setLineDash([])
+    ctx.strokeStyle = road ? '#513e3288' : '#152c40cc'
+    ctx.lineWidth = road ? 2 : 2.4
+    ctx.stroke()
+    if (!road) ctx.setLineDash([3, 3])
+    ctx.strokeStyle = '#fff0c1'
+    ctx.lineWidth = 1.1
+    ctx.stroke()
+  }
   return map
 }
 const gold = '#ffcf32',
