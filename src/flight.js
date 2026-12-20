@@ -207,7 +207,7 @@ export function landingStatus(s) {
 }
 function checkContact(s, traffic, sky, obstacles, ground) {
   const obstacle = ground || s.shield ? undefined : obstacles?.check(s, sky)
-  const encounter = ground || obstacle ? undefined : traffic?.check(s)
+  const encounter = ground || obstacle ? undefined : traffic?.check(s, sky)
   if (ground || obstacle || encounter === 'collision') {
     s.crashes++
     if (traffic) traffic.impact = { ...s, obstacle }
@@ -220,6 +220,38 @@ function checkContact(s, traffic, sky, obstacles, ground) {
     s.nearMisses = (s.nearMisses || 0) + 1
   }
 }
+
+// Resolve gusts in aircraft axes. A gust across the wings rolls the
+// aircraft, while air arriving head-on and rising air lift the nose.
+// Feed the disturbances through the normal controls so they change the
+// flight path and the pilot can bank or pitch against them.
+function attitude(s, p, steer, lift, dt, sky, clearance) {
+  let bank = steer * 1.02,
+    pitch = lift * 0.68,
+    exposure = 0
+  if (sky?.speed) {
+    exposure = clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3) * (s.run ? 0.35 : 1)
+    const sin = Math.sin(s.heading),
+      cos = Math.cos(s.heading)
+    const cross = sky.windX * cos + sky.windZ * sin
+    const head = sky.windZ * cos - sky.windX * sin
+    const t = s.time - dt
+    const gust = 0.58 * (sky.surge ?? 0) + 0.42 * Math.sin(5.1 * t)
+    const eddy = 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t)
+    const response =
+      exposure *
+      clamp((clearance - 32) / 65) *
+      clamp(t) *
+      clamp(62 / s.speed, 0.6, 1.2) *
+      (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
+    bank += response * (cross * gust * 0.024 + sky.speed * eddy * 0.009)
+    pitch += response * (head * gust * 0.008 + sky.draft * 0.034 + sky.speed * eddy * 0.003)
+  }
+  s.bank = mix(s.bank, bank, 1 - Math.exp(-6 * dt))
+  s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-5 * dt))
+  return exposure
+}
+
 export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.done) return
   const m = missions[s.id],
@@ -268,8 +300,8 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const speed = brake ? 30 : s.boost ? topSpeed : cruise
   s.speed = mix(s.speed, speed, 1 - Math.exp(-2.2 * dt))
   const factor = p.handling * (brake ? 1.2 : s.boost ? 0.85 : 1)
-  s.bank = mix(s.bank, steer * 1.02, 1 - Math.exp(-6 * dt))
-  s.pitch = mix(s.pitch, lift * 0.68, 1 - Math.exp(-5 * dt))
+  const clearance = sky?.speed ? s.y - Math.max(0, height(s.x, s.z)) : 0
+  const exposure = attitude(s, p, steer, lift, dt, sky, clearance)
   s.heading = turn(s.heading + dt * (0.7 * s.bank + 0.26 * steer) * factor)
   if (s.spin === 0 && roll) s.spin = roll
   if (s.spin) {
@@ -287,11 +319,8 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   s.x += v * Math.cos(s.pitch) * Math.sin(s.heading)
   s.z -= v * Math.cos(s.pitch) * Math.cos(s.heading)
   s.y = Math.min(2450, s.y + v * Math.sin(s.pitch))
-  if (sky?.speed) {
-    // Fade out turbulence on final approach and give a recovering pilot time to steer.
-    const clearance = s.y - Math.max(0, height(s.x, s.z))
-    const exposure = clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3)
-    const drift = dt * exposure * (s.run ? 0.35 : 1)
+  if (exposure) {
+    const drift = dt * exposure
     s.x += sky.windX * drift
     s.z += sky.windZ * drift
     s.y = Math.min(2450, s.y + sky.draft * drift * clamp((clearance - 35) / 45))

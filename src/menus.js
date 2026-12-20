@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { fleet, fleetSize, flybyPrize, flybyGoal, airplane } from './planes.js'
+import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { regions, missions } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
@@ -39,6 +39,10 @@ function showPlane(id) {
   const { scene, camera, renderer } = preview
   if (preview.plane) scene.remove(preview.plane)
   const plane = airplane(id)
+  stationaryPropellers(plane)
+  for (const part of plane.children) {
+    if (['navigation', 'core', 'thrust'].includes(part.name)) part.visible = false
+  }
   plane.traverse((part) => {
     if (part.isMesh && !part.material.transparent) part.castShadow = part.receiveShadow = true
   })

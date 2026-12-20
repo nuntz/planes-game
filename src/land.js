@@ -13,13 +13,42 @@ import { landmarks } from './explore.js'
 import { forest } from './trees.js'
 import { airfield, lighthouse } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
+import { model, cream, ink, coral, teal } from './models.js'
+import { lights } from './atmosphere.js'
 
-function box(parent, c, x, y, z, w, h, d, rot = 0) {
-  const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c }))
-  m.position.set(x, y, z)
-  m.rotation.z = rot
-  parent.add(m)
-  return m
+function windTurbine(scene, x, y, z) {
+  const mast = model(scene, x, y, z)
+  mast.drum(ink, 0, -4, 0, 6, 10, 13)
+  mast.drum(cream, 0, 38, 0, 2, 4, 76)
+  mast.drum(teal, 0, 6, 0, 3.9, 4.1, 7)
+  mast.box(ink, 0, 5, 4, 2.3, 5, 0.5)
+  mast.box(cream, 0, 76, -1, 5.6, 5.6, 10)
+  mast.box(teal, 0, 76, -5.7, 5.7, 5.7, 1)
+  mast.drum(ink, 0, 79.4, -4, 0.5, 0.65, 1.3)
+  mast.group.add(lights([[0, 80.2, -4, 0xff4334]]))
+  const blades = model(scene, x, y + 76, z + 5)
+  blades.oval(cream, 0, 0, 0, 3.7, 3.7, 3.5)
+  blades.oval(coral, 0, 0, 2.2, 2.6, 2.6, 2)
+  for (let j = 0; j < 3; j++) {
+    const a = (TAU * j) / 3
+    for (const [r, length, w, color] of [
+      [5, 6, 2, ink],
+      [15, 16, 3.5, cream],
+      [26.75, 7.5, 2.7, cream],
+      [32.5, 4, 2.7, coral],
+    ]) {
+      blades.box(color, -r * Math.sin(a), r * Math.cos(a), 0, w, length, 1.55, a)
+    }
+  }
+  const tower = mast.finish(true)
+  const rotor = blades.finish(true)
+  return {
+    tower,
+    rotor,
+    spin(time, weather) {
+      rotor.rotation.z = x * 0.5 + time * 0.34 + (weather?.windTravel ?? 0) * 0.12
+    },
+  }
 }
 const sand = new T.Color('#ffdf9b'),
   stone = new T.Color('#947f72'),
@@ -51,6 +80,7 @@ const ocean = new T.ShaderMaterial({
 
  varying float h;
  varying vec3 pos;
+ uniform vec2 wind;
  float hash(vec2 p){
   vec3 q=fract(p.xyx * vec3(.1031,.103,.0973));
   q+=dot(q,q.yzx+33.33);
@@ -61,7 +91,8 @@ const ocean = new T.ShaderMaterial({
   float d=length(view);
   view/=d;
   vec2 p=pos.xz;
-  float swell=sin(p.x*.032+p.y*.083+time)+sin(p.y*.09-time*.82)+sin(p.x*.016-p.y*.18+time*.66);
+  vec2 sea=p-drift*.48;
+  float swell=sin(sea.x*.032+sea.y*.083+time)+sin(sea.y*.09-time*.82)+sin(sea.x*.016-sea.y*.18+time*.66);
   float coast=h+swell*1.24;
   float shoal=smoothstep(-110.,-18.,coast);
   vec3 c=mix(vec3(.006,.175,.47),vec3(.008,.75,.71),shoal);
@@ -69,7 +100,7 @@ const ocean = new T.ShaderMaterial({
   c=mix(c,c*vec3(.65,.68,.82)+vec3(.095,.028,.13),dusk);
   c+=.011*swell+.021*sin(p.x*.007+p.y*.015);
   // Broken ribbons of reflected sky, tapering away at the horizon.
-  vec2 w=p*vec2(.083,.41)+vec2(time*.2,sin(p.x*.28+time)*.29);
+  vec2 w=sea*vec2(.083,.41)+vec2(time*.2,sin(sea.x*.28+time)*.29);
   w.x+=hash(vec2(floor(w.y),0.));
   float id=hash(floor(w));
   vec2 shape=abs(fract(w)-.5);
@@ -77,6 +108,13 @@ const ocean = new T.ShaderMaterial({
   float crest=sin(p.y*.67 + sin(p.x*.18+time*.9)*1.7 + time*1.3);
   float fleck=smoothstep(.67,.96,id)*smoothstep(.18,.84,crest)*stroke;
   c+=vec3(.4,.5,.49)*fleck*(1.-smoothstep(450.,1650.,d));
+  // Broken strokes of foam travel with the swell in windy weather.
+  float breeze=length(wind);
+  if(breeze>2. && d<1600.) {
+    float front=sea.y*.49+.55*sin(sea.x*.21)+.4*sin(time*.8+sea.x*.09);
+    float cap=smoothstep(.90,1.,sin(front))*smoothstep(.5,2.2,swell);
+    c+=vec3(.53,.59,.58)*cap*smoothstep(2.,9.,breeze)*(1.-smoothstep(580.,1600.,d));
+  }
   float ripple=sin(coast*1.15-time*1.6+swell*.32);
   float surf=1.-smoothstep(.5,3.,abs(coast+2.));
   surf+=smoothstep(.65,.98,ripple)*smoothstep(-24.,-3.,coast)*.67;
@@ -380,25 +418,49 @@ export function landscape(scene) {
   sky.renderOrder = -20
   scene.add(sky)
   const rng = random(4032)
-  const cloudMat = new T.MeshLambertMaterial({ color: 0xfffaff, flatShading: true, emissive: 0x545877 })
+  const cloudMat = new T.MeshLambertMaterial({
+    color: 0xfffaff,
+    flatShading: true,
+    emissive: 0x545877,
+    transparent: true,
+  })
   cloudMat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, sunlight)
+    // Wrap a whole bank together beyond the horizon. Dissolve close clouds
+    // before they can obscure the aircraft or a mission target.
+    shader.vertexShader =
+      'attribute vec2 bank; uniform vec2 drift; varying float cloudFade;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+        vec2 relative = bank + drift - cameraPosition.xz;
+        vec2 offset = drift - 16000. * floor(relative / 16000. + .5);
+        vec4 mvPosition = instanceMatrix * vec4(transformed,1.);
+        mvPosition.xz += offset;
+        mvPosition = modelViewMatrix * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;
+        float d = length(mvPosition.xyz);
+        cloudFade = smoothstep(325.,1350.,d)*(1.-smoothstep(5900.,7050.,d));
+      `,
+      )
     shader.fragmentShader =
-      'uniform float cloud, night;\n' +
+      'uniform float cloud, night; varying float cloudFade;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       float top=dot((vec4(normal,0.) * viewMatrix).xyz,vec3(0.,1.,0.));
       outgoingLight += vec3(.42,.33,.23)*smoothstep(-.47,.44,top);
       outgoingLight *= mix(vec3(1.),vec3(.045,.075,.19),night)*(1.-.69*cloud);
+      if(cloudFade < .01) discard;
+      diffuseColor.a *= cloudFade;
       #include <opaque_fragment>
     `,
       )
   }
   const shape = new T.IcosahedronGeometry(1, 1)
-  const clouds = new T.InstancedMesh(shape, cloudMat, 45 * 10)
-  // Scatter groups of cumulus in a moving sky dome.
-  for (let i = 0; i < 45; i++) {
+  const banks = []
+  const clouds = new T.InstancedMesh(shape, cloudMat, 85 * 10)
+  for (let i = 0; i < 85; i++) {
     let a = rng() * TAU,
       d = 3000 + rng() * 2800,
       y = 880 + rng() ** 2 * 1800
@@ -407,19 +469,21 @@ export function landscape(scene) {
       d = 4450
       y = 938
     }
+    const bx = i < 45 ? Math.cos(a) * d : (rng() - 0.5) * 16000
+    const bz = i < 45 ? Math.sin(a) * d : (rng() - 0.5) * 16000
     for (let j = 0; j < 10; j++) {
+      banks.push(bx, bz)
       let c = new T.Object3D(),
         size = (j < 7 ? 85 : 122) + rng() * 162
       c.scale.set(size * (1.03 + rng() * 0.64), size * (j < 7 ? 0.46 : 0.88), size)
-      c.position.set(
-        Math.cos(a) * d + (j < 7 ? j - 3 : j - 8) * 145,
-        y + size * (j < 7 ? 0.36 : 0.92),
-        Math.sin(a) * d + rng() * 125,
-      )
+      c.position.set(bx + (j < 7 ? j - 3 : j - 8) * 145, y + size * (j < 7 ? 0.36 : 0.92), bz + rng() * 125)
       c.updateMatrix()
       clouds.setMatrixAt(10 * i + j, c.matrix)
     }
   }
+  shape.setAttribute('bank', new T.InstancedBufferAttribute(new Float32Array(banks), 2))
+  clouds.frustumCulled = false
+  clouds.renderOrder = -1
   scene.add(clouds)
   const bases = fields.map(airfield)
   const beacon = lighthouse()
@@ -437,21 +501,7 @@ export function landscape(scene) {
   ]) {
     const h = height(x, z)
     if (h < 4) continue
-    let tower = new T.Mesh(
-      new T.CylinderGeometry(2, 4, 78, 9),
-      new T.MeshLambertMaterial({ color: 0xffffff }),
-    )
-    tower.position.set(x, h + 37, z)
-    tower.layers.enable(sceneryLayer)
-    scene.add(tower)
-    let rotor = new T.Group()
-    rotor.position.set(x, h + 76, z + 4)
-    for (let j = 0; j < 3; j++) {
-      let a = (TAU * j) / 3
-      box(rotor, 0xffffff, -17 * Math.sin(a), 17 * Math.cos(a), 0, 3, 35, 2, a)
-    }
-    rotors.push({ tower, rotor })
-    scene.add(rotor)
+    rotors.push(windTurbine(scene, x, h, z))
   }
   const tiles = new Map()
   let last = ''
@@ -463,9 +513,6 @@ export function landscape(scene) {
       tiles.set(key, mesh)
     }
     return tiles.get(key)
-  }
-  function spin(rotor, time) {
-    rotor.rotation.z = time * 0.78 + rotor.position.x
   }
   function update(camera, t, weather, flightTime = t) {
     const { twilight, night, cloud, mist, rain } = weather
@@ -494,10 +541,10 @@ export function landscape(scene) {
     sun.color.copy(sunWhite).lerp(sunWarm, dusk).lerp(moonlight, night)
     sun.intensity = (2.58 - 1.53 * night) * (1 - 0.84 * cloud)
     sky.position.copy(camera.position)
-    clouds.position.set(x, 0, z)
-    clouds.rotation.y = t * 0.002
+    sunlight.drift.value.set(weather.driftX, weather.driftZ)
+    sunlight.wind.value.set(weather.windX, weather.windZ)
     sunlight.time.value = t
-    rotors.forEach(({ rotor }) => spin(rotor, flightTime))
+    rotors.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {
       b.visible = b.position.distanceTo(camera.position) < 3600
       if (b.visible) b.setWind(weather, flightTime)
@@ -541,9 +588,9 @@ export function landscape(scene) {
       visit(base, 'Airfield')
     }
     if (beacon.position.distanceToSquared(s) < 130 ** 2) visit(beacon, 'Lighthouse')
-    for (const { tower, rotor } of rotors) {
-      if (tower.position.distanceToSquared(s) > 95 ** 2) continue
-      spin(rotor, s.time)
+    for (const { tower, rotor, spin } of rotors) {
+      if (tower.position.distanceToSquared(s) > 125 ** 2) continue
+      spin(s.time, sky)
       visit(tower, 'Wind turbine')
       visit(rotor, 'Wind turbine')
     }

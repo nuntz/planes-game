@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { sunlight } from './lighting.js'
+import { landingGLSL, sunlight } from './lighting.js'
 import { random } from './world.js'
 
 // Wrap a small volume of falling drops around the camera in world space.
@@ -82,7 +82,8 @@ const lightMaterial = new T.ShaderMaterial({
     void main(){
       float r=length(gl_PointCoord-.5)*2.;
       float glow=pow(max(0.,1.-r),2.);
-      gl_FragColor=vec4(tint+.19*glow,brightness*(glow+.64*(1.-smoothstep(.12,.31,r))));
+      float intensity=max(tint.r,max(tint.g,tint.b));
+      gl_FragColor=vec4(tint+.19*glow*intensity,brightness*(glow+.64*(1.-smoothstep(.12,.31,r))));
       #include <colorspace_fragment>
     }`,
 })
@@ -189,5 +190,72 @@ export function trafficLights(scene, traffic) {
     }
     pos.needsUpdate = true
     beacons.geometry.setDrawRange(0, count)
+  }
+}
+
+// Scheduled aircraft have a level runway or harbor beneath their final
+// approach. Draw just the lit patch there, using the player's beam profile.
+const footprint = new T.PlaneGeometry(96, 150).rotateX(-Math.PI / 2).translate(0, 0, -75)
+export function arrivalLights(scene, plane) {
+  const [x, y, z] = plane.userData.lens
+  const bulbs = lights([
+    [-x, y, z, 0xfff4cc],
+    [x, y, z, 0xfff4cc],
+  ])
+  plane.add(bulbs)
+  const origins = [new T.Vector3(), new T.Vector3()]
+  const direction = new T.Vector3()
+  const strength = { value: 0 }
+  const pool = new T.Mesh(
+    footprint,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: {
+        landingOrigins: { value: origins },
+        landingDir: { value: direction },
+        landingPower: strength,
+      },
+      vertexShader: `
+      varying vec3 p;
+      void main() {
+        p=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+      fragmentShader: `
+      ${landingGLSL}
+      varying vec3 p;
+      void main() {
+        gl_FragColor=vec4(1.,.93,.75,.34*landingLight(p)*(1.-smoothstep(90.,140.,distance(p,landingOrigins[0]))));
+      }`,
+    }),
+  )
+  scene.add(pool)
+  const eye = new T.Vector3()
+  return (camera, floor) => {
+    const height = plane.position.y - floor
+    const power =
+      sunlight.lamps.value *
+      (1 - T.MathUtils.smoothstep(height, 60, 130)) *
+      T.MathUtils.smoothstep(plane.userData.speed, 0, 12)
+    const distance = camera.position.distanceTo(plane.position)
+    direction.set(0, -0.093, -1).normalize().applyQuaternion(plane.quaternion)
+    const facing = eye.subVectors(camera.position, plane.position).normalize().dot(direction)
+    bulbs.visible = plane.visible && power > 0 && facing > 0
+    if (bulbs.visible) {
+      const tint = bulbs.geometry.attributes.color
+      const glow = T.MathUtils.smoothstep(facing, 0, 0.8) * power
+      for (let i = 0; i < 2; i++) tint.setXYZ(i, glow, glow * 0.9, glow * 0.65)
+      tint.needsUpdate = true
+    }
+    strength.value = power * (1 - T.MathUtils.smoothstep(distance, 380, 760))
+    pool.visible = plane.visible && strength.value > 0 && height < 55
+    if (!pool.visible) return
+    plane.updateMatrix()
+    origins[0].set(-x, y, z).applyMatrix4(plane.matrix)
+    origins[1].set(x, y, z).applyMatrix4(plane.matrix)
+    pool.position.set(plane.position.x, floor, plane.position.z)
+    pool.rotation.y = plane.rotation.y
   }
 }

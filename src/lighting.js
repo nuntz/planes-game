@@ -38,6 +38,8 @@ export const sunlight = {
   dusk: { value: 0 },
   night: { value: 0 },
   cloud: { value: 0 },
+  drift: { value: new T.Vector2() },
+  wind: { value: new T.Vector2() },
   rain: { value: 0 },
   mist: { value: new T.Color() },
   visibility: { value: 7050 },
@@ -84,14 +86,7 @@ float beaconLight(vec3 p) {
   return beaconPower * lit * falloff * (1.-r2)*(1.-r2);
 }
 `
-export const shadeGLSL = `
-${beamGLSL}
-uniform highp sampler2DShadow hillsDepth, nextDepth, wingDepth;
-uniform mat4 hillsMatrix, nextMatrix, wingMatrix;
-uniform float shadowBlend;
-uniform vec3 sunDir;
-uniform float time, dusk, frost, haze, night, cloud, rain, visibility, lamps;
-uniform vec3 mist;
+export const landingGLSL = `
 uniform vec3 landingOrigins[2], landingDir;
 uniform float landingPower;
 float landingLight(vec3 p) {
@@ -106,6 +101,17 @@ float landingLight(vec3 p) {
   vec2 pools=1.-smoothstep(.012,1.,vec2(dot(a,a),dot(b,b))/(width*width));
   return landingPower*.5*(pools.x+pools.y)*smoothstep(0.,5.,reach)*(1.-smoothstep(33.,185.,reach));
 }
+`
+export const shadeGLSL = `
+${beamGLSL}
+uniform highp sampler2DShadow hillsDepth, nextDepth, wingDepth;
+uniform mat4 hillsMatrix, nextMatrix, wingMatrix;
+uniform float shadowBlend;
+uniform vec3 sunDir;
+uniform float time, dusk, frost, haze, night, cloud, rain, visibility, lamps;
+uniform vec3 mist;
+uniform vec2 drift;
+${landingGLSL}
 float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias) {
   vec3 q = (projection * vec4(p,1.)).xyz;
   vec2 edge = abs(q.xy);
@@ -119,7 +125,7 @@ vec3 lightFilter(vec3 p) {
   float relief = shade(hillsDepth,hillsMatrix,p,.00037);
   if(shadowBlend>0.) relief = mix(relief, shade(nextDepth,nextMatrix,p,.00037), shadowBlend);
   float plane = shade(wingDepth,wingMatrix,p,.000012);
-  vec2 w = (p.xz - p.y * sunDir.xz/sunDir.y) * .0026 + time * vec2(.028,-.009);
+  vec2 w = (p.xz - drift - p.y * sunDir.xz/sunDir.y) * .0026;
   float bank = sin(w.x + .8*sin(w.y*1.9)) + sin(w.y*1.4+.7*cos(w.x*1.31)) + .55*sin(w.x*2.4+w.y*2.);
   float bankShadow = smoothstep(.46,1.95,bank);
   vec3 shadow = mix(vec3(.50,.62,.78), vec3(.49,.44,.65), dusk);

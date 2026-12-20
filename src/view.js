@@ -5,8 +5,8 @@ import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
-import { airplane, fleet } from './planes.js'
-import { rainCurtain, trafficLights } from './atmosphere.js'
+import { airplane, attachPropellers, fleet } from './planes.js'
+import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
 import { createObstacles } from './obstacles.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
@@ -130,22 +130,12 @@ export function createView(canvas) {
   for (const g of rings.flat()) scene.add(g)
   const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
   const trails = [trail(scene, 0.134, 0.68), trail(scene, -0.134, 0.68)]
-  const rubber = new T.MeshPhongMaterial({ color: 0x1d2d3d })
-  const propeller = new T.BoxGeometry(0.2, 3.2, 0.075)
+  const propellers = traffic.all.map(attachPropellers)
   const playerWash = floatWake(scene)
   const arrivals = traffic.planes.map((plane, i) => {
     const spec = fleet[services[i].id]
     const gear = attachGear(plane, spec)
-    const props = []
-    if (spec.propulsion === 'prop') {
-      const twin = spec.frame === 2 || spec.frame === 11
-      for (const x of twin ? [-2.24, 2.24] : [0]) {
-        const blade = new T.Mesh(propeller, rubber)
-        blade.position.set(x, 0, twin ? -2.36 : -3.89)
-        props.push(blade)
-        plane.add(blade)
-      }
-    }
+    const lamps = arrivalLights(scene, plane)
     const wash = services[i].water ? floatWake(scene) : null
     const shadow = new T.Mesh(
       plane.children[0].geometry,
@@ -162,12 +152,9 @@ export function createView(canvas) {
       const { x, y, z } = plane.position
       const near = plane.visible && plane.position.distanceToSquared(pilot) < 850 ** 2
       if (gear) gear(near ? trafficGear(pilot.itineraries[i], time) : 0, time, speed)
-      for (const blade of props) {
-        blade.visible = near
-        blade.rotation.z = speed < 0.01 ? 0.6 : time * 41
-      }
       wash?.(plane, speed, time)
       const floor = water ? 0.16 : 18.84
+      lamps(camera, floor)
       const h = y - floor
       shadow.visible = near && h < 32
       if (shadow.visible) {
@@ -218,6 +205,7 @@ export function createView(canvas) {
       player.userData.id = s.plane
       scene.add(player)
       player.gear = attachGear(player, fleet[s.plane])
+      player.propellers = attachPropellers(player)
       player.landingLights = player.children.filter((part) => part.name === 'landing')
       player.traverse((part) => {
         if (!part.isMesh || part.material.transparent) return
@@ -238,18 +226,19 @@ export function createView(canvas) {
     player.position.set(s.x, altitude + pose * 0.09 * Math.sin(t * 3), s.z)
     player.rotation.set(pitch + pose * 0.1, -s.heading + pose * 0.23, roll, 'YXZ')
     if (gear) player.gear(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
+    const running = !s.parked || s.speed > 0
+    player.propellers?.(dt, s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1)
     player.children.forEach((c) => {
+      if (c.name === 'thrust' || c.name === 'core') c.visible = running
       if (c.name === 'thrust') c.scale.setScalar((s.boost ? 2.9 : 1.42) + 0.08 * Math.sin(47 * t))
       if (c.name === 'core') c.material.color.set(s.boost ? 0xfff1ba : 0xff8b27)
-      if (c.name === 'prop') c.rotation.z = t * 63
     })
     player.updateMatrixWorld()
     const span = player.userData.span
     const rainbow = !s.parked && s.explore && (alwaysRainbow || s.explore.rainbow > s.time)
     for (const ribbon of ribbons) ribbon(player, rainbow)
-    trails.forEach((fn, i) =>
-      fn(player, i ? span : -span, s.parked || rainbow ? 0 : s.boost ? 47 : 12, s.boost ? 1 : 0),
-    )
+    const length = s.parked || rainbow ? 0 : s.boost ? 47 : 12 * T.MathUtils.smoothstep(s.speed, 31, 48)
+    trails.forEach((fn, i) => fn(player, i ? span : -span, length, s.boost ? 1 : 0))
     bank = mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
     angle = mix(angle, s.boost ? 7 : 0, 1 - Math.exp(-4 * dt))
     camera.fov = 56 + angle
@@ -275,13 +264,26 @@ export function createView(canvas) {
     camera.updateMatrixWorld()
     land(camera, t, sky, s.time)
     updateLandingLights(player, camera, altitude)
+    for (const part of player.children) {
+      if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
+    }
     const freeFlight = sights(s, sky)
-    if (!crash) traffic.place(s)
+    if (!crash) traffic.place(s, sky)
     for (const fade of crossings) fade(s)
     const trafficTime = s.time + (s.parkedTime || 0)
     for (const update of arrivals) update(trafficTime, s)
     playerWash(player, s.afloat ? s.speed : 0, trafficTime)
     rain(sky, dt)
+    propellers.forEach((spin, i) => {
+      const other = traffic.all[i]
+      if (!spin || !other.visible) return
+      const { phase } = other.userData
+      spin(
+        dt,
+        phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
+        other.position.distanceToSquared(s) < 850 ** 2,
+      )
+    })
     beacons()
     contrails.forEach((fn, i) => {
       const plane = traffic.planes[i]

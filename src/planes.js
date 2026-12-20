@@ -110,11 +110,65 @@ function decal(text) {
   return m
 }
 const cache = new Map()
+// The same three blades are visible at rest, on the apron and in flight.
+const blades = mergeGeometries(
+  [0, 1, 2].flatMap((j) => {
+    const a = (TAU * j) / 3
+    return [
+      paintGeometry(new T.BoxGeometry(0.18, 1.48, 0.054).translate(0, 0.74, 0).rotateZ(a), ink),
+      paintGeometry(new T.BoxGeometry(0.18, 0.15, 0.054).translate(0, 1.555, 0).rotateZ(a), 0xffdc65),
+    ]
+  }),
+)
+const disk = new T.CircleGeometry(1.63, 36)
+export function stationaryPropellers(plane) {
+  for (const [x, z] of plane.userData.propellers) {
+    const rotor = new T.Mesh(blades, mat)
+    rotor.position.set(x, 0, z)
+    rotor.rotation.z = 0.42
+    plane.add(rotor)
+  }
+}
+
+export function attachPropellers(plane) {
+  const props = plane.userData.propellers
+  if (!props.length) return
+  const paint = new T.MeshPhongMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+  const blur = new T.MeshBasicMaterial({
+    color: ink,
+    transparent: true,
+    side: T.DoubleSide,
+    depthWrite: false,
+  })
+  const rotors = props.map(([x, z]) => {
+    const rotor = new T.Mesh(blades, paint)
+    rotor.position.set(x, 0, z)
+    rotor.rotation.z = 0.42
+    rotor.add(new T.Mesh(disk, blur))
+    plane.add(rotor)
+    return rotor
+  })
+  let spin
+  return (dt, target, near = true) => {
+    spin = spin === undefined ? target : mix(spin, target, 1 - Math.exp(-dt * 4))
+    if (spin < 0.001) spin = 0
+    const speed = T.MathUtils.smoothstep(spin, 0, 0.8)
+    paint.opacity = 1 - 0.75 * speed
+    blur.opacity = 0.095 * speed
+    for (const rotor of rotors) {
+      rotor.visible = near
+      rotor.children[0].visible = speed > 0
+      rotor.rotation.z = (rotor.rotation.z + dt * 63 * spin) % TAU
+    }
+  }
+}
+
 export function airplane(id = 0, simple = false) {
   const key = id + '-' + simple
   if (cache.has(key)) return cache.get(key).clone()
   const root = new T.Group(),
     parts = []
+  root.userData.propellers = []
   const { frame: f, paint: p, number, propulsion } = fleet[id]
   const trim = id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
   const paint = new T.Color(p)
@@ -267,17 +321,22 @@ export function airplane(id = 0, simple = false) {
         [x, cy - h * 0.67, cz - w * 0.38],
       ]
     }
-    // Trace the flap hinges directly on the wing's tapered upper surface.
-    if (!simple) {
-      if (!tail && y === wingY) {
-        // Follow the leading edge, outboard of the propeller discs and nacelles.
-        const distance = twin ? (jet ? 3.2 : 4.18) : 2.15
-        const [x, cy, cz] = section(distance / len)[0]
+    if (!tail && y === wingY) {
+      // Follow the leading edge, outboard of the propeller discs and nacelles.
+      const distance = twin ? (jet ? 3.2 : 4.18) : 2.15
+      const [x, cy, cz] = section(distance / len)[0]
+      if (simple) {
+        root.userData.lens = [distance, cy, cz - 0.24]
+        tube(metal, x, cy, cz - 0.04, 0.16, 0.36)
+      } else {
         oval(seam, x, cy, cz + 0.14, 0.194, 0.153, 0.35)
         tube(metal, x, cy, cz - 0.16, 0.163, 0.12, 0.151)
         tube(ink, x, cy, cz - 0.224, 0.133, 0.026)
         landingLamp(root, x, cy, cz - 0.238)
       }
+    }
+    // Trace the flap hinges directly on the wing's tapered upper surface.
+    if (!simple) {
       function patch(t0, t1, u0, u1, shade, face = 2) {
         function point(t, u) {
           const row = section(t)
@@ -386,7 +445,7 @@ export function airplane(id = 0, simple = false) {
         0.078,
         0.188,
       )
-      lamp(
+      const nav = lamp(
         root,
         s * span,
         wingY + (jet ? 0.65 : 0.32) + 0.07,
@@ -394,6 +453,7 @@ export function airplane(id = 0, simple = false) {
         s < 0 ? 0xff3426 : 0x22ffba,
         0.73,
       )
+      nav.name = 'navigation'
       if (f === 0 || f === 5 || f === 9) {
         if (s > 0) {
           const label = new T.Mesh(new T.PlaneGeometry(1.54, 1.17), decal(number))
@@ -446,42 +506,7 @@ export function airplane(id = 0, simple = false) {
         tube(trim, x, 0, 0.43, 0.51, 0.135)
       }
       oval(ink, x, 0, z, 0.39, 0.39, 0.46)
-      if (!simple) {
-        const prop = new T.Group()
-        prop.name = 'prop'
-        const disk = new T.Mesh(
-          new T.CircleGeometry(1.63, 48),
-          new T.MeshBasicMaterial({
-            color: ink,
-            opacity: 0.095,
-            transparent: true,
-            side: T.DoubleSide,
-            depthWrite: false,
-          }),
-        )
-        prop.add(disk)
-        for (let j = 0; j < 3; j++) {
-          const leaf = new T.Mesh(
-            new T.BoxGeometry(0.18, 1.63, 0.054).translate(0, 0.81, 0),
-            new T.MeshBasicMaterial({ color: ink, transparent: true, opacity: 0.21, depthWrite: false }),
-          )
-          leaf.rotation.z = (TAU * j) / 3
-          prop.add(leaf)
-          const tip = new T.Mesh(
-            new T.RingGeometry(1.48, 1.63, 10, 1, leaf.rotation.z + 1.34, 0.46),
-            new T.MeshBasicMaterial({
-              side: T.DoubleSide,
-              color: 0xffe584,
-              transparent: true,
-              opacity: 0.5,
-              depthWrite: false,
-            }),
-          )
-          prop.add(tip)
-        }
-        prop.position.set(x, 0, z)
-        root.add(prop)
-      }
+      root.userData.propellers.push([x, z])
     }
   }
   root.add(new T.Mesh(mergeGeometries(parts), mat))

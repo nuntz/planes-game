@@ -155,7 +155,7 @@ export function createTraffic(seed) {
     player.userData.id = s.plane
   }
 
-  function place(s) {
+  function place(s, sky) {
     if (current !== s) reset(s)
     const t = s.time,
       m = missions[s.id]
@@ -170,6 +170,15 @@ export function createTraffic(seed) {
       p.position.copy(state)
       p.rotation.set(state.pitch, -state.heading, state.bank, 'YXZ')
       p.visible = p.position.distanceToSquared(s) < 6300 ** 2
+      // Scheduled pilots crab into a crosswind to hold their ground track,
+      // straightening out before the wheels or floats make contact.
+      if (sky?.speed && p.visible) {
+        const airborne = clamp((state.y - (water ? 4 : 23)) / 80)
+        const cross = sky.windX * Math.cos(state.heading) + sky.windZ * Math.sin(state.heading)
+        p.rotation.y += airborne * Math.atan2(cross, Math.max(30, state.speed))
+        p.rotation.z -= airborne * cross * 0.009 * (sky.surge ?? 0)
+        p.rotation.x += airborne * sky.draft * 0.019
+      }
     })
     function pose(p, g) {
       p.position.copy(g)
@@ -198,8 +207,8 @@ export function createTraffic(seed) {
     })
   }
 
-  function check(s) {
-    place(s)
+  function check(s, sky) {
+    place(s, sky)
     if (player.userData.id !== s.plane) {
       player = airplane(s.plane, true)
       player.userData.id = s.plane

@@ -297,9 +297,9 @@ function mill(root) {
   }
   hill.finish(true)
   m.finish(true)
-  blades.finish()
-  return (t) => {
-    blades.group.rotation.z = -t * 0.41 + 0.06 * Math.sin(t * 1.4)
+  blades.finish(true)
+  return (t, sky) => {
+    blades.group.rotation.z = -t * 0.12 - (sky?.windTravel ?? 0) * 0.068 + 0.02 * Math.sin(t * 1.4)
   }
 }
 

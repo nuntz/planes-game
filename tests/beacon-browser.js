@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { dayLength, weatherLength } from '../src/weather.js'
+import { services } from '../src/traffic.js'
+import { timetable } from '../src/itinerary.js'
 
 export default async function beacon(page, shot) {
   async function check(name) {
@@ -24,7 +26,7 @@ export default async function beacon(page, shot) {
       })
   })
   async function view(name, x, y, z, heading, hour = 0, weather = 0) {
-    const flight = { ...launch(-1), x, y, z, heading }
+    const flight = { ...launch(-1), x, y, z, heading, itineraries: timetable(services, 139) }
     if (name === 'taxi') Object.assign(flight, { parked: true, speed: 0, y: 20.6 })
     const state = {
       flight,
@@ -74,6 +76,9 @@ export default async function beacon(page, shot) {
   )
   assert.deepEqual(lit, [true, true])
   await page.mouse.up()
+  await view('departure', -418, 30, 303, -2.72)
+  await view('apron', -461, 27, 666, -0.9, 10)
+  await view('turbine', 565, 183, 702, -0.05, 10, 1)
   await view('tower', 210, 115, 720, 0.12)
   if (process.argv.includes('quick')) return
   await page.evaluate(() => {

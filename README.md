@@ -32,11 +32,13 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 
 An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. The clock and weather carry across flights and reloads. Pausing freezes both.
 
-At dusk, look for the lighthouse on the east shore of Azure Bay. Its beam sweeps the bay every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. On low approaches, your landing light follows the nose and illuminates the runway or water ahead.
+At dusk, look for the lighthouse on the east shore of Azure Bay. Its beam sweeps the bay every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
 Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
 
-The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Mist hides distant terrain, and squalls bring rain, gusts and small updrafts and downdrafts. Wind eases near the ground so you can line up for landing.
+The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
+
+Watch the windsocks, clouds and whitecaps for changes in the wind. The turbines around Azure Bay and the sails at Cloudmill Falls turn faster as the wind picks up. In a crosswind, island traffic points slightly into the wind to stay on course.
 
 ## Explore in free flight
 

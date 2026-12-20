@@ -422,6 +422,48 @@ test('weather fronts blend continuously and the sun and wind return after a full
   assert.equal(tickWeather(clock, dayLength - clock.dayTime).hour, 0)
 })
 
+test('gusts change the hands-off flight path and can be countered with the stick', () => {
+  function run(slot, plane = 0, pilot = () => ({})) {
+    const clock = { dayTime: 210, weatherTime: weatherLength * slot }
+    const s = { ...launch(-1, plane), x: 1000, y: 1050, z: 0 }
+    let roll = 0,
+      pitch = 0,
+      heading = 0
+    for (let i = 0; i < 900; i++) {
+      const sky = tickWeather(clock, 1 / 60)
+      const previous = s.bank
+      advance(s, pilot(s), 1 / 60, undefined, sky)
+      assert.ok(Math.abs(s.bank - previous) < 0.04)
+      roll = Math.max(roll, Math.abs(s.bank))
+      pitch = Math.max(pitch, Math.abs(s.pitch))
+      heading = Math.max(heading, Math.abs(s.heading))
+    }
+    return { roll, pitch, heading, drift: s.x - 1000 }
+  }
+  assert.deepEqual(run(0), { roll: 0, pitch: 0, heading: 0, drift: 0 })
+  const breeze = run(1),
+    storm = run(5)
+  assert.ok(breeze.roll > 0.03 && storm.roll > breeze.roll)
+  assert.ok(storm.roll < 0.32 && storm.pitch > 0.03 && storm.heading > 0.05)
+  assert.ok(storm.drift > 60)
+  assert.ok(run(5, 4).roll > run(5, 7).roll)
+  const corrected = run(5, 0, (s) => ({ steer: -0.012 * (s.x - 1000) - 1.6 * s.heading }))
+  assert.ok(Math.abs(corrected.drift) < storm.drift * 0.4)
+})
+
+test('wind travel survives weather changes and reloads without jumping', () => {
+  const clock = { dayTime: 120, weatherTime: weatherLength * 5 }
+  const sky = tickWeather(clock, 0.1)
+  assert.ok(sky.windTravel > 0)
+  assert.equal(sky.driftX, sky.windX * 0.1)
+  assert.equal(sky.driftZ, sky.windZ * 0.1)
+  const restored = JSON.parse(JSON.stringify(clock))
+  assert.deepEqual(conditions(restored), sky)
+  restored.weatherTime = 0
+  const calm = tickWeather(restored, 1)
+  for (const key of ['windTravel', 'driftX', 'driftZ']) assert.equal(calm[key], sky[key])
+})
+
 test('squalls move the plane aloft but allow landing and a stationary stop in either direction', () => {
   const clock = { dayTime: 0, weatherTime: weatherLength * 5 }
   const sky = conditions(clock)

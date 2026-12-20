@@ -2,6 +2,7 @@ import * as T from 'three'
 import { model, cream, teal, blue, gold, ink, coral } from './models.js'
 import { TAU, height, mix, random, regions } from './world.js'
 import { sunlight, windowColor } from './lighting.js'
+import { lights } from './atmosphere.js'
 import { landmarks, pose, gullCourse } from './explore.js'
 
 // Local +X is forward. Loft the woodwork and paint bands on the same
@@ -71,6 +72,13 @@ function cutter(color) {
   }
   m.drum(ink, 2, 24, 0, 0.21, 0.38, 40, 8)
   m.beam(ink, [2, 25, -3], [2, 25, 3], 0.15)
+  m.group.add(
+    lights([
+      [2, 25, -3, 0xff3827],
+      [2, 25, 3, 0x37ffaf],
+      [-17, 4, 0, 0xfff4cd],
+    ]),
+  )
   m.beam(ink, [-17, 4, 0], [2, 43, 0], 0.085)
   m.beam(ink, [18.4, 4, 0], [2, 41, 0], 0.09)
   const rig = model(m.group)
@@ -160,11 +168,11 @@ export function ship(root) {
     m.beam(ink, [a, h, 0], [b, h, 0], 0.19)
   m.finish()
   const trail = wake(root)
-  return (time) => {
+  return (time, sky) => {
     const a = time * gullCourse.rate + gullCourse.phase
-    sail(m.group, trail, gullCourse, time, null, 128)
-    m.group.rotation.x = 0.038 * Math.sin(time * 0.8)
-    m.group.position.y = 0.46 * Math.sin(a * 51)
+    sail(m.group, trail, gullCourse, time, sky, 128)
+    m.group.rotation.x = m.group.rotation.x * 0.4 + 0.038 * Math.sin(time * 0.8)
+    m.group.position.y += 0.46 * Math.sin(a * 51)
   }
 }
 
@@ -230,8 +238,9 @@ function sail(boat, trail, course, time, sky, length) {
   // clear days. Pass the boom and both sails across the deck on each tack.
   const wind = sky ? (sky.windX + 1) * Math.sin(p.yaw) + (sky.windZ + 2) * Math.cos(p.yaw) : 0
   const trim = Math.tanh(0.65 * wind)
-  if (sky) boat.getObjectByName('sails').scale.z = trim || 0.001
-  const wave = Math.sin(1.43 * time + course.phase)
+  const sails = boat.getObjectByName('sails')
+  if (sails) sails.scale.z = trim || 0.001
+  const wave = Math.sin(1.43 * time + course.phase) * (1 + 0.09 * (sky?.speed || 0))
   boat.position.set(p.x, 0.14 * wave, p.z)
   boat.rotation.set(
     0.062 * trim + 0.013 * wind + 0.035 * wave,

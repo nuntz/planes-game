@@ -93,7 +93,8 @@ export function motor(s, audible, sky) {
   const t = ctx.currentTime
   const power = s.speed / topSpeed + (s.boost ? 0.16 : 0)
   master.gain.setTargetAtTime(audible ? 0.05 : 0, t, 0.08)
-  wind.gain.setTargetAtTime(0.25 + s.speed / 95 + (sky?.speed || 0) * 0.08, t, 0.15)
+  const rush = (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
+  wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush, t, 0.15)
   rain.gain.setTargetAtTime((sky?.rain || 0) * 0.34, t, 0.24)
 
   // Crossfade the engine buses when changing planes. Gliders keep only the wind.

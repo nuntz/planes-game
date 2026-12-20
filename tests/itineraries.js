@@ -6,6 +6,27 @@ import { advance, launch, landingStatus, park, resetLeg } from '../src/flight.js
 import { fields, height, dist, turn, bearing } from '../src/world.js'
 import { createTraffic, services } from '../src/traffic.js'
 import { flightDuration, harbors, flightPose, advanceSchedule, timetable } from '../src/itinerary.js'
+import { conditions, weatherLength } from '../src/weather.js'
+
+test('scheduled pilots aim into a crosswind aloft and straighten on the runway', () => {
+  const traffic = createTraffic(139)
+  const s = launch(-1)
+  const plane = traffic.planes[0]
+  const sky = conditions({ dayTime: 200, weatherTime: 5 * weatherLength })
+  traffic.place(s, sky)
+  assert.equal(plane.userData.phase, 'takeoff')
+  assert.equal(plane.rotation.y, 0)
+  s.time = 15
+  traffic.place(s)
+  const position = plane.position.clone(),
+    yaw = plane.rotation.y
+  traffic.place(s, sky)
+  assert.ok((plane.rotation.y - yaw) * sky.windX > 0)
+  assert.deepEqual(plane.position, position)
+  const bank = plane.rotation.z
+  traffic.place(s, sky)
+  assert.equal(plane.rotation.z, bank)
+})
 
 test('all 144 island routes clear terrain, follow the nose and meet both surfaces smoothly', () => {
   for (const water of [false, true]) {

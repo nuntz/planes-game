@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { airplane, paintGeometry } from './planes.js'
+import { airplane, fleet, paintGeometry, stationaryPropellers } from './planes.js'
+import { attachGear } from './gear.js'
 import { sceneryLayer, sunlit, windowColor } from './lighting.js'
 import { lights, pavementLights } from './atmosphere.js'
 import { runwaySize, TAU, turnout } from './world.js'
@@ -11,6 +12,34 @@ const white = 0xfffae5,
   trim = 0x324e6a,
   glass = windowColor,
   yellow = 0xffb721
+
+// Pose the same undercarriage used by arrivals, then bake the stationary
+// parts together. The tire contact plane is the top of the west apron.
+function parkedPlane(id, z) {
+  const spec = fleet[id]
+  const plane = airplane(id, true)
+  stationaryPropellers(plane)
+  const gear = attachGear(plane, spec)
+  const depth = gear ? 1.81 : 1.87
+  plane.position.y = 18.68 + depth
+  gear?.(1, 0, 0)
+  plane.position.y = 0
+  plane.updateMatrixWorld()
+  const parts = []
+  plane.traverse((part) => {
+    if (!part.isMesh) return
+    const g = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()
+    g.deleteAttribute('uv')
+    parts.push(g.applyMatrix4(part.matrixWorld))
+  })
+  const parked = new T.Mesh(mergeGeometries(parts), finish)
+  parked.userData.obstacle = 'Parked plane'
+  parked.position.set(-43, 0.095 + depth * 1.64, z)
+  parked.rotation.y = -Math.PI / 2
+  parked.scale.setScalar(1.64)
+  parked.layers.enable(sceneryLayer)
+  return parked
+}
 
 // The pavement, paint and buildings share a single static draw per airfield.
 function construction() {
@@ -50,7 +79,7 @@ export function airfield(p, i) {
   g.position.set(p.x, 18.5, p.z)
   const { box, drum, build, mark } = construction()
   const bulbs = [[-65, 75.5, -320, 0xff3827]]
-  const roof = [0x397caa, 0xd45242, 0x149491][i % 3]
+  const roof = [0x397caa, 0xd45242, 0x149491, 0x168bba, 0xb1472f, 0x3b8190, 0x3062a5, 0xc23944, 0x885bb5][i]
   box(0x425268, 0, 0, 0, runwaySize.width, 0.36, runwaySize.length)
   box(0x849099, -45, -0.15, 0, 34, 0.49, 513)
   // The east turnout lets arriving traffic clear the centerline. Follow
@@ -99,6 +128,21 @@ export function airfield(p, i) {
   }
   for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 1.85, 0.16, 25)
   box(yellow, -35, 0.135, 0, 0.44, 0.12, 470)
+  // The staff walk runs just behind the parked tails, from the tower to
+  // the hangar side doors. Keep paint and paving out of the collision mesh.
+  box(0x849099, -52, -0.16, -289, 6, 0.49, 68)
+  box(0x849099, -58, -0.16, -320, 12, 0.49, 6)
+  box(0xb8bfb9, -52, 0.1, -42, 3.8, 0.04, 558)
+  box(0xb8bfb9, -56, 0.1, -320, 8, 0.04, 3.8)
+  for (let j = -2; j <= 2; j++) {
+    const z = j * 100
+    box(0xb8bfb9, -59, 0, z + 30, 17, 0.23, 4)
+    box(0xb8bfb9, -65, 0, z + 27, 5, 0.23, 6)
+    for (const side of [-1, 1]) {
+      box(white, -43, 0.13, z + side * 14, 13, 0.05, 0.36)
+      box(white, -36.5, 0.13, z + side * 12, 0.36, 0.05, 4)
+    }
+  }
   mark('Hangar')
   for (let j = -2; j <= 2; j++) {
     const z = j * 100
@@ -115,23 +159,27 @@ export function airfield(p, i) {
       bulbs.push([-52.6, 12.8, z + s * 12, 0xffca7a])
     }
     // Stepped gable, recessed door and clerestory above the apron.
+    box(trim, -65, 2.5, z + 25.8, 3.6, 5, 0.6)
+    box(roof, -65, 2.3, z + 26.16, 3, 4.6, 0.2)
+    box(glass, -65, 3.35, z + 26.3, 2, 1.4, 0.16)
+    box(yellow, -64, 2, z + 26.4, 0.32, 0.38, 0.25)
     for (let n = 0; n < 5; n++) box(0xe8e3d4, -76, 16.5 + n, z, 42, 1.1, 44 - n * 8)
     box(0x192f48, -54.96, 6.7, z, 0.26, 13.4, 39)
     box(glass, -54.88, 15, z, 0.45, 2.5, 42)
     for (let k = -2; k <= 2; k++) box(white, -54.5, 15, z + k * 8, 0.35, 2.6, 0.74)
     box(yellow, -45, 0.135, z, 19, 0.12, 0.44)
     box(yellow, -39, 0.135, z, 0.5, 0.12, 25)
-    const plane = airplane((i * 5 + j + 3) % 57, true)
-    plane.userData.obstacle = 'Parked plane'
-    plane.position.set(-43, 2.8, z)
-    plane.rotation.y = -Math.PI / 2
-    plane.scale.setScalar(1.64)
-    plane.children[0].layers.enable(sceneryLayer)
-    g.add(plane)
+    // Leave the floatplanes in the harbors.
+    const id = i * 5 + j + 3
+    g.add(parkedPlane(fleet[id].frame === 6 ? id + 5 : id, z))
   }
   mark('Control tower')
   // Glazed control room, observation deck and radio aerial.
   box(white, -65, 24, -320, 15, 48, 15)
+  box(trim, -57.5, 3.25, -320, 0.8, 6.5, 5)
+  box(glass, -57, 3, -320, 0.3, 6, 4)
+  box(white, -56.75, 3, -320, 0.22, 6, 0.22)
+  box(roof, -56, 6.6, -320, 4, 0.5, 7)
   box(roof, -65, 23, -312.4, 5, 46, 0.45)
   box(trim, -65, 47, -320, 28, 3, 28)
   box(glass, -65, 53, -320, 24, 10, 24)
@@ -142,6 +190,27 @@ export function airfield(p, i) {
   box(red, -65, 59, -320, 28, 3, 28)
   drum(trim, -65, 67, -320, 0.36, 0.65, 14)
   drum(red, -65, 74, -320, 1, 1, 2)
+  // A tow tractor and short baggage trailer in the gap between two stands.
+  mark('Baggage cart')
+  const cartZ = i % 2 ? -50 : 50
+  for (const offset of [-2, 2, 8, 12]) {
+    for (const side of [-1, 1]) {
+      const x = -44 + side * 1.85
+      drum(0x202c44, x, 0.88, cartZ + offset, 0.8, 0.8, 0.7, 0, Math.PI / 2)
+      drum(white, x, 0.88, cartZ + offset, 0.4, 0.4, 0.78, 0, Math.PI / 2)
+    }
+  }
+  box(yellow, -44, 1.64, cartZ, 3.7, 1.3, 6.3)
+  box(glass, -44, 3, cartZ + 0.65, 3.4, 2.2, 3.15)
+  box(white, -44, 4.2, cartZ + 0.65, 4, 0.42, 3.7)
+  box(red, -44, 4.68, cartZ + 0.65, 0.65, 0.55, 0.65)
+  box(trim, -44, 1.35, cartZ + 5, 0.46, 0.4, 5)
+  box(white, -44, 1.63, cartZ + 10, 4.1, 0.64, 6)
+  for (const side of [-1, 1]) {
+    box(trim, -44 + side * 1.8, 2.42, cartZ + 10, 0.26, 1.1, 6)
+    box(roof, -44, 2.95, cartZ + 10 + side * 1.45, 3.3, 2, 2.4)
+    box(white, -44, 2.95, cartZ + 10 + side * 1.45, 3.4, 2.06, 0.4)
+  }
   // Hooped fabric windsock and a striped marker board beside the threshold.
   mark('Windsock')
   const fabric = construction()

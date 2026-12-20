@@ -4,10 +4,46 @@ import assert from 'node:assert/strict'
 import { attachGear, playerGear, trafficGear } from '../src/gear.js'
 import { advance, launch, park, resetLeg } from '../src/flight.js'
 import { fields } from '../src/world.js'
-import { airplane, fleet } from '../src/planes.js'
+import { airplane, attachPropellers, fleet } from '../src/planes.js'
+import { airfield } from '../src/airfield.js'
 
 const close = (value, expected, tolerance = 1e-5) =>
   assert.ok(Math.abs(value - expected) < tolerance, value + ' vs ' + expected)
+
+test('all parked aircraft rest on the apron and keep the runway clear', () => {
+  for (const [i, field] of fields.entries()) {
+    const base = airfield(field, i)
+    const parked = base.children.filter((p) => p.userData.obstacle === 'Parked plane')
+    assert.equal(parked.length, 5)
+    base.updateMatrixWorld()
+    for (const plane of parked) {
+      const box = new T.Box3().setFromObject(plane, true)
+      close(box.min.y, 18.595, 0.02)
+      assert.ok(box.max.x < field.x - 30)
+    }
+  }
+})
+
+test('a twin prop spins up, coasts to a stop and shows solid blades at rest', () => {
+  const plane = airplane(2, true)
+  const spin = attachPropellers(plane)
+  spin(0, 0)
+  const blades = plane.children.slice(1)
+  assert.equal(blades.length, 2)
+  spin(0.1, 1)
+  for (const blade of blades) assert.ok(blade.material.opacity < 1)
+  const angle = blades[0].rotation.z
+  spin(0.05, 0)
+  assert.notEqual(angle, blades[0].rotation.z)
+  for (let j = 0; j < 150; j++) spin(1 / 60, 0)
+  for (const blade of blades) {
+    const stopped = blade.rotation.z
+    spin(0.1, 0)
+    assert.equal(blade.rotation.z, stopped)
+    assert.equal(blade.material.opacity, 1)
+    assert.equal(blade.children[0].visible, false)
+  }
+})
 
 test('gear deploys on either final, holds across small corrections and reverses smoothly on a go-around', () => {
   for (const sign of [-1, 1]) {

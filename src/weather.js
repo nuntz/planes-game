@@ -15,7 +15,6 @@ export const forecast = [
 const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 // Separate clocks let the same route see different weather each night.
-// Only the two elapsed times are saved. All pilots see the same gusts on reload.
 export function daylight(dayTime, out = {}) {
   const hour = (dayTime * 24) / dayLength
   out.dayTime = dayTime
@@ -28,7 +27,7 @@ export function daylight(dayTime, out = {}) {
   return out
 }
 
-export function conditions({ dayTime, weatherTime }, out = {}) {
+export function conditions({ dayTime, weatherTime, windTravel = 0, driftX = 0, driftZ = 0 }, out = {}) {
   daylight(dayTime, out)
   const slot = Math.floor(weatherTime / weatherLength)
   const a = forecast[slot],
@@ -41,10 +40,13 @@ export function conditions({ dayTime, weatherTime }, out = {}) {
   const angle = (weatherTime * TAU) / (forecast.length * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
   const direction = angle * 3 - 2.1 + 0.28 * Math.sin(angle * 63) + 0.12 * Math.sin(angle * 123)
-  out.speed =
-    mix(a.speed, b.speed, blend) + gust * (0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114))
+  out.surge = 0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114)
+  out.speed = mix(a.speed, b.speed, blend) + gust * out.surge
   out.windX = out.speed * Math.sin(direction)
   out.windZ = -out.speed * Math.cos(direction)
+  out.windTravel = windTravel
+  out.driftX = driftX
+  out.driftZ = driftZ
   out.draft = gust * (0.38 * Math.sin(angle * 91) + 0.14 * Math.sin(angle * 196))
   return out
 }
@@ -52,5 +54,11 @@ export function conditions({ dayTime, weatherTime }, out = {}) {
 export function tickWeather(save, dt, out) {
   save.dayTime = (save.dayTime + dt) % dayLength
   save.weatherTime = (save.weatherTime + dt) % (forecast.length * weatherLength)
-  return conditions(save, out)
+  // Accumulate motion so changing the forecast never moves a blade or a
+  // cloud retroactively. The same values drive drawing and collision tests.
+  const sky = conditions(save, out)
+  save.windTravel = sky.windTravel += sky.speed * dt
+  save.driftX = sky.driftX += sky.windX * dt
+  save.driftZ = sky.driftZ += sky.windZ * dt
+  return sky
 }
