@@ -355,7 +355,7 @@ export function createView(canvas) {
         y: s.y + 300 * Math.sin(s.pitch),
       })
     }
-    shadows(player.position, freeFlight)
+    shadows(player.position, freeFlight, sky.dayTime)
     renderer.render(scene, camera)
     return crash ? undefined : active
   }

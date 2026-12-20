@@ -83,6 +83,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
 - `node check.mjs beacon` checks the lighthouse sweep, night approaches, mist and daylight in WebGL. Add `quick` for just the initial view, runway and lantern.
+- `node check.mjs shadows` measures how smoothly hangar shadows move across the runway at sunset from a fixed viewpoint. Add `ipad` to check the WebKit tablet profile.
 - `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `inverted` to select **S up · W down** and check that the setting survives a reload.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.

@@ -1,15 +1,28 @@
 import * as T from 'three'
+import { daylight, dayLength } from './weather.js'
 
-// Two independent sun views keep the fine details of an aircraft shadow even
-// when the landscape spans kilometers. Only the small map moves every frame.
+// The aircraft has its own fine-grained shadow map, independent of the landscape.
 export const sceneryLayer = 1
 export const aircraftLayer = 2
 export function lampIntensity({ night, twilight, mist }) {
   return Math.max(night, twilight * 0.73, mist * 0.8)
 }
+// The sky and the shadow forecast must follow exactly the same path through twilight.
+export function lightDirection({ angle, twilight, night }, direction, solar, lunar) {
+  const x = Math.cos(angle),
+    y = Math.sin(angle)
+  solar.set((1.27 - 1.01 * twilight) * x, y + 0.16 * twilight, -0.91).normalize()
+  lunar.set(0.119 - 0.95 * x, -0.216 * y, -1).normalize()
+  direction.copy(solar).lerp(lunar, night)
+  direction.y = Math.max(0.22, direction.y)
+  return direction.normalize()
+}
 export const sunlight = {
   hillsDepth: { value: null },
   hillsMatrix: { value: new T.Matrix4() },
+  nextDepth: { value: null },
+  nextMatrix: { value: new T.Matrix4() },
+  shadowBlend: { value: 0 },
   wingDepth: { value: null },
   wingMatrix: { value: new T.Matrix4() },
   beaconDepth: { value: null },
@@ -55,8 +68,9 @@ float beaconLight(vec3 p) {
 `
 export const shadeGLSL = `
 ${beamGLSL}
-uniform highp sampler2DShadow hillsDepth, wingDepth;
-uniform mat4 hillsMatrix, wingMatrix;
+uniform highp sampler2DShadow hillsDepth, nextDepth, wingDepth;
+uniform mat4 hillsMatrix, nextMatrix, wingMatrix;
+uniform float shadowBlend;
 uniform vec3 sunDir;
 uniform float time, dusk, frost, haze, night, cloud, rain, visibility, lamps;
 uniform vec3 mist;
@@ -83,6 +97,7 @@ float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias) {
 }
 vec3 lightFilter(vec3 p) {
   float relief = shade(hillsDepth,hillsMatrix,p,.00037);
+  if(shadowBlend>0.) relief = mix(relief, shade(nextDepth,nextMatrix,p,.00037), shadowBlend);
   float plane = shade(wingDepth,wingMatrix,p,.000012);
   vec2 w = (p.xz - p.y * sunDir.xz/sunDir.y) * .0026 + time * vec2(.028,-.009);
   float bank = sin(w.x + .8*sin(w.y*1.9)) + sin(w.y*1.4+.7*cos(w.x*1.31)) + .55*sin(w.x*2.4+w.y*2.);
@@ -163,21 +178,95 @@ function depthView(size, width, layer, depth, matrix) {
   const camera = new T.OrthographicCamera(-half, half, half, -half, 1, 5000)
   camera.layers.set(layer)
   const draw = depthMap(camera, size, depth, matrix)
-  return (renderer, scene, center) => {
-    camera.position.copy(center).addScaledVector(sunlight.sunDir.value, 1950)
+  return (renderer, scene, center, direction) => {
+    camera.position.copy(center).addScaledVector(direction, 1950)
     camera.lookAt(center)
     draw(renderer, scene)
   }
 }
 
+// Keep two views bracketing the current sky time. Blend visibility after
+// the depth tests: interpolating depths would invent surfaces between trees.
+function sceneryShadows(renderer, scene) {
+  const size = Math.min(renderer.capabilities.maxTextureSize, 2048)
+  const width = 3400
+  const texel = width / size
+  function buffer() {
+    const depth = { value: null },
+      matrix = { value: new T.Matrix4() }
+    const draw = depthView(size, width, sceneryLayer, depth, matrix)
+    return { depth, matrix, draw }
+  }
+  let start = buffer(),
+    end = buffer()
+  const center = new T.Vector3(),
+    shift = new T.Vector3()
+  const right = new T.Vector3(),
+    up = new T.Vector3()
+  const sky = {},
+    solar = new T.Vector3(),
+    lunar = new T.Vector3()
+  const light = new T.Vector3(),
+    ahead = new T.Vector3()
+  const forecast = (time) => lightDirection(daylight(time, sky), ahead, solar, lunar)
+  // Move the center in whole shadow texels in the new light frame. Fractional
+  // shifts would make stationary trees shimmer as the aircraft flies past.
+  function follow(position) {
+    right.crossVectors(T.Object3D.DEFAULT_UP, light).normalize()
+    up.crossVectors(light, right)
+    shift.subVectors(position, center)
+    const x = shift.dot(right) / texel,
+      y = shift.dot(up) / texel
+    center
+      .copy(position)
+      .addScaledVector(right, (Math.round(x) - x) * texel)
+      .addScaledVector(up, (Math.round(y) - y) * texel)
+  }
+  let lastTime, previousScene
+  // span is the interval between maps, lead is how far ahead the second map is.
+  let span = 0,
+    lead = 0
+  return (position, freeFlight, time) => {
+    const dt = lastTime === undefined ? Infinity : (time - lastTime + dayLength) % dayLength
+    lastTime = time
+    if (previousScene !== freeFlight || dt > 0.25 || center.distanceToSquared(position) > 330 ** 2) {
+      // First frame, teleport or explicit time preset. Never blend unrelated views.
+      previousScene = freeFlight
+      center.copy(position)
+      light.copy(sunlight.sunDir.value)
+      end.draw(renderer, scene, center, light)
+      span = lead = 0
+    } else {
+      lead -= dt
+      if (lead < 0) {
+        // Shorten the interval as the light swings quickly near sunrise and
+        // sunset. Even on slow frames, draw at most one new landscape view.
+        const horizon = 0.16 // seconds at most between maps
+        const arc = light.distanceTo(forecast(time + lead + horizon))
+        // Aim for less than one texel of travel at a caster distance of 900 m.
+        const maxArc = texel / 900
+        span = Math.max(-lead, (horizon * maxArc) / Math.max(maxArc, arc))
+        lead += span
+        light.copy(forecast(time + lead))
+
+        follow(position)
+        const reuse = start
+        start = end
+        end = reuse
+        end.draw(renderer, scene, center, light)
+      }
+    }
+    const first = span ? start : end
+    sunlight.hillsDepth.value = first.depth.value
+    sunlight.hillsMatrix.value.copy(first.matrix.value)
+    sunlight.nextDepth.value = end.depth.value
+    sunlight.nextMatrix.value.copy(end.matrix.value)
+    sunlight.shadowBlend.value = span ? 1 - lead / span : 0
+  }
+}
+
 export function shadowPass(renderer, scene, projector) {
-  const hills = depthView(
-    Math.min(renderer.capabilities.maxTextureSize, 2048),
-    3400,
-    sceneryLayer,
-    sunlight.hillsDepth,
-    sunlight.hillsMatrix,
-  )
+  const hills = sceneryShadows(renderer, scene)
   const plane = depthView(512, 23, aircraftLayer, sunlight.wingDepth, sunlight.wingMatrix)
   const beacon = depthMap(projector, 256, sunlight.beaconDepth, sunlight.beaconMatrix)
   const depth = new T.MeshDepthMaterial({
@@ -187,24 +276,11 @@ export function shadowPass(renderer, scene, projector) {
     polygonOffsetFactor: 1.3,
     polygonOffsetUnits: 2,
   })
-  const last = new T.Vector3(Infinity, 0, 0)
-  const direction = new T.Vector3()
-  let previousScene
-  return (position, freeFlight) => {
+  return (position, freeFlight, time) => {
     scene.overrideMaterial = depth
-    const light = sunlight.sunDir.value
-    if (
-      previousScene !== freeFlight ||
-      last.distanceToSquared(position) > 330 ** 2 ||
-      direction.distanceToSquared(light) > 0.021 ** 2
-    ) {
-      previousScene = freeFlight
-      direction.copy(light)
-      last.copy(position)
-      hills(renderer, scene, last)
-    }
+    hills(position, freeFlight, time)
     beacon(renderer, scene, sunlight.beaconPower.value > 0)
-    plane(renderer, scene, position)
+    plane(renderer, scene, position, sunlight.sunDir.value)
     scene.overrideMaterial = null
     renderer.setRenderTarget(null)
   }

@@ -1,6 +1,14 @@
 import * as T from 'three'
 import { fields, random, height, regionAt, clamp, TAU } from './world.js'
-import { lampIntensity, shadeGLSL, sceneryLayer, sunlight, sunlit, windowColor } from './lighting.js'
+import {
+  lampIntensity,
+  lightDirection,
+  shadeGLSL,
+  sceneryLayer,
+  sunlight,
+  sunlit,
+  windowColor,
+} from './lighting.js'
 import { landmarks } from './explore.js'
 import { forest } from './trees.js'
 import { airfield, lighthouse } from './airfield.js'
@@ -460,7 +468,7 @@ export function landscape(scene) {
     rotor.rotation.z = time * 0.78 + rotor.position.x
   }
   function update(camera, t, weather, flightTime = t) {
-    const { angle, twilight, night, cloud, mist, rain } = weather
+    const { twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
     const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
     const frost = clamp((-z - 2400) / 2300) * clamp((-x - 2400) / 2300)
@@ -481,15 +489,7 @@ export function landscape(scene) {
     skyLight.color.set(0xe2f4ff).lerp(rose, dusk).lerp(nightFill, night)
     skyLight.groundColor.set(0xb2cde5).lerp(nightGround, night)
     skyLight.intensity = (2.03 - night * 1.12) * (1 - 0.22 * cloud)
-    const solar = sunlight.solar.value
-      .set((1.27 - 1.01 * twilight) * Math.cos(angle), Math.sin(angle) + 0.16 * twilight, -0.91)
-      .normalize()
-    const lunar = sunlight.lunar.value
-      .set(0.119 - 0.95 * Math.cos(angle), -0.216 * Math.sin(angle), -1)
-      .normalize()
-    sun.position.copy(solar).lerp(lunar, night)
-    sun.position.y = Math.max(0.22, sun.position.y)
-    sun.position.normalize()
+    lightDirection(weather, sun.position, sunlight.solar.value, sunlight.lunar.value)
     sunlight.sunDir.value.copy(sun.position)
     sun.color.copy(sunWhite).lerp(sunWarm, dusk).lerp(moonlight, night)
     sun.intensity = (2.58 - 1.53 * night) * (1 - 0.84 * cloud)

@@ -16,15 +16,20 @@ const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 // Separate clocks let the same route see different weather each night.
 // Only the two elapsed times are saved. All pilots see the same gusts on reload.
-export function conditions({ dayTime, weatherTime }, out = {}) {
+export function daylight(dayTime, out = {}) {
   const hour = (dayTime * 24) / dayLength
+  out.dayTime = dayTime
   out.hour = hour
   out.angle = ((hour - 6) * TAU) / 24
   const altitude = Math.sin(out.angle)
   out.night = smooth((0.12 - altitude) / 0.38)
   out.twilight = 1 - smooth(Math.abs(altitude) / 0.51)
   out.phase = hour < 5 || hour >= 19 ? 'Night' : hour < 8 ? 'Dawn' : hour < 16 ? 'Day' : 'Sunset'
+  return out
+}
 
+export function conditions({ dayTime, weatherTime }, out = {}) {
+  daylight(dayTime, out)
   const slot = Math.floor(weatherTime / weatherLength)
   const a = forecast[slot],
     b = forecast[(slot + 1) % forecast.length]
