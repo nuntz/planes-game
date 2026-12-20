@@ -484,7 +484,9 @@ function frame(t) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
         tickWeather(save, step, sky)
-        const event = advance(s, input(step), step, view.traffic, sky, view.obstacles)
+        const command = input(step)
+        const event = advance(s, command, step, view.traffic, sky, view.obstacles)
+        view.deflect(command, s.spin, step)
         recordPose(s)
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses

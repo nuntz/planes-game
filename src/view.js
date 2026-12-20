@@ -6,7 +6,7 @@ import { createTraffic, services } from './traffic.js'
 import { gateSparks, ring, trail } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
-import { airplane, attachPropellers, fleet } from './planes.js'
+import { airplane, attachPropellers, attachSurfaces, fleet } from './planes.js'
 import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
 import { createObstacles } from './obstacles.js'
 import { seaReflections } from './reflections.js'
@@ -156,6 +156,7 @@ export function createView(canvas) {
       scene.add(player)
       player.gear = attachGear(player, fleet[s.plane])
       player.propellers = attachPropellers(player)
+      player.surfaces = attachSurfaces(player)
       player.landingLights = player.children.filter((part) => part.name === 'landing')
       player.traverse((part) => {
         if (!part.isMesh || part.material.transparent) return
@@ -167,6 +168,7 @@ export function createView(canvas) {
       })
     }
     player.visible = !crash
+    if (ready || crash) player.surfaces()
     burst(crash)
     sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
     const gear = player.gear && playerGear(s, ready)
@@ -325,5 +327,8 @@ export function createView(canvas) {
   function pass(s) {
     sparks.emit(s, player, missions[s.id].route[s.progress - 1].action)
   }
-  return { render, pass, traffic, obstacles: createObstacles(land.solids, sights) }
+  function deflect(input, spin, dt) {
+    player?.surfaces(input, spin, dt)
+  }
+  return { render, pass, deflect, traffic, obstacles: createObstacles(land.solids, sights) }
 }

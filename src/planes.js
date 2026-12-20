@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canopy, lamp, landingLamp, turbine } from './finish.js'
-import { TAU, mix } from './world.js'
+import { TAU, clamp, mix } from './world.js'
 
 const frames = [
   'Racer',
@@ -163,6 +163,48 @@ export function attachPropellers(plane) {
   }
 }
 
+// Local +Z runs aft. Negative rotation around +X raises a trailing edge.
+// Drive the controls from the resolved stick, independent of gusts and
+// camera motion. A tapped roll stays engaged for the whole manoeuvre.
+export function attachSurfaces(plane) {
+  const panels = plane.children
+    .filter((c) => c.userData.hinge)
+    .map((mesh) => ({
+      mesh,
+      axis: new T.Vector3(...mesh.userData.hinge),
+      side: Math.sign(mesh.position.x),
+      angle: 0,
+    }))
+  return ({ steer = 0, lift = 0, brake = 0 } = {}, spin = 0, dt = Infinity) => {
+    const roll = spin || steer
+    const fast = 1 - Math.exp(-22 * dt)
+    const slow = 1 - Math.exp(-5 * dt)
+    for (const panel of panels) {
+      const { mesh, axis, side } = panel
+      let target
+      switch (mesh.name) {
+        case 'aileron':
+          target = -side * roll * (spin ? 0.58 : 0.46)
+          break
+        case 'elevon':
+          target = clamp(-0.44 * lift - side * roll * 0.46, -0.62, 0.62)
+          break
+        case 'elevator':
+          target = -lift * 0.54
+          break
+        case 'rudder':
+          target = steer * 0.42
+          break
+        case 'flap':
+          target = brake * 0.63
+          break
+      }
+      panel.angle = mix(panel.angle, target, mesh.name === 'flap' ? slow : fast)
+      mesh.quaternion.setFromAxisAngle(axis, panel.angle)
+    }
+  }
+}
+
 export function airplane(id = 0, simple = false) {
   const key = id + '-' + simple
   if (cache.has(key)) return cache.get(key).clone()
@@ -294,6 +336,19 @@ export function airplane(id = 0, simple = false) {
       for (let s of [-1, 1]) box(ink, s * 0.805, 0.18, i * 0.34, 0.045, 0.19, 0.17)
   const span = [5.85, 5, 6.25, 5.3, 7.65, 5.1, 5.8, 7, 5.37, 5.7, 6.36, 6, 4.9][f]
   const wingY = f === 9 ? 0.85 : -0.12
+  const delta = f === 3 || f === 10
+  // Keep each hinged panel rigid, including its paint and end caps. Store
+  // just the axis on the template so clones can have independent poses.
+  function hinge(start, name, a, b, side = 1) {
+    const origin = new T.Vector3(...a)
+    const axis = new T.Vector3(...b).sub(origin).normalize().multiplyScalar(side)
+    const geometry = mergeGeometries(parts.splice(start)).translate(-a[0], -a[1], -a[2])
+    const panel = new T.Mesh(geometry, mat)
+    panel.name = name
+    panel.position.copy(origin)
+    panel.userData.hinge = axis.toArray()
+    root.add(panel)
+  }
   function wing(s, y, z, len, chord, tip, sweep, up, tail = false) {
     const steps = Math.ceil(len / 0.7)
     for (let i = 1; i <= steps; i++) {
@@ -305,7 +360,14 @@ export function airplane(id = 0, simple = false) {
         ball(s * t * len, y + t * up, z + t * sweep + offset, tail ? 0.4 : 0.55)
       }
     }
-    const segs = simple ? [0, 0.78, 1] : [0, 0.18, 0.52, 0.69, 0.746, 0.79, 0.89, 0.96, 1]
+    // Keep flaps clear of engines and booms. Stacked wings have linked
+    // ailerons but only the main wing carries flaps.
+    const split = twin ? 0.64 : 0.56
+    const start = tail ? 0.17 : y !== wingY ? split : twin ? 2.86 / len : delta ? 0.29 : 0.19
+    const end = 0.94
+    const segs = simple
+      ? [0, 0.78, 1]
+      : [0, start, ...(start < split && !tail ? [split] : []), 0.69, 0.746, 0.79, 0.89, end, 0.96, 1]
     function section(t) {
       let x = t * len * s,
         cy = y + t * up,
@@ -335,75 +397,154 @@ export function airplane(id = 0, simple = false) {
         landingLamp(root, x, cy, cz - 0.238)
       }
     }
-    // Trace the flap hinges directly on the wing's tapered upper surface.
-    if (!simple) {
-      function patch(t0, t1, u0, u1, shade, face = 2) {
-        function point(t, u) {
-          const row = section(t)
-          return row[face].map((v, k) => mix(v, row[face + 1][k], u) + (k === 1 ? 0.009 : 0))
-        }
-        const a = point(t0, u0),
-          b = point(t0, u1),
-          c = point(t1, u1),
-          d = point(t1, u0)
-        faces([a, b, c, a, c, d], shade)
-      }
-      patch(0.19, 0.94, 0.24, 0.31, seam)
-      patch(0.19, 0.94, 0.31, 0.35, edge)
-      for (const t of [0.19, 0.6, 0.935]) patch(t, t + (tail ? 0.014 : 0.007), 0.24, 0.99, seam)
-      if (!tail) {
-        patch(0.14, 0.94, 0.64, 0.73, edge, 0)
-        for (const t of [0.23, 0.53, 0.64, 0.9]) patch(t, t + 0.027, 0.17, 0.4, metal)
+    function skin(a, b, color) {
+      for (let j = 0; j < a.length; j++) {
+        const k = (j + 1) % a.length
+        faces([a[j], b[j], b[k], a[j], b[k], a[k]], color(j))
       }
     }
-    for (let i = 1; i < segs.length; i++) {
-      let t = segs[i],
-        a = section(segs[i - 1]),
-        b = section(t)
-      let color = i === 4 || i === 6 || (simple && i === 2) ? trim : p
-      for (let j = 0; j < a.length; j++) {
-        let k = (j + 1) % a.length
-        faces(
-          [a[j], b[j], b[k], a[j], b[k], a[k]],
-          j === 5 && jet ? metal : !simple && j === 0 && color === p ? edge : color,
-        )
+    // Cut all the way through the tapered airfoil. Both halves get a
+    // dark hinge face, visible from below when the control deflects.
+    function cut(t) {
+      const row = section(t)
+      const [x, cy, z] = row[3]
+      const w = z - row[0][2]
+      const pivot = z - w * (tail ? 0.38 : 0.33)
+      function at(point) {
+        return [x, mix(cy, point[1], (z - pivot) / (z - point[2])), pivot]
       }
+      const top = at(row[2]),
+        bottom = at(row[4])
+      return {
+        fixed: [row[0], row[1], row[2], top, bottom, row[4], row[5]],
+        panel: [top, row[3], bottom],
+        pivot: [x, cy, pivot],
+      }
+    }
+    function stripe(a, b, u, v, shade) {
+      const height = shade === metal ? 0.014 : 0.009
+      const point = (row, t) => row[0].map((n, k) => mix(n, row[1][k], t) + (k === 1 ? height : 0))
+      const p = point(a, u),
+        q = point(b, v)
+      faces([p, point(a, v), q, p, q, point(b, u)], shade)
+    }
+    const band = (t) => (t === 0.746 || t === 0.89 ? trim : p)
+    if (!simple) {
+      if (!tail) stripe(section(0.14), section(end), 0.64, 0.73, edge)
+      const panel = (from, to, name) => {
+        const first = parts.length
+        let a = cut(from)
+        faces(a.panel, seam)
+        for (const t of segs) {
+          if (t <= from || t > to) continue
+          const b = cut(t)
+          skin(a.panel, b.panel, (j) => (j === 2 ? seam : band(t)))
+          stripe(a.panel, b.panel, 0, 0.11, seam)
+          stripe(a.panel, b.panel, 0.11, 0.16, edge)
+          a = b
+        }
+        faces(a.panel.slice().reverse(), seam)
+        // Paint the panel ends and hinge straps on the moving skin.
+        const gap = 0.025 / len
+        for (const t of [from, to - gap]) stripe(cut(t).panel, cut(t + gap).panel, 0.16, 1, seam)
+        for (const u of [0.14, 0.86]) {
+          const t = mix(from, to, u)
+          stripe(cut(t - gap).panel, cut(t + gap).panel, 0.02, 0.28, metal)
+        }
+        hinge(first, name, cut(from).pivot, a.pivot, s)
+      }
+      if (tail) panel(start, end, 'elevator')
+      else {
+        if (start < split) panel(start, split, 'flap')
+        panel(split, end, delta ? 'elevon' : 'aileron')
+      }
+      // Close the exposed sides of the stationary root and tip sections.
+      for (const t of [start, end]) faces(cut(t).panel, seam)
+    }
+    for (let i = 1; i < segs.length; i++) {
+      const from = segs[i - 1],
+        t = segs[i]
+      const moving = !simple && from >= start && t <= end
+      const a = moving ? cut(from).fixed : section(from)
+      const b = moving ? cut(t).fixed : section(t)
+      const color = simple && i === 2 ? trim : band(t)
+      skin(a, b, (j) => {
+        if (j === a.length - 1 && jet) return metal
+        if (moving && j === 3) return seam
+        return !simple && j === 0 && color === p ? edge : color
+      })
       if (t === 1) faces([b[0], b[1], b[2], b[0], b[2], b[3], b[0], b[3], b[4], b[0], b[4], b[5]], p)
     }
   }
-  function fin(x, y, z, size) {
+  function fin(x, y, z, size, winglet = false) {
     for (const h of [0.45, 1.22]) ball(x, y + h * size, z, size * 0.48)
-    const shape = new T.Shape()
-    shape.moveTo(z - 1.33 * size, y)
-    shape.lineTo(z - 0.18 * size, y + size * 1.62)
-    shape.lineTo(z + 0.43 * size, y + size * 1.67)
-    shape.lineTo(z + 0.64 * size, y + 0.23 * size)
-    shape.lineTo(z + 0.44 * size, y)
-    shape.closePath()
-    add(
-      new T.ExtrudeGeometry(shape, {
-        depth: 0.115,
-        bevelThickness: 0.025,
-        bevelSize: 0.025,
-        bevelSegments: 1,
-      }),
-      p,
-      x + 0.058,
-      0,
-      0,
-      0,
-      -Math.PI / 2,
-    )
-    if (!simple) {
-      box(seam, x, y + 0.69 * size, z + 0.28 * size, 0.175, 1.22 * size, 0.041 * size)
-      oval(trim, x, y + 1.64 * size, z + 0.105 * size, 0.098, 0.05 * size, 0.32 * size)
+    const base = [-1.33, 0],
+      peak = [-0.18, 1.62],
+      tip = [0.43, 1.67],
+      heel = [0.64, 0.23],
+      foot = [0.44, 0]
+    function plate(points) {
+      const shape = new T.Shape(points.map(([a, b]) => new T.Vector2(z + a * size, y + b * size)))
+      add(
+        new T.ExtrudeGeometry(shape, {
+          depth: 0.115,
+          bevelThickness: 0.025,
+          bevelSize: simple ? 0.025 : 0.012,
+          bevelSegments: 1,
+        }),
+        p,
+        x + 0.058,
+        0,
+        0,
+        0,
+        -Math.PI / 2,
+      )
     }
-    box(trim, x, y + 1.18 * size, z + 0.018 * size, 0.172, 0.19 * size, 0.91 * size)
-    box(trim, x, y + 1.44 * size, z + 0.068 * size, 0.172, 0.075 * size, 0.72 * size)
+    function band(a, b, h, width) {
+      box(trim, x, y + h * size, z + ((a + b) * size) / 2, 0.172, width * size, (b - a) * size)
+    }
+    if (!simple) oval(trim, x, y + 1.63 * size, z - 0.043 * size, 0.098, 0.047 * size, 0.125 * size)
+    if (simple || winglet) {
+      plate([base, peak, tip, heel, foot])
+      band(-0.44, 0.47, 1.18, 0.19)
+      band(-0.29, 0.43, 1.44, 0.075)
+      return
+    }
+    // Leave clearance for the Sport Jet's elevators between the fins.
+    const top = [0.07, 1.64],
+      bottom = f === 8 ? [0.19, 0.54] : [0.24, 0.23]
+    const corner = f === 8 ? [0.59, 0.54] : heel
+    const rootEdge =
+      f === 8
+        ? [
+            [0.34, 0.33],
+            [0.34, 0],
+          ]
+        : [foot]
+    plate([base, peak, top, bottom, corner, ...rootEdge])
+    const height = (top[1] - bottom[1]) * size
+    const offset = (top[0] - bottom[0]) * size
+    add(
+      new T.BoxGeometry(0.17, Math.hypot(height, offset), 0.032),
+      seam,
+      x,
+      y + top[1] * size - height / 2,
+      z + top[0] * size - offset / 2,
+      Math.atan2(offset, height),
+    )
+    // Split both stripes across the rudder so the paint turns with it.
+    band(-0.44, 0.1, 1.18, 0.19)
+    band(-0.29, 0.075, 1.44, 0.075)
+    const first = parts.length
+    plate([bottom, top, tip, corner])
+    oval(trim, x, y + 1.66 * size, z + 0.26 * size, 0.098, 0.047 * size, 0.18 * size)
+    band(0.14, 0.47, 1.18, 0.19)
+    band(0.11, 0.43, 1.44, 0.075)
+    const point = ([a, b]) => [x, y + b * size, z + a * size]
+    hinge(first, 'rudder', point(bottom), point(top))
   }
   for (let s of [-1, 1]) {
-    let delta = f === 3 || f === 10,
-      sweep = f === 10 ? 2.09 : delta ? 2.65 : jet ? 2.45 : f === 4 ? 0.48 : 0.31
+    const sweep = f === 10 ? 2.09 : delta ? 2.65 : jet ? 2.45 : f === 4 ? 0.48 : 0.31
     wing(
       s,
       wingY,
@@ -423,7 +564,7 @@ export function airplane(id = 0, simple = false) {
     if (!delta) wing(s, f === 7 ? 1.54 : 0.21, 3 * long, 2.13, 1.35, 0.69, 0.54, 0.08, true)
     if ([3, 8, 11].includes(f))
       fin(s * (f === 11 ? 2.24 : 1.28), 0.07, f === 11 ? 3.27 : f === 8 ? 3.12 : 2.1, 0.88)
-    if (f === 10 || f === 7) fin(s * (span - 0.1), 0.47, sweep - 0.34, 0.51)
+    if (f === 10 || f === 7) fin(s * (span - 0.1), 0.47, sweep - 0.34, 0.51, f === 7)
     if (f === 8) tube(p, s * 1.28, 0, 1.96, 0.16, 2.64, 0.37)
     if (f === 11) tube(p, s * 2.24, 0, 1.35, 0.16, 4.52, 0.36)
     if (f === 6) {
