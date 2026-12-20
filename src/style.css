@@ -40,7 +40,8 @@ button:hover {
 button:active {
   transform: scale(0.97);
 }
-button:focus-visible {
+button:focus-visible,
+.repo:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 3px;
 }
@@ -730,6 +731,33 @@ p {
 .complete {
   max-width: 495px;
 }
+.repo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  min-height: 44px;
+  margin: 8px auto -10px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: #b6d3ea;
+  font-size: 14px;
+  text-decoration: none;
+}
+.repo svg {
+  width: 17px;
+  height: 17px;
+}
+.repo svg:last-child {
+  width: 14px;
+  height: 14px;
+}
+.repo:hover,
+.repo:focus-visible {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .keys {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -971,6 +999,24 @@ p {
 }
 .pitch + .keys {
   margin-top: 14px;
+}
+@media (min-width: 801px) and (max-height: 1010px) {
+  section.pause {
+    padding-block: 18px;
+  }
+  .pause header {
+    margin-bottom: 12px;
+  }
+  .pause p {
+    margin-block: 10px;
+  }
+  .pause .keys {
+    row-gap: 8px;
+    margin-block: 10px 14px;
+  }
+  .pause .secondary {
+    margin-top: 8px;
+  }
 }
 @media (max-width: 620px), (max-height: 500px) {
   #conditions {

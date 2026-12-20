@@ -275,6 +275,9 @@ export function menu(panel, s, save, selection, earned) {
   ${s.run ? '' : `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length} / ${postcards.length}</button>`}
   <div class="pair"><button class="secondary" data-free="-1">Free flight</button><button class="secondary" data-retry="1">${s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg'}</button></div>
   ${s.run ? '' : `<button class="secondary" data-run>Flyby Run · ${save.nearMisses >= flybyGoal ? save.nearMisses + ' near misses' : progress + ' for Sundog'}</button>`}
+  <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="View on GitHub (opens in a new tab)">
+    ${icon('github')} View on GitHub ${icon('external')}
+  </a>
   </div>`
   }
   const scroll = $('fleet')?.scrollTop

@@ -24,6 +24,9 @@ const glyphs = {
   postcard:
     '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M3 17l6-7 4 5 3-3 5 5"/><circle cx="16.5" cy="8.5" r="1.5"/>',
   arrow: '<path d="M3 12h18m-7-7 7 7-7 7"/>',
+  github:
+    '<path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.2-3.2c-.1-.3-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.9.1 3.2a4.7 4.7 0 0 1 1.2 3.2c0 4.7-2.8 5.7-5.5 6 .5.4.9 1.1.9 2.2v3.2c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z"/>',
+  external: '<path d="M5 19 19 5M7 5h12v12"/>',
 }
 export const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none">${glyphs[name]}</svg>`
