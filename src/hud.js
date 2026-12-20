@@ -84,7 +84,7 @@ export function atlas() {
         z = (j / size - 0.5) * 20000
       let h = height(x, z),
         r = regionAt(x, z)
-      const c = chartColor(h, r).clone().convertLinearToSRGB()
+      const c = chartColor(h, r, x, z).clone().convertLinearToSRGB()
       let l = (h < 0 ? 0.78 : 0.95) * 255
       img.data.set([c.r * l, c.g * l, c.b * l, 255], (j * size + i) * 4)
     }

@@ -11,6 +11,8 @@ import {
 } from './lighting.js'
 import { landmarks } from './explore.js'
 import { forest } from './trees.js'
+import { coasts } from './coasts.js'
+import { basin, dunes, farmland, lakeLevel } from './relief.js'
 import { airfield, lighthouse } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
 import { model, cream, ink, coral, teal } from './models.js'
@@ -55,16 +57,63 @@ const sand = new T.Color('#ffdf9b'),
   snow = new T.Color('#f1ffff')
 const deep = new T.Color('#0563ad'),
   shallow = new T.Color('#0bdac9')
-export function chartColor(y, r) {
+export function chartColor(y, r, x, z) {
   if (y < 0) return deep.clone().lerp(shallow, clamp(1 + y / 120))
+  if (r.id === 7 && y === lakeLevel) return shallow
+  if (r.id === 1 && dunes(x, z) > 0.4) return sand
+  if (r.id === 6) return snow
   if (y < 15) return sand
-  if (y > 540) return snow
+  if (y > 540 && r.id !== 4) return snow
   return new T.Color(r.grass).lerp(new T.Color(r.rock), clamp(y / 280))
 }
 const ground = sunlit(
   new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
   true,
 )
+// Keep bands continuous across triangles and tile boundaries. Only ground
+// faces opt in, so nearby cabins, trees and rocks retain their own paint.
+const terrainMaterial = ground.clone()
+terrainMaterial.onBeforeCompile = (shader) => {
+  ground.onBeforeCompile(shader)
+  shader.vertexShader =
+    'attribute float region; flat varying float zone;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nzone=region;')
+  shader.fragmentShader =
+    'flat varying float zone;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+    if (zone == 1.) {
+      float ripple = sunPosition.x*1.2+1.65*sin(sunPosition.z*.09)+sin(sunPosition.x*.11);
+      diffuseColor.rgb *= 1.+.078*cos(ripple)*(1.-smoothstep(1.,3.,fwidth(ripple)));
+    } else if (zone == 4.) {
+      float bed = sunPosition.y + 10.*sin(sunPosition.x*.009) + 6.*cos(sunPosition.z*.013);
+      float seam = fract(bed / 138.);
+      float band = smoothstep(.31,.32,seam)-smoothstep(.46,.47,seam);
+      diffuseColor.rgb *= .91 + .09*cos(bed*.28);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.55,.26),band*.8);
+      if (seam > .77 && seam < .82) diffuseColor.rgb *= vec3(.69,.42,.46);
+    } else if (zone == 7.) {
+      vec2 p = sunPosition.xz - drift*.15;
+      float ripple = sin(p.y*1.5+1.9*sin(p.x*.24)+time);
+      diffuseColor.rgb += vec3(.18,.24,.28)*smoothstep(.83,1.,ripple)*smoothstep(.58,1.,cos(p.x*.38+time*.4));
+    } else if (zone == 8.) {
+      // Lavender, pasture and wheat separated by narrow farm tracks.
+      vec2 p = mat2(.8,.6,-.6,.8)*sunPosition.xz;
+      p.y += 29.*sin(p.x*.008);
+      vec2 parcel = p/vec2(234.,157.);
+      vec2 edge = abs(fract(parcel)-.5);
+      float crop = mod(dot(floor(parcel),vec2(3.,7.)),9.);
+      vec3 bloom = crop < 2. ? vec3(.97,.62,.11) : crop < 4. ? vec3(.43,.68,.12) :
+                   crop < 6. ? vec3(.46,.18,.85) : vec3(.76,.33,.91);
+      float u = p.y*.115;
+      float furrow = smoothstep(.18,.34,abs(fract(u)-.5));
+      float rows = mix(furrow,.48,smoothstep(.2,.65,fwidth(u)));
+      float track = smoothstep(.48,.49,max(edge.x,edge.y));
+      diffuseColor.rgb *= mix(bloom*(1.-.37*rows),vec3(.92,.69,.38),track);
+    }`,
+    )
+}
 const ocean = new T.ShaderMaterial({
   uniforms: sunlight,
   vertexShader: `
@@ -97,6 +146,17 @@ const ocean = new T.ShaderMaterial({
   float shoal=smoothstep(-110.,-18.,coast);
   vec3 c=mix(vec3(.006,.175,.47),vec3(.008,.75,.71),shoal);
   c=mix(c,vec3(.33,.97,.81),smoothstep(-25.,0.,coast));
+  vec2 lagoon = p - vec2(-94.,5840.);
+  if (dot(lagoon,lagoon)<490000.) {
+    float patchiness = sin(p.x*.071+sin(p.y*.054)*2.)+cos(p.y*.095+sin(p.x*.081));
+    float coral = smoothstep(.12,1.5,patchiness+.68*hash(floor(p*.37)));
+    float reef = smoothstep(-39.,-15.,h)*(1.-smoothstep(-6.,0.,h));
+    float radial = length(lagoon);
+    c = mix(c,vec3(.016,.34,.32),reef*coral*.73*(1.-smoothstep(375.,510.,radial)));
+    c = mix(c,vec3(.004,.035,.24),(1.-smoothstep(-105.,-35.,h))*(1.-smoothstep(200.,310.,radial)));
+  }
+  float polar = smoothstep(3100.,4800.,min(-p.x,-p.y));
+  c=mix(c,mix(vec3(.016,.12,.26),vec3(.24,.79,.91),shoal),polar);
   c=mix(c,c*vec3(.65,.68,.82)+vec3(.095,.028,.13),dusk);
   c+=.011*swell+.021*sin(p.x*.007+p.y*.015);
   // Broken ribbons of reflected sky, tapering away at the horizon.
@@ -139,17 +199,23 @@ const ocean = new T.ShaderMaterial({
   #include <colorspace_fragment>
  }`,
 })
-function geometry(pos, colors) {
+function geometry(pos, colors, zones) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const mesh = new T.Mesh(g, ground)
+  g.setAttribute('region', new T.Uint8BufferAttribute(zones, 1))
+  const mesh = new T.Mesh(g, terrainMaterial)
   mesh.layers.enable(sceneryLayer)
   return mesh
 }
 // Leave clearings for the hilltop buildings, roads and lower stations.
 // Apply after drawing the random values so the rest of the tile stays put.
 function clearing(x, z, r) {
+  if (r.id === 1 && dunes(x, z) > 0.32) return true
+  if (r.id === 5 && x > -7170 && x < -6750 && z > -655 && z < 5) return true
+  if (r.id === 6 && x > -7680 && x < -6480 && z > -6450 && z < -5400) return true
+  if (r.id === 7 && basin(x, z) < 2.2) return true
+  if (r.id === 8 && farmland(x, z) > 0.3) return true
   const p = landmarks[r.id],
     dx = x - p.x,
     dz = z - p.z
@@ -181,12 +247,14 @@ function tile(ix, iz, near) {
     rng = random(ix * 1193 + iz * 10037 + 53)
   const pos = [],
     col = [],
+    zones = [],
     water = [],
     depth = [],
     index = [],
     grid = []
-  function tri(a, b, c, color) {
+  function tri(a, b, c, color, zone = 0) {
     pos.push(...a, ...b, ...c)
+    zones.push(zone, zone, zone)
     for (let i = 0; i < 3; i++) col.push(color.r, color.g, color.b)
   }
   // Record only the solid details in the merged tile. Terrain and sea
@@ -242,8 +310,33 @@ function tile(ix, iz, near) {
           else if (y > 540 + rng() * 74) color.copy(snow)
           else if (slope < 0.78 || y > 370) color.set(r.rock).lerp(stone, clamp(0.99 - slope))
           else color.lerp(new T.Color(r.rock), clamp(y * 0.0015 + Math.sin(x * 0.006) * 0.09))
+          const cx = (a[0] + b[0] + c[0]) / 3,
+            cz = (a[2] + b[2] + c[2]) / 3
+          let zone = 0
+          if (r.id === 1 && dunes(cx, cz) > 0.2) {
+            color.set(slope < 0.77 ? 0xe3934b : 0xffcc70)
+            zone = 1
+          } else if (r.id === 2 && slope < 0.62) {
+            color.set(0x707d75)
+          } else if (r.id === 4 && y > 14) {
+            color.set(slope > 0.85 ? 0xffaf59 : 0xd36137)
+            zone = 4
+          } else if (r.id === 6) {
+            color.set(slope > 0.77 ? 0xf6ffff : 0x7fbada)
+          } else if (r.id === 7 && basin(cx, cz) < 1.55) {
+            const radius = basin(cx, cz)
+            if (y === lakeLevel) {
+              color.set(0x007ab0).lerp(shallow, clamp((radius - 0.29) * 1.6))
+              zone = 7
+            } else if (radius < 1.11 && y >= lakeLevel && y < lakeLevel + 12) color.set(0x8cd8cf)
+            else if (y > 473 && slope > 0.41) color.copy(snow)
+            else color.set(0x738499)
+          } else if (r.id === 8 && farmland(cx, cz) > 0.32 && y > 24 && slope > 0.66) {
+            color.set(0xffffff)
+            zone = 8
+          }
           color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
-          tri(a, b, c, color)
+          tri(a, b, c, color, zone)
         }
       }
       if (near && h > -7 && h < 9 && detail() < 0.2) {
@@ -263,6 +356,20 @@ function tile(ix, iz, near) {
               ty = height(tx, tz)
             const size = 11 + rng() * 20
             const tint = r.id === 4 || r.id === 6 ? detail() : rng()
+            if (r.id === 4 && (tint < 0.88 || ty > 265)) continue
+            if (
+              r.id === 2 &&
+              (Math.abs(ty - h) > 14 ||
+                Math.abs(height(tx + 13, tz) - height(tx - 13, tz)) > 25 ||
+                Math.abs(height(tx, tz + 13) - height(tx, tz - 13)) > 25)
+            )
+              continue
+            if (r.id === 8 && farmland(tx, tz) > 0.32 && ty > 27) {
+              const u = 0.8 * tx - 0.6 * tz
+              if (Math.abs(u - 234 * Math.round(u / 234)) < 10)
+                trees.plant(tx, ty, tz, size, r.id, tint, 'cypress')
+              continue
+            }
             if (!clearing(tx, tz, r)) trees.plant(tx, ty, tz, size, r.id, tint)
           }
         } else {
@@ -329,7 +436,7 @@ function tile(ix, iz, near) {
       }
     }
   if (pos.length) {
-    const terrain = geometry(pos, col)
+    const terrain = geometry(pos, col, zones)
     terrain.geometry.userData.solids = solids
     root.add(terrain)
   }
@@ -485,6 +592,7 @@ export function landscape(scene) {
   clouds.frustumCulled = false
   clouds.renderOrder = -1
   scene.add(clouds)
+  const coastalSolids = coasts(scene, ground)
   const bases = fields.map(airfield)
   const beacon = lighthouse()
   const sweep = lighthouseBeam(scene, beacon)
@@ -571,6 +679,7 @@ export function landscape(scene) {
   }
   update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
+    coastalSolids(s, visit)
     // Include neighbouring tiles: canopies and wingtips cross tile boundaries.
     if (s.y < 600) {
       for (let i = Math.floor((s.x - 48) / L); i <= Math.floor((s.x + 48) / L); i++)

@@ -1,3 +1,5 @@
+import { dunes, farmland, relief } from './relief.js'
+
 export const TAU = Math.PI * 2
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const mix = (a, b, t) => a + (b - a) * t
@@ -100,9 +102,13 @@ export function height(x, z) {
     if (k > -0.35) h = Math.max(h, k * (i[4] + 80) - 34)
   }
   if (h > -110) {
-    h += (n(x, z, 175) * 65 + n(x, z, 67) * 25 + n(z, x, 30) * 10) * clamp((h + 100) / 150)
+    // Sand and cultivated slopes have less small-scale rock relief.
+    const smooth = x < 3000 ? 0 : z < -3000 ? farmland(x, z) : dunes(x, z)
+    const detail = n(x, z, 175) * 65 + n(x, z, 67) * 25 + n(z, x, 30) * 10
+    h += detail * clamp((h + 100) / 150) * (1 - 0.88 * smooth * clamp(h / 72))
     if (h > 20 && h < 410) h += 12 * Math.sin((h - 20) / 30) * clamp((410 - h) / 110)
   }
+  h = relief(x, z, h)
   return Math.min(approach, Math.max(mix(18, h, clamp(f / 150)), 18 - f * 0.41))
 }
 export const types = [

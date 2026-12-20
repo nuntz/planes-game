@@ -38,6 +38,25 @@ import { unlocked } from '../src/menus.js'
 import { conditions, tickWeather, weatherLength, forecast, dayLength } from '../src/weather.js'
 import { control } from './pilot.js'
 import { flightKeys } from '../src/keyboard.js'
+import { lakeLevel } from '../src/relief.js'
+
+test('the atoll reef is submerged around a deep hole and the alpine lake has a level surface', () => {
+  for (let i = 0; i < 32; i++) {
+    const dx = Math.cos((TAU * i) / 32),
+      dz = Math.sin((TAU * i) / 32)
+    assert.ok(height(-94 + 125 * dx, 5840 + 125 * dz) < -70)
+    const reef = height(-94 + 275 * dx, 5840 + 275 * dz)
+    assert.ok(reef > -16 && reef < 0)
+    assert.equal(height(-1350 + 200 * dx, -5810 + 90 * dz), lakeLevel)
+    assert.ok(height(-1350 + 406 * dx, -5810 + 195 * dz) > lakeLevel)
+  }
+})
+
+test('a low passage separates the two central limestone towers', () => {
+  assert.ok(height(6100, 5290) > 300)
+  assert.ok(height(6580, 5290) > 390)
+  for (let z = 5230; z <= 5310; z += 5) assert.ok(height(6290, z) < 0)
+})
 
 function fly(s, digital = false, clock) {
   const sky = {}

@@ -23,7 +23,7 @@ function tree(kind) {
   const trunk = new T.CylinderGeometry(0.033, 0.064, palm ? 1.38 : 0.97, 4, 1, true)
   trunk.translate(0, palm ? 0.16 : -0.21, 0)
   if (palm) trunk.rotateZ(-0.13)
-  part(trunk, 0x8f5638)
+  if (kind !== 'cactus') part(trunk, 0x8f5638)
   if (palm) {
     for (let i = 0; i < 8; i++) {
       const angle = (i * TAU) / 8,
@@ -40,10 +40,27 @@ function tree(kind) {
       leaf.rotateY(angle).translate(0.11, 0, 0)
       part(leaf, i % 2 ? 0x1b9166 : 0x8aca43)
     }
+  } else if (kind === 'cypress') {
+    cone(0.13, 1.14, 0.138, 0x1b6651)
+    cone(0.38, 1.18, 0.121, 0x38814d)
+  } else if (kind === 'cactus') {
+    part(new T.CylinderGeometry(0.062, 0.085, 1.42, 6).translate(0, 0.29, 0), 0x428264)
+    for (const side of [-1, 1]) {
+      const y = side === 1 ? 0.32 : 0.5
+      part(new T.BoxGeometry(0.25, 0.12, 0.11).translate(0.13 * side, y, 0), 0x35735d)
+      part(new T.CylinderGeometry(0.05, 0.064, 0.35, 5).translate(0.24 * side, y + 0.14, 0), 0x65a149)
+    }
+  } else if (kind === 'canopy') {
+    for (const [x, y, c] of [
+      [0, 0.81, 0x69bf38],
+      [-0.23, 0.58, 0x169361],
+      [0.22, 0.51, 0x277b48],
+    ]) {
+      part(new T.IcosahedronGeometry(1).scale(0.39, 0.32, 0.38).translate(x, y, 0), c)
+    }
   } else {
     const [base, crown] = {
       snow: [0x366682, 0xc1ebff],
-      canyon: [0x984a31, 0xf48c33],
       lilac: [0x494783, 0xce86d3],
       pine: [0x0f755e, 0x26ac67],
       spruce: [0x135a59, 0x208778],
@@ -57,22 +74,19 @@ function tree(kind) {
   return geometry
 }
 
+function species(id, y, tint) {
+  if (id === 6 || (id === 7 && y > 320)) return 'snow'
+  if (id === 3 || (id === 1 && y < 110) || (id === 2 && y < 60)) return 'palm'
+  if (id === 2) return 'canopy'
+  if (id === 4) return 'cactus'
+  if (id === 8) return 'lilac'
+  return tint < 0.46 ? 'pine' : 'spruce'
+}
+
 export function forest(material) {
   const groups = new Map()
   return {
-    plant(x, y, z, size, id, tint) {
-      const kind =
-        id === 6 || (id === 7 && y > 320)
-          ? 'snow'
-          : id === 3 || (id === 1 && y < 110) || (id === 2 && y < 60)
-            ? 'palm'
-            : id === 4
-              ? 'canyon'
-              : id === 8
-                ? 'lilac'
-                : tint < 0.46
-                  ? 'pine'
-                  : 'spruce'
+    plant(x, y, z, size, id, tint, kind = species(id, y, tint)) {
       if (!groups.has(kind)) groups.set(kind, [])
       groups.get(kind).push({ x, y, z, size, tint })
     },

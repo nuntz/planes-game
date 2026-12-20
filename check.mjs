@@ -46,6 +46,7 @@ try {
   if (process.argv.includes('beacon')) await (await import('./tests/beacon-browser.js')).default(p, shot)
   if (process.argv.includes('shadows')) await (await import('./tests/shadows-browser.js')).default(p, shot)
   if (process.argv.includes('scenery')) await (await import('./tests/scenery.js')).default(p, shot)
+  if (process.argv.includes('landscapes')) await (await import('./tests/landscapes.js')).default(p, shot)
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)

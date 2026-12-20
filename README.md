@@ -42,6 +42,22 @@ The arrow beside the wind speed points where the air is pushing you relative to 
 
 Watch the windsocks, clouds and whitecaps for changes in the wind. The turbines around Azure Bay and the sails at Cloudmill Falls turn faster as the wind picks up. In a crosswind, island traffic points slightly into the wind to stay on course.
 
+## Sights from the air
+
+The new scenery appears in missions and free flight. On **First Flight**, look to the right of the first gold ring for the chalk arch. To fly through it, switch to free flight, line up with the opening north of the lighthouse and aim for about 60 m above the water.
+
+| Region | What to look for |
+| --- | --- |
+| Azure Bay | Grass-topped chalk cliffs and sea stacks on the east shore |
+| Sunset Keys | Long, curling dune ridges on the western islands |
+| Emerald Reach | Forested limestone towers rising out of the northern strait |
+| Palm Atoll | A deep blue hole surrounded by coral shallows just northwest of Turtle Lagoon |
+| Copper Canyon | Bands of sandstone around flat-topped mesas, with cacti on the lower slopes |
+| Mist Isles | A staircase of hexagonal basalt columns west of Cloudmill Falls |
+| Polar Sound | A blue ice front breaking into smaller floes northwest of Penguin Passage |
+| Alpine Peaks | A turquoise lake tucked into the ridge west of Highwind Castle |
+| Lavender Cape | Rows of lavender, wheat and cypress trees on the outer hills |
+
 ## Explore in free flight
 
 Choose **Pause → Free flight** to continue from your current position. Each of the nine regions has a landmark, and nine kinds of chance encounters can appear along your route. Watch for turquoise diamonds on the radar. Fly within 300 m of a discovery to earn its illustrated postcard, recharge boost and paint the sky with rainbow trails for 18 seconds. Leave room for your wings when you pass a landmark or fly alongside a visitor.
@@ -82,6 +98,7 @@ Progress, postcards, best times, aircraft, sound settings and your active flight
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- `node check.mjs landscapes` captures a flight over each region's distinctive terrain and checks for WebGL errors.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
 - `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.

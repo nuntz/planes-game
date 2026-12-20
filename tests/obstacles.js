@@ -76,6 +76,24 @@ test('the ice arch has a flyable passage and the pier is solid only in free flig
   assert.equal(pass({ ...wheel, shield: 3 }), undefined)
 })
 
+test('the chalk arch is open over the water and solid at the crown and pillars', () => {
+  for (const id of [-1, 0]) {
+    const approach = { x: 310, z: -68, y: 62 }
+    assert.equal(pass(approach, 230, launch(id)), undefined)
+    assert.equal(pass({ ...approach, y: 132 }, 180, launch(id)), 'Chalk arch')
+    assert.equal(pass({ ...approach, x: 204 }, 180, launch(id)), 'Chalk arch')
+  }
+})
+
+test('low passes strike coastal formations while higher passes clear them', () => {
+  const channel = { x: -6800, z: -300, y: 56, heading: -Math.PI / 2 }
+  assert.equal(pass(channel, 210), 'Basalt columns')
+  assert.equal(pass({ ...channel, y: 320 }, 210), undefined)
+  const sound = { x: -7100, z: -5940, y: 47 }
+  assert.equal(pass(sound, 270), 'Pack ice')
+  assert.equal(pass({ ...sound, y: 174 }, 270), undefined)
+})
+
 test('physical visitors can be hit, but fireworks and rainbows are harmless', () => {
   function approach(id) {
     const event = { x: 0, y: 580, z: 0, heading: 0, id, born: 0, seed: 0 }
