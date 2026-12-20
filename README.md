@@ -8,7 +8,7 @@ A single-player arcade flying game across nine islands and archipelagos. You sta
 
 Play [PLANES! on Cloudflare](https://planes-game.ca/).
 
-Open **dist/Planes.html** in a WebGL 2 browser. This file contains the entire game and works offline. You can also run the development server with `npm ci` and `npm run dev` using Node 22.12 or newer. Run `npm run build` to regenerate the standalone file and the static website in `dist`.
+To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for the development server. `npm run build` creates the static website in `dist`, along with `dist/Planes.html`, a single file that contains the entire game and works offline in any WebGL 2 browser.
 
 Press **Enter** or tap the sky to start straight and level. Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
