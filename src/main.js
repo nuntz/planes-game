@@ -65,6 +65,10 @@ function setSound(toggle = false) {
   }
 }
 setSound()
+if (!s.run && !s.time && !s.explore) {
+  explore(s, save, sky)
+  persist()
+}
 function clear() {
   keys.clear()
   touchKeys.clear()
@@ -80,7 +84,7 @@ function open(name, index) {
     ready = true
   }
   if (crash && crash.owner !== s) crash = null
-  if (!name && exploring(s) && !s.explore) explore(s, save, sky)
+  if (!name && !s.explore && !s.time) explore(s, save, sky)
   panel = name
   selection =
     index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
@@ -140,7 +144,7 @@ document.addEventListener('click', (e) => {
     persist()
   }
   if ('panel' in data) open(data.panel)
-  if ('ribbons' in data && save.cards.length === postcards.length) {
+  if ('ribbons' in data && exploring(s) && save.cards.length === postcards.length) {
     save.rainbow = !save.rainbow
     open('album', selection)
   }
@@ -226,7 +230,7 @@ addEventListener(
       open(panel ? '' : 'pause')
       return
     }
-    if (k === 'KeyJ' && exploring(s)) {
+    if (k === 'KeyJ' && !s.run && !s.done) {
       open(panel === 'album' ? '' : 'album')
       return
     }
@@ -376,7 +380,8 @@ function frame(t) {
                 ? 'New postcard'
                 : 'Boost full'
           toast(title + ' · ' + found.card.name)
-          $('album').animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 500 })
+          if (exploring(s))
+            $('album').animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 500 })
           persist()
         }
         let field = flyby(s, save.visited)
@@ -396,7 +401,6 @@ function frame(t) {
       }
     }
     motor(s, save.audio && !ready && !panel && !s.parked && !crash, sky)
-    if (!s.explore && exploring(s)) explore(s, save, sky)
     const pose = crash?.pose || s
     const active = view.render(pose, elapsed, dt, ready, mode, orbit, save.visited, crash, sky, save.rainbow)
     updateHUD(pose, active, save, ready, crash, view.traffic.all, sky)

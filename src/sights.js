@@ -48,8 +48,8 @@ export function createSights(scene) {
   // Physics asks for just the nearby models at the current simulation time.
   // Only the render pass changes which distant sights are on screen.
   return (s, sky, visit) => {
-    if (!visit) world.visible = exploring(s)
-    if (!exploring(s)) return false
+    if (!visit) world.visible = !s.run
+    if (s.run) return
     const log = s.explore
     const time = s.time
     if (!visit) active.clear()
@@ -78,23 +78,23 @@ export function createSights(scene) {
     }
     landmarks.forEach((p) => draw(p, false))
     log?.events.forEach((p) => draw(p, true))
-    boats.forEach((b, i) => {
-      if (visit && (s.y > 70 || Math.abs(b.x - s.x) > 350 || Math.abs(b.z - s.z) > 350)) return
-      const opacity = encounterVisibility(Math.hypot(b.x - s.x, b.z - s.z, s.y) + 430)
-      if (!opacity) return
-      b.fleet ??= regatta(world, b, i)
-      b.fleet.animate(time, sky)
-      if (visit) {
-        b.fleet.group.visible = true
-        visit(b.fleet.group, 'Sailboat')
-      } else {
-        b.fade ??= haze(b.fleet.group)
-        b.fade(opacity)
-        active.add(b.fleet.group)
-      }
-    })
+    if (exploring(s))
+      boats.forEach((b, i) => {
+        if (visit && (s.y > 70 || Math.abs(b.x - s.x) > 350 || Math.abs(b.z - s.z) > 350)) return
+        const opacity = encounterVisibility(Math.hypot(b.x - s.x, b.z - s.z, s.y) + 430)
+        if (!opacity) return
+        b.fleet ??= regatta(world, b, i)
+        b.fleet.animate(time, sky)
+        if (visit) {
+          b.fleet.group.visible = true
+          visit(b.fleet.group, 'Sailboat')
+        } else {
+          b.fade ??= haze(b.fleet.group)
+          b.fade(opacity)
+          active.add(b.fleet.group)
+        }
+      })
     if (!visit) for (const g of world.children) g.visible = active.has(g)
-    return true
   }
 }
 

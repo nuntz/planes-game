@@ -1,5 +1,5 @@
 import { conditions, dayLength, weatherLength, forecast } from './weather.js'
-import { clamp, dist, fields, height, random, regions } from './world.js'
+import { clamp, dist, fields, height, missions, random, regions } from './world.js'
 
 // The navigation point is above the model so following a clue always
 // leads to an aerial view, including at the two mountain summits.
@@ -70,9 +70,9 @@ export const visitors = [
 export const postcards = [...landmarks, ...visitors]
 export const exploring = (s) => s.id === -1 && !s.run
 
-// The seed and active sightings travel with a free flight. Opening a menu,
+// The seed and active sightings travel with the flight. Opening a menu,
 // reloading or resuming from a save cannot reroll a sighting.
-// All encounters start outside the band in which they become visible.
+// After launch, encounters start outside the band in which they become visible.
 // Use the same band on departure, including if the player doubles back.
 const horizon = 4600
 export function encounterVisibility(distance) {
@@ -97,8 +97,24 @@ function movement(id, sky, rng) {
   return {}
 }
 
+// Reserve the entire course, including the approach and the closing leg of
+// a pursuit. Allow for wide groups, motion between samples and formation turns.
+function nearCourse(p, mission) {
+  let a = mission.start
+  const { route, kind } = mission
+  for (let i = 0; i < route.length + (kind === 3 ? 1 : 0); i++) {
+    const b = route[i % route.length]
+    const dx = b.x - a.x,
+      dz = b.z - a.z
+    const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz))
+    if ((p.x - a.x - t * dx) ** 2 + (p.z - a.z - t * dz) ** 2 < 650 ** 2) return true
+    a = b
+  }
+  return false
+}
+
 // Check the whole flight path of the group, not just its arrival point.
-function clearance(p) {
+function clearance(p, mission) {
   const radius = p.id === 'rainbow' ? 310 : 230
   let floor = 0
   const steps = p.circle ? 24 : p.drift ? 9 : 1
@@ -107,6 +123,7 @@ function clearance(p) {
     const c = discoveryPosition(p, p.born + (duration * i) / steps)
     if (
       Math.max(Math.abs(c.x), Math.abs(c.z)) > 9460 ||
+      (mission && nearCourse(c, mission)) ||
       fields.some((f) => Math.abs(f.x - c.x) < radius + 90 && Math.abs(f.z - c.z) < radius + 540) ||
       landmarks.some((l) => Math.hypot(l.x - c.x, l.z - c.z) < radius + 340)
     )
@@ -120,9 +137,11 @@ function clearance(p) {
 function spawn(s, save, sky) {
   const log = s.explore,
     rng = random(log.seed)
-  // A transit takes about a minute. Select for the light and weather the
-  // pilot will fly into, including a shower or dusk still over the horizon.
-  const eta = clamp(4300 / s.speed, 40, 120)
+  // A circuit can fit entirely inside the horizon. Put the first group
+  // in view beside the outbound leg before the player starts flying.
+  const mission = missions[s.id]
+  const outbound = mission && !s.time
+  const eta = outbound ? 2000 / s.speed : clamp(4300 / s.speed, 40, 120)
   const predict = (seconds) =>
     Number.isFinite(save.dayTime + save.weatherTime)
       ? conditions({
@@ -149,7 +168,7 @@ function spawn(s, save, sky) {
   const kind = list[Math.floor(rng() * list.length)]
   const motion = movement(kind.id, arrival, rng)
   const side = rng() < 0.5 ? -1 : 1
-  const ahead = horizon + 280 + 680 * rng()
+  const ahead = outbound ? 1850 + 700 * rng() : horizon + 280 + 680 * rng()
   const offset = 0.08 + 0.19 * rng()
   const cruise = clamp(s.y + 310 * Math.sin(s.pitch), 230, 2100)
   let best,
@@ -159,6 +178,7 @@ function spawn(s, save, sky) {
     -side * offset,
     side * 0.39,
     -side * 0.46,
+    ...(outbound ? [0.55, -0.55] : []),
     side * 0.72,
     -side * 0.81,
     1.24,
@@ -173,15 +193,17 @@ function spawn(s, save, sky) {
       x: s.x + ahead * Math.sin(bearing),
       z: s.z - ahead * Math.cos(bearing),
       y: cruise,
-      heading: bearing,
+      // Turn across the distant side of the group instead of circling back
+      // into the departure corridor.
+      heading: outbound && motion.circle ? bearing + (kind.id === 'manta' ? -Math.PI / 2 : Math.PI) : bearing,
       born: s.time,
       ...motion,
     }
-    const floor = clearance(candidate)
+    const floor = clearance(candidate, mission)
     if (!Number.isFinite(floor)) continue
     candidate.y = Math.max(cruise, floor)
     // Prefer a glimpse down an open valley over a sighting behind a peak.
-    let cost = Math.abs(turn) * 690 + candidate.y - cruise
+    let cost = Math.abs(turn) * (outbound ? 1800 : 690) + candidate.y - cruise
     for (let j = 1; j < 16; j++) {
       const f = j / 16
       const ground = height(s.x + f * (candidate.x - s.x), s.z + f * (candidate.z - s.z))
@@ -202,7 +224,7 @@ function spawn(s, save, sky) {
 }
 
 export function explore(s, save, sky) {
-  if (!exploring(s)) return
+  if (s.run) return
   const log = (s.explore ??= {
     seed: Math.floor(Math.random() * 4294967296),
     next: 0,
@@ -227,7 +249,8 @@ export function explore(s, save, sky) {
     )
       log.events.splice(i, 1)
   }
-  if (s.y > 95 && s.time >= log.next && !log.events.length) spawn(s, save, sky)
+  if ((s.y > 95 || (!s.time && missions[s.id])) && s.time >= log.next && !log.events.length)
+    spawn(s, save, sky)
   for (const e of log.events) {
     if (e.when === 'wet') e.intensity = clamp(sky.rain * 2.7) * (1 - sky.night)
     if (e.when === 'dark') e.intensity = clamp(sky.night * 1.7)
@@ -241,9 +264,11 @@ export function explore(s, save, sky) {
     } else p.collected = true
     const fresh = !save.cards.includes(p.id)
     if (fresh) save.cards.push(p.id)
-    s.charge = 1
-    s.failed = false
-    log.rainbow = s.time + 18
+    if (exploring(s)) {
+      s.charge = 1
+      s.failed = false
+      log.rainbow = s.time + 18
+    } else if (!fresh) continue
     return { fresh, card: postcards.find((c) => c.id === p.id) }
   }
 }

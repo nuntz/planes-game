@@ -158,6 +158,15 @@ export const missions = regions.flatMap((region, i) =>
         route.push({ x, y, z })
       }
     }
+    // Keep the Trade Winds gates above the mast throughout the Scarlet Gull's orbit.
+    if (id === 6) {
+      route[16].y = 230
+      route[17].y = 192
+    }
+    // Take Parrot Parade over the temple crown. Swing Green Ghost out around
+    // the southern terrace so there's room to follow on either wing.
+    if (id === 13) route[2].y = route[3].y = 945
+    if (id === 15) for (const j of [13, 14, 15]) route[j].z += 200
     const first = route[0],
       hd = id ? bearing(first, route[1]) : 0
     const start = { x: first.x - Math.sin(hd) * 315, y: first.y, z: first.z + Math.cos(hd) * 315 }

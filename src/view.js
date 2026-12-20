@@ -1,5 +1,5 @@
 import { sunlight, shadowPass, aircraftLayer, sunlit, updateLandingLights } from './lighting.js'
-import { guide, discoveryPosition } from './explore.js'
+import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
@@ -235,7 +235,7 @@ export function createView(canvas) {
     })
     player.updateMatrixWorld()
     const span = player.userData.span
-    const rainbow = !s.parked && s.explore && (alwaysRainbow || s.explore.rainbow > s.time)
+    const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
     for (const ribbon of ribbons) ribbon(player, rainbow)
     const length = s.parked || rainbow ? 0 : s.boost ? 47 : 12 * T.MathUtils.smoothstep(s.speed, 31, 48)
     trails.forEach((fn, i) => fn(player, i ? span : -span, length, s.boost ? 1 : 0))
@@ -267,7 +267,7 @@ export function createView(canvas) {
     for (const part of player.children) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
     }
-    const freeFlight = sights(s, sky)
+    sights(s, sky)
     if (!crash) traffic.place(s, sky)
     for (const fade of crossings) fade(s)
     const trafficTime = s.time + (s.parkedTime || 0)
@@ -350,7 +350,7 @@ export function createView(canvas) {
         y: s.y + 300 * Math.sin(s.pitch),
       })
     }
-    shadows(player.position, freeFlight, sky.dayTime)
+    shadows(player.position, exploring(s), sky.dayTime)
     renderer.render(scene, camera)
     return crash ? undefined : active
   }

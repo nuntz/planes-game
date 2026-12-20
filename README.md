@@ -26,7 +26,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | C or drag the sky | Change chase view or look around |
 | R | Retry the current leg with a four-second penalty, or restart Flyby Run |
 | M / H | Flight map / hangar |
-| J | Open or close Postcards during free flight |
+| J | Open or close Postcards during missions and free flight |
 | F | Sound |
 | Esc or P | Pause, switch to free flight, or close the current menu |
 
@@ -60,15 +60,17 @@ For a low pass over the villages, follow the bluff between the Azure Bay runway 
 | Alpine Peaks | A ring of snowy peaks and lakeside spruce groves west of Highwind Castle |
 | Lavender Cape | Terracotta roofs and stone courtyards among the lavender and wheat fields |
 
-## Explore in free flight
+## Landmarks and chance encounters
 
-Choose **Pause → Free flight** to continue from your current position. Each of the nine regions has a landmark, and nine kinds of chance encounters can appear along your route. Watch for turquoise diamonds on the radar. Fly within 300 m of a discovery to earn its illustrated postcard, recharge boost and paint the sky with rainbow trails for 18 seconds. Leave room for your wings when you pass a landmark or fly alongside a visitor.
+Each of the nine regions has a landmark, and nine kinds of chance encounters can appear during **missions and free flight**. Fly within 300 m to earn an illustrated postcard. Open **Pause → Postcards** or press **J** to see your album and clues. Try flying after dark or in showers to find the rarer visitors.
+
+During missions, the radar and guidance stay focused on your route. Discoveries leave your boost unchanged. On **First Flight**, look left as you approach the third gold ring. Flying the course takes you close enough to collect Carousel Pier.
 
 Trees, rocks, cabins, airfield buildings, parked aircraft, turbine blades and boats can all cause a crash. Watch for the masts and sails as boats turn. You can still thread the ice arch at Penguin Passage if your wings clear the ice. Wakes, clouds, rainbows and fireworks are safe to cross.
 
 Try a low pass along the boardwalk at Carousel Pier, then head north up Azure Bay to see the sailboats. In the mountains, follow the cable cars to Highwind Castle or follow the stream inland from the Mist Isles coast, past two cascades to the millpond. The Scarlet Gull sails a circuit, and its radar marker follows the ship.
 
-Tap **Postcards** or press **J** to see clues. Choose a landmark to track it, then select it again to return to runway guidance. Watch the horizon for passing groups. New encounters start several kilometres out, at least two minutes apart, and you can circle for a closer look. Try flying after dark or in showers to find the rarer visitors. Collect all 18 cards to unlock the option to keep rainbow trails on during free flight.
+Choose **Pause → Free flight** to continue from your current position. Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcards** to track it, then select it again to return to runway guidance. In free flight, discoveries refill boost and give you rainbow trails for 18 seconds. Collect all 18 cards to unlock permanent rainbow trails in free flight.
 
 ## Earn more planes
 
@@ -105,7 +107,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
-- `node check.mjs explore` checks free flight, landmark tracking, postcards, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
+- `node check.mjs explore` checks mission postcards, switching to free flight, landmark tracking, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
 - `node check.mjs beacon` checks the lighthouse sweep, night approaches, mist and daylight in WebGL. Add `quick` for just the initial view, runway and lantern.
 - `node check.mjs shadows` measures how smoothly hangar shadows move across the runway at sunset from a fixed viewpoint. Add `ipad` to check the WebKit tablet profile.

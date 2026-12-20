@@ -404,8 +404,10 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
 export function freeFlight(s, field = -1) {
   const f = launch(-1, s.plane)
   const next = { ...f, x: s.x, y: s.y, z: s.z, heading: s.heading, field }
+  // Keep the ship, launch sequence and visitors in place when leaving a course.
+  if (s.explore) Object.assign(next, { explore: s.explore, time: s.time })
   if (s.itineraries)
-    Object.assign(next, { itineraries: s.itineraries, parkedTime: s.time + (s.parkedTime || 0) })
+    Object.assign(next, { itineraries: s.itineraries, parkedTime: s.time - next.time + (s.parkedTime || 0) })
   if (s.afloat)
     Object.assign(next, {
       afloat: true,

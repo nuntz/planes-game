@@ -127,6 +127,19 @@ export function menu(panel, s, save, selection, earned) {
   let html = ''
   if (panel === 'album') {
     const wandering = selection === 1
+    const free = exploring(s)
+    const canTrack = free && !wandering
+    const instructions = !free
+      ? 'Fly within 300 m to collect a card. Switch to free flight for landmark tracking and boost refills.'
+      : wandering
+        ? 'Visitors come and go. Fly within 300 m to collect a card and refill boost. Try different skies in the pause menu.'
+        : 'Choose a card to track it, then choose it again for runway guidance. Fly within 300 m to collect a card and refill boost.'
+    const trails =
+      save.cards.length < postcards.length
+        ? '<p>Fill the album to unlock permanent rainbow trails in free flight.</p>'
+        : free
+          ? `<button class="secondary" data-ribbons aria-pressed="${!!save.rainbow}">Rainbow trails · ${save.rainbow ? 'Always on' : 'On discovery'}</button>`
+          : '<p>Album complete · Rainbow trails unlocked in free flight.</p>'
     const page = wandering ? visitors : landmarks
     const totalFound = (list) => list.filter((p) => save.cards.includes(p.id)).length
     html =
@@ -136,23 +149,23 @@ export function menu(panel, s, save, selection, earned) {
        <button data-page="0" aria-pressed="${!wandering}">Landmarks · ${totalFound(landmarks)}/9</button>
        <button data-page="1" aria-pressed="${wandering}">Chance encounters · ${totalFound(visitors)}/9</button>
       </div></div>
-      <p>${wandering ? 'Visitors come and go. Try different skies in the pause menu.' : 'Choose a card to navigate there. Choose it again to return to runway guidance.'} Fly within 300 m to collect a card and refill boost.</p>
+      <p>${instructions}</p>
       <div class="postcards">${page
         .map((p) => {
           const own = save.cards.includes(p.id)
-          const tracked = !wandering && p.region === s.guide
-          const tag = wandering ? 'article' : 'button'
+          const tracked = canTrack && p.region === s.guide
+          const tag = canTrack ? 'button' : 'article'
           const region = wandering
             ? { fair: 'Fair skies', dark: 'Night', wet: 'Rain' }[p.when] || 'Open skies'
             : regions[p.region].name
-          return `<${tag} ${wandering ? '' : 'data-guide="' + p.region + '" aria-pressed="' + tracked + '"'} class="postcard ${own ? 'found' : ''}">
+          return `<${tag} ${canTrack ? 'data-guide="' + p.region + '" aria-pressed="' + tracked + '"' : ''} class="postcard ${own ? 'found' : ''}">
           <div class="print">${own ? '<img alt="" src="' + postcard(p.id) + '">' : '<b>?</b>'}</div>
           <div><small>${region}</small><strong>${own ? p.name : p.hint}</strong>
-          ${wandering ? '' : '<span>' + icon(tracked ? 'close' : 'pin') + (tracked ? 'Stop tracking' : 'Track') + '</span>'}</div>
+          ${canTrack ? '<span>' + icon(tracked ? 'close' : 'pin') + (tracked ? 'Stop tracking' : 'Track') + '</span>' : ''}</div>
         </${tag}>`
         })
         .join('')}</div>
-      ${save.cards.length === postcards.length ? `<button class="secondary" data-ribbons aria-pressed="${!!save.rainbow}">Rainbow trails · ${save.rainbow ? 'Always on' : 'On discovery'}</button>` : '<p>Fill the album to unlock permanent rainbow trails in free flight.</p>'}
+      ${trails}
       <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>`
   } else if (panel === 'map') {
     const m = missions[selection],
@@ -259,7 +272,7 @@ export function menu(panel, s, save, selection, earned) {
   <p class="touchHelp">Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.</p>
   <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>
   <div class="pair"><button class="secondary" data-panel="hangar">Hangar</button><button class="secondary" data-panel="map">Flight map</button></div>
-  ${exploring(s) ? `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length} / ${postcards.length}</button>` : ''}
+  ${s.run ? '' : `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length} / ${postcards.length}</button>`}
   <div class="pair"><button class="secondary" data-free="-1">Free flight</button><button class="secondary" data-retry="1">${s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg'}</button></div>
   ${s.run ? '' : `<button class="secondary" data-run>Flyby Run · ${save.nearMisses >= flybyGoal ? save.nearMisses + ' near misses' : progress + ' for Sundog'}</button>`}
   </div>`

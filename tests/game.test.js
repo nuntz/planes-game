@@ -667,13 +667,65 @@ test('all nine Flyby Run aircraft follow their approach and align before a boost
   }
 })
 
-test('discoveries stay in free flight and away from runways, even across old saves and reloads', () => {
+test('missions stamp postcards without tracking, refilling boost or enabling rainbow trails', () => {
   const save = { cards: [] }
   const sky = conditions({ dayTime: 200, weatherTime: 0 })
-  for (const flight of [launch(0), flybyRun(launch(0))]) {
-    assert.equal(explore(flight, save, sky), undefined)
-    assert.equal(flight.explore, undefined)
+  const s = { ...launch(0), charge: 0.12, failed: true, guide: 0, progress: 2 }
+  explore(s, save, sky)
+  const visitor = s.explore.events[0]
+  assert.ok(encounterVisibility(dist(s, visitor)) > 0)
+  assert.ok(!guide(s))
+  for (const p of [landmarks[0], visitor]) {
+    s.time += 10
+    const { x, y, z } = discoveryPosition(p, s.time)
+    Object.assign(s, { x, y, z })
+    assert.equal(explore(s, save, sky).card.id, p.id)
+    assert.equal(explore(s, save, sky), undefined)
+    assert.equal(s.charge, 0.12)
+    assert.equal(s.failed, true)
+    assert.equal(s.progress, 2)
+    assert.equal(s.explore.rainbow, undefined)
   }
+  assert.deepEqual(save.cards, ['pier', visitor.id])
+  const free = freeFlight(s)
+  assert.deepEqual(discoveryPosition(free.explore.events[0], free.time), discoveryPosition(visitor, s.time))
+  assert.equal(explore(free, save, sky), undefined)
+  const repeat = { ...s, explore: { events: [{ ...visitor, collected: false }], next: 300 } }
+  assert.equal(explore(repeat, save, sky), undefined)
+  assert.equal(repeat.charge, 0.12)
+})
+
+test('visitors stay clear of all mission legs, including moving targets and pursuit loops', () => {
+  const ground = ({ x, z }) => new T.Vector3(x, 0, z)
+  const closest = new T.Vector3()
+  for (const m of missions) {
+    const path = [m.start, ...m.route]
+    if (m.kind === 3) path.push(m.route[0])
+    const legs = path.slice(1).map((p, i) => new T.Line3(ground(path[i]), ground(p)))
+    for (const seed of [1, 831, 5341, 98545]) {
+      const s = launch(m.id)
+      const sky = conditions({ dayTime: seed === 831 ? 0 : 200, weatherTime: 90 })
+      s.explore = { events: [], next: 0, seed }
+      explore(s, { cards: [] }, sky)
+      for (const p of s.explore.events) {
+        for (let time = 0; time <= 900; time += 5) {
+          const center = ground(discoveryPosition(p, time))
+          for (const leg of legs) {
+            leg.closestPointToPoint(center, true, closest)
+            assert.ok(closest.distanceTo(center) > 580, m.name + ' / ' + p.id)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('discoveries skip Flyby Run and stay away from runways across old saves and reloads', () => {
+  const save = { cards: [] }
+  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  const run = flybyRun(launch(0))
+  assert.equal(explore(run, save, sky), undefined)
+  assert.equal(run.explore, undefined)
   const s = freeFlight(launch(0))
   explore(s, save, sky)
   assert.equal(s.explore.events.length, 1)

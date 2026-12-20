@@ -33,11 +33,42 @@ export default async function exploration(page, shot) {
       ...options,
     })
     await page.reload()
-    await page.waitForSelector('#album')
+    await page.waitForSelector(flight.id === -1 ? '#album' : '#title:text("First Flight")')
     assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
     await shot(name)
   }
   const pier = landmarks[0]
+  const mission = {
+    ...launch(0),
+    x: pier.x,
+    y: pier.y,
+    z: pier.z + 335,
+    time: 10,
+    progress: 3,
+    charge: 0.1,
+    explore: {
+      events: [{ id: 'balloons', x: -970, y: 670, z: -1370, heading: 0, born: 0, seed: 7 }],
+      next: 150,
+    },
+  }
+  await capture('mission-pier', mission)
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#toast:text("New postcard · Carousel Pier")')
+  await page.keyboard.press('j')
+  await page.waitForSelector('.album .found img')
+  assert.equal(await page.locator('[data-guide]').count(), 0)
+  assert.equal(await page.locator('#album').isVisible(), false)
+  const collected = await read()
+  assert.deepEqual(collected.cards, ['pier'])
+  assert.ok(collected.flight.charge < 0.9)
+  assert.equal(collected.flight.explore.rainbow, undefined)
+  assert.equal(collected.flight.progress, 3)
+  await page.reload()
+  await page.waitForSelector('#count:text("3 / 8")')
+  await page.keyboard.press('p')
+  await press('[data-free="-1"]')
+  await page.waitForSelector('#album b:text("1 / 18")')
+  assert.deepEqual((await read()).flight.explore.events, mission.explore.events)
   const base = {
     ...freeFlight(launch(0)),
     x: pier.x - 8,

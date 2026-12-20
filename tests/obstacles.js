@@ -6,7 +6,7 @@ import { landscape } from '../src/land.js'
 import { createSights } from '../src/sights.js'
 import { landmarks } from '../src/explore.js'
 import { launch, advance, freeFlight } from '../src/flight.js'
-import { height, fields } from '../src/world.js'
+import { height, fields, missions, dist, bearing } from '../src/world.js'
 import { conditions } from '../src/weather.js'
 import { sailApproach, treeApproach } from './approaches.js'
 
@@ -79,14 +79,35 @@ test('the same pass clears an open gap and hits a rotating blade a second later'
   assert.equal(pass({ ...aboveHub, time: 1 }), 'Wind turbine')
 })
 
-test('the ice arch has a flyable passage and the pier is solid only in free flight', () => {
+test('the ice arch has a flyable passage and the pier is solid in missions and free flight', () => {
   const { x, z } = landmarks.find((p) => p.id === 'ice')
   assert.equal(pass({ x, z: z + 95, y: 45 }, 190), undefined)
   assert.equal(pass({ x, z: z + 95, y: 106 }, 190), 'Penguin Passage')
   const wheel = { x: -218, z: -145, y: 75 }
   assert.equal(pass(wheel), 'Carousel Pier')
-  assert.equal(pass(wheel, 70, launch(0)), undefined)
+  assert.equal(pass(wheel, 70, launch(0)), 'Carousel Pier')
   assert.equal(pass({ ...wheel, shield: 3 }), undefined)
+})
+
+test('all 54 mission paths clear the landmark models from launch through the last gate', () => {
+  const sights = createObstacles(createSights(new T.Scene()))
+  for (const m of missions) {
+    const s = launch(m.id)
+    const path = [...m.route]
+    if (m.kind === 3) path.push(m.route[0])
+    let a = m.start
+    for (const b of path) {
+      const steps = Math.ceil(dist(a, b) / 40)
+      s.heading = bearing(a, b)
+      for (let j = 1; j <= steps; j++) {
+        sights.begin(s)
+        Object.assign(s, new T.Vector3().lerpVectors(a, b, j / steps))
+        s.time += dist(a, b) / steps / 68
+        assert.equal(sights.check(s, sky), undefined, m.name)
+      }
+      a = b
+    }
+  }
 })
 
 test('the chalk arch is open over the water and solid at the crown and pillars', () => {
