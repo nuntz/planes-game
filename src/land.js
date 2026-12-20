@@ -14,6 +14,8 @@ import { airfield, lighthouse } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
 import { model, cream, ink, coral, teal } from './models.js'
 import { lights } from './atmosphere.js'
+import { nearRoute } from './routes.js'
+import { groundTransport } from './transport.js'
 
 function windTurbine(scene, x, y, z) {
   const mast = model(scene, x, y, z)
@@ -257,6 +259,31 @@ function tile(ix, iz, near) {
     zones.push(zone, zone, zone)
     for (let i = 0; i < 3; i++) col.push(color.r, color.g, color.b)
   }
+  // Refine only the edges that can cross a graded shoulder. Neighbouring
+  // triangles make the same midpoint decision, so the cut has no seams.
+  function hillside(a, b, c, color, zone) {
+    let longest = 8 * 8,
+      edge
+    for (const [p, q, r] of [
+      [a, b, c],
+      [b, c, a],
+      [c, a, b],
+    ]) {
+      const length2 = (p[0] - q[0]) ** 2 + (p[2] - q[2]) ** 2
+      if (length2 <= longest) continue
+      const x = (p[0] + q[0]) / 2,
+        z = (p[2] + q[2]) / 2
+      if (nearRoute(x, z, 10 + Math.sqrt(length2) / 2)) {
+        longest = length2
+        edge = [p, q, r, x, z]
+      }
+    }
+    if (!edge) return tri(a, b, c, color, zone)
+    const [p, q, r, x, z] = edge,
+      mid = [x, height(x, z), z]
+    hillside(p, mid, r, color, zone)
+    hillside(mid, q, r, color, zone)
+  }
   // Record only the solid details in the merged tile. Terrain and sea
   // already have their own altitude and landing checks.
   const solids = []
@@ -321,7 +348,8 @@ function tile(ix, iz, near) {
               trees.plant(cx, y, cz, 15 + 15 * plants(), 2, plants(), 'vines')
           }
           color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
-          tri(a, b, c, color, zone)
+          if (near && nearRoute(cx, cz, 63)) hillside(a, b, c, color, zone)
+          else tri(a, b, c, color, zone)
         }
       }
       if (fine && h > 3 && h < 39) {
@@ -333,7 +361,7 @@ function tile(ix, iz, near) {
       if (fine && iz < -1 && h > lakeLevel + 4 && h < 451 && basin(x, z) < 1.43 && plants() < 0.36)
         trees.plant(x, h, z, 11 + plants() * 15, 7, plants(), 'spruce')
       if (fine && (i % 2 || j % 2)) continue
-      if (near && h > -7 && h < 9 && detail() < 0.2) {
+      if (near && h > -7 && h < 9 && detail() < 0.2 && !nearRoute(x, z, 25)) {
         const color = regionAt(x, z).id === 6 ? snow : new T.Color('#829099')
         rock(x, h, z, 6 + detail() * 7, color)
         rock(x + 9, h - 1, z + 5, 4 + detail() * 3, color)
@@ -370,6 +398,7 @@ function tile(ix, iz, near) {
           // A cabin needs a buildable patch under all four corners.
           if (
             clearing(x, z, r) ||
+            nearRoute(x, z, 26) ||
             [-7, 7].some((dx) => [-5, 5].some((dz) => Math.abs(height(x + dx, z + dz) - h) > 5))
           )
             continue
@@ -429,8 +458,11 @@ function tile(ix, iz, near) {
     terrain.geometry.userData.solids = solids
     root.add(terrain)
   }
-  trees.addTo(root, (x, z) =>
-    lots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.angle === undefined ? 16 : 19) ** 2),
+  trees.addTo(
+    root,
+    (x, z) =>
+      nearRoute(x, z, 21) ||
+      lots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.angle === undefined ? 16 : 19) ** 2),
   )
   const sea = new T.BufferGeometry()
   sea.setAttribute('position', new T.Float32BufferAttribute(water, 3))
@@ -639,6 +671,7 @@ export function landscape(scene) {
   scene.add(clouds)
   const coastalSolids = coasts(scene, terrainMaterial)
   const farmSolids = farmsteads(scene)
+  const transport = groundTransport(scene)
   const gulls = seabirds(scene, ground)
   const bases = fields.map(airfield)
   const beacon = lighthouse()
@@ -669,7 +702,7 @@ export function landscape(scene) {
     }
     return tiles.get(key)
   }
-  function update(camera, t, weather, flightTime = t) {
+  function update(camera, t, weather, flightTime = t, trafficTime = flightTime) {
     const { twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
     const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
@@ -700,6 +733,7 @@ export function landscape(scene) {
     sunlight.wind.value.set(weather.windX, weather.windZ)
     sunlight.time.value = t
     gulls(camera, t, weather)
+    transport.update(camera.position, trafficTime, weather)
     rotors.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {
       b.visible = b.position.distanceTo(camera.position) < 3600
@@ -727,6 +761,7 @@ export function landscape(scene) {
   }
   update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
+    transport.solids(s, sky, visit)
     coastalSolids(s, visit)
     farmSolids(s, visit)
     // Include neighbouring tiles: canopies and wingtips cross tile boundaries.

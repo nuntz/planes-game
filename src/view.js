@@ -216,7 +216,8 @@ export function createView(canvas) {
     const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
-    land(camera, t, sky, s.time)
+    const trafficTime = s.time + (s.parkedTime || 0)
+    land(camera, t, sky, s.time, trafficTime)
     updateLandingLights(player, camera, altitude)
     for (const part of player.children) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
@@ -224,7 +225,6 @@ export function createView(canvas) {
     sights(s, sky)
     if (!crash) traffic.place(s, sky)
     for (const fade of crossings) fade(s)
-    const trafficTime = s.time + (s.parkedTime || 0)
     for (const update of arrivals) update(trafficTime, s)
     playerWash(player, s.afloat ? s.speed : 0, trafficTime)
     rain(sky, dt)

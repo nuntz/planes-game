@@ -124,6 +124,8 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Island traffic.** Watch the yellow taxi lines on the east side of each runway. Arriving planes slow down, turn off onto the apron, stop briefly and taxi back for their next flight. Look south of Azure Bay for floatplanes on the water. Trips between islands vary each flight and resume with your save. Traffic keeps moving when you park. Pilots can wait for you to clear the runway or go around on approach.
 
+**Trains and country roads.** Follow the steam plume past Azure Bay’s lighthouse to find the passenger train crossing the stone arches. It stops at a small station beside a water tower. Over the western mesas of Copper Canyon, look for a yellow diesel hauling freight across a steel trestle. Cars and delivery trucks share two quiet roads, one west of Azure Bay’s airfield and one through the fields northwest of Lavender Cape’s observatory. Look for headlights and lit carriage windows after sunset.
+
 **Watch for traffic.** Red dots on the radar show planes near your altitude. Cruising planes bank into turns, climb ahead of ridges and descend on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic and scenery. You still need to clear the ground and water. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
 
 **Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet. Choose **Pause → Flyby Run** to practice against nine oncoming planes. Steer just above or beside them. Starting the run replaces your current flight. After the final pass you enter free flight.
@@ -139,6 +141,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.
 - `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.
+- `node check.mjs transport` checks both railways, their stops and the two roads in Chromium. Use `VIEWS=evening-express,cape-night node check.mjs transport` for dusk and night views.
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.

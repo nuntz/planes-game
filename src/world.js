@@ -1,3 +1,4 @@
+import { grade } from './routes.js'
 import { dunes, farmland, relief } from './relief.js'
 
 export const TAU = Math.PI * 2
@@ -77,6 +78,9 @@ export function turnout(u) {
 }
 
 export function height(x, z) {
+  return grade(x, z, naturalHeight(x, z))
+}
+function naturalHeight(x, z) {
   let f = 1e5,
     approach = Infinity
   for (let p of fields) {
