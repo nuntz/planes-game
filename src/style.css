@@ -525,6 +525,7 @@ kbd:last-of-type {
   #objective {
     margin-top: 10px;
     min-width: 200px;
+    max-width: min(300px, 72vw);
   }
   #radar {
     display: none;
@@ -552,6 +553,7 @@ kbd:last-of-type {
   position: fixed;
   inset: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   background: #031b3699;
   backdrop-filter: blur(7px);
@@ -560,7 +562,7 @@ kbd:last-of-type {
   overflow: auto;
 }
 section {
-  width: min(950px, 95vw);
+  width: min(950px, 100%);
   border-radius: 25px;
   padding: 28px;
   background: linear-gradient(120deg, #163958, #071b38 85%);
@@ -813,6 +815,7 @@ p {
   display: none;
 }
 @media (pointer: coarse) {
+  body:not(.keyboard) .pause .azerty,
   body:not(.keyboard) .pause .keys {
     display: none;
   }
@@ -1011,7 +1014,7 @@ body[data-input='gamepad'] #touch {
   padding: 4px;
 }
 .conditions button {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   font-size: clamp(12px, 3.3vw, 14px);
   padding: 10px 3px;
   border-radius: 9px;
@@ -1031,6 +1034,7 @@ body[data-input='gamepad'] #touch {
 }
 .pitch > div {
   flex: 1;
+  min-width: 0;
 }
 .pitch > span {
   flex-basis: 7em;
@@ -1540,9 +1544,10 @@ section.tuning {
     font-size: 11px;
     margin-right: 4px;
   }
-  .tuning .pitch {
+  .pitch {
     gap: 4px;
   }
+  .pitch > span,
   .tuning .pitch > span {
     flex-basis: 5.7em;
   }

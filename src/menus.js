@@ -1,3 +1,4 @@
+import { tr, language, decimal, coins } from './i18n.js'
 import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
@@ -117,9 +118,9 @@ function drawMap(m, s) {
     c.stroke()
     c.lineWidth = 4
     c.strokeStyle = '#113b62'
-    c.strokeText(name, tx, ty)
+    c.strokeText(tr(name), tx, ty, 144)
     c.fillStyle = '#e2fcff'
-    c.fillText(name, tx, ty)
+    c.fillText(tr(name), tx, ty, 144)
   }
   c.restore()
   c.beginPath()
@@ -152,7 +153,7 @@ function drawMap(m, s) {
 function bindings(pairs) {
   return (
     '<div class="keys">' +
-    pairs.map(([key, name]) => `<span><kbd>${key}</kbd>${name}</span>`).join('') +
+    pairs.map(([key, name]) => `<span><kbd>${tr(key)}</kbd>${tr(name)}</span>`).join('') +
     '</div>'
   )
 }
@@ -167,20 +168,20 @@ const mouseBindings = [
 ]
 function tuning(settings, gamepad) {
   const row = (key, title, choices) => `<div class="conditions pitch">
-    <span>${title}</span><div role="group" aria-label="${title}">
-    ${choices.map(([value, label]) => `<button data-setting="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${settings[key] === value}">${label}</button>`).join('')}
+    <span>${tr(title)}</span><div role="group" aria-label="${tr(title)}">
+    ${choices.map(([value, label]) => `<button data-setting="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${settings[key] === value}">${tr(label)}</button>`).join('')}
     </div></div>`
   const pitch = [
     [false, 'Up to climb'],
     [true, 'Down to climb'],
   ]
   return `
-    <div class="conditions devices"><div role="group" aria-label="Input settings">
-      <button data-device="mouse" aria-pressed="${!gamepad}">Mouse</button>
-      <button data-device="gamepad" aria-pressed="${gamepad}">Controller</button>
+    <div class="conditions devices"><div role="group" aria-label="${tr('Input settings')}">
+      <button data-device="mouse" aria-pressed="${!gamepad}">${tr('Mouse')}</button>
+      <button data-device="gamepad" aria-pressed="${gamepad}">${tr('Controller')}</button>
     </div></div>
     <div ${gamepad ? 'hidden' : ''}>
-      <p>Drag from anywhere in the sky. The farther you move, the harder you turn. Release to level out.</p>
+      <p>${tr('Drag from anywhere in the sky. The farther you move, the harder you turn. Release to level out.')}</p>
       ${row('mouseMode', 'Left button', [
         ['drag', 'Hold'],
         ['toggle', 'Toggle'],
@@ -192,11 +193,11 @@ function tuning(settings, gamepad) {
         [75, 'Fast'],
       ])}
       ${row('mouseInvert', 'Mouse pitch', pitch)}
-      <p>Toggle lets you click once to set the stick center, then click again to release it. Look only restores drag-to-look and disables mouse flight actions.</p>
+      <p>${tr('Toggle lets you click once to set the stick center, then click again to release it. Look only restores drag-to-look and disables mouse flight actions.')}</p>
       ${bindings(mouseBindings)}
     </div>
     <div ${gamepad ? '' : 'hidden'}>
-      <div class="padTest"><div><strong id="padStatus"></strong><p>Test the left stick here. Use the D-pad to change settings.</p></div>
+      <div class="padTest"><div><strong id="padStatus"></strong><p>${tr('Test the left stick here. Use the D-pad to change settings.')}</p></div>
         <div class="padScope"><i id="padPreview"></i></div>
       </div>
       ${row('deadZone', 'Dead zone', [
@@ -231,7 +232,7 @@ function tuning(settings, gamepad) {
         ['D-pad', 'Move focus'],
       ])}
     </div>
-    <button class="primary" data-panel="pause">Back to pause</button>`
+    <button class="primary" data-panel="pause">${tr('Back to pause')}</button>`
 }
 
 export function menu(panel, s, save, selection, earned, hasGhost) {
@@ -242,17 +243,22 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
     return
   }
   const total = fleetSize(save)
-  const progress = Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal + ' near misses'
-  const head = (title, sub) => `<header><div><label>Azure Air Club</label><h1>${title}</h1></div><b>${sub}</b>
- <button aria-label="Close" data-panel="">${icon('close')}</button></header>`
+  const progress = tr('{count} near misses', {
+    count: Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal,
+  })
+  const head = (
+    title,
+    sub,
+  ) => `<header><div><label>${tr('Azure Air Club')}</label><h1>${tr(title)}</h1></div><b>${sub}</b>
+ <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
   if (panel === 'deliveries') {
-    html = head('Deliveries', wallet.coins + ' coins') + board(selection, wallet, s.delivery, icon)
+    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon)
   } else if (panel === 'delivered') {
-    html = head('Delivered', wallet.coins + ' coins') + receipt(wallet)
+    html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'paint') {
-    html = head('Liveries', wallet.coins + ' coins') + paintShop(selection, wallet, icon)
+    html = head('Liveries', coins(wallet.coins)) + paintShop(selection, wallet, icon)
   } else if (panel === 'tuning') {
     html = head('Flight controls', '') + tuning(save.controls, selection === 'gamepad')
   } else if (panel === 'album') {
@@ -266,20 +272,23 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
         : 'Choose a card to track it, then choose it again for runway guidance. Fly within 300 m to collect a card and refill boost.'
     const trails =
       save.cards.length < postcards.length
-        ? '<p>Fill the album to unlock permanent rainbow trails in free flight.</p>'
+        ? `<p>${tr('Fill the album to unlock permanent rainbow trails in free flight.')}</p>`
         : free
-          ? `<button class="secondary" data-ribbons aria-pressed="${!!save.rainbow}">Rainbow trails · ${save.rainbow ? 'Always on' : 'On discovery'}</button>`
-          : '<p>Album complete · Rainbow trails unlocked in free flight.</p>'
+          ? `<button class="secondary" data-ribbons aria-pressed="${!!save.rainbow}">${tr('Rainbow trails')} · ${save.rainbow ? tr('Always on') : tr('On discovery')}</button>`
+          : `<p>${tr('Album complete · Rainbow trails unlocked in free flight.')}</p>`
     const page = wandering ? visitors : landmarks
     const totalFound = (list) => list.filter((p) => save.cards.includes(p.id)).length
     html =
-      head('Postcards', save.cards.length + ' / ' + postcards.length + ' collected') +
+      head(
+        'Postcards',
+        tr('{count} / {total} collected', { count: save.cards.length, total: postcards.length }),
+      ) +
       `
       <div class="conditions"><div>
-       <button data-page="0" aria-pressed="${!wandering}">Landmarks · ${totalFound(landmarks)}/9</button>
-       <button data-page="1" aria-pressed="${wandering}">Chance encounters · ${totalFound(visitors)}/9</button>
+       <button data-page="0" aria-pressed="${!wandering}">${tr('Landmarks')} · ${totalFound(landmarks)}/9</button>
+       <button data-page="1" aria-pressed="${wandering}">${tr('Chance encounters')} · ${totalFound(visitors)}/9</button>
       </div></div>
-      <p>${instructions}</p>
+      <p>${tr(instructions)}</p>
       <div class="postcards">${page
         .map((p) => {
           const own = save.cards.includes(p.id)
@@ -290,39 +299,39 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
             : regions[p.region].name
           return `<${tag} ${canTrack ? 'data-guide="' + p.region + '" aria-pressed="' + tracked + '"' : ''} class="postcard ${own ? 'found' : ''}">
           <div class="print">${own ? '<img alt="" src="' + postcard(p.id) + '">' : '<b>?</b>'}</div>
-          <div><small>${region}</small><strong>${own ? p.name : p.hint}</strong>
-          ${canTrack ? '<span>' + icon(tracked ? 'close' : 'pin') + (tracked ? 'Stop tracking' : 'Track') + '</span>' : ''}</div>
+          <div><small>${tr(region)}</small><strong>${tr(own ? p.name : p.hint)}</strong>
+          ${canTrack ? '<span>' + icon(tracked ? 'close' : 'pin') + tr(tracked ? 'Stop tracking' : 'Track') + '</span>' : ''}</div>
         </${tag}>`
         })
         .join('')}</div>
       ${trails}
-      <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>`
+      <button class="primary" data-panel="">${tr('Resume flight')} ${icon('arrow')}</button>`
   } else if (panel === 'map') {
     const m = missions[selection],
       r = m.region,
       record = save.records[m.id]
     html =
-      head('Flight map', Object.keys(save.records).length + ' / 54 flights') +
+      head('Flight map', tr('{count} / 54 flights', { count: Object.keys(save.records).length })) +
       `
   <div class="columns"><div id="chart">
    <canvas id="atlas" width="720" height="720"></canvas>
-   ${regions.map((a) => `<button style="left:${50 + a.x * 0.005}%;top:${50 + a.z * 0.005}%" data-map="${a.id * 6}" class="${r === a ? 'selected' : ''}">${a.name}</button>`).join('')}
+   ${regions.map((a) => `<button style="left:${50 + a.x * 0.005}%;top:${50 + a.z * 0.005}%" data-map="${a.id * 6}" class="${r === a ? 'selected' : ''}">${tr(a.name)}</button>`).join('')}
    </div>
    <div class="info">
-   <h2>${r.name}</h2>
+   <h2>${tr(r.name)}</h2>
    <div class="routes">${missions
      .filter((q) => q.region === r)
      .map(
        (q) =>
-         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${q.name}<small>${save.records[q.id]?.longest === q.goal ? '<b class="perfectRun">Perfect</b> ' : ''}${save.records[q.id] ? stars(save.records[q.id].stars) : q.type}</small></button>`,
+         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${tr(q.name)}<small>${save.records[q.id]?.longest === q.goal ? `<b class="perfectRun">${tr('Perfect')}</b> ` : ''}${save.records[q.id] ? stars(save.records[q.id].stars) : tr(q.type)}</small></button>`,
      )
      .join('')}</div>
-   <p>${m.description} · ${m.kind === 3 ? m.goal + ' s' : (m.length / 1000).toFixed(1) + ' km'}<br>
-   ${record ? 'Best ' + raceTime(record.time) : 'Earn the ' + fleet[m.id + 3].name + ' · ' + fleet[m.id + 3].type} · ★ ${raceTime(goldTime(m))}
-   ${record?.longest ? '<br>Best streak · ' + record.longest + ' / ' + m.goal + ' rings' : ''}</p>
-   <button class="primary" data-launch="${m.id}">${m.id === s.id && !s.done ? 'Restart' : 'Start'} flight ${icon('arrow')}</button>
-   <button class="secondary" data-origin="${r.id}">${s.delivery ? 'Current delivery' : 'Deliveries'} · ${wallet.coins} coins ${icon('arrow')}</button>
-   <button class="secondary" ${save.visited.includes(r.id) ? 'data-park' : 'data-free'}="${r.id}">${save.visited.includes(r.id) ? 'Free flight · Start on runway' : 'Free flight · Track runway'}</button>
+   <p>${tr(m.description)} · ${m.kind === 3 ? m.goal + ' s' : decimal(m.length / 1000, 1) + ' km'}<br>
+   ${record ? tr('Best') + ' ' + raceTime(record.time) : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
+   ${record?.longest ? '<br>' + tr('Best streak · {count} / {total} rings', { count: record.longest, total: m.goal }) : ''}</p>
+   <button class="primary" data-launch="${m.id}">${tr(m.id === s.id && !s.done ? 'Restart flight' : 'Start flight')} ${icon('arrow')}</button>
+   <button class="secondary" data-origin="${r.id}">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)} ${icon('arrow')}</button>
+   <button class="secondary" ${save.visited.includes(r.id) ? 'data-park' : 'data-free'}="${r.id}">${tr(save.visited.includes(r.id) ? 'Free flight · Start on runway' : 'Free flight · Track runway')}</button>
    </div></div>`
   } else if (panel === 'hangar') {
     const a = fleet[selection],
@@ -330,17 +339,17 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
       secret = a.id >= 57
     const path = secret ? regions[a.id - 57] : missions[a.id - 3]
     html =
-      head('Hangar', total + ' / ' + fleet.length + ' planes') +
+      head('Hangar', tr('{count} / {total} planes', { count: total, total: fleet.length })) +
       `
    <div class="columns">
    <div class="details">
     <div id="showroom"></div>
-    <label>${a.type} · No. ${a.number}</label><h2>${a.name}</h2>
-    <div class="stats"><div>Cruise<b>${Math.round(a.speed * 3.6)} km/h</b></div><div>Agility<b>${Math.round(a.handling * 100)}</b></div><div>Boost<b>${a.boost} sec</b></div></div>
-    ${own ? `<button class="primary" data-plane="${a.id}">Fly ${a.name} ${icon('plane')}</button>` : a.id === flybyPrize ? `<button class="primary" data-run>Flyby Run · ${progress}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? 'Track runway at ' : 'Fly '}${path.name} to unlock</button>`}
-    ${own ? `<button class="secondary" data-paint="${a.id}">Liveries · ${livery(wallet.equipped).name}</button>` : ''}
+    <label>${tr(a.type)} · ${tr('No.')} ${a.number}</label><h2>${a.name}</h2>
+    <div class="stats"><div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div><div>${tr('Agility')}<b>${Math.round(a.handling * 100)}</b></div><div>${tr('Boost')}<b>${a.boost} ${tr('sec')}</b></div></div>
+    ${own ? `<button class="primary" data-plane="${a.id}">${tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>` : a.id === flybyPrize ? `<button class="primary" data-run>${tr('Flyby Run')} · ${progress}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`}
+    ${own ? `<button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>` : ''}
    </div>
-   <div id="fleet">${fleet.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${p.type}</small></span>${p.id === s.plane ? icon('check') : unlocked(p.id, save) ? '' : icon('lock')}</button>`).join('')}</div>
+   <div id="fleet">${fleet.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>${p.id === s.plane ? icon('check') : unlocked(p.id, save) ? '' : icon('lock')}</button>`).join('')}</div>
    </div>`
   } else if (panel === 'complete') {
     const m = missions[s.id],
@@ -349,12 +358,12 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
     const best = save.records[s.id]
     const delta = s.improvement ?? result.time - best.time
     const timeNote = s.improvement
-      ? 'New best · −' + delta.toFixed(2) + ' s'
+      ? tr('New best · −{time} s', { time: decimal(delta, 2) })
       : earned
-        ? 'First finish'
+        ? tr('First finish')
         : delta > 0
-          ? '+' + delta.toFixed(2) + ' s from best'
-          : 'Matched best'
+          ? tr('+{time} s from best', { time: decimal(delta, 2) })
+          : tr('Matched best')
     html =
       head(
         finale
@@ -364,60 +373,68 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
           : s.longest === m.goal
             ? 'Perfect flight'
             : 'Flight complete',
-        total + ' / ' + fleet.length + ' planes',
+        tr('{count} / {total} planes', { count: total, total: fleet.length }),
       ) +
       `
    <div class="reward">
-   <div id="showroom"></div><div class="stars" aria-label="${result.stars} out of 3 stars">${[1, 2, 3].map((i) => `<span class="${result.stars >= i ? 'lit' : ''}">★</span>`).join('')}</div>
-   <h2>${earned ? 'Unlocked · ' + fleet[s.id + 3].name : m.name}</h2>
+   <div id="showroom"></div><div class="stars" aria-label="${tr('{count} out of 3 stars', { count: result.stars })}">${[1, 2, 3].map((i) => `<span class="${result.stars >= i ? 'lit' : ''}">★</span>`).join('')}</div>
+   <h2>${earned ? tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name }) : tr(m.name)}</h2>
    <div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
    <div class="scorecard">
-   <div>Best time<strong>${raceTime(best.time)}</strong></div>
-   <div>Gold time<strong>${raceTime(goldTime(m))}</strong></div>
-   ${ringCourse(m) && s.perfect != null ? `<div>Perfect<strong>${s.perfect} / ${m.goal}</strong></div><div>Streak<strong>×${s.longest}</strong></div>` : `<div>Crashes<strong>${s.crashes}</strong></div><div>Penalty<strong>+${s.penalty} s</strong></div>`}
+   <div>${tr('Best time')}<strong>${raceTime(best.time)}</strong></div>
+   <div>${tr('Gold time')}<strong>${raceTime(goldTime(m))}</strong></div>
+   ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${s.penalty} s</strong></div>`}
    </div>
-   <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${finale ? 'Free' : 'Next'} flight with ${fleet[s.id + 3].name} ${icon('arrow')}</button>
-   <div class="pair"><button class="secondary" data-launch="${m.id}">Retry</button><button class="secondary" data-panel="map">Flight map</button></div></div>`
+   <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
+   <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
   } else {
     const sky = conditions(save)
     html =
       head('Paused', fmt(s.time + s.penalty)) +
       `
   <div class="pause">
-  <h2>${fleet[s.plane].name} · ${s.delivery ? 'Delivery' : s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight'}</h2>
-  <p>${s.delivery ? 'Land at ' + regions[s.delivery.to].name + '. Follow the gold marker and line up north or south.' : s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.'}</p>
+  <h2>${fleet[s.plane].name} · ${tr(s.delivery ? 'Delivery' : s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight')}</h2>
+  <p>${s.delivery ? tr('Land at {region}. Follow the gold marker and line up north or south.', { region: tr(regions[s.delivery.to].name) }) : tr(s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.')}</p>
+  <div class="conditions pitch">
+    <span id="languageLabel">${tr('Language')}</span>
+    <div role="group" aria-labelledby="languageLabel">
+      <button lang="en" data-language="en" aria-pressed="${language === 'en'}">English</button>
+      <button lang="fr" data-language="fr" aria-pressed="${language === 'fr'}">Français</button>
+    </div>
+  </div>
   <div class="conditions">
-    <div role="group" aria-label="Time of day">${Object.entries(times)
+    <div role="group" aria-label="${tr('Time of day')}">${Object.entries(times)
       .map(
-        ([name, hour]) => `<button data-hour="${hour}" aria-pressed="${sky.phase === name}">${name}</button>`,
+        ([name, hour]) =>
+          `<button data-hour="${hour}" aria-pressed="${sky.phase === name}">${tr(name)}</button>`,
       )
       .join('')}</div>
-    <div role="group" aria-label="Weather">${forecast
+    <div role="group" aria-label="${tr('Weather')}">${forecast
       .map(({ name }, i) =>
         forecast.findIndex((w) => w.name === name) === i
-          ? `<button data-weather="${i}" aria-pressed="${sky.name === name}">${name}</button>`
+          ? `<button data-weather="${i}" aria-pressed="${sky.name === name}">${tr(name)}</button>`
           : '',
       )
       .join('')}</div>
   </div>
   <div class="conditions pitch">
-    <span id="pitchLabel">Keyboard pitch</span>
+    <span id="pitchLabel">${tr('Keyboard pitch')}</span>
     <div role="group" aria-labelledby="pitchLabel">
-      <button data-climb="W" aria-pressed="${save.climbKey !== 'S'}">W or ↑ to climb</button>
-      <button data-climb="S" aria-pressed="${save.climbKey === 'S'}">S or ↓ to climb</button>
+      <button data-climb="W" aria-pressed="${save.climbKey !== 'S'}">${tr('W or ↑ to climb')}</button>
+      <button data-climb="S" aria-pressed="${save.climbKey === 'S'}">${tr('S or ↓ to climb')}</button>
     </div>
   </div>
   ${
     ringCourse(missions[s.id])
       ? `<div class="conditions pitch">
-    <span>Ghost plane</span>
-    <div role="group" aria-label="Ghost plane">
-      ${[['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']].map(([value, label]) => `<button data-pace="${value}" aria-pressed="${(save.pace === 'best' && !hasGhost ? 'gold' : save.pace) === value}">${label}</button>`).join('')}
+    <span>${tr('Ghost plane')}</span>
+    <div role="group" aria-label="${tr('Ghost plane')}">
+      ${[['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']].map(([value, label]) => `<button data-pace="${value}" aria-pressed="${(save.pace === 'best' && !hasGhost ? 'gold' : save.pace) === value}">${tr(label)}</button>`).join('')}
     </div>
   </div>`
       : ''
   }
-  <p id="padLost" hidden>Controller disconnected. Reconnect it or resume with another input.</p>
+  <p id="padLost" hidden>${tr('Controller disconnected. Reconnect it or resume with another input.')}</p>
   ${
     document.body.dataset.input === 'gamepad'
       ? bindings([
@@ -437,19 +454,22 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
             ['Q / E', 'Roll'],
             ['C', 'Camera'],
             ['R', s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s'],
-          ])
+          ]) +
+          (language === 'fr'
+            ? '<p class="azerty">Sur clavier AZERTY, utilisez ZQSD pour piloter, A et E pour les tonneaux et la virgule pour la carte.</p>'
+            : '')
   }
-  <p class="touchHelp">Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.</p>
-  <button class="secondary tuneButton" data-panel="tuning">Mouse &amp; controller ${icon('arrow')}</button>
-  <button class="primary" data-panel="">Resume flight ${icon('arrow')}</button>
-  <button class="secondary" data-panel="deliveries">${s.delivery ? 'Current delivery' : 'Deliveries'} · ${wallet.coins} coins</button>
-  <div class="pair"><button class="secondary" data-panel="hangar">Hangar</button><button class="secondary" data-panel="map">Flight map</button></div>
-  <div class="pair"><button class="secondary" data-free="-1">Free flight</button>
-  ${s.run ? '<button class="secondary" data-retry>Restart run</button>' : `<button data-panel="album" class="secondary">${icon('postcard')} Postcards · ${save.cards.length}/${postcards.length}</button>`}</div>
-  ${missions[s.id] ? `<div class="pair"><button class="secondary" data-retry>Retry leg · +4 s</button><button class="secondary" data-launch="${s.id}">Restart flight<span class="restartKey">Shift + R</span></button></div>` : s.run ? '' : '<button class="secondary" data-retry>Recover</button>'}
-  ${s.run ? '' : `<button class="secondary" data-run>Flyby Run · ${save.nearMisses >= flybyGoal ? save.nearMisses + ' near misses' : progress + ' for Sundog'}</button>`}
-  <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="View on GitHub (opens in a new tab)">
-    ${icon('github')} View on GitHub ${icon('external')}
+  <p class="touchHelp">${tr('Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.')}</p>
+  <button class="secondary tuneButton" data-panel="tuning">${tr('Mouse & controller')} ${icon('arrow')}</button>
+  <button class="primary" data-panel="">${tr('Resume flight')} ${icon('arrow')}</button>
+  <button class="secondary" data-panel="deliveries">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)}</button>
+  <div class="pair"><button class="secondary" data-panel="hangar">${tr('Hangar')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div>
+  <div class="pair"><button class="secondary" data-free="-1">${tr('Free flight')}</button>
+  ${s.run ? `<button class="secondary" data-retry>${tr('Restart run')}</button>` : `<button data-panel="album" class="secondary">${icon('postcard')} ${tr('Postcards')} · ${save.cards.length}/${postcards.length}</button>`}</div>
+  ${missions[s.id] ? `<div class="pair"><button class="secondary" data-retry>${tr('Retry leg · +4 s')}</button><button class="secondary" data-launch="${s.id}">${tr('Restart flight')}<span class="restartKey">${tr('Shift + R')}</span></button></div>` : s.run ? '' : `<button class="secondary" data-retry>${tr('Recover')}</button>`}
+  ${s.run ? '' : `<button class="secondary" data-run>${tr('Flyby Run')} · ${save.nearMisses >= flybyGoal ? tr('{count} near misses', { count: save.nearMisses }) : tr('{progress} for Sundog', { progress })}</button>`}
+  <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
+    ${icon('github')} ${tr('View on GitHub')} ${icon('external')}
   </a>
   </div>`
   }

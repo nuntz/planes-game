@@ -1,3 +1,4 @@
+import './i18n.js'
 import './deliveries.js'
 import './lighting.js'
 import './watersheds.js'

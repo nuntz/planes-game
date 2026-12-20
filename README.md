@@ -12,6 +12,12 @@ To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for
 
 Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
 
+### Language / Langue
+
+PLANES! starts in French if your browser’s preferred language is French, and in English otherwise. Switch at any time under **Pause → Language**. Your choice is saved on this device, including when playing offline.
+
+Pour jouer en français, ouvrez **Pause → Language** et choisissez **Français**. Sur un clavier AZERTY, utilisez **ZQSD** ou les flèches pour piloter, **A** et **E** pour les tonneaux et la **virgule** pour la carte.
+
 ### Mouse and controller
 
 Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and drag to look around.
@@ -176,6 +182,7 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- After `npm run build`, run `node check.mjs french` to check browser language detection, switching languages, saved preferences and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the delivery and paint after reload. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.

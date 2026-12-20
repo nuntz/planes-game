@@ -1,8 +1,18 @@
 import './style.css'
+import { setLanguage, tr } from './i18n.js'
 import { migrateCourier, buyLivery, equipLivery, deliver, offersFrom } from './deliveries.js'
-import { setupHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
+import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
 import {
-  launch, park, startDelivery, advance, resetLeg, freeFlight, flybyRun, flyby, score, pacePlane,
+  launch,
+  park,
+  startDelivery,
+  advance,
+  resetLeg,
+  freeFlight,
+  flybyRun,
+  flyby,
+  score,
+  pacePlane,
 } from './flight.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions, regions, regionAt } from './world.js'
@@ -16,7 +26,6 @@ import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
 import { dayLength, weatherLength, times, tickWeather, conditions } from './weather.js'
 
-setupHUD()
 const storageKey = 'planes.airclub.v1'
 let save = {
   plane: 0,
@@ -33,6 +42,8 @@ let save = {
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
 } catch {}
+setLanguage(save.language ?? navigator.language)
+setupHUD()
 const courier = migrateCourier(save)
 const settings = (save.controls = { ...defaults, ...save.controls })
 const sky = conditions(save)
@@ -94,7 +105,7 @@ function persist() {
         return
       } catch {}
     }
-    toast('Progress could not be saved on this device')
+    toast(tr('Progress could not be saved on this device'))
   }
 }
 function setSound(toggle = false) {
@@ -165,8 +176,8 @@ function startRun() {
   open('')
   toast(
     device === 'gamepad'
-      ? 'Skim past the planes · Press A to fly'
-      : 'Skim past the planes · Tap the sky or press Enter',
+      ? tr('Skim past the planes · Press A to fly')
+      : tr('Skim past the planes · Tap the sky or press Enter'),
   )
 }
 function retry() {
@@ -195,6 +206,14 @@ document.addEventListener('click', (e) => {
   }
   const data = b.dataset
   if (device !== 'gamepad') b.blur()
+  if ('language' in data) {
+    save.language = setLanguage(data.language)
+    localizeHUD()
+    painted = false
+    open('pause')
+    $('overlay').querySelector('[data-language][aria-pressed="true"]').focus()
+    return
+  }
   if ('device' in data) {
     open('tuning', data.device)
     $('overlay').querySelector('[data-device][aria-pressed="true"]').focus()
@@ -278,20 +297,20 @@ document.addEventListener('click', (e) => {
     ready = true
     toast(
       +data.free < 0
-        ? 'Fly near the turquoise diamonds to collect postcards'
-        : 'Fly over a runway below 110 m to earn a plane',
+        ? tr('Fly near the turquoise diamonds to collect postcards')
+        : tr('Fly over a runway below 110 m to earn a plane'),
     )
   }
   if ('plane' in data && unlocked(+data.plane, save)) {
     if (s.afloat && fleet[+data.plane].frame !== 6) {
-      toast('Take off before switching to a land plane')
+      toast(tr('Take off before switching to a land plane'))
       return
     }
     if (s.plane !== +data.plane) delete s.gear
     s.plane = +data.plane
     if (!s.parked && !s.takeoff) s.speed = fleet[s.plane].speed
     open('')
-    toast('Now flying · ' + fleet[s.plane].name)
+    toast(tr('Now flying · {plane}', { plane: fleet[s.plane].name }))
   }
   if ('finish' in data) {
     const reward = s.id + 3
@@ -427,7 +446,7 @@ function togglePause() {
 }
 function changeCamera() {
   mode = (mode + 1) % 3
-  toast(['Chase', 'Wide', 'Overhead'][mode])
+  toast(tr(['Chase', 'Wide', 'Overhead'][mode]))
 }
 function buzz(duration, strength) {
   if (settings.rumble && device === 'gamepad') vibrate(pad.pad, duration, strength)
@@ -442,10 +461,10 @@ function pollController(t) {
   pad = pads.sample(list, settings, t)
   if (panel === 'tuning' && selection === 'gamepad') {
     const label = pad.connected
-      ? 'Connected'
+      ? tr('Connected')
       : list.some((p) => p?.connected)
-        ? 'Standard layout required'
-        : 'Press a controller button to connect'
+        ? tr('Standard layout required')
+        : tr('Press a controller button to connect')
     if ($('padStatus').textContent !== label) $('padStatus').textContent = label
     const axis = pad.preview || pad.stick
     $('padPreview').style.transform =
@@ -529,11 +548,12 @@ function frame(t) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {
             beep([523, 659, 784, 1047, 1319])
-            toast('Sundog unlocked · Open the hangar')
+            toast(tr('Sundog unlocked · Open the hangar'))
           } else {
             beep([784, 1047])
             toast(
-              'Near miss · +50% boost' + (n < flybyGoal ? ' · ' + n + '/' + flybyGoal + ' for Sundog' : ''),
+              tr('Near miss · +50% boost') +
+                (n < flybyGoal ? ' · ' + tr('{progress} for Sundog', { progress: n + '/' + flybyGoal }) : ''),
             )
           }
           persist()
@@ -544,7 +564,8 @@ function frame(t) {
           buzz(85, s.afloat ? 0.15 : 0.23)
           if (s.delivery) {
             if (deliver(s, courier)) beep([523, 659, 784, 1047])
-            else toast('Cargo still aboard · Land at ' + regions[s.delivery.to].name)
+            else
+              toast(tr('Cargo still aboard · Land at {region}', { region: tr(regions[s.delivery.to].name) }))
             persist()
           }
         }
@@ -576,7 +597,7 @@ function frame(t) {
         }
         if (s.run && view.traffic.course.at(-1).position.z > s.z + 70) {
           s = freeFlight(s)
-          toast('Flyby Run complete · Pause to fly again')
+          toast(tr('Flyby Run complete · Pause to fly again'))
           persist()
         }
         const found = explore(s, save, sky)
@@ -588,7 +609,7 @@ function frame(t) {
               : found.fresh
                 ? 'New postcard'
                 : 'Boost full'
-          toast(title + ' · ' + found.card.name)
+          toast(tr(title) + ' · ' + tr(found.card.name))
           if (exploring(s))
             $('album').animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 500 })
           persist()
@@ -598,8 +619,8 @@ function frame(t) {
           beep([523, 784, 1047, 1319])
           toast(
             fleetSize(save) === fleet.length
-              ? 'Fleet complete · ' + fleet.length + ' planes!'
-              : 'Unlocked · ' + fleet[57 + field].name + ' · Open the hangar',
+              ? tr('Fleet complete · {count} planes!', { count: fleet.length })
+              : tr('Unlocked · {plane} · Open the hangar', { plane: fleet[57 + field].name }),
           )
           persist()
         }

@@ -1,3 +1,4 @@
+import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { goldTime, landingStatus, touchdownAge } from './flight.js'
 import {
@@ -47,6 +48,15 @@ const glyphs = {
 export const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none">${glyphs[name]}</svg>`
 export const fmt = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+// Keep the original labels for switching back without replacing live controls.
+const labels = []
+export function localizeHUD() {
+  document.documentElement.lang = language
+  document.title = 'Planes! • ' + tr('Azure Air Club')
+  for (const update of labels) update()
+  $('toast').textContent = ''
+}
+
 let touchControls
 export function setupHUD() {
   touchControls = matchMedia('(pointer: coarse), (max-width: 720px)')
@@ -63,33 +73,48 @@ export function setupHUD() {
  <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
  <canvas id="compass" width="680" height="118"></canvas>
  <nav>
- <button class="glass" data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span>Hangar</span><b id="total"></b></button>
- <button class="glass" data-panel="map" aria-label="Map" title="Flight map (M)">${icon('map')}<span>Map</span></button>
+ <button class="glass" data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span data-i18n>Hangar</span><b id="total"></b></button>
+ <button class="glass" data-panel="map" aria-label="Map" title="Flight map (M)">${icon('map')}<span data-i18n>Map</span></button>
  <button class="glass" id="sound" aria-label="Sound" title="Toggle sound (F)">${icon('sound')}</button>
  <button class="glass" data-panel="pause" aria-label="Pause" title="Pause (Esc)">${icon('pause')}</button>
  </nav>
  <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
- <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span>Postcards</span><b></b></button>
+ <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span data-i18n>Postcards</span><b></b></button>
  <button id="radar" data-panel="map" aria-label="Open flight map"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
  <div class="instruments glass">
  <div class="gauges">
- <div><label>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
- <div><label>${icon('altitude')} Altitude</label><strong id="alt">280</strong><small>m</small></div>
+ <div><label data-i18n>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
+ <div><label data-i18n>${icon('altitude')} Altitude</label><strong id="alt">280</strong><small>m</small></div>
  </div>
  <div class="power">${icon('boost')}<div><div id="fuel"></div></div></div>
  </div>
  <div id="controls" class="glass"></div>
  <div id="mouseStick" hidden><i></i></div>
- <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-key="Space" class="glass">${icon('brake')}Brake</button><button data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
+ <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-i18n data-key="Space" class="glass">${icon('brake')}Brake</button><button data-i18n data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-i18n data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
  <div id="marker"><b></b><i></i></div>
  <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
  <div id="split" hidden><strong></strong><b></b></div>
- <button id="recover" class="glass" hidden><span></span>Retry leg · +4 s</button>
+ <button data-i18n id="recover" class="glass" hidden><span></span>Retry leg · +4 s</button>
  <div id="notice" class="glass"></div>
  <div id="toast" class="glass"></div>
  </div>
  <div id="overlay" hidden></div>`,
   )
+  for (const node of document.querySelectorAll('#world, #hud [aria-label], #hud [title]')) {
+    for (const attr of ['aria-label', 'title']) {
+      const key = node.getAttribute(attr)
+      if (key) labels.push(() => node.setAttribute(attr, tr(key)))
+    }
+  }
+  for (const node of document.querySelectorAll('#hud [data-i18n]')) {
+    const text = node.lastChild
+    const original = text.nodeValue
+    const key = original.trim()
+    labels.push(() => {
+      text.nodeValue = original.replace(key, tr(key))
+    })
+  }
+  localizeHUD()
 }
 let map
 export function atlas() {
@@ -226,6 +251,10 @@ function radar(s, g, traffic, cards) {
   c.fill()
   c.restore()
 }
+const directions = {
+  en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+  fr: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+}
 function compass(s) {
   const c = $('compass').getContext('2d')
   c.clearRect(0, 0, 680, 118)
@@ -242,7 +271,7 @@ function compass(s) {
     if (i % 9 === 0) {
       c.font = '900 30px "Figtree Variable", Arial'
       c.textAlign = 'center'
-      c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(i / 9 + 8) % 8], x, 35)
+      c.fillText(directions[language][(i / 9 + 8) % 8], x, 35)
     }
     c.fillRect(x - 1.5, i % 3 ? 64 : 51, 3, i % 3 ? 11 : 24)
   }
@@ -291,9 +320,9 @@ export function showSplit(s, record) {
           ? 'Rolled'
           : action === 'boost'
             ? 'Boosted'
-            : 'Clear'
-  result.firstChild.textContent = verdict + (s.streak > 1 ? ' ×' + s.streak : '')
-  result.lastChild.textContent = (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(2) + ' s · ' + label
+            : 'Cleared'
+  result.firstChild.textContent = tr(verdict) + (s.streak > 1 ? ' ×' + s.streak : '')
+  result.lastChild.textContent = (delta < 0 ? '−' : '+') + decimal(Math.abs(delta), 2) + ' s · ' + tr(label)
   result.lastChild.classList.toggle('ahead', delta < 0)
   result.style.setProperty('--accent', color)
   result.hidden = false
@@ -336,45 +365,48 @@ const shortcuts = {
 let controlsMode
 let bindingsUntil = 0
 function showBindings(mode) {
-  if (mode === controlsMode) return
-  controlsMode = mode
+  if (language + mode === controlsMode) return
+  controlsMode = language + mode
   bindingsUntil = performance.now() + 5000
   $('controls').innerHTML = shortcuts[mode]
-    .map(([key, label]) => `<span><kbd>${key}</kbd> ${label}</span>`)
+    .map(([key, label]) => `<span><kbd>${tr(key)}</kbd> ${tr(label)}</span>`)
     .join('')
 }
 function flightHint(s, m, g, climb, mode) {
-  if (s.unloading) return 'Braking · Unloading cargo'
-  if (s.parked) return (mode === 'keyboard' ? 'Press ' + climb : climb || 'Push up') + ' or boost to take off'
-  if (s.delivery) return 'Land at ' + regions[s.delivery.to].name + ' · Line up N/S'
-  if (s.run) return 'Near misses · Pass within 10 m'
+  if (s.unloading) return tr('Braking · Unloading cargo')
+  if (s.parked) {
+    const action = mode === 'keyboard' ? tr('Press {key}', { key: climb }) : climb || tr('Push up')
+    return tr('{action} or boost to take off', { action })
+  }
+  if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
+  if (s.run) return tr('Near misses · Pass within 10 m')
   if (g?.action === 'boost')
-    return (
-      'Hold ' +
-      { keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode] +
-      ' through the blue ring'
-    )
+    return tr('Hold {key} through the blue ring', {
+      key: tr({ keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode]),
+    })
   if (g?.action === 'roll')
     return {
-      keyboard: 'Roll through the ring · Q / E',
-      mouse: 'Scroll to roll at the pink ring',
-      gamepad: 'Roll through the ring · LB / RB',
-      touch: 'Tap Roll near the pink ring',
+      keyboard: tr('Roll through the ring · Q / E'),
+      mouse: tr('Scroll to roll at the pink ring'),
+      gamepad: tr('Roll through the ring · LB / RB'),
+      touch: tr('Tap Roll near the pink ring'),
     }[mode]
-  if (m?.kind === 3) return s.near ? 'In formation · Match throttle' : 'Catch the leader · Stay within 180 m'
-  if (mode !== 'keyboard' && m?.kind === 2) return 'Roll at the pink rings'
-  if (mode !== 'keyboard' && m?.kind === 4) return 'Hold boost at the blue rings'
-  if (m) return m.description
-  if (g?.region !== undefined) return 'Explore ' + regions[g.region].name + ' · Follow the diamond'
-  if (g) return 'Fly over ' + regions[g.field].name + ' runway below 110 m'
-  return 'All runways found · Look for turquoise diamonds'
+  if (m?.kind === 3)
+    return s.near ? tr('In formation · Match throttle') : tr('Catch the leader · Stay within 180 m')
+  if (mode !== 'keyboard' && m?.kind === 2) return tr('Roll at the pink rings')
+  if (mode !== 'keyboard' && m?.kind === 4) return tr('Hold boost at the blue rings')
+  if (m) return tr(m.description)
+  if (g?.region !== undefined)
+    return tr('Explore {region} · Follow the diamond', { region: tr(regions[g.region].name) })
+  if (g) return tr('Fly over {region} runway below 110 m', { region: tr(regions[g.field].name) })
+  return tr('All runways found · Look for turquoise diamonds')
 }
 let old = ''
 export function updateHUD(s, active, save, ready, crash, traffic, sky, record, device, connected) {
   $('album').hidden = !exploring(s)
   if (exploring(s)) setText($('album').lastElementChild, save.cards.length + ' / ' + postcards.length)
   setText($('localTime'), fmt(sky.hour * 60).padStart(5, '0'))
-  setText($('weather'), sky.name)
+  setText($('weather'), tr(sky.name))
   const wind = $('wind')
   wind.hidden = sky.speed < 0.5
   wind.firstChild.style.transform = 'rotate(' + (Math.atan2(sky.windZ, sky.windX) - s.heading) + 'rad)'
@@ -392,9 +424,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
           : 'keyboard'
   const climb =
     mode === 'gamepad'
-      ? 'Stick ' + (save.controls.padInvert ? 'down' : 'up')
+      ? tr(save.controls.padInvert ? 'Stick down' : 'Stick up')
       : mode === 'mouse'
-        ? 'Move ' + (save.controls.mouseInvert ? 'down' : 'up')
+        ? tr(save.controls.mouseInvert ? 'Move down' : 'Move up')
         : touch
           ? ''
           : save.climbKey
@@ -405,17 +437,18 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     setText(
       launch.lastChild,
       mode === 'gamepad'
-        ? 'Press A to fly'
+        ? tr('Press A to fly')
         : touch
-          ? 'Tap to fly'
+          ? tr('Tap to fly')
           : save.controls.mouseMode === 'look'
-            ? 'Press Enter to fly'
+            ? tr('Press Enter to fly')
             : save.controls.mouseMode === 'toggle'
-              ? 'Enter or click to fly'
-              : 'Enter or drag to fly',
+              ? tr('Enter or click to fly')
+              : tr('Enter or drag to fly'),
     )
   const flaring = s.parked && touchdownAge(s) < 0
   const key = [
+    language,
     flaring,
     mode,
     climb,
@@ -442,17 +475,18 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     if (s.delivery) title = s.parked ? regions[s.delivery.to].name : 'Delivery'
     if (flaring) title = 'Landing'
     if (s.unloading) title = 'Delivered'
-    $('title').textContent = title
-    $('count').textContent = s.delivery || s.unloading
-      ? '✈'
-      : s.run
-        ? save.nearMisses >= flybyGoal
-          ? '× ' + s.nearMisses
-          : save.nearMisses + ' / ' + flybyGoal
-        : m
-          ? Math.floor(s.progress) + ' / ' + m.goal
-          : save.visited.length + ' / 9'
-    $('hint').textContent = flaring ? 'Flare' : flightHint(s, m, g, climb, mode)
+    $('title').textContent = tr(title)
+    $('count').textContent =
+      s.delivery || s.unloading
+        ? '✈'
+        : s.run
+          ? save.nearMisses >= flybyGoal
+            ? '× ' + s.nearMisses
+            : save.nearMisses + ' / ' + flybyGoal
+          : m
+            ? Math.floor(s.progress) + ' / ' + m.goal
+            : save.visited.length + ' / 9'
+    $('hint').textContent = flaring ? tr('Flare') : flightHint(s, m, g, climb, mode)
     $('segments').innerHTML =
       m || s.run
         ? Array.from(
@@ -462,7 +496,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
         : ''
   }
   setText($('total'), fleetSize(save) + ' / ' + fleet.length)
-  setText($('location'), regionAt(s.x, s.z).name)
+  setText($('location'), tr(regionAt(s.x, s.z).name))
   setText($('speed'), String(Math.round(s.speed * 3.6)))
   setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
@@ -471,7 +505,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   if (m) {
     const clock = $('clock')
     setText(clock.firstChild, raceTime(s.time + s.penalty).slice(0, -1))
-    setText(clock.lastChild, record ? 'Best ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
+    setText(clock.lastChild, record ? tr('Best') + ' ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
     clock.classList.toggle('personal', !!record)
   }
   $('aim').hidden = ready || !m || !active?.aim || s.parked || s.takeoff || (active.d < 30 && m.kind !== 3)
@@ -503,7 +537,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
     marker.firstChild.textContent =
       (g.region !== undefined ? '◆ ' : '') +
-      (action ? (cue ? '✓ ' : '') + action.toUpperCase() + ' · ' : '') +
+      (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : 'Boost').toUpperCase() + ' · ' : '') +
       Math.round(d) +
       ' m'
     marker.style.cssText =
@@ -524,18 +558,19 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       (outside ? (!pos || Math.abs(angle) > 0.62 ? (angle < 0 ? 90 : -90) : pos.y < 100 ? 180 : 0) : 0) +
       'deg)'
     if (m && (Math.abs(angle) > 1.8 || (m.kind === 3 && d > 495))) {
-      retry = s.miss || (m.kind === 3 && d > 495 ? 'Boost to catch up' : 'Turn back')
+      retry = tr(s.miss || (m.kind === 3 && d > 495 ? 'Boost to catch up' : 'Turn back'))
       if (mode === 'gamepad' || mode === 'keyboard')
-        alert = retry + (mode === 'gamepad' ? ' · X' : ' · R') + ' to retry (+4 s)'
+        alert = tr('{reason} · {key} to retry (+4 s)', { reason: retry, key: mode === 'gamepad' ? 'X' : 'R' })
     }
   }
-  if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = climb ? 'Pull up · ' + climb : 'Pull up'
-  alert = landingHints[landingStatus(s)] ?? alert
-  if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = 'Edge of the archipelago · Turn back'
-  if (!ready && s.shield > 0 && !alert) alert = 'Traffic shield · ' + Math.ceil(s.shield) + ' s'
+  if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
+  const landing = landingHints[landingStatus(s)]
+  if (landing !== undefined) alert = tr(landing)
+  if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = tr('Edge of the archipelago · Turn back')
+  if (!ready && s.shield > 0 && !alert) alert = tr('Traffic shield · {time} s', { time: Math.ceil(s.shield) })
   if (crash) {
-    alert = crash.midair ? 'Midair collision' : 'Crash'
-    if (crash.pose.obstacle) alert += ' · ' + crash.pose.obstacle
+    alert = crash.midair ? tr('Midair collision') : tr('Crash')
+    if (crash.pose.obstacle) alert += ' · ' + tr(crash.pose.obstacle)
     if (m) alert += ' · +4 s'
   }
   if (alert) launch.hidden = true

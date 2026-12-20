@@ -1,3 +1,4 @@
+import { language } from './i18n.js'
 import { dist, height, missions, mix, turn } from './world.js'
 import { windExposure, verticalWind } from './weather.js'
 import { fleet } from './planes.js'
@@ -60,7 +61,7 @@ export function raceTime(seconds) {
     Math.floor(ticks / 6000) +
     ':' +
     String(Math.floor(ticks / 100) % 60).padStart(2, '0') +
-    '.' +
+    (language === 'fr' ? ',' : '.') +
     String(ticks % 100).padStart(2, '0')
   )
 }

@@ -1,5 +1,6 @@
 import { chromium, webkit, devices } from 'playwright'
 import assert from 'node:assert/strict'
+const french = process.argv.includes('french')
 const delivery = process.argv.includes('delivery')
 const ipad = process.argv.includes('ipad')
 const b = ipad ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -8,7 +9,7 @@ try {
   const p = await b.newPage(
     ipad
       ? devices['iPad Pro 11 landscape']
-      : { viewport: { width: 1440, height: 900 }, hasTouch: process.argv.includes('touch') },
+      : { locale: french ? 'fr-CA' : 'en-US', viewport: { width: 1440, height: 900 }, hasTouch: process.argv.includes('touch') },
   )
   p.on('response', (r) => {
     if (r.status() >= 400) console.log(r.status(), r.url())
@@ -38,15 +39,16 @@ try {
   const r = await p.goto(url)
   assert.ok(r.ok())
   await p.waitForSelector('#count:text("0 / 8")')
-  if (delivery) {
+  if (delivery || french) {
     const { mkdir } = await import('node:fs/promises')
     await mkdir('node_modules/.cache/planes-check', { recursive: true })
   }
   const shot = async (name) => {
     await p.waitForTimeout(450)
-    await p.screenshot({ path: (delivery ? 'node_modules/.cache/planes-check/' : '/tmp/') + name + '.jpg', quality: 91 })
+    await p.screenshot({ path: (delivery || french ? 'node_modules/.cache/planes-check/' : '/tmp/') + name + '.jpg', quality: 91 })
   }
   await shot('game')
+  if (french) await (await import('./tests/french-browser.js')).default(p, shot)
   if (delivery) await (await import('./tests/delivery-browser.js')).default(p, shot)
   if (process.argv.includes('coast')) await (await import('./tests/coast.js')).default(p, shot)
   if (process.argv.includes('landmarks')) await (await import('./tests/coast.js')).default(p, shot, true)
