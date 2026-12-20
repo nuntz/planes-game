@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { paintGeometry } from './planes.js'
-import { clamp, fields, runwaySize } from './world.js'
+import { paintGeometry, fleet, axleHeight, tailDown } from './planes.js'
+import { clamp, fields, runwaySize, mix, turn } from './world.js'
 
 const extend = 2.6,
   retract = 2.2
@@ -26,27 +26,20 @@ function approach(s, holding) {
 
 // Track actuator travel on flight time so a pause, a second render, or a
 // reload cannot advance the mechanism. Reversals start at the current stroke.
-export function playerGear(s, ready = false) {
+export function playerGear(s) {
   const time = s.time + (s.parkedTime || 0)
   if (!s.gear || s.gear.plane !== s.plane) {
     const down = !!(s.parked || s.takeoff || approach(s, false))
-    s.gear = { plane: s.plane, time, travel: Number(down), down, parked: !!s.parked }
+    s.gear = { plane: s.plane, time, travel: Number(down), down }
   }
   const g = s.gear
   const dt = Math.max(0, time - g.time)
   g.time = time
   if (s.parked) {
-    if (ready) delete g.touch
-    else if (!g.parked) {
-      g.touch = time
-      g.drop = clamp(g.altitude - s.y, 0, 14)
-      g.sink = g.pitch
-    }
     g.departing = false
     g.down = true
     g.travel = 1
   } else {
-    delete g.touch
     if (s.takeoff || (s.pitch > 0.12 && s.y > 53)) g.departing = true
     else if (s.pitch < -0.045 || !approach(s, true)) g.departing = false
     if (g.departing) g.down = !!s.takeoff && s.y < 31
@@ -57,27 +50,87 @@ export function playerGear(s, ready = false) {
     const rate = Math.max(1 / extend, (1 - g.travel) / seconds)
     g.travel = clamp(g.travel + dt * (g.down ? rate : -1 / retract))
   }
-  g.altitude = s.y
-  g.pitch = s.pitch
-  g.parked = !!s.parked
-  if (g.touch !== undefined) settle(g)
+  groundPose(s, g, fleet[s.plane].frame)
   return g
 }
 
-// The arcade landing assist accepts a touchdown several metres above the
-// pavement. Finish the flare visually, then let the mains take the weight
-// before the nose settles. The actual landing and stopping distances stay put.
-function settle(g) {
-  const age = g.time - g.touch
-  const flare = clamp(g.drop / 18, 0.2, 0.58)
-  const t = age - flare
-  if (t > 1.6) {
-    delete g.touch
+// The model's pitch and the direction of travel can differ close to the
+// surface. Start rounding out before the assist captures a steep descent.
+function finalPitch(pitch, altitude, water) {
+  const low = water ? 2 : 31
+  const flare = 1 - ease(altitude, low, water ? 16 : 73)
+  return mix(pitch, Math.max(pitch, water ? 0.075 : -0.07), flare)
+}
+
+function groundPose(s, g, frame) {
+  const fixed = frame === 1 || frame === 9
+  const water = s.afloat
+  g.altitude = s.y
+  g.pitch = s.pitch
+  g.bank = s.bank + s.roll
+  g.heading = s.heading
+  if (!s.parked && !s.takeoff) {
+    if (!s.boost && !s.spin && s.pitch <= 0) {
+      if (g.down && Math.abs(Math.sin(s.heading)) < 0.38) g.pitch = finalPitch(s.pitch, s.y, false)
+      else if (frame === 6 && s.speed <= 44) g.pitch = finalPitch(s.pitch, s.y, true)
+    }
     return
   }
-  g.pitch = g.sink + (0.076 - g.sink) * ease(age, 0, flare) - 0.076 * ease(t, 0, 0.58)
-  if (t < 0) g.altitude += 0.12 + (g.drop - 0.12) * (1 - age / flare) ** 2
-  else g.altitude += 0.12 * Math.exp(-7 * t) * Math.cos(15 * t)
+
+  // Unload the struts first, then lift off. On a taildragger the tail
+  // rises during the run, while the mains stay on the pavement.
+  const speed = s.speed
+  const rotate = ease(speed, 18, 36)
+  const climb = ease(speed, 32, 50)
+  if (water) {
+    const onStep = ease(speed, 4, 23)
+    g.pitch = 0.087 * onStep * (1 - climb) + s.pitch
+    g.altitude += 0.11 * onStep * (1 - climb)
+  } else if (s.takeoff) {
+    const tail = fixed ? tailDown * (1 - ease(speed, 5, 22)) : 0
+    g.pitch = tail + 0.14 * rotate * (1 - climb) + s.pitch
+    if (!fixed && frame !== 6) g.altitude += 0.13 * rotate * (1 - climb)
+  } else if (fixed) {
+    g.pitch = mix(tailDown, 0.066, ease(speed, 5, 24))
+  }
+
+  const l = s.landing
+  if (l) {
+    const age = g.time - l.start
+    const t = age - l.duration
+    const weight = l.power === undefined ? 1 : 1 - ease(g.time - l.power, 0, 0.5)
+    const align = weight * (1 - ease(age, 0, l.duration))
+    g.bank = l.bank * align
+    g.heading += turn(l.heading - s.heading) * align
+    const entry = finalPitch(l.pitch, (water ? 1.85 : 20.6) + l.drop, water)
+    const nose = mix(entry, water ? 0.091 : 0.11, ease(age, 0, 0.65 * l.duration))
+    g.pitch = mix(g.pitch, nose, weight * (1 - ease(t, 0.1, water ? 0.62 : 1.02)))
+    if (t < 0) {
+      // Match the incoming sink rate and arrive with just enough vertical
+      // speed to compress the gear. Limit tangents for very shallow passes.
+      const contact = water ? 0.11 : fixed ? 0 : 0.13
+      const h = Math.max(0, l.drop - contact)
+      const u = age / l.duration
+      const sink = clamp(-Math.sin(l.pitch) * l.speed * l.duration, 0, 2 * h)
+      const end = Math.min(h, l.duration * 1.35)
+      const rise = (1 - u) * ((1 - u) * (h * (1 + 2 * u) - sink * u) + end * u * u)
+      // Adding power during the flare starts a climb underneath the
+      // remaining descent. Carry that height through the contact time.
+      g.altitude = mix(g.altitude, s.y + contact, weight) + rise
+    } else if (!fixed) {
+      // A brief compression and damped return, with a softer response on floats.
+      const compression = water
+        ? -0.09 * Math.exp(-3 * t) * Math.sin(9 * t)
+        : 0.13 * Math.exp(-7 * t) * (Math.cos(13 * t) - 0.25 * Math.sin(13 * t))
+      if (water) g.altitude += compression * weight
+      else g.altitude = mix(g.altitude, s.y + compression, weight)
+    }
+  }
+  // Keep a rigid axle on the ground during the roll and taper the
+  // offset away once clear, so handing control back cannot move the plane.
+  const grounded = 1 - ease(g.altitude - 20.6, 0, 3)
+  if (fixed) g.altitude += (axleHeight(g.pitch) - 1.92) * grounded
+  if (frame === 6 && !water) g.altitude += 0.08 * grounded
 }
 
 // A scheduled flight has known touchdown and liftoff times. Evaluate the

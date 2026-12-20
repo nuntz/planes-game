@@ -102,6 +102,7 @@ export function target(s, index = s.progress) {
 }
 export function resetLeg(s) {
   delete s.gear
+  delete s.landing
   const m = missions[s.id]
   Object.assign(s, {
     afloat: false,
@@ -256,16 +257,53 @@ function attitude(s, p, steer, lift, dt, sky, clearance) {
   return exposure
 }
 
+// Capture the entry to the assisted flare on the physics tick. A slow
+// renderer or a save between frames must start at the same height and attitude.
+function land(s, altitude, water) {
+  const y = water ? 1.85 : 20.6
+  const drop = Math.max(0, altitude - y)
+  const duration = water ? 0.12 : clamp(Math.sqrt(drop) * 0.31, 0.24, 1)
+  // Use aerodynamic drag until the wheels load up, reserving enough
+  // pavement for full braking even on a late assisted landing.
+  const spare = water ? 0 : runwayRemaining(s) - 5 - s.speed ** 2 / (2 * rolloutDeceleration)
+  s.landing = {
+    start: s.time + (s.parkedTime || 0),
+    duration,
+    coast: clamp(spare / (Math.max(s.speed, 1) * (duration + 0.3))),
+    drop,
+    speed: s.speed,
+    pitch: s.pitch,
+    bank: turn(s.bank + s.roll),
+    heading: s.heading,
+  }
+  s.afloat = water
+  if (water) s.shield = 0
+  else s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
+  s.y = y
+  s.parked = true
+  s.bank = s.pitch = s.roll = s.spin = 0
+  s.boost = false
+  return 'landed'
+}
+
+// The mission clock stops during rollout, but the airfield clock keeps running.
+export function touchdownAge(s) {
+  const l = s.landing
+  return l ? s.time + (s.parkedTime || 0) - l.start - l.duration : Infinity
+}
+
 export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.done) return
   const m = missions[s.id],
     p = fleet[s.plane]
   const { steer = 0, lift = 0, boost = false, brake = false, roll = 0 } = input
+  if (s.landing && touchdownAge(s) > 1.6) delete s.landing
   if (s.parked) {
     // A late touchdown may leave enough room to stop but not accelerate again.
     const turnAround = !s.afloat && runwayRemaining(s) < 100
     if ((lift > 0 || boost) && (!turnAround || s.speed === 0)) {
       if (turnAround) s.heading = s.heading === 0 ? Math.PI : 0
+      if (s.landing) s.landing.power = s.time + (s.parkedTime || 0)
       s.parked = false
       s.takeoff = true
     } else {
@@ -273,10 +311,20 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
       // Keep island traffic and boats moving without charging mission time.
       if (m) s.parkedTime = (s.parkedTime || 0) + dt
       else s.time += dt
-      s.speed = Math.max(0, s.speed - dt * (s.afloat ? 10 : rolloutDeceleration))
+      const coasting = (s.landing?.coast || 0) * clamp(1 - touchdownAge(s) / 0.3)
+      const drag = s.afloat ? 10 : mix(rolloutDeceleration, 3.5, coasting)
+      s.speed = Math.max(0, s.speed - dt * drag)
       s.x += s.speed * dt * Math.sin(s.heading)
       s.z -= s.speed * dt * Math.cos(s.heading)
-      if (s.afloat) return checkContact(s, traffic, sky, obstacles, false)
+      if (s.afloat) {
+        const hit = checkContact(s, traffic, sky, obstacles, false)
+        if (hit) return hit
+      }
+      if (s.landing && s.landing.x === undefined && touchdownAge(s) >= 0) {
+        s.landing.x = s.x
+        s.landing.z = s.z
+        return 'touchdown'
+      }
       return
     }
   }
@@ -285,9 +333,13 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   s.time += dt
   if (s.takeoff) {
     s.speed = Math.min(50, s.speed + dt * (s.afloat ? 12 : 23))
-    s.x += s.speed * dt * Math.sin(s.heading)
-    s.z -= s.speed * dt * Math.cos(s.heading)
-    s.pitch = clamp((s.speed - 30) / 20) * 0.31
+    // Flight path angle trails the nose through rotation. Build lift
+    // progressively, then blend into the climb without a kink at full speed.
+    const u = clamp((s.speed - 32) / 18)
+    s.pitch = 0.31 * u * u * (3 - 2 * u)
+    const run = s.speed * dt * Math.cos(s.pitch)
+    s.x += run * Math.sin(s.heading)
+    s.z -= run * Math.cos(s.heading)
     s.y += s.speed * dt * Math.sin(s.pitch)
     if (s.afloat) {
       const contact = checkContact(s, traffic, sky, obstacles, height(s.x, s.z) >= s.y - 1.8)
@@ -339,36 +391,12 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const ground = s.y < Math.max(0, height(s.x, s.z)) + 6
   // Preserve the gentle braking assist. At normal cruise, leave low passes
   // alone until the step that would otherwise register a terrain strike.
-  if ((ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear') {
-    Object.assign(s, {
-      y: 20.6,
-      parked: true,
-      heading: Math.cos(s.heading) > 0 ? 0 : Math.PI,
-      bank: 0,
-      pitch: 0,
-      roll: 0,
-      spin: 0,
-      boost: false,
-    })
-    return 'landed'
-  }
+  if ((ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear')
+    return land(s, y0, false)
   const climbingOffWater = p.frame === 6 && s.pitch > 0 && s.y > 2 && s.y < 6 && height(s.x, s.z) < -12
   const contact = checkContact(s, traffic, sky, obstacles, ground && !alighting && !climbingOffWater)
   if (contact) return contact
-  if (alighting && s.pitch <= 0 && s.y <= 1.95) {
-    Object.assign(s, {
-      shield: 0,
-      y: 1.85,
-      afloat: true,
-      parked: true,
-      pitch: 0,
-      bank: 0,
-      roll: 0,
-      spin: 0,
-      boost: false,
-    })
-    return 'landed'
-  }
+  if (alighting && s.pitch <= 0 && s.y <= 1.95) return land(s, y0, true)
   if (!m) return
   if (m.kind === 3) {
     let a = m.route[s.leg],

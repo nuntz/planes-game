@@ -166,12 +166,15 @@ function airborne(p, path, d, speed, altitude, ground, overfly) {
     y += 81 * (1 - u) ** 2 * (1 + 2 * u)
     vy -= (d < path.length / 2 ? 1 : -1) * 0.54 * u * (1 - u) * step
   }
-  const lift = overfly ? 0 : clamp(1 - edge / 150)
+  const lift = overfly ? 0 : clamp(1 - edge / 115)
+  // Round out before reaching the threshold and hold the nose through
+  // wheel contact. Match the slope of the climb farther from the strip.
+  const flare = lift * lift * (3 - 2 * lift)
   p.x = x
   p.z = z
   p.y = y
   p.heading = Math.atan2(vx, -vz)
-  p.pitch = Math.atan2(vy, along) + 0.075 * lift * lift
+  p.pitch = mix(Math.atan2(vy, along), 0.11, flare)
   p.bank = -Math.atan((curvature * speed * speed) / 9.81)
   p.phase = d < path.length / 2 ? (edge < 1800 ? 'climb' : 'cruise') : edge < 1800 ? 'approach' : 'cruise'
   if (overfly && edge < 900) p.phase = 'go-around'
@@ -224,7 +227,8 @@ function turnaround(p, trip, port, t, ground) {
   } else if (dt < rollTime) {
     p.speed = mix(rotate, taxi, dt / rollTime)
     p.z = port.z + sign * (contact - dt * (rotate + p.speed) * 0.5)
-    p.pitch = 0.075 * clamp(1 - dt / 2) ** 2
+    const u = clamp(1 - dt / (arriving ? 1.5 : 2.3))
+    p.pitch = 0.11 * u * u * (3 - 2 * u)
     p.phase = arriving ? 'rollout' : 'takeoff'
   } else {
     const angle = clamp((dt - rollTime) / taxiTime) * Math.PI * 0.5

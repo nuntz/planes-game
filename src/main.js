@@ -486,7 +486,7 @@ function frame(t) {
         tickWeather(save, step, sky)
         const command = input(step)
         const event = advance(s, command, step, view.traffic, sky, view.obstacles)
-        view.deflect(command, s.spin, step)
+        view.deflect(command, s, step)
         recordPose(s)
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
@@ -501,9 +501,10 @@ function frame(t) {
           }
           persist()
         }
-        if (event === 'landed') {
+        if (event === 'landed') persist()
+        if (event === 'touchdown') {
           beep([392, 523, 659])
-          persist()
+          buzz(85, s.afloat ? 0.15 : 0.23)
         }
         if (event === 'pass') {
           view.pass(s)
@@ -562,7 +563,7 @@ function frame(t) {
         saveAt = t + 5000
       }
     }
-    motor(s, save.audio && !ready && !panel && !s.parked && !crash, sky)
+    motor(s, save.audio && !ready && !panel && (!s.parked || s.speed > 0) && !crash, sky)
     const pose = crash?.pose || s
     const record = timingRecord(s.id, save, ghost)
     const pace =

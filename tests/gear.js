@@ -2,7 +2,7 @@ import * as T from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { attachGear, playerGear, trafficGear } from '../src/gear.js'
-import { advance, launch, park, resetLeg } from '../src/flight.js'
+import { advance, launch, park, resetLeg, touchdownAge } from '../src/flight.js'
 import { fields } from '../src/world.js'
 import { airplane, attachPropellers, fleet } from '../src/planes.js'
 import { airfield } from '../src/airfield.js'
@@ -174,5 +174,116 @@ test('fixed wheels and pontoons never gain a second set of retractable wheels', 
     const plane = airplane(id, true)
     assert.equal(attachGear(plane, fleet[id]), null)
     assert.equal(plane.getObjectByName('landing gear'), undefined)
+  }
+})
+
+test('a saved flare levels the wings and straightens before one main-wheel contact', () => {
+  for (const heading of [0.22, Math.PI - 0.22]) {
+    const s = { ...launch(0), ...fields[0], heading, bank: 0.33, pitch: -0.31, y: 30, speed: 39 }
+    // No render before capture. Intermittent frames must not change the result.
+    assert.equal(advance(s, { brake: true }, 1 / 60), 'landed')
+    const entry = playerGear(s)
+    close(entry.altitude, 30)
+    assert.ok(entry.bank > 0.2)
+    const clock = s.time
+    let contact = 0
+    for (let i = 0; i < 220; i++) {
+      const event = advance(s, {}, 1 / 60)
+      if (i === 23) {
+        const saved = JSON.parse(JSON.stringify(s))
+        const a = playerGear(s),
+          b = playerGear(saved)
+        assert.ok(a.altitude < 30 && a.altitude > 21)
+        assert.ok(a.bank > 0 && a.bank < 0.22)
+        close(a.altitude, b.altitude)
+        close(a.pitch, b.pitch)
+        close(a.heading, b.heading)
+      }
+      if (event !== 'touchdown') continue
+      contact++
+      const pose = playerGear(s)
+      assert.ok(touchdownAge(s) >= 0 && touchdownAge(s) < 1 / 60)
+      close(pose.heading, s.heading)
+      close(pose.bank, 0)
+      assert.ok(pose.pitch > 0.09 && pose.altitude < 20.74)
+      assert.ok(s.speed > 33, 'braking before the wheels touched')
+    }
+    assert.equal(contact, 1)
+    close(s.time, clock)
+    close(s.speed, 0)
+    assert.equal(s.landing, undefined)
+  }
+})
+
+test('rotation raises the nose wheel while the mains carry the plane, then unloads both struts', () => {
+  const s = park(launch(0), 0)
+  const plane = airplane(0, true)
+  const gear = attachGear(plane, fleet[0])
+  const tires = plane.getObjectsByProperty('name', 'tire')
+  const bottom = (i) => new T.Box3().setFromObject(tires[i], true).min.y
+  const step = (n) => {
+    for (let i = 0; i < n; i++) advance(s, { lift: 1 }, 1 / 60)
+    const pose = playerGear(s)
+    plane.rotation.x = pose.pitch
+    plane.position.y = pose.altitude
+    gear(pose.travel, pose.time, s.speed)
+    plane.updateMatrixWorld()
+  }
+  step(78)
+  assert.ok(plane.rotation.x > 0.09)
+  close(s.pitch, 0)
+  close(bottom(0), 18.68, 0.012)
+  close(bottom(1), 18.68, 0.012)
+  assert.ok(bottom(2) > 18.94)
+  step(30)
+  assert.ok(s.pitch > 0 && plane.rotation.x > s.pitch)
+  for (const i of [0, 1, 2]) assert.ok(bottom(i) > 19)
+})
+
+test('fixed-wheel planes raise their tails before liftoff and floatplanes rise onto the step', () => {
+  for (const id of [1, 9, 6]) {
+    const s = park(launch(0, id), 0)
+    const water = id === 6
+    if (water) Object.assign(s, { x: 3150, z: -3000, y: 1.85, afloat: true })
+    const initial = playerGear(s).pitch
+    const plane = airplane(id, true)
+    let last = s.gear.altitude
+    for (let i = 0; s.parked || s.takeoff; i++) {
+      assert.ok(i < 420)
+      advance(s, { lift: 1 }, 1 / 60)
+      const pose = playerGear(s)
+      assert.ok(Math.abs(pose.altitude - last) < 0.27)
+      last = pose.altitude
+      if (s.speed > 21 && s.speed < 22) {
+        if (water) {
+          assert.ok(pose.pitch > 0.07 && pose.altitude > 1.93)
+        } else {
+          assert.ok(initial > 0.15 && pose.pitch < 0.03)
+          plane.position.y = pose.altitude
+          plane.rotation.x = pose.pitch
+          close(new T.Box3().setFromObject(plane, true).min.y, 18.68, 0.016)
+        }
+      }
+    }
+    close(s.gear.altitude, s.y)
+    close(s.gear.pitch, s.pitch)
+  }
+})
+
+test('adding power before touchdown blends the flare into a climb without a height jump', () => {
+  for (const delay of [0, 12, 28]) {
+    const s = { ...launch(0), ...fields[0], y: 23, pitch: -0.3, heading: 0 }
+    const dt = 1 / 60
+    assert.equal(advance(s, {}, dt), 'landed')
+    let last = playerGear(s).altitude
+    for (let i = 0; i < 135; i++) {
+      const event = advance(s, { lift: i >= delay ? 1 : 0 }, dt)
+      assert.notEqual(event, 'touchdown')
+      const pose = playerGear(s)
+      assert.ok(Math.abs(pose.altitude - last) < 0.29)
+      last = pose.altitude
+      if (!s.parked && !s.takeoff) break
+    }
+    assert.ok(s.y >= 34)
   }
 })

@@ -205,6 +205,10 @@ export function attachSurfaces(plane) {
   }
 }
 
+// Taildraggers pivot about the axle ahead of the centre of gravity.
+export const tailDown = 0.17
+export const axleHeight = (pitch) => 1.48 * Math.cos(pitch) - 0.6 * Math.sin(pitch) + 0.39
+
 export function airplane(id = 0, simple = false) {
   const key = id + '-' + simple
   if (cache.has(key)) return cache.get(key).clone()
@@ -335,6 +339,11 @@ export function airplane(id = 0, simple = false) {
     for (let i = -5; i <= 5; i++)
       for (let s of [-1, 1]) box(ink, s * 0.805, 0.18, i * 0.34, 0.045, 0.19, 0.17)
   const span = [5.85, 5, 6.25, 5.3, 7.65, 5.1, 5.8, 7, 5.37, 5.7, 6.36, 6, 4.9][f]
+  if (f === 1 || f === 9) {
+    const y = (0.17 + 3.6 * Math.sin(tailDown) - axleHeight(tailDown)) / Math.cos(tailDown)
+    box(ink, 0, y / 2, 3.6, 0.11, -y, 0.12)
+    add(new T.CylinderGeometry(0.17, 0.17, 0.15, 14), ink, 0, y, 3.6, 0, 0, Math.PI / 2)
+  }
   const wingY = f === 9 ? 0.85 : -0.12
   const delta = f === 3 || f === 10
   // Keep each hinged panel rigid, including its paint and end caps. Store

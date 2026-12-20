@@ -1,5 +1,5 @@
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { goldTime, landingStatus } from './flight.js'
+import { goldTime, landingStatus, touchdownAge } from './flight.js'
 import {
   missions,
   regions,
@@ -411,7 +411,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
               ? 'Enter or click to fly'
               : 'Enter or drag to fly',
     )
+  const flaring = s.parked && touchdownAge(s) < 0
   const key = [
+    flaring,
     mode,
     climb,
     s.id,
@@ -428,13 +430,15 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   ].join('/')
   if (old !== key) {
     old = key
-    $('title').textContent = s.parked
-      ? s.afloat
-        ? 'On water'
-        : 'On runway'
-      : s.run
-        ? 'Flyby Run'
-        : m?.name || 'Free flight'
+    $('title').textContent = flaring
+      ? 'Landing'
+      : s.parked
+        ? s.afloat
+          ? 'On water'
+          : 'On runway'
+        : s.run
+          ? 'Flyby Run'
+          : m?.name || 'Free flight'
     $('count').textContent = s.run
       ? save.nearMisses >= flybyGoal
         ? '× ' + s.nearMisses
@@ -442,7 +446,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       : m
         ? Math.floor(s.progress) + ' / ' + m.goal
         : save.visited.length + ' / 9'
-    $('hint').textContent = flightHint(s, m, g, climb, mode)
+    $('hint').textContent = flaring ? 'Flare' : flightHint(s, m, g, climb, mode)
     $('segments').innerHTML =
       m || s.run
         ? Array.from(
@@ -454,7 +458,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   setText($('total'), fleetSize(save) + ' / ' + fleet.length)
   setText($('location'), regionAt(s.x, s.z).name)
   setText($('speed'), String(Math.round(s.speed * 3.6)))
-  setText($('alt'), String(Math.round(s.y)))
+  setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
   $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
   $('clock').hidden = ready || !m

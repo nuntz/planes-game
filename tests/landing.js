@@ -3,6 +3,7 @@ import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
 
 export default async function landing(page, shot) {
+  if (process.argv.includes('motion')) return motion(page, shot)
   // Approach beyond the old cutoff, with First Flight still in progress.
   const key = 'planes.airclub.v1'
   const flight = { ...launch(0), ...fields[0], z: fields[0].z - 230, y: 43, heading: 0, progress: 1 }
@@ -54,4 +55,55 @@ export default async function landing(page, shot) {
   assert.equal(resumed.penalty, 0)
   assert.ok(!resumed.gear.down && resumed.gear.travel < 1)
   assert.ok(!resumed.parked && !resumed.takeoff)
+}
+
+// Hold the side view and advance on the flight clock rather than wall time.
+// This also exercises landing assist with several physics ticks per render.
+async function motion(page, shot) {
+  const flight = { ...launch(0), ...fields[0], y: 30.6, pitch: -0.27, speed: 39, heading: 0 }
+  await page.addInitScript((flight) => {
+    localStorage.setItem('planes.airclub.v1', JSON.stringify({ flight, audio: false }))
+    const request = window.requestAnimationFrame.bind(window)
+    let now = performance.now()
+    window.steps = 0
+    window.requestAnimationFrame = (fn) =>
+      request(() => {
+        if (window.steps > 0) {
+          now += 100
+          window.steps--
+        }
+        fn(now)
+      })
+  }, flight)
+  await page.reload()
+  await page.waitForSelector('#notice:text("Clear to land")')
+  async function step(n, name) {
+    await page.evaluate((n) => {
+      window.steps = n
+    }, n)
+    await page.waitForFunction(() => window.steps === 0, null, { timeout: 90000 })
+    await shot(name)
+  }
+  await page.keyboard.press('Enter')
+  const { width, height } = page.viewportSize()
+  await page.mouse.move(width * 0.28, height * 0.53)
+  await page.keyboard.down('Alt')
+  await page.mouse.down()
+  await page.mouse.move(width * 0.58, height * 0.53)
+  await step(7, 'flare')
+  assert.equal(await page.locator('#title').textContent(), 'Landing')
+  assert.ok(Number(await page.locator('#alt').textContent()) > 21)
+  await step(4, 'mains')
+  assert.equal(await page.locator('#title').textContent(), 'On runway')
+  await step(6, 'nose')
+  await step(17, 'rollout')
+  assert.equal(await page.locator('#speed').textContent(), '0')
+  await page.keyboard.up('Alt')
+  await page.keyboard.down('w')
+  await step(13, 'rotation')
+  await step(5, 'liftoff')
+  await page.keyboard.up('w')
+  await page.mouse.up()
+  await step(13, 'climb')
+  assert.ok(Number(await page.locator('#alt').textContent()) > 34)
 }

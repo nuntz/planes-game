@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { coastLayer } from './reflections.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { airplane, fleet, paintGeometry, stationaryPropellers } from './planes.js'
+import { airplane, fleet, paintGeometry, stationaryPropellers, axleHeight, tailDown } from './planes.js'
 import { attachGear } from './gear.js'
 import { sceneryLayer, sunlit, windowColor } from './lighting.js'
 import { lights, pavementLights } from './atmosphere.js'
@@ -59,7 +59,8 @@ function parkedPlane(id, z) {
   const plane = airplane(id, true)
   stationaryPropellers(plane)
   const gear = attachGear(plane, spec)
-  const depth = gear ? 1.81 : 1.87
+  const depth = gear ? 1.81 : axleHeight(tailDown)
+  if (!gear) plane.rotation.x = tailDown
   plane.position.y = 18.68 + depth
   gear?.(1, 0, 0)
   plane.position.y = 0

@@ -3,7 +3,7 @@ import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
-import { gateSparks, ring, trail } from './flightEffects.js'
+import { gateSparks, ring, trail, touchdownMist } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { airplane, attachPropellers, attachSurfaces, fleet } from './planes.js'
@@ -13,7 +13,7 @@ import { seaReflections } from './reflections.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
 import { missions, dist, clamp, mix, height } from './world.js'
-import { target, runway } from './flight.js'
+import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
 const v = new T.Vector3()
@@ -39,6 +39,7 @@ export function createView(canvas) {
     burst = createBurst(scene)
   scene.add(...traffic.all)
   const sparks = gateSparks(scene)
+  const mist = touchdownMist(scene)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sights = createSights(scene)
   const rain = rainCurtain(scene)
@@ -171,14 +172,14 @@ export function createView(canvas) {
     if (ready || crash) player.surfaces()
     burst(crash)
     sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
-    const gear = player.gear && playerGear(s, ready)
-    const altitude = gear?.altitude ?? s.y,
-      pitch = gear?.pitch ?? s.pitch
+    mist(s, touchdownAge(s), fleet[s.plane].frame, !crash && !reducedMotion.matches)
+    const gear = playerGear(s)
+    const { altitude, pitch } = gear
     pose = s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
-    const roll = mix(-s.bank - s.roll, -0.195 + Math.sin(t * 0.72) * 0.035, pose)
+    const roll = mix(-gear.bank, -0.195 + Math.sin(t * 0.72) * 0.035, pose)
     player.position.set(s.x, altitude + pose * 0.09 * Math.sin(t * 3), s.z)
-    player.rotation.set(pitch + pose * 0.1, -s.heading + pose * 0.23, roll, 'YXZ')
-    if (gear) player.gear(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
+    player.rotation.set(pitch + pose * 0.1, -gear.heading + pose * 0.23, roll, 'YXZ')
+    player.gear?.(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
     const running = !s.parked || s.speed > 0
     player.propellers?.(dt, s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1)
     player.children.forEach((c) => {
@@ -204,8 +205,11 @@ export function createView(canvas) {
         Math.max(1, 1.33 / camera.aspect) *
         Math.max(1, span / 6.5) +
       (crash?.age || 0) * 10
-    let heading = s.heading + orbit,
-      theta = 0.31 - lookHeight + (mode === 2 ? 0.38 : 0) - pitch * 0.85
+    // Keep the horizon steady enough to see the nose move against it.
+    const low = gear.down || gear.departing || s.afloat || fleet[s.plane].frame === 6
+    const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
+    const heading = gear.heading + orbit,
+      theta = 0.31 - lookHeight + (mode === 2 ? 0.38 : 0) - pitch * follow
     camera.position.set(
       s.x - Math.sin(heading) * back * Math.cos(theta),
       altitude + Math.sin(theta) * back,
@@ -327,8 +331,15 @@ export function createView(canvas) {
   function pass(s) {
     sparks.emit(s, player, missions[s.id].route[s.progress - 1].action)
   }
-  function deflect(input, spin, dt) {
-    player?.surfaces(input, spin, dt)
+  function deflect(input, s, dt) {
+    if (s.parked || s.takeoff) {
+      const t = touchdownAge(s)
+      const lift = s.takeoff
+        ? 0.65 * T.MathUtils.smoothstep(s.speed, 14, 30) * (1 - T.MathUtils.smoothstep(s.speed, 34, 50))
+        : 0.53 * (1 - T.MathUtils.smoothstep(t, 0, 0.9))
+      const brake = s.takeoff ? 0.42 : T.MathUtils.smoothstep(s.speed, 0, 16)
+      player?.surfaces({ lift, brake }, 0, dt)
+    } else player?.surfaces(input, s.spin, dt)
   }
   return { render, pass, deflect, traffic, obstacles: createObstacles(land.solids, sights) }
 }

@@ -278,3 +278,70 @@ export function gateSparks(scene) {
     },
   }
 }
+
+// Anchor tire dust and spray to first contact. The aircraft rolls away
+// while rubber smoke disperses or the drops fall back into the wake.
+export function touchdownMist(scene) {
+  const rng = random(638),
+    seeds = []
+  for (const side of [-1, 1]) for (let i = 0; i < 35; i++) seeds.push(side * (0.2 + rng()), rng(), rng())
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(seeds, 3))
+  const uniforms = {
+    age: { value: 0 },
+    track: { value: 0 },
+    water: { value: false },
+    light: { value: 1 },
+  }
+  const mist = new T.Points(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+      uniform float age, track;
+      uniform bool water;
+      varying float fade;
+      void main(){
+        float t=max(0.,age-position.z*.09);
+        float size;
+        vec3 p=vec3(sign(position.x)*track,.08,0.);
+        if(water){
+          p+=vec3(3.6*position.x,2.+position.y*4.-4.9*t,-8.*position.z)*t;
+          size=.06+.19*position.y;
+          fade=step(0.,p.y)*.7*(1.-smoothstep(.16,.8,t));
+        }else{
+          p.z-=position.z*1.7;
+          p+=vec3(position.x*.89,.4+position.y,-position.z*4.)*t;
+          size=.35+t*(1.65+position.y);
+          fade=.051*(1.-smoothstep(.04,.73,t));
+        }
+        vec4 eye=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*eye;
+        gl_PointSize=clamp(760.*size/max(1.,-eye.z),1.,128.);
+        fade*=smoothstep(0.,.04,t);
+      }`,
+      fragmentShader: `
+      uniform float light;
+      varying float fade;
+      void main(){
+        float r=length(gl_PointCoord-.5)*2.;
+        gl_FragColor=vec4(vec3(.86,.93,1.)*light,fade*(1.-smoothstep(.0,1.,r)));
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  mist.frustumCulled = false
+  scene.add(mist)
+  return (s, age, frame, enabled) => {
+    mist.visible = enabled && s.landing?.x !== undefined && age >= 0 && age < 0.9
+    if (!mist.visible) return
+    mist.position.set(s.landing.x, s.afloat ? 0.16 : 18.68, s.landing.z)
+    mist.rotation.y = -s.heading
+    uniforms.age.value = age
+    uniforms.track.value = frame === 6 ? 1.28 : frame === 1 || frame === 9 ? 1.06 : 1.65
+    uniforms.water.value = s.afloat
+    uniforms.light.value = 1 - sunlight.night.value * 0.78
+  }
+}
