@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { height, nearStreet } from '../src/world.js'
+import { valleys, reach, volcano } from '../src/watersheds.js'
+import { nearRoute } from '../src/routes.js'
+import { fishingGrounds } from '../src/shipping.js'
+import { cloudLayer } from '../src/clouds.js'
+import { sunlight } from '../src/lighting.js'
+
+test('each channel runs downhill between dry banks and reaches navigable sea', () => {
+  for (const v of valleys) {
+    let previous = Infinity
+    let falls = false
+    for (const p of v.sections) {
+      const { x, z, y, width, d } = p
+      const label = v.name + ' at ' + d + ' m'
+      assert.ok(y <= previous && y >= 0, label)
+      previous = y
+      falls ||= p.slope > 1
+      assert.equal(reach(x, z).y, y, label)
+      if (d > 40) assert.ok(height(x, z) < y - 5, label)
+      assert.ok(!nearStreet(x, z, width + 75) && !nearRoute(x, z, width + 75), label)
+      if (y > 0)
+        for (const sign of [-1, 1]) {
+          const off = (width + 20) * sign
+          const bank = height(x + (v.alongX ? 0 : off), z + (v.alongX ? off : 0))
+          assert.ok(bank > y + Math.min(y, 4), label)
+        }
+    }
+    assert.ok(falls, v.name)
+    const sea = v.sections.at(-1)
+    assert.equal(sea.y, 0)
+    assert.ok(
+      height(sea.x + v.sign * (v.alongX ? 100 : 0), sea.z + v.sign * (v.alongX ? 0 : 100)) < -12,
+      v.name,
+    )
+  }
+})
+
+test('the caldera has a sunken floor and a low entrance from the south', () => {
+  const { x, z, level } = volcano
+  assert.ok(height(x, z) < level)
+  assert.ok(height(x, z - 251) > 700)
+  for (let d = 0; d < 1000; d += 5) assert.ok(height(x, z + d) < 690)
+})
+
+test('trawler courses and dolphin pods stay in open water', () => {
+  for (const [x, z] of fishingGrounds) {
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.02)
+      for (const [u, v] of [
+        [297, 191],
+        [128, 128],
+        [156, 156],
+      ])
+        assert.ok(height(x + u * Math.sin(angle), z + v * Math.cos(angle)) < -12)
+  }
+})
+
+test('the camera can enter a cloud, follow it in wind and leave it again', () => {
+  const scene = new T.Scene()
+  const density = cloudLayer(scene)
+  const camera = new T.Vector3(-1689, 1042, -4040)
+  const sky = { driftX: 0, driftZ: 0, rain: 0 }
+  assert.equal(density(camera, 0, sky), 1)
+  camera.x += 16120
+  sky.driftX = 120
+  assert.equal(density(camera, 0, sky), 1)
+  camera.y = 60
+  assert.equal(density(camera, 0, sky), 0)
+  assert.equal(sunlight.flash.value, 0)
+  sky.rain = 1
+  density(camera, 4.29, sky)
+  assert.ok(sunlight.flash.value > 0)
+  density(camera, 5, sky)
+  assert.equal(sunlight.flash.value, 0)
+})

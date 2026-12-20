@@ -1,4 +1,5 @@
 import './lighting.js'
+import './watersheds.js'
 import './flightEffects.js'
 import './controls.js'
 import './input.js'

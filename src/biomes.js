@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { volcano } from './watersheds.js'
 import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
 import { clamp } from './world.js'
 
@@ -20,7 +21,19 @@ export function biomeMaterial(ground) {
         `#include <color_fragment>
         vec2 land = sunPosition.xz;
         float h = sunPosition.y;
-        if (zone == 1.) {
+        if(h<8.) diffuseColor.rgb*=mix(vec3(.6,.72,.77),vec3(1.),smoothstep(0.,7.,h+sin(land.x*.17+land.y*.09)));
+        if(zone==12.) {
+          // Vines follow the contours. Pale headlands separate the plots.
+          vec2 field = mat2(.88,.47,-.47,.88)*land;
+          float row = h*.63+field.x*.37+.88*sin(field.y*.053);
+          float hedge=smoothstep(-.4,.4,sin(row))*(1.-smoothstep(1.,3.,fwidth(row)));
+          float lane=smoothstep(.975,.996,cos(field.y*.067));
+          diffuseColor.rgb=mix(mix(vec3(.43,.44,.085),vec3(.074,.25,.035),hedge),vec3(.68,.5,.19),lane);
+        } else if(zone == 11.) {
+          float seam=abs(sin(h*.062+.85*sin(land.x*.062)+.93*cos(land.y*.058)));
+          diffuseColor.rgb*=.82+.28*seam;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.128,.018),(1.-smoothstep(170.,235.,length(land-vec2(${volcano.x}.,${volcano.z}.))))*(1.-smoothstep(.05,.22,seam)));
+        } else if (zone == 1.) {
           float ripple = land.x*1.2+1.65*sin(land.y*.09)+sin(land.x*.11);
           diffuseColor.rgb *= 1.+.085*cos(ripple)*(1.-smoothstep(1.,3.,fwidth(ripple)));
           float ridge = sin(land.x*.081 + 2.*sin(land.y*.012) + h*.041);
@@ -89,7 +102,21 @@ const meadow = new T.Color(0x8cca3b)
 const clay = new T.Color(0xffb94e)
 const salt = new T.Color(0xffe6a4)
 
+export function vineyard(x, z) {
+  return (
+    ((x + 752) / 113) ** 2 + ((z - 960) / 139) ** 2 < 1 ||
+    ((x - 6740) / 104) ** 2 + ((z - 1330) / 188) ** 2 < 1
+  )
+}
+
 export function surface(color, id, x, y, z, slope) {
+  if (Math.hypot(x - volcano.x, z - volcano.z) < 950 && y > 9) {
+    color.set(y > 368 ? 0x423341 : 0x413852)
+    if (y > 610) color.lerp(new T.Color(0xbe6147), clamp((y - 610) / 144))
+    else if (y < 290) color.lerp(new T.Color(0x33935f), clamp(slope * 1.5 - y / 191))
+    return 11
+  }
+  if (slope > 0.72 && y > 28 && vineyard(x, z)) return 12
   if (id === 0 && slope > 0.8 && y > 27 && y < 145) return 10
   if (id === 1 && dunes(x, z) > 0.2) {
     const r = oasis(x, z)

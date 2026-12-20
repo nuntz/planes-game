@@ -2,6 +2,8 @@ import * as T from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createObstacles } from '../src/obstacles.js'
+import { islandLife } from '../src/islandLife.js'
+import { headwaters } from '../src/headwaters.js'
 import { landscape } from '../src/land.js'
 import { createSights } from '../src/sights.js'
 import { landmarks } from '../src/explore.js'
@@ -91,7 +93,13 @@ test('the ice arch has a flyable passage and the pier is solid in missions and f
 })
 
 test('all 54 mission paths clear the landmark models from launch through the last gate', () => {
-  const sights = createObstacles(createSights(new T.Scene()))
+  const world = new T.Scene()
+  const river = headwaters(world),
+    life = islandLife(world)
+  const sights = createObstacles(createSights(world), (s, sky, visit) => {
+    river(s, visit)
+    life.solids(s, visit)
+  })
   for (const m of missions) {
     const s = launch(m.id)
     const path = [...m.route]
@@ -172,4 +180,22 @@ test('a thin object can strike a wing between samples; gaps and effects stay cle
   assert.equal(sweep(0, 0), 'Panel')
   panel.userData.effect = true
   assert.equal(sweep(10, -10), undefined)
+})
+
+test('a level flight clears the Copper Narrows tunnel but the roof is solid', () => {
+  const line = { x: -6800, y: 175, z: 4756, heading: 1.62 }
+  assert.equal(pass(line, 226), undefined)
+  assert.equal(pass({ ...line, y: 266 }, 125), 'Sandstone tunnel')
+})
+
+test('inland water and lava stop a descent above the carved floor', () => {
+  assert.equal(pass({ x: 1338, z: -810, y: 412 }, 1), 'Ground')
+  assert.equal(pass({ x: 2650, z: 2930, y: 471 }, 1), 'Ground')
+})
+
+test('the dam, chapel, outlying beacon and harbour crane have physical silhouettes', () => {
+  assert.equal(pass({ x: -600, z: -7695, y: 310, heading: Math.PI }, 55), 'Dam')
+  assert.equal(pass({ x: -5712, z: 1530, y: 143 }, 50), 'Hill chapel')
+  assert.equal(pass({ x: -3550, z: -2860, y: 111 }, 50), 'Lighthouse')
+  assert.equal(pass({ x: 6759, z: 977, y: 12 }, 38), 'Harbour')
 })

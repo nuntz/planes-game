@@ -72,6 +72,34 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
                 [6, 'polar-night', -6341, 142, -5991, -2.19, -0.29, 0],
               ]
             : [
+                [4, 'estuary', -4360, 280, 4760, -1.44, -0.24],
+                [0, 'bay-mouth', 396, 208, -910, 2.26, -0.45],
+                [5, 'pod', -3100, 62, 401, 0.66, -0.49, 10, 1.2],
+                [3, 'notch', 2740, 747, 3730, 0.07, -0.13],
+                [7, 'cloud-interior', -1689, 1042, -4040, 0.57, -0.22],
+                [0, 'vineyard', -621, 241, 1152, -0.44, -0.53],
+                [0, 'squall', -300, 453, 1680, 0.12, 0.03, 18, 4.29, 360],
+                [1, 'crane', 6660, 96, 858, 2.32, -0.46],
+                [1, 'flamingos', 4530, 54, 141, -0.71, -0.31],
+                [0, 'sheep', -913, 151, 515, 0.94, -0.43],
+                [5, 'chapel', -5800, 211, 1610, 0.81, -0.38],
+                [5, 'beacon-isle', -3480, 188, -2700, -0.18, -0.26],
+                [5, 'fleet', -3070, 65, 510, 0.16, -0.26],
+                [2, 'sandbar', 5890, 164, 3200, 1.29, -0.41],
+                [8, 'horses', 5080, 164, -6420, 0.91, -0.43],
+                [4, 'ruins', -5680, 174, 6340, 1.23, -0.41],
+                [7, 'dam', -600, 388, -7500, 0.2, -0.34],
+                [6, 'ice-sound', -5890, 292, -8340, 2.44, -0.31],
+                [5, 'berg', -5160, 187, -2750, -0.32, -0.46],
+                [4, 'narrows', -7010, 221, 4680, 1.99, -0.09],
+                [4, 'slot', -6800, 172, 4756, 1.62, 0],
+                [4, 'copper-river', -5680, 451, 5080, -1.2, -0.42],
+                [0, 'caldera', 2450, 1050, 2990, 1.39, -1.01],
+                [3, 'volcano', 2130, 893, 4420, 0.57, -0.13],
+                [0, 'veil', 541, 343, -298, 1.27, -0.21],
+                [7, 'mirror', -942, 504, -7980, 2.24, -0.56],
+                [5, 'fjord', -8150, 169, -919, 1.57, 0.07],
+                [2, 'kingfisher', 4940, 403, 4250, 2.55, -0.32],
                 [8, 'lavender', 5080, 515, -6250, -0.23, -0.16],
                 [0, 'chalk', 310, 95, 291, 0, 0],
                 [1, 'dunes', 4940, 410, 825, -0.69, -0.19],
@@ -83,12 +111,13 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
                 [6, 'aurora', -7080, 208, -5460, 0, 0.17, 0],
                 [7, 'tarn', -1320, 840, -5200, -0.06, -0.46],
               ]
-  for (const [region, name, x, y, z, heading, pitch, hour = 10, time = 0] of routes) {
+  for (const [region, name, x, y, z, heading, pitch, hour = 10, time = 0, weatherTime = 0] of routes) {
     if (views && !views.includes(name)) continue
     assert.ok(y > height(x, z) + 30, name)
     const flight = { ...launch(-1), x, y, z, heading, pitch, time }
     await page.evaluate((s) => sessionStorage.setItem('landscape', JSON.stringify(s)), {
       flight,
+      weatherTime,
       dayTime: (dayLength * hour) / 24,
     })
     await page.reload()
@@ -100,10 +129,10 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     assert.equal(error, 0, name)
     await shot(name)
   }
-  if (kind === 'network') {
+  if (kind === 'network' || views?.includes('watersheds')) {
     await page.keyboard.press('m')
     await page.waitForSelector('#atlas')
-    await shot('network-map')
+    await shot(kind === 'network' ? 'network-map' : 'watersheds')
     await page.keyboard.press('m')
   }
   await page.setViewportSize(original)

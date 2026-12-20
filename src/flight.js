@@ -1,4 +1,17 @@
-import { fields, runwaySize, missions, dist, clamp, bearing, height, mix, turn, TAU } from './world.js'
+import {
+  fields,
+  runwaySize,
+  missions,
+  dist,
+  clamp,
+  bearing,
+  height,
+  flightSurface,
+  mix,
+  turn,
+  TAU,
+} from './world.js'
+import { reach } from './watersheds.js'
 import { fleet } from './planes.js'
 import { checkpoint, goldSpeed, ringCourse } from './racing.js'
 import { windExposure, verticalWind } from './weather.js'
@@ -123,7 +136,7 @@ export function resetLeg(s) {
   }
   if (!m || s.done) {
     Object.assign(s, {
-      y: Math.min(2450, Math.max(s.y + 100, height(s.x, s.z) + 250)),
+      y: Math.min(2450, Math.max(s.y + 100, flightSurface(s.x, s.z) + 250)),
       heading: turn(s.heading + Math.PI),
     })
     return
@@ -187,8 +200,11 @@ function openWater(s) {
   const dx = Math.sin(s.heading),
     dz = -Math.cos(s.heading)
   for (let d = 0; d <= 280; d += 20)
-    for (const side of [-7, 7])
-      if (height(s.x + dx * d + dz * side, s.z + dz * d - dx * side) > -12) return false
+    for (const side of [-7, 7]) {
+      const x = s.x + dx * d + dz * side,
+        z = s.z + dz * d - dx * side
+      if (height(x, z) > -12 || reach(x, z)?.y > 0) return false
+    }
   return true
 }
 
@@ -358,7 +374,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const speed = brake ? mix(cruise, 30, +brake) : s.boost ? mix(cruise, topSpeed, +boost) : cruise
   s.speed = mix(s.speed, speed, 1 - Math.exp(-2.2 * dt))
   const factor = p.handling * (brake ? 1 + 0.2 * brake : s.boost ? 1 - 0.15 * boost : 1)
-  const clearance = sky?.speed ? s.y - Math.max(0, height(s.x, s.z)) : 0
+  const clearance = sky?.speed ? s.y - flightSurface(s.x, s.z) : 0
   const exposure = attitude(s, p, steer, lift, dt, sky, clearance)
   s.heading = turn(s.heading + dt * (0.7 * s.bank + 0.26 * steer) * factor)
   if (s.spin === 0 && roll) s.spin = roll
@@ -388,13 +404,20 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     s.heading = bearing(s, { x: 0, z: 0 })
     s.bank = 0
   }
-  const ground = s.y < Math.max(0, height(s.x, s.z)) + 6
+  const surface = flightSurface(s.x, s.z)
+  const ground = s.y < surface + 6
   // Preserve the gentle braking assist. At normal cruise, leave low passes
   // alone until the step that would otherwise register a terrain strike.
   if ((ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear')
     return land(s, y0, false)
   const climbingOffWater = p.frame === 6 && s.pitch > 0 && s.y > 2 && s.y < 6 && height(s.x, s.z) < -12
-  const contact = checkContact(s, traffic, sky, obstacles, ground && !alighting && !climbingOffWater)
+  const contact = checkContact(
+    s,
+    traffic,
+    sky,
+    obstacles,
+    ground && (surface > 0 || (!alighting && !climbingOffWater)),
+  )
   if (contact) return contact
   if (alighting && s.pitch <= 0 && s.y <= 1.95) return land(s, y0, true)
   if (!m) return

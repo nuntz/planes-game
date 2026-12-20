@@ -12,7 +12,7 @@ import { createObstacles } from './obstacles.js'
 import { seaReflections } from './reflections.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
-import { missions, dist, clamp, mix, height } from './world.js'
+import { missions, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
@@ -215,10 +215,7 @@ export function createView(canvas) {
       altitude + Math.sin(theta) * back,
       s.z + Math.cos(heading) * back * Math.cos(theta),
     )
-    camera.position.y = Math.max(
-      camera.position.y,
-      Math.max(0, height(camera.position.x, camera.position.z)) + 3,
-    )
+    camera.position.y = Math.max(camera.position.y, flightSurface(camera.position.x, camera.position.z) + 3)
     const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
     camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()

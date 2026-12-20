@@ -96,3 +96,54 @@ export function relief(x, z, h) {
   }
   return h
 }
+
+// Outlying banks lie along the sea crossings, clear of the floatplane
+// lanes. The same submerged shelves tint the water and appear on the map.
+const banks = [
+  [-3020, 800, 0.54, 41],
+  [-3550, -2900, -0.7, 87],
+  [875, -3120, 0.18, 36],
+  [-3130, 5870, 0.8, 58],
+  [-5780, 2970, -0.32, 48],
+  [2490, 5670, -0.6, 9],
+  [6210, 3060, 0.17, 8],
+  [3180, -720, -0.7, 11],
+  [6300, -2870, 0.14, 32],
+  [-3000, -6650, 0.66, 47],
+  [3080, -5300, 0.2, 71],
+  [-440, 2970, -0.13, 9],
+].map(([x, z, a, peak]) => ({ x, z, c: Math.cos(a), s: Math.sin(a), peak }))
+
+export function littoral(x, z, h) {
+  for (const b of banks) {
+    const dx = x - b.x,
+      dz = z - b.z
+    if (Math.abs(dx) > 840 || Math.abs(dz) > 840) continue
+    const u = dx * b.c + dz * b.s,
+      v = dz * b.c - dx * b.s
+    const bar = b.peak < 15
+    const cross = v - 64 * Math.sin(u / 177) - 13 * Math.sin(u / 48)
+    const r = Math.hypot(u / 417, cross / (bar ? 108 : 146))
+    const shelf = -8 - 104 * Math.max(0, r - 0.81)
+    const teeth = 0.32 + 0.36 * Math.cos(u / 36 + v / 77) + 0.31 * Math.cos(v / 39 - u / 59)
+    const crest = bar
+      ? b.peak - 0.107 * Math.abs(cross) - 0.023 * Math.abs(u) + 4 * teeth
+      : b.peak * (1 - r * r) * teeth - 0.24 * Math.abs(cross)
+    h = Math.max(h, shelf, Math.min(crest, (1 - r) * 119))
+  }
+  // The broad leeward shelves expose flats and hooked spits. Deeper
+  // scallops cut through the windward side into small pocket beaches.
+  if (h > -86 && h < 86) {
+    const edge = Math.max(
+      Math.min(z - 3230, x - 900, 4830 - x),
+      Math.min(x - 900, z - 900, 2250 - z, 2500 - x),
+      Math.min(-4230 - x, 2220 - z, z - 650),
+    )
+    if (edge <= 0) return h
+    const cut =
+      Math.sin(x / 119 + z / 215) + 0.62 * Math.sin(z / 74 - x / 119) + 0.35 * Math.sin(x / 52 + z / 66)
+    const blend = fade(1 - Math.abs(h) / 86) * fade(edge / 188)
+    h += blend * (24 * cut - 0.52 * h)
+  }
+  return h
+}

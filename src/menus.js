@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
+import { valleys, volcano } from './watersheds.js'
 import { regions, missions } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
@@ -87,6 +88,38 @@ function drawMap(m, s) {
   }
   const x = (p) => 360 + 0.036 * p.x,
     y = (p) => 360 + 0.036 * p.z
+  // Put the names out over the sea, clear of the region buttons.
+  c.save()
+  c.font = 'italic 600 16px Figtree, sans-serif'
+  c.lineJoin = 'round'
+  c.textAlign = 'center'
+  const sites = [
+    ...valleys.map((v) => ({ name: v.name, point: v.sections[0] })),
+    { name: 'Caldera', point: volcano },
+  ]
+  for (const { name, point } of sites) {
+    const u = x(point),
+      v = y(point)
+    const tx = Math.max(75, Math.min(645, u)),
+      ty = v + (point === volcano ? 34 : -31)
+    c.lineWidth = 1.6
+    c.strokeStyle = '#e1f8ff'
+    c.beginPath()
+    c.moveTo(u, v)
+    c.lineTo(tx, ty + (ty < v ? 6 : -16))
+    c.stroke()
+    c.beginPath()
+    c.arc(u, v, 3.2, 0, Math.PI * 2)
+    c.fillStyle = point === volcano ? '#ff6f38' : '#77efff'
+    c.fill()
+    c.stroke()
+    c.lineWidth = 4
+    c.strokeStyle = '#113b62'
+    c.strokeText(name, tx, ty)
+    c.fillStyle = '#e2fcff'
+    c.fillText(name, tx, ty)
+  }
+  c.restore()
   c.beginPath()
   c.moveTo(x(m.start), y(m.start))
   for (const p of m.route) c.lineTo(x(p), y(p))

@@ -1,5 +1,6 @@
+import { carve, caldera, volcano, reach } from './watersheds.js'
 import { earthworks, plan } from './settlements.js'
-import { dunes, farmland, relief, lakeLevel, basin } from './relief.js'
+import { dunes, farmland, relief, lakeLevel, basin, littoral } from './relief.js'
 
 export const TAU = Math.PI * 2
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -80,6 +81,13 @@ export function turnout(u) {
 export const settlements = plan(fields)
 const works = earthworks(settlements)
 export const nearStreet = works.near
+// Height retains submerged beds for shoals, landing depth and the map.
+// Pilots, cameras and altitude warnings use the top surface instead.
+export function flightSurface(x, z) {
+  const floor = height(x, z)
+  if ((x - volcano.x) ** 2 + (z - volcano.z) ** 2 < 195 ** 2) return Math.max(volcano.level, floor)
+  return Math.max(reach(x, z)?.y ?? 0, floor)
+}
 export function height(x, z) {
   const natural = naturalHeight(x, z)
   if (natural === lakeLevel && basin(x, z) <= 1) return natural
@@ -117,7 +125,8 @@ function naturalHeight(x, z) {
     h += detail * clamp((h + 100) / 150) * (1 - 0.88 * smooth * clamp(h / 72))
     if (h > 20 && h < 410) h += 12 * Math.sin((h - 20) / 30) * clamp((410 - h) / 110)
   }
-  h = relief(x, z, h)
+  h = littoral(x, z, relief(x, z, h))
+  h = carve(x, z, caldera(x, z, h))
   return Math.min(approach, Math.max(mix(18, h, clamp(f / 150)), 18 - f * 0.41))
 }
 export const types = [

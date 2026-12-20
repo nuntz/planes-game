@@ -1,14 +1,18 @@
 import * as T from 'three'
+import { cloudLayer } from './clouds.js'
 import { coastLayer, seaMirror } from './reflections.js'
 import { fields, random, height, settlements, nearStreet, regionAt, clamp, TAU } from './world.js'
 import { lampIntensity, lightDirection, shadeGLSL, sceneryLayer, sunlight, sunlit } from './lighting.js'
 import { landmarks } from './explore.js'
 import { house, villageLots } from './houses.js'
+import { reach, volcano, valleys } from './watersheds.js'
+import { headwaters } from './headwaters.js'
+import { inClearing, islandLife } from './islandLife.js'
 import { forest } from './trees.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
-import { biomeMaterial, surface } from './biomes.js'
+import { biomeMaterial, surface, vineyard } from './biomes.js'
 import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
 import { airfield, lighthouse } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
@@ -57,6 +61,11 @@ const sand = new T.Color('#ffdf9b'),
 const deep = new T.Color('#0563ad'),
   shallow = new T.Color('#0bdac9')
 export function chartColor(y, r, x, z) {
+  if (reach(x, z)) return shallow
+  if (Math.hypot(x - volcano.x, z - volcano.z) < 750 && y > 80)
+    return new T.Color(
+      y < volcano.level && Math.hypot(x - volcano.x, z - volcano.z) < 210 ? 0xff7426 : 0x674356,
+    )
   if (y < 0) return deep.clone().lerp(shallow, clamp(1 + y / 120))
   if (r.id === 7 && y === lakeLevel) return shallow
   if (r.id === 1 && dunes(x, z) > 0.4) return sand
@@ -153,10 +162,19 @@ const ocean = new T.ShaderMaterial({
     float cap=smoothstep(.90,1.,sin(front))*smoothstep(.5,2.2,swell);
     c+=vec3(.53,.59,.58)*cap*smoothstep(2.,9.,breeze)*(1.-smoothstep(580.,1600.,d));
   }
-  float ripple=sin(coast*1.15-time*1.6+swell*.32);
-  float surf=1.-smoothstep(.5,3.,abs(coast+2.));
-  surf+=smoothstep(.65,.98,ripple)*smoothstep(-24.,-3.,coast)*(.67-.52*max(lagoonMask,pool));
-  c=mix(c,vec3(.85,1.,.98),min(1.,surf));
+  // Convert depth to approximate distance from shore. Advancing crests
+  // spread out across shallow flats and break tightly against cliffs.
+  vec3 floorPoint=vec3(p.x,h,p.y);
+  vec3 grad=cross(dFdx(floorPoint),dFdy(floorPoint));
+  float slope=length(grad.xz)/max(.00001,abs(grad.y));
+  float shore=max(0.,-h)/clamp(slope,.19,1.5);
+  float lace=sin(p.x*.44+p.y*.23+time)+cos(p.y*.37-p.x*.22-time*.74);
+  float wave=shore*.34+time*1.42+swell*.59+lace*.18;
+  float breaker=smoothstep(.53,.99,cos(wave))*(.71+.14*lace);
+  float wash=1.-smoothstep(1.,6.,shore+swell+lace*.73);
+  float surf=wash+breaker*(1.-smoothstep(9.,38.,shore))*(.8+.02*breeze);
+  surf*=smoothstep(-31.,-7.,h)*(1.-.78*max(lagoonMask,pool));
+  c=mix(c,vec3(.88,1.,.99),clamp(surf,0.,1.));
   c*=lightFilter(pos) * mix(vec3(1.),vec3(.08,.105,.26),night);
   c=mix(c,mist*.44,cloud*.53);
   float fresnel=pow(1.-abs(view.y),4.);
@@ -238,14 +256,22 @@ const L = 1500
 function tile(ix, iz, near) {
   // Resolve narrow shorelines and cliffs close up. Keep the original
   // spacing for the random forest samples.
+  const channel = valleys.some(({ sections }) => {
+    for (let k = 0; k < sections.length; k += 48) {
+      const p = sections[k]
+      if (Math.abs(p.x - (ix + 0.5) * L) < 1050 && Math.abs(p.z - (iz + 0.5) * L) < 1050) return true
+    }
+    return false
+  })
   const fine =
     near &&
-    ((ix >= 2 && ix <= 3 && (iz === -1 || iz === 0)) ||
+    (channel ||
+      (ix >= 2 && ix <= 3 && (iz === -1 || iz === 0)) ||
       (ix >= 3 && ix <= 5 && iz === 3) ||
       ((ix === -1 || ix === 0) && iz === 3) ||
       ((ix === -2 || ix === -1) && (iz === -5 || iz === -4)))
   const root = new T.Group(),
-    m = fine ? 96 : near ? 48 : 16,
+    m = fine ? 96 : near ? 48 : channel ? 40 : 16,
     spacing = L / m,
     rng = random(ix * 1193 + iz * 10037 + 53)
   const pos = [],
@@ -263,6 +289,9 @@ function tile(ix, iz, near) {
   // Refine only the edges that can cross a graded shoulder. Neighbouring
   // triangles make the same midpoint decision, so the cut has no seams.
   function hillside(a, b, c, color, zone) {
+    // Stop thin slivers on the boundary of a refinement band.
+    const area = Math.abs((a[0] - c[0]) * (b[2] - c[2]) - (a[2] - c[2]) * (b[0] - c[0]))
+    if (area < 4) return tri(a, b, c, color, zone)
     let longest = 8 * 8,
       edge
     for (const [p, q, r] of [
@@ -274,7 +303,11 @@ function tile(ix, iz, near) {
       if (length2 <= longest) continue
       const x = (p[0] + q[0]) / 2,
         z = (p[2] + q[2]) / 2
-      if (corridor(x, z, 10 + Math.sqrt(length2) / 2)) {
+      if (
+        inClearing(x, z) ||
+        (channel && reach(x, z, 33 + Math.sqrt(length2) / 2)) ||
+        corridor(x, z, 10 + Math.sqrt(length2) / 2)
+      ) {
         longest = length2
         edge = [p, q, r, x, z]
       }
@@ -288,7 +321,7 @@ function tile(ix, iz, near) {
   // Record only the solid details in the merged tile. Terrain and sea
   // already have their own altitude and landing checks.
   const solids = []
-  function rock(x, y, z, r, color) {
+  function rock(x, y, z, r, color, solid = true) {
     const start = pos.length / 3
     const peak = [x + 0.17 * r, y + 0.78 * r, z],
       base = [x, y - r, z]
@@ -304,7 +337,52 @@ function tile(ix, iz, near) {
       tri(a, b, peak, color)
       tri(b, a, base, color)
     }
-    solids.push([start, pos.length / 3, 'Rock'])
+    if (solid) solids.push([start, pos.length / 3, 'Rock'])
+  }
+  // Anchor each clump to the actual triangle plane. Independent seeds
+  // keep a change in grass density from moving trees or houses.
+  const scatter = random(ix * 6703 + iz * 9013 + 361)
+  function cover(x, y, z, n, r, zone) {
+    if (y < 0.4 || y > 620 || n.y < 0.43 || zone === 7 || zone === 8 || zone === 12) return
+    const stream = channel && reach(x, z, 18)
+    if (stream && (stream.bank < 3 || y < stream.y)) return
+    const reeds =
+      r.id !== 6 &&
+      scatter() < 0.43 &&
+      ((stream && stream.slope < 0.28 && stream.y > 0) || (y < 5 && zone === 1)) &&
+      n.y > 0.8
+    if (!reeds && scatter() > (fine ? 0.042 : 0.165)) return
+    if (
+      fields.some((p) => Math.abs(p.x - x) < 120 && Math.abs(p.z - z) < 486) ||
+      corridor(x, z, 24) ||
+      inClearing(x, z) ||
+      (!reeds && clearing(x, z, r))
+    )
+      return
+    const dry = zone === 1 || zone === 4
+    const stone = !reeds && (n.y < 0.79 || r.id === 6 || y > 442 || zone === 11 || scatter() < 0.14)
+    const shrubs = !stone && !reeds && scatter() < 0.38
+    const stoneTint = zone === 4 ? 0xbb5831 : zone === 11 ? 0x624450 : r.rock
+    const foliage = reeds ? 0x90ae38 : dry ? 0xc5a047 : shrubs ? 0x387b43 : 0xb0ce52
+    const tint = new T.Color(stone ? stoneTint : foliage)
+    const count = stone ? 5 : shrubs ? 3 : 9
+    const size = stone ? 3 + scatter() * 5 : shrubs ? 2.4 + scatter() * 2 : reeds ? 3.7 : 2.1
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4,
+        dx = Math.cos(a) * i * size * 0.37,
+        dz = Math.sin(a) * i * size * 0.27
+      const px = x + dx,
+        pz = z + dz,
+        py = y - (dx * n.x + dz * n.z) / n.y
+      const s = (size * (0.8 + 0.5 * scatter())) / (1 + i * (stone ? 0.69 : 0.085))
+      const c = tint.clone().multiplyScalar(0.76 + scatter() * 0.57)
+      if (stone || shrubs) rock(px, py + 0.16 * s, pz, s, c, stone && s > 3)
+      else {
+        const tip = [px + s * 0.42 * Math.sin(a), py + s, pz + s * 0.34 * Math.cos(a)]
+        tri([px - 0.63, py - 0.6, pz], [px + 0.63, py - 0.6, pz], tip, c)
+        tri([px, py - 0.6, pz + 0.63], [px, py - 0.6, pz - 0.63], tip, c)
+      }
+    }
   }
   const lots = near ? villageLots(ix, iz, L) : []
   const trees = forest(ground)
@@ -348,8 +426,10 @@ function tile(ix, iz, near) {
             if (green + plants() + 1.1 * slope > 1.15)
               trees.plant(cx, y, cz, 15 + 15 * plants(), 2, plants(), 'vines')
           }
+          if (near) cover(cx, y, cz, normal, r, zone)
           color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
-          if (near && corridor(cx, cz, 63)) hillside(a, b, c, color, zone)
+          if (near && (inClearing(cx, cz) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
+            hillside(a, b, c, color, zone)
           else tri(a, b, c, color, zone)
         }
       }
@@ -429,6 +509,10 @@ function tile(ix, iz, near) {
   trees.addTo(
     root,
     (x, z) =>
+      inClearing(x, z) ||
+      vineyard(x, z) ||
+      !!reach(x, z, 12) ||
+      Math.hypot(x - volcano.x, z - volcano.z) < 704 ||
       nearRoute(x, z, 21) ||
       nearStreet(x, z, 12) ||
       lots.some((p) => p.water && (p.x - x) ** 2 + (p.z - z) ** 2 < 19 ** 2),
@@ -468,7 +552,7 @@ export function landscape(scene) {
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
   varying vec3 dir;
-  uniform float dusk, frost, haze, night, cloud, time;
+  uniform float dusk, frost, haze, night, cloud, time, immersion, flash;
   uniform vec3 solar, lunar, mist;
   uniform vec2 drift;
   float hash(vec2 p) {
@@ -546,6 +630,7 @@ export function landscape(scene) {
    float band=sin(v.x*13.+v.z*6.+time*.08)+sin(v.z*18.-v.x*3.+time*.12);
    color=mix(color,mist*(1.-f*(.56+.08*band)),cloud);
    color=mix(mist,color,smoothstep(-.015,.11,v.y));
+   color=mix(color,mist,.94*immersion)+vec3(.55,.69,.91)*flash;
    gl_FragColor=vec4(color,1.);
    #include <colorspace_fragment>
   }`,
@@ -553,94 +638,12 @@ export function landscape(scene) {
   )
   sky.renderOrder = -20
   scene.add(sky)
-  const rng = random(4032)
-  const cloudMat = new T.MeshBasicMaterial({
-    transparent: true,
-  })
-  cloudMat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, sunlight)
-    // Wrap a whole bank together beyond the horizon. Dissolve close clouds
-    // before they can obscure the aircraft or a mission target.
-    const varyings = 'varying vec3 puff, ray; varying float cloudFade;\n'
-    shader.vertexShader =
-      varyings +
-      'attribute vec3 bank; uniform vec2 drift;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-        vec2 relative = bank.xz + drift - cameraPosition.xz;
-        vec2 offset = drift - 16000. * floor(relative / 16000. + .5);
-        vec4 center = instanceMatrix * vec4(transformed,1.);
-        center.xz += offset;
-        ray = center.xyz-cameraPosition;
-        puff = position;
-        puff.y = mix(position.y, (center.y-bank.y)/260.-.88, .52);
-        vec4 mvPosition = viewMatrix * center;
-        gl_Position = projectionMatrix * mvPosition;
-        float d = length(ray);
-        cloudFade = smoothstep(325.,1350.,d)*(1.-smoothstep(5900.,7050.,d));
-      `,
-      )
-    shader.fragmentShader =
-      varyings +
-      'uniform float cloud, night, dusk; uniform vec3 sunDir;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      if(cloudFade < .01) discard;
-      vec3 face=normalize(cross(dFdx(ray),dFdy(ray)));
-      vec3 n=normalize(mix(puff,face,.38));
-      vec3 v=normalize(ray);
-      float light=smoothstep(-.82,.77,dot(n,sunDir)*.72+puff.y*.74);
-      float rim=pow(1.-clamp(dot(-v,n),0.,1.),3.);
-      vec3 base=mix(vec3(.27,.43,.69),vec3(.31,.14,.36),dusk);
-      vec3 crown=mix(vec3(1.17,1.13,1.04),vec3(1.65,.71,.36),dusk);
-      base=mix(base,vec3(.014,.024,.075),night);
-      crown=mix(crown,vec3(.15,.25,.5),night);
-      float back=pow(max(0.,dot(v,sunDir)),5.);
-      outgoingLight=mix(base,crown,light);
-      outgoingLight+=crown*(.12+back*.71)*rim;
-      outgoingLight*=1.-.72*cloud;
-      diffuseColor.a *= cloudFade;
-      #include <opaque_fragment>
-    `,
-      )
-  }
-  const shape = new T.IcosahedronGeometry(1, 1)
-  const banks = []
-  const clouds = new T.InstancedMesh(shape, cloudMat, 85 * 10)
-  for (let i = 0; i < 85; i++) {
-    let a = rng() * TAU,
-      d = 3000 + rng() * 2800,
-      y = 880 + rng() ** 2 * 1800
-    if (i === 44) {
-      a = -1.96
-      d = 4450
-      y = 938
-    }
-    const bx = i < 45 ? Math.cos(a) * d : (rng() - 0.5) * 16000
-    const bz = i < 45 ? Math.sin(a) * d : (rng() - 0.5) * 16000
-    for (let j = 0; j < 10; j++) {
-      banks.push(bx, y, bz)
-      let c = new T.Object3D(),
-        size = (j < 7 ? 85 : 122) + rng() * 162
-      c.scale.set(
-        size * (1.03 + rng() * 0.64),
-        size * (j < 7 ? 0.51 : 0.99 + 0.25 * Math.sin(i * 7 + j)),
-        size,
-      )
-      c.position.set(bx + (j < 7 ? j - 3 : j - 8) * 145, y + size * (j < 7 ? 0.37 : 1.07), bz + rng() * 125)
-      c.updateMatrix()
-      clouds.setMatrixAt(10 * i + j, c.matrix)
-    }
-  }
-  shape.setAttribute('bank', new T.InstancedBufferAttribute(new Float32Array(banks), 3))
-  clouds.frustumCulled = false
-  clouds.renderOrder = -1
-  scene.add(clouds)
+  const cloudCover = cloudLayer(scene)
+  const riverSolids = headwaters(scene)
   const coastalSolids = coasts(scene, terrainMaterial)
   const farmSolids = farmsteads(scene)
   const transport = groundTransport(scene)
+  const life = islandLife(scene)
   const gulls = seabirds(scene, ground)
   const bases = fields.map(airfield)
   const beacon = lighthouse()
@@ -678,13 +681,16 @@ export function landscape(scene) {
     sunlight.haze.value = haze
     scene.fog.color.copy(blue).lerp(ice, frost).lerp(peach, dusk).lerp(rainCloud, cloud).lerp(midnight, night)
     scene.fog.far = (7050 - haze * 3600) * (1 - mist) + 1420 * mist
+    const immersion = cloudCover(camera.position, t, weather)
+    sunlight.immersion.value = immersion
+    scene.fog.far = 1 / ((1 - immersion) / scene.fog.far + immersion / 430)
     scene.fog.near = scene.fog.far * 0.08
     sunlight.mist.value.copy(scene.fog.color)
     sunlight.visibility.value = scene.fog.far
     sweep.update(camera, t, weather)
     skyLight.color.set(0xe2f4ff).lerp(rose, dusk).lerp(nightFill, night)
     skyLight.groundColor.set(0xb2cde5).lerp(nightGround, night)
-    skyLight.intensity = (2.03 - night * 1.12) * (1 - 0.22 * cloud)
+    skyLight.intensity = sunlight.flash.value + (2.03 - night * 1.12) * (1 - 0.22 * cloud)
     lightDirection(weather, sun.position, sunlight.solar.value, sunlight.lunar.value)
     sunlight.sunDir.value.copy(sun.position)
     sun.color.copy(sunWhite).lerp(sunWarm, dusk).lerp(moonlight, night)
@@ -694,6 +700,7 @@ export function landscape(scene) {
     sunlight.wind.value.set(weather.windX, weather.windZ)
     sunlight.time.value = t
     gulls(camera, t, weather)
+    life.update(camera.position, trafficTime)
     transport.update(camera.position, trafficTime, weather)
     rotors.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {
@@ -724,6 +731,8 @@ export function landscape(scene) {
   update.solids = (s, sky, visit) => {
     transport.solids(s, sky, visit)
     coastalSolids(s, visit)
+    riverSolids(s, visit)
+    life.solids(s, visit)
     farmSolids(s, visit)
     // Include neighbouring tiles: canopies and wingtips cross tile boundaries.
     if (s.y < 600) {

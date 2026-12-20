@@ -6,6 +6,7 @@ import {
   regionAt,
   settlements,
   height,
+  flightSurface,
   bearing,
   clamp,
   turn,
@@ -523,7 +524,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
         alert = retry + (mode === 'gamepad' ? ' · X' : ' · R') + ' to retry (+4 s)'
     }
   }
-  if (s.y - height(s.x, s.z) < 55 || s.y < 45) alert = climb ? 'Pull up · ' + climb : 'Pull up'
+  if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = climb ? 'Pull up · ' + climb : 'Pull up'
   alert = landingHints[landingStatus(s)] ?? alert
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = 'Edge of the archipelago · Turn back'
   if (!ready && s.shield > 0 && !alert) alert = 'Traffic shield · ' + Math.ceil(s.shield) + ' s'
