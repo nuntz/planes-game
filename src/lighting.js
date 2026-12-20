@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { daylight, dayLength } from './weather.js'
+import { vegetationShader } from './vegetation.js'
 
 // The aircraft has its own fine-grained shadow map, independent of the landscape.
 export const sceneryLayer = 1
@@ -332,6 +333,8 @@ export function shadowPass(renderer, scene, projector) {
     polygonOffsetFactor: 1.3,
     polygonOffsetUnits: 2,
   })
+  depth.defaultAttributeValues = { region: [0] }
+  depth.onBeforeCompile = vegetationShader
   return (position, freeFlight, time) => {
     scene.overrideMaterial = depth
     hills(position, freeFlight, time)

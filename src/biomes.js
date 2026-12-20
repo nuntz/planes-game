@@ -2,6 +2,7 @@ import * as T from 'three'
 import { volcano } from './watersheds.js'
 import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
 import { clamp } from './world.js'
+import { vegetationShader } from './vegetation.js'
 
 // Each face carries one zone. Keep gradients and patterns in world space
 // so a change in tessellation won't move the shoreline or crop rows.
@@ -11,8 +12,9 @@ export function biomeMaterial(ground) {
   material.defines = { ...ground.defines }
   material.onBeforeCompile = (shader) => {
     ground.onBeforeCompile(shader)
+    vegetationShader(shader)
     shader.vertexShader =
-      'attribute float region; flat varying float zone;\n' +
+      'flat varying float zone;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nzone=region;')
     shader.fragmentShader =
       'flat varying float zone;\n' +

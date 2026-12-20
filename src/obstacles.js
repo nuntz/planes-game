@@ -130,7 +130,8 @@ export function createObstacles(...sources) {
       // fits within 21 m horizontally and 48 m vertically of its trunk.
       const nearby = prior.copy(path).expandByVector(treeExtent)
       const data = mesh.instanceMatrix.array
-      for (let i = 0; i < mesh.count; i++) {
+      // The draw count can still reflect the previous camera after a respawn.
+      for (let i = 0; i < mesh.instanceMatrix.count; i++) {
         const j = 16 * i + 12
         if (!nearby.containsPoint(position.fromArray(data, j))) continue
         mesh.getMatrixAt(i, instance)

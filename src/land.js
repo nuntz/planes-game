@@ -9,6 +9,7 @@ import { reach, volcano, valleys } from './watersheds.js'
 import { headwaters } from './headwaters.js'
 import { inClearing, islandLife } from './islandLife.js'
 import { forest } from './trees.js'
+import { coverZone, forestCenter, needsDetail, streamStep, trimForest, vegetationShader } from './vegetation.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
@@ -79,6 +80,11 @@ const ground = sunlit(
   true,
 )
 const terrainMaterial = biomeMaterial(ground)
+const treeMaterial = ground.clone()
+treeMaterial.onBeforeCompile = (shader) => {
+  ground.onBeforeCompile(shader)
+  vegetationShader(shader)
+}
 const ocean = new T.ShaderMaterial({
   uniforms: { ...sunlight, ...seaMirror },
   vertexShader: `
@@ -321,7 +327,7 @@ function tile(ix, iz, near) {
   // Record only the solid details in the merged tile. Terrain and sea
   // already have their own altitude and landing checks.
   const solids = []
-  function rock(x, y, z, r, color, solid = true) {
+  function rock(x, y, z, r, color, solid = true, zone = 0) {
     const start = pos.length / 3
     const peak = [x + 0.17 * r, y + 0.78 * r, z],
       base = [x, y - r, z]
@@ -334,8 +340,8 @@ function tile(ix, iz, near) {
     for (let i = 0; i < 4; i++) {
       const a = points[i],
         b = points[(i + 1) % 4]
-      tri(a, b, peak, color)
-      tri(b, a, base, color)
+      tri(a, b, peak, color, zone)
+      tri(b, a, base, color, zone)
     }
     if (solid) solids.push([start, pos.length / 3, 'Rock'])
   }
@@ -376,16 +382,16 @@ function tile(ix, iz, near) {
         py = y - (dx * n.x + dz * n.z) / n.y
       const s = (size * (0.8 + 0.5 * scatter())) / (1 + i * (stone ? 0.69 : 0.085))
       const c = tint.clone().multiplyScalar(0.76 + scatter() * 0.57)
-      if (stone || shrubs) rock(px, py + 0.16 * s, pz, s, c, stone && s > 3)
+      if (stone || shrubs) rock(px, py + 0.16 * s, pz, s, c, stone && s > 3, shrubs ? coverZone : 0)
       else {
         const tip = [px + s * 0.42 * Math.sin(a), py + s, pz + s * 0.34 * Math.cos(a)]
-        tri([px - 0.63, py - 0.6, pz], [px + 0.63, py - 0.6, pz], tip, c)
-        tri([px, py - 0.6, pz + 0.63], [px, py - 0.6, pz - 0.63], tip, c)
+        tri([px - 0.63, py - 0.6, pz], [px + 0.63, py - 0.6, pz], tip, c, coverZone)
+        tri([px, py - 0.6, pz + 0.63], [px, py - 0.6, pz - 0.63], tip, c, coverZone)
       }
     }
   }
   const lots = near ? villageLots(ix, iz, L) : []
-  const trees = forest(ground)
+  const trees = forest(treeMaterial)
   const plants = random(ix * 8317 + iz * 7949 + 7)
   const detail = random(ix * 31337 + iz * 9151 + 704)
   for (let j = 0; j <= m; j++)
@@ -665,7 +671,7 @@ export function landscape(scene) {
     rotors.push(windTurbine(scene, x, h, z))
   }
   const tiles = new Map()
-  let last = ''
+  const lastStream = new T.Vector2(Infinity, Infinity)
   function getTile(i, j, near) {
     const key = i + '/' + j + '/' + near
     if (!tiles.has(key)) {
@@ -716,18 +722,20 @@ export function landscape(scene) {
       b.visible = b.position.distanceTo(camera.position) < 3600
       if (b.visible) b.setWind(weather, flightTime)
     })
-    let cx = Math.floor(x / L),
+    forestCenter.value.set(x, z)
+    if (lastStream.distanceToSquared(forestCenter.value) < streamStep ** 2) return
+    lastStream.copy(forestCenter.value)
+    const cx = Math.floor(x / L),
       cz = Math.floor(z / L)
-    if (last === cx + '/' + cz) return
-    last = cx + '/' + cz
     const keep = new Set()
     for (let i = cx - 5; i <= cx + 5; i++)
       for (let j = cz - 5; j <= cz + 5; j++) {
-        const range = Math.max(Math.abs(i - cx), Math.abs(j - cz))
         if (Math.hypot(i - cx, j - cz) > 5.75) continue
-        const key = i + '/' + j + '/' + (range <= 1)
+        const near = needsDetail(x, z, i, j, L, tiles.has(i + '/' + j + '/true'))
+        const key = i + '/' + j + '/' + near
         keep.add(key)
-        getTile(i, j, range <= 1)
+        const tile = getTile(i, j, near)
+        if (near) for (const part of tile.children) if (part.isInstancedMesh) trimForest(part, x, z)
       }
     for (let [key, g] of tiles)
       if (!keep.has(key)) {
