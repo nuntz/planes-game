@@ -6,7 +6,7 @@ A single-player arcade flying game across nine islands and archipelagos. You sta
 
 ## Play
 
-Play [PLANES! on Cloudflare](https://planes-game.spring-bread-17b4.workers.dev/).
+Play [PLANES! on Cloudflare](https://planes-game.ca/).
 
 Open **dist/Planes.html** in a WebGL 2 browser. This file contains the entire game and works offline. You can also run the development server with `npm ci` and `npm run dev` using Node 22.12 or newer. Run `npm run build` to regenerate the standalone file and the static website in `dist`.
 

@@ -1,6 +1,7 @@
 {
   "name": "planes-game",
   "compatibility_date": "2026-12-12",
+  "routes": [{ "pattern": "planes-game.ca", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": false,
   "assets": {

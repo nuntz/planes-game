@@ -26,7 +26,7 @@ try {
     await p.route('https://game.test/', (route) => route.fulfill({ path: 'dist/Planes.html' }))
   } else if (!local && !live) await p.context().setOffline(true)
   const url = live
-    ? 'https://planes-game.spring-bread-17b4.workers.dev/'
+    ? 'https://planes-game.ca/'
     : local
       ? 'http://localhost:5173'
       : ipad
