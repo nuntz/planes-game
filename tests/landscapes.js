@@ -4,7 +4,7 @@ import { regions, height } from '../src/world.js'
 import { dayLength } from '../src/weather.js'
 
 // Approach each formation from a reproducible point in free flight.
-export default async function landscapes(page, shot) {
+export default async function landscapes(page, shot, houses = false) {
   const original = page.viewportSize()
   await page.setViewportSize({ width: 1100, height: 690 })
   await page.addInitScript(() => {
@@ -13,18 +13,32 @@ export default async function landscapes(page, shot) {
     if (save) localStorage.setItem('planes.airclub.v1', save)
   })
   const views = process.env.VIEWS?.split(',')
-  for (const [region, name, x, y, z, heading, pitch, hour = 10] of [
-    [8, 'lavender', 5080, 515, -6250, -0.23, -0.16],
-    [0, 'chalk', 310, 95, 291, 0, 0],
-    [1, 'dunes', 4940, 410, 825, -0.69, -0.19],
-    [2, 'karst', 6150, 396, 5950, 0.14, -0.14],
-    [3, 'reef', -235, 588, 6560, 0, -0.47],
-    [4, 'mesas', -6850, 694, 6200, 0.07, -0.15],
-    [5, 'basalt', -6470, 210, -27, -1.03, -0.13],
-    [6, 'floes', -7080, 208, -5460, 0, -0.23],
-    [6, 'aurora', -7080, 208, -5460, 0, 0.17, 0],
-    [7, 'tarn', -1320, 840, -5200, -0.06, -0.46],
-  ]) {
+  const routes = houses
+    ? [
+        [0, 'bay-houses', -186, 72, 555, -1.08, -0.095],
+        [1, 'oasis-houses', 4488, 54, 244, 3.0, -0.17],
+        [2, 'jungle-houses', 6234, 128, 5518, -0.57, -0.225],
+        [3, 'lagoon-houses', -80, 51, 5625, -0.81, -0.202],
+        [4, 'mesa-houses', -6680, 156, 6184, 0.53, -0.165],
+        [5, 'moor-houses', -6850, 181, -1030, -1.04, -0.154],
+        [6, 'polar-houses', -6410, 103, -6040, 2.96, -0.202],
+        [7, 'lake-houses', -1139, 443, -5770, 2.37, -0.15],
+        [8, 'cape-houses', 5260, 260, -6608, 0, -0.175],
+        [6, 'polar-night', -6410, 103, -6040, 2.96, -0.202, 0],
+      ]
+    : [
+        [8, 'lavender', 5080, 515, -6250, -0.23, -0.16],
+        [0, 'chalk', 310, 95, 291, 0, 0],
+        [1, 'dunes', 4940, 410, 825, -0.69, -0.19],
+        [2, 'karst', 6150, 396, 5950, 0.14, -0.14],
+        [3, 'reef', -235, 588, 6560, 0, -0.47],
+        [4, 'mesas', -6850, 694, 6200, 0.07, -0.15],
+        [5, 'basalt', -6470, 210, -27, -1.03, -0.13],
+        [6, 'floes', -7080, 208, -5460, 0, -0.23],
+        [6, 'aurora', -7080, 208, -5460, 0, 0.17, 0],
+        [7, 'tarn', -1320, 840, -5200, -0.06, -0.46],
+      ]
+  for (const [region, name, x, y, z, heading, pitch, hour = 10] of routes) {
     if (views && !views.includes(name)) continue
     assert.ok(y > height(x, z) + 30, name)
     const flight = { ...launch(-1), x, y, z, heading, pitch }

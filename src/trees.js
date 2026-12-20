@@ -100,10 +100,12 @@ export function forest(material) {
       if (!groups.has(kind)) groups.set(kind, [])
       groups.get(kind).push({ x, y, z, size, tint })
     },
-    addTo(group) {
+    addTo(group, cleared) {
       const pose = new T.Object3D(),
         color = new T.Color()
-      for (const [kind, trees] of groups) {
+      for (const [kind, plants] of groups) {
+        const trees = plants.filter(({ x, z }) => !cleared(x, z))
+        if (!trees.length) continue
         const mesh = new T.InstancedMesh(tree(kind), material, trees.length)
         mesh.layers.enable(sceneryLayer)
         trees.forEach(({ x, y, z, size, tint }, i) => {

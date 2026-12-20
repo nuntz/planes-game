@@ -6,6 +6,8 @@ import { clamp } from './world.js'
 // so a change in tessellation won't move the shoreline or crop rows.
 export function biomeMaterial(ground) {
   const material = ground.clone()
+  // Lambert copies omit custom defines, including the night window switch.
+  material.defines = { ...ground.defines }
   material.onBeforeCompile = (shader) => {
     ground.onBeforeCompile(shader)
     shader.vertexShader =

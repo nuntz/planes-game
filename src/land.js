@@ -1,15 +1,8 @@
 import * as T from 'three'
 import { fields, random, height, regionAt, clamp, TAU } from './world.js'
-import {
-  lampIntensity,
-  lightDirection,
-  shadeGLSL,
-  sceneryLayer,
-  sunlight,
-  sunlit,
-  windowColor,
-} from './lighting.js'
+import { lampIntensity, lightDirection, shadeGLSL, sceneryLayer, sunlight, sunlit } from './lighting.js'
 import { landmarks } from './explore.js'
+import { house, villageLots } from './houses.js'
 import { forest } from './trees.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
@@ -254,6 +247,7 @@ function tile(ix, iz, near) {
     }
     solids.push([start, pos.length / 3, 'Rock'])
   }
+  const lots = near ? villageLots(ix, iz, L) : []
   const trees = forest(ground)
   const plants = random(ix * 8317 + iz * 7949 + 7)
   const detail = random(ix * 31337 + iz * 9151 + 704)
@@ -348,45 +342,40 @@ function tile(ix, iz, near) {
             [-7, 7].some((dx) => [-5, 5].some((dz) => Math.abs(height(x + dx, z + dz) - h) > 5))
           )
             continue
-          const start = pos.length / 3
-          let a = [x - 7, h + 7, z - 5],
-            b = [x + 7, h + 7, z - 5],
-            c = [x + 7, h + 7, z + 5],
-            d = [x - 7, h + 7, z + 5]
-          let e = [x - 7, h + 12, z],
-            f = [x + 7, h + 12, z],
-            roof = new T.Color('#df5834')
-          tri(a, b, f, roof)
-          tri(a, e, f, roof)
-          tri(a, d, e, new T.Color('#ffdeb5'))
-          tri(b, c, f, new T.Color('#ffdeb5'))
-          tri(d, c, f, roof)
-          tri(e, d, f, roof)
-          const glass = windowColor
-          for (const side of [-1, 1]) {
-            const face = z + 5.08 * side
-            for (const off of [-4, 0, 4]) {
-              const l = x + off - 1,
-                r = l + 2,
-                bottom = h + (off ? 3 : 0)
-              tri([l, bottom, face], [r, bottom, face], [l, h + 5.5, face], glass)
-              tri([r, h + 5.5, face], [r, bottom, face], [l, h + 5.5, face], glass)
-            }
-          }
-          let row = [a, b, c, d, a]
-          for (let k = 1; k < 5; k++) {
-            let p = row[k - 1],
-              q = row[k],
-              p1 = [p[0], h - 9, p[2]],
-              q1 = [q[0], h - 9, q[2]]
-            let w = new T.Color(k % 2 ? '#fff6cd' : '#b69d79')
-            tri(p, q, p1, w)
-            tri(q, q1, p1, w)
-          }
-          solids.push([start, pos.length / 3, 'Cabin'])
+          // Avoid duplicated edge samples and leave space for neighbouring roofs.
+          if (
+            Math.min(i, j, m - i, m - j) * spacing >= 25 &&
+            !lots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 26 ** 2)
+          )
+            lots.push({ x, z })
         }
       }
     }
+
+  // Sample the actual triangles under the foundations. Near a ridge the
+  // coarse, jittered mesh can sit several metres above the height field.
+  function grade(x, z) {
+    const col = Math.floor(x / spacing) - ix * m,
+      row = Math.floor(z / spacing) - iz * m
+    for (let j = Math.max(0, row - 1); j <= Math.min(row + 1, m - 1); j++)
+      for (let i = Math.max(0, col - 1); i <= Math.min(col + 1, m - 1); i++) {
+        const k = j * (m + 1) + i
+        const [ax, ay, az] = grid[k + 1],
+          [bx, by, bz] = grid[k + m + 1]
+        for (const [cx, cy, cz] of [grid[k], grid[k + m + 2]]) {
+          const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+          const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det
+          const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det
+          if (u >= 0 && v >= 0 && u + v <= 1) return u * ay + v * by + (1 - u - v) * cy
+        }
+      }
+    return height(x, z)
+  }
+  for (const lot of lots) {
+    const start = pos.length / 3
+    house(tri, lot, grade)
+    solids.push([start, pos.length / 3, 'Cabin'])
+  }
   // Skirts close cracks at changes in terrain detail.
   for (let i = 0; i < m; i++)
     for (let [k, step] of [
@@ -409,7 +398,9 @@ function tile(ix, iz, near) {
     terrain.geometry.userData.solids = solids
     root.add(terrain)
   }
-  trees.addTo(root)
+  trees.addTo(root, (x, z) =>
+    lots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.angle === undefined ? 16 : 19) ** 2),
+  )
   const sea = new T.BufferGeometry()
   sea.setAttribute('position', new T.Float32BufferAttribute(water, 3))
   sea.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))

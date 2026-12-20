@@ -35,6 +35,19 @@ test('trees, cabin roofs and rocks follow the streamed landscape', () => {
   assert.equal(pass({ x: 408.58, y: 14.97, z: 72.96 }, 34), 'Rock')
 })
 
+test('the lagoon bungalows and jetty are solid with room to fly between the roofs', () => {
+  const approach = { x: -154, z: 5620, y: 11 }
+  assert.equal(pass(approach, 30), 'Cabin')
+  assert.equal(pass({ ...approach, y: 24 }, 30), undefined)
+  assert.equal(pass({ ...approach, x: -138 }, 30), undefined)
+  // The deck is below the normal six-metre water clearance.
+  const s = { ...launch(0), x: -138, z: 5612, y: 4.5 }
+  obstacles.begin(s)
+  s.z -= 6
+  s.time += 1 / 60
+  assert.equal(obstacles.check(s, sky), 'Cabin')
+})
+
 test('cutter collisions follow the moving rig, leaving room beside and above the sails', () => {
   assert.equal(pass(sailApproach()), 'Sailboat')
   assert.equal(pass(sailApproach(38, -3)), 'Sailboat')

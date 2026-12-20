@@ -46,6 +46,8 @@ Watch the windsocks, clouds and whitecaps for changes in the wind. The turbines 
 
 The new scenery appears in missions and free flight. On **First Flight**, look to the right of the first gold ring for the chalk arch. To fly through it, switch to free flight, line up with the opening north of the lighthouse and aim for about 60 m above the water.
 
+For a low pass over the villages, follow the bluff between the Azure Bay runway and the beach. In Palm Atoll, look for a timber jetty linking the thatched bungalows on the south side of the western cay. At night, the chalet windows mark the eastern shore of the Alpine Peaks lake.
+
 | Region | What to look for |
 | --- | --- |
 | Azure Bay | Gulls circling the chalk arch, sea stacks and golden wildflowers along the coast |
@@ -98,6 +100,7 @@ Progress, postcards, best times, aircraft, sound settings and your active flight
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- `node check.mjs houses` captures a low pass over each village and a midnight pass over Polar Sound.
 - `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=dunes,basalt,aurora node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
