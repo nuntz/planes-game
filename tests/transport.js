@@ -14,6 +14,8 @@ import {
 } from '../src/routes.js'
 import { height, fields, dist, turn } from '../src/world.js'
 import { automobile, train, localTrain } from '../src/vehicles.js'
+import { sunlight } from '../src/lighting.js'
+import { driverRadius } from '../src/trains.js'
 import { rightOfWay, localStop } from '../src/ways.js'
 import { groundTransport } from '../src/transport.js'
 import { timetable, shuttle, diversion, returnTrip } from '../src/services.js'
@@ -108,6 +110,68 @@ test('the two loop trains brake, dwell at the platform, and depart without jumpi
       }
     }
     assert.ok(stopped >= 156 && stopped <= 260)
+  }
+})
+
+test('steam driving axles follow distance through station stops, route changes and replay seeks', () => {
+  const { trip, period } = timetable(routes[0])
+  const engine = train(new Scene(), true)[0]
+  const wheel = engine.body.getObjectByName('Driving axle')
+  const pose = (time) => {
+    engine.drive(trip(time).distance)
+    return wheel.rotation.x
+  }
+  const initial = pose(0)
+  let last = initial,
+    stopped = 0
+  for (let i = 1; i <= period * 10; i++) {
+    const angle = pose(i / 10)
+    const travel = (angle - last) * driverRadius
+    assert.ok(travel >= -1e-6 && travel <= 1.40001)
+    if (Math.abs(travel) < 1e-6) stopped++
+    last = angle
+  }
+  assert.ok(stopped >= 156)
+  assert.equal(pose(0), initial)
+  assert.ok(Math.abs(pose(0.1) - initial - 1.4 / driverRadius) < 1e-6)
+})
+
+test('steam is reconstructed after a seek and regional headlight beams follow the leading cab', () => {
+  const scene = new Scene()
+  const transport = groundTransport(scene)
+  const sky = { windX: 2, windZ: -1 }
+  const plumeAt = (time) => {
+    transport.update(routes[0].at(33), time, sky)
+    const steam = scene.getObjectByName('Steam')
+    assert.ok(steam.userData.effect)
+    return steam.geometry.attributes.centerRadius.array.slice()
+  }
+  const start = plumeAt(0)
+  assert.notDeepEqual(plumeAt(97), start)
+  assert.deepEqual(plumeAt(0), start)
+  const route = regionals[1],
+    schedule = shuttle(route)
+  const prior = sunlight.lamps.value
+  try {
+    sunlight.lamps.value = 1
+    for (const time of [0, schedule.period / 2]) {
+      const { d, sign } = schedule.trip(time)
+      const p = route.at(d)
+      transport.update(p, time, sky)
+      const train = transport.trains.find((t) => t.root.visible && !t.steam)
+      const beam = train.root.getObjectByName('Headlight beam')
+      assert.ok(beam.visible && beam.userData.effect)
+      assert.ok(dist(beam.position, route.at(d + sign * 19.3)) < 1)
+      assert.ok(dist(beam.localToWorld(new Vector3(0, 0, 9.48)), route.at(d + sign * 28.78)) < 1.5)
+      const lamps = train.root.getObjectsByProperty('name', 'Cab lamps')
+      assert.equal(lamps.length, 2)
+      for (const lamp of lamps) {
+        const leading = lamp.parent.position.equals(beam.position)
+        assert.equal(lamp.material.color.getHex(), leading ? 0xfff4bc : 0xff1c0a)
+      }
+    }
+  } finally {
+    sunlight.lamps.value = prior
   }
 })
 

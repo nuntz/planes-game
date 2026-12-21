@@ -44,8 +44,16 @@ export function timetable(route) {
   const phase = ((steam ? 33 : 447) + route.length - stop) / speed + ramp / 2
   function trip(time) {
     const t = wrap(time + phase, period)
-    if (t < first.period) return { way: route, d: stop + first.distance(t) }
-    return { way: branch, d: stop + branch.extra + second.distance(t - first.period) }
+    // The route coordinate jumps at a change of line. Keep the crank
+    // angle continuous through both joins, even when seeking backwards.
+    const laps = Math.floor((time + phase) / period) * (route.length + branch.length)
+    const main = t < first.period
+    const run = main ? first.distance(t) : second.distance(t - first.period)
+    return {
+      way: main ? route : branch,
+      d: stop + (main ? 0 : branch.extra) + run,
+      distance: laps + (main ? 0 : route.length) + run,
+    }
   }
   return { platform, period, trip }
 }

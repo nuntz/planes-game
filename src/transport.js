@@ -4,7 +4,8 @@ import { routes, nearRoute, roads, regionals, laneWidth } from './routes.js'
 import { streetScene } from './streets.js'
 import { settlements, nearStreet } from './world.js'
 import { rightOfWay, station, localStop } from './ways.js'
-import { automobile, train, localTrain, vehicleLength, stackHeight } from './vehicles.js'
+import { automobile, vehicleLength } from './vehicles.js'
+import { train, localTrain, stackHeight, driverRadius } from './trains.js'
 import { diversion, returnTrip, shuttle, timetable } from './services.js'
 import { sunlight } from './lighting.js'
 import { cream, gold, coral, blue, teal } from './models.js'
@@ -53,29 +54,93 @@ function headlight(root, route, nose, lane = 0) {
   }
 }
 
+// One batch of depth-tested, overlapping discs connects the lenses to
+// the pool on the track. Keep it in the leading cab's frame on curves.
+function railBeam(root, cars, steam, local) {
+  const offsets = steam ? [0] : local ? [-0.77, 0.77] : [-0.65, 0.65]
+  const steps = 22
+  const beam = vapor(steps + offsets.length)
+  beam.name = 'Headlight beam'
+  const warm = new T.Color(1, 0.67, 0.29)
+  const nose = local ? 9.48 : steam ? 7.62 : 10.19
+  const height = local ? 2.01 : steam ? 2.45 : 2.47
+  root.add(beam)
+  return (sign) => {
+    const power = sunlight.lamps.value
+    beam.visible = power > 0.02
+    if (!beam.visible) return
+    const cab = sign > 0 ? cars[0] : cars.at(-1)
+    beam.position.copy(cab.body.position)
+    beam.quaternion.copy(cab.body.quaternion)
+    if (sign < 0) beam.rotateY(Math.PI)
+    for (let i = 0; i < offsets.length; i++)
+      beam.setPuff(i, offsets[i], height, nose, steam ? 1.65 : 1.14, warm, power * 0.36)
+    for (let i = 0; i < steps; i++) {
+      const f = i / steps
+      beam.setPuff(
+        offsets.length + i,
+        0,
+        height * (1 - f),
+        nose + f * 14,
+        1.07 + f * 3,
+        warm,
+        power * 0.089 * (1 - f) ** 2,
+      )
+    }
+    beam.refresh()
+  }
+}
+
 // Reconstruct each puff at the stack's earlier position. Flying away and
 // returning, or loading a saved flight, leaves no gap in the plume.
 function steamTrail(parent, schedule) {
-  const count = 22
-  const interval = 0.17,
+  const count = 48,
+    interval = 0.09,
     lifetime = count * interval
-  const plume = vapor(count),
+  const plume = vapor(count + 12),
     color = new T.Color()
+  plume.name = 'Steam'
   parent.add(plume)
   return (time, sky) => {
+    // Sample the exhaust on a fixed clock, oldest first. The jet retains
+    // the engine's forward speed briefly before the wind takes it.
+    const now = schedule.trip(time)
+    const speed = Math.max(0, (now.distance - schedule.trip(time - 0.1).distance) * 10)
+    const power = Math.min(1, speed / 14)
     for (let i = 0; i < count; i++) {
-      const age = (time + i * interval) % lifetime
-      const { way, d } = schedule.trip(time - age)
-      const p = way.at(d + 5.6)
-      const radius = (0.74 + age * 1.28) * Math.min(1, (lifetime - age) * 0.9)
+      const tick = Math.floor(time / interval) - (count - i - 1)
+      const age = time - tick * interval
+      const { way, d } = schedule.trip(tick * interval)
+      const drift = 1 - Math.exp(-age * 4)
+      const p = way.at(d + 5.6 + speed * age * (1 - drift))
+      const curl = Math.sin(tick * 1.74)
+      const spread = (1 + power) * age
+      const fade = 1 - T.MathUtils.smoothstep(age, lifetime * 0.43, lifetime)
       plume.setPuff(
         i,
-        p.x + age * (sky.windX + Math.cos(i * 17)),
-        p.y + stackHeight + 6 * age,
-        p.z + age * (sky.windZ + Math.sin(i * 27)),
-        radius * 1.6,
-        color.setScalar(Math.min(1, 0.34 + age * 0.68)),
-        0.82 * Math.min(1, lifetime - age),
+        p.x + age * drift * sky.windX + spread * 0.38 * curl,
+        p.y + stackHeight + age * (3.35 + power * 1.83) + drift * (1.05 + age * 0.58 * curl),
+        p.z + age * drift * sky.windZ + spread * 0.38 * Math.cos(tick * 1.74),
+        0.85 + spread * (1.06 + 0.29 * Math.sin(tick * 0.89)),
+        color.setScalar(0.4 + 0.55 * drift + curl * 0.17),
+        ((0.19 + power * 0.48) * fade) / (1 + age * 0.24),
+      )
+    }
+    // Short, alternating releases at rail height along the cylinders.
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 ? 1 : -1
+      const age = (time + i * 0.054) % 0.648
+      const { way, d, distance } = schedule.trip(time - age)
+      const p = way.at(d + 5.65, side * (1.27 + age * 2.45))
+      const pulse = 0.5 + 0.5 * side * Math.cos(distance / driverRadius)
+      plume.setPuff(
+        count + i,
+        p.x,
+        p.y + 0.58 + age,
+        p.z,
+        0.39 + age * 1.8,
+        color.setScalar(1.2),
+        Math.min(1, speed) * pulse * (0.63 - age * 0.96),
       )
     }
     plume.refresh()
@@ -95,21 +160,24 @@ function railway(root, route, trains) {
   const cars = local ? localTrain(root, local.color) : train(root, steam)
   trains.push({ root, steam, position: cars[0].body.position })
   const plume = steam && steamTrail(root, schedule)
-  const lamp = headlight(root, route, local ? 28.5 : steam ? 7.5 : 10)
+  const lamp = headlight(root, route, local ? 28.75 : steam ? 7.6 : 10.15)
+  const beam = railBeam(root, cars, steam, local)
   return (time, sky) => {
-    const { d, way = route, sign = 1 } = schedule.trip(time)
+    const { d, way = route, sign = 1, distance = d } = schedule.trip(time)
     // Fit the rigid car between its two bogies so its wheels follow
     // the rails even when the center of the car cuts across a bend.
-    for (const { body, offset, axle } of cars) {
+    for (const { body, offset, axle, drive } of cars) {
       const front = way.at(d - offset + axle),
         rear = way.at(d - offset - axle)
       body.position.addVectors(front, rear).multiplyScalar(0.5)
       const dx = front.x - rear.x,
         dz = front.z - rear.z
       body.rotation.set(-Math.atan2(front.y - rear.y, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ')
+      drive?.(distance, sign)
     }
     if (sky) {
       lamp(d, way, sign)
+      beam(sign)
       if (plume) plume(time, sky)
     }
   }
