@@ -52,7 +52,8 @@ function valley(name, axis, origin, stations, profile = 'river') {
   }
   const lo = Math.min(...stations.map((p) => p[1] - p[3])) - 380
   const hi = Math.max(...stations.map((p) => p[1] + p[3])) + 380
-  return { name, alongX, sign, origin, length, lo, hi, sections, profile }
+  const mouth = sections.find((s) => s.y === 0)
+  return { name, alongX, sign, origin, length, lo, hi, sections, profile, mouth }
 }
 
 export const valleys = [

@@ -8,7 +8,6 @@ import {
   lampIntensity,
   lightDirection,
   lightPalette,
-  waterGLSL,
   sceneryLayer,
   sunlight,
   sunlit,
@@ -17,7 +16,7 @@ import { landmarks } from './explore.js'
 import { house, villageLots } from './houses.js'
 import { reach, volcano, valleys } from './watersheds.js'
 import { lavaBed } from './caldera.js'
-import { headwaters } from './headwaters.js'
+import { headwaters, riverGLSL } from './headwaters.js'
 import { inClearing, islandLife } from './islandLife.js'
 import { forest, canopyMaterial } from './trees.js'
 import {
@@ -68,21 +67,27 @@ const ground = sunlit(
   true,
 )
 const treeMaterial = canopyMaterial(ground)
+const plumeLength = 275
+// Leave a full coarse grid cell beyond the plume for interpolation.
+const mouthMargin = plumeLength + 65
 const ocean = new T.ShaderMaterial({
   uniforms: { ...sunlight, ...seaMirror },
   vertexShader: `
  uniform mat4 coastMatrix;
  varying vec4 mirrorUV;
  attribute float depth;
+ attribute vec3 outflow;
+ varying vec3 flow;
  varying float h;
  varying vec3 pos;
  void main(){
-  pos=position;h=depth;
+  pos=position;h=depth;flow=outflow;
   mirrorUV=coastMatrix*vec4(position,1.);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`,
   fragmentShader: `
- ${waterGLSL}
+ ${riverGLSL}
+ varying vec3 flow;
 
  varying float h;
  varying vec3 pos;
@@ -91,11 +96,6 @@ const ocean = new T.ShaderMaterial({
  uniform sampler2D coastImage;
  uniform float coastStrength;
  varying vec4 mirrorUV;
- float hash(vec2 p){
-  vec3 q=fract(p.xyx * vec3(.1031,.103,.0973));
-  q+=dot(q,q.yzx+33.33);
-  return fract((q.x+q.y)*q.z);
- }
  // Each disc casts its own reflection through twilight. Ripples split
  // the bright core into moving strokes.
  float glitter(vec3 reflected, vec3 source, float spark) {
@@ -139,14 +139,8 @@ const ocean = new T.ShaderMaterial({
   float current=sin(p.x*.012+p.y*.008+1.4*sin(p.y*.023)+.13*swell);
   float streak=sin(p.x*.031-p.y*.017+1.2*current);
   c+=vec3(.005,.053,.039)*(.72*current+.28*streak)+vec3(.003,.011,.013)*swell;
-  // Crossed wave trains focus moving bands of light on the shallow seabed.
-  if (shoal>.12 && d<1450.) {
-    vec2 bed=p*.28+vec2(.68*sin(p.y*.34+time),.52*cos(p.x*.29-time));
-    float a=sin(bed.x+.54*bed.y+time*.76)+sin(bed.y*1.28-time*.87);
-    float b=cos(bed.x*.87-bed.y-time*.62)+cos(bed.x*.53+bed.y*.34+time*.42);
-    float net=1.-smoothstep(.025,.27+min(.35,fwidth(a-b)),abs(a-b));
-    c+=vec3(.11,.22,.17)*net*shoal*(1.-smoothstep(520.,1450.,d));
-  }
+  vec3 caustics=bedLight(p,d,shoal);
+  c+=caustics;
   // Broken ribbons of reflected sky, tapering away at the horizon.
   vec2 w=sea*vec2(.083,.41)+vec2(time*.2,sin(sea.x*.28+time)*.29);
   w.x+=hash(vec2(floor(w.y),0.));
@@ -169,6 +163,18 @@ const ocean = new T.ShaderMaterial({
   vec3 grad=cross(dFdx(floorPoint),dFdy(floorPoint));
   float slope=length(grad.xz)/max(.00001,abs(grad.y));
   float shore=max(0.,-h)/clamp(slope,.19,1.5);
+  // The drop beyond a sandbar can look like a shoreline to the depth
+  // gradient. Keep breakers on the banks and out of the deeper channel.
+  float bank=flow.z-abs(flow.y);
+  float fresh=0.;
+  if(flow.x > -100. && flow.x < ${plumeLength}. && bank > -16. && flow.z > 0.){
+    float eddy=sin(flow.y*.106+.048*flow.x-.74*time+swell*.53);
+    float core=smoothstep(.03,.9,bank/flow.z+.038*swell+.045*eddy);
+    float reach=mix(42.,${plumeLength}.,core);
+    fresh=1.-smoothstep(0.,reach,flow.x);
+    fresh*=smoothstep(-100.,-50.,flow.x)*smoothstep(-16.,-4.,bank);
+    shore=max(shore,bank*fresh);
+  }
   float lace=sin(p.x*.44+p.y*.23+time)+cos(p.y*.37-p.x*.22-time*.74);
   float wave=shore*.34+time*1.42+swell*.59+lace*.18;
   float breaker=smoothstep(.53,.99,cos(wave))*(.71+.14*lace);
@@ -236,10 +242,18 @@ const ocean = new T.ShaderMaterial({
     float glint=pow(max(0.,dot(reflect(-view,n),toLamp)),42.);
     c+=vec3(1.,.73,.34)*beam*(.075+.22*fleck+1.6*glint)*(.85+.15*chop);
   }
+  // Match the full river shading at sea level, then let the waves,
+  // reflections and light take over from the shallows inward.
+  if(fresh>0.) c=mix(c,riverColor(pos,flow,0.,illumination,d,caustics),fresh);
   gl_FragColor=vec4(mix(c,mist,aerialDepth(d,0.)),1.);
   #include <colorspace_fragment>
  }`,
 })
+// A negative width keeps the interpolated bank outside the channel
+// wherever a triangle straddles the limit of the valley survey.
+const openSea = [0, 0, -500]
+ocean.defaultAttributeValues.outflow = openSea
+
 function geometry({ pos, colors, zones, normals, faces, solids }) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
@@ -319,7 +333,14 @@ function tile(ix, iz, near) {
     normals = [],
     zones = [],
     solids = []
-  const water = [],
+  // Only coastal tiles within reach of an outflow need channel coordinates.
+  const outlet = valleys.some(
+    ({ mouth }) =>
+      Math.abs(mouth.x - (ix + 0.5) * L) < L / 2 + mouthMargin &&
+      Math.abs(mouth.z - (iz + 0.5) * L) < L / 2 + mouthMargin,
+  )
+  const outflow = [],
+    water = [],
     depth = [],
     index = [],
     grid = []
@@ -545,6 +566,11 @@ function tile(ix, iz, near) {
       grid.push([x, h, z])
       water.push(x, 0, z)
       depth.push(h)
+      if (outlet) {
+        const s = reach(x, z, mouthMargin)
+        if (s) outflow.push(s.d - s.v.mouth.d, s.offset, s.width)
+        else outflow.push(...openSea)
+      }
       let k = grid.length - 1
       if (i && j) {
         const cell = [
@@ -677,6 +703,7 @@ function tile(ix, iz, near) {
   const sea = new T.BufferGeometry()
   sea.setAttribute('position', new T.Float32BufferAttribute(water, 3))
   sea.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
+  if (outlet) sea.setAttribute('outflow', new T.Float32BufferAttribute(outflow, 3))
   sea.setIndex(index)
   root.add(new T.Mesh(sea, ocean))
   return root
