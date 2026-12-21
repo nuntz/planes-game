@@ -131,6 +131,22 @@ test('the beacon fades in at dusk, loses reach in mist and turns off by day or f
   assert.ok(scene.children.every((child) => !child.visible))
 })
 
+test('cloud lighting and shadows follow the visible disc at each time preset', () => {
+  const solar = new T.Vector3(),
+    lunar = new T.Vector3(),
+    light = new T.Vector3()
+  for (const hour of [6, 10, 18, 0]) {
+    lightDirection(daylight((hour * dayLength) / 24), light, solar, lunar)
+    const disc = hour === 0 ? lunar : solar
+    assert.ok(disc.y > 0.1)
+    assert.ok(Math.abs(disc.length() - 1) < 1e-6)
+    // Shadow elevation is bounded at the horizon, but the azimuth should
+    // stay within a degree of the sun or moon.
+    const azimuth = (v) => Math.atan2(v.x, -v.z)
+    assert.ok(Math.abs(azimuth(light) - azimuth(disc)) < Math.PI / 180)
+  }
+})
+
 function shadowFixture() {
   let draws = 0,
     closeDraws = 0

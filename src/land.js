@@ -1,5 +1,6 @@
 import { chimneySmoke } from './vapor.js'
 import * as T from 'three'
+import { skyDome } from './sky.js'
 import { cloudLayer } from './clouds.js'
 import { coastLayer, seaMirror } from './reflections.js'
 import { fields, regions, random, height, settlements, nearStreet, regionAt, clamp, TAU } from './world.js'
@@ -7,7 +8,6 @@ import {
   lampIntensity,
   lightDirection,
   lightPalette,
-  skyGradientGLSL,
   waterGLSL,
   sceneryLayer,
   sunlight,
@@ -110,6 +110,7 @@ const ocean = new T.ShaderMaterial({
  varying float h;
  varying vec3 pos;
  uniform vec2 wind;
+ uniform vec3 lunar;
  uniform sampler2D coastImage;
  uniform float coastStrength;
  varying vec4 mirrorUV;
@@ -117,6 +118,14 @@ const ocean = new T.ShaderMaterial({
   vec3 q=fract(p.xyx * vec3(.1031,.103,.0973));
   q+=dot(q,q.yzx+33.33);
   return fract((q.x+q.y)*q.z);
+ }
+ // Each disc casts its own reflection through twilight. Ripples split
+ // the bright core into moving strokes.
+ float glitter(vec3 reflected, vec3 source, float spark) {
+   float shine=max(0.,dot(reflected,source));
+   float broad=pow(shine,32.);
+   float trail=pow(shine,170.);
+   return (.26+.16*source.y)*broad+(.54+spark)*trail+1.08*trail*trail*trail;
  }
  void main(){
   vec3 view=cameraPosition-pos;
@@ -187,7 +196,8 @@ const ocean = new T.ShaderMaterial({
   float surf=wash+breaker*(1.-smoothstep(9.,38.,shore))*(.8+.02*breeze);
   surf*=smoothstep(-31.,-7.,h)*(1.-.78*max(lagoonMask,pool));
   c=waterEdge(c,pos,shore,-h,surf);
-  c*=lightFilter(pos) * mix(vec3(1.),vec3(.08,.105,.26),night);
+  vec3 illumination=lightFilter(pos);
+  c*=illumination * mix(vec3(1.),vec3(.08,.105,.26),night);
   c=mix(c,mist*.44,cloud*.53);
   float fresnel=pow(1.-abs(view.y),4.);
   vec3 sky=mix(mist*.54, mist, fresnel);
@@ -208,9 +218,16 @@ const ocean = new T.ShaderMaterial({
 
   float chop=sin(dot(p,vec2(.17,.93))+time*1.6+crest);
   vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
-  float shine=max(0.,dot(reflect(-view,n),sunDir));
-  vec3 highlight=mix(mix(vec3(1.,.95,.75),vec3(1.,.5,.14),dusk),vec3(.34,.6,1.),night);
-  c+=highlight*(1.-.93*mirror)*(1.-.93*cloud)*(1.-.83*lagoonMask)*((.46-.31*night)*pow(shine,24.)+(.83+fleck*3.4)*pow(shine,160.));
+  vec3 reflected=reflect(-view,n);
+  float spark=3.4*fleck+.49*stroke;
+  float change=smoothstep(.26,.83,night);
+  vec3 highlight=vec3(0.);
+  if(change<1.){
+    vec3 gold=mix(vec3(1.,.95,.75),vec3(1.,.46,.09),dusk);
+    highlight=gold*(1.-change)*glitter(reflected,solar,spark);
+  }
+  if(change>0.) highlight+=vec3(.21,.43,.86)*change*glitter(reflected,lunar,spark);
+  c+=highlight*(1.-.93*mirror)*(1.-.98*cloud)*(1.-.83*lagoonMask)*illumination.r;
   float beam=beaconLight(pos);
   c+=vec3(.14,.19,.18)*landingLight(pos)*(.6+.4*crest+fleck);
   if (beam>0.) {
@@ -580,103 +597,7 @@ export function landscape(scene) {
   const moonlight = new T.Color(0x99bcff),
     nightFill = new T.Color(0x90acfa),
     nightGround = new T.Color(0x49537c)
-  const sky = new T.Mesh(
-    new T.SphereGeometry(9600, 40, 24),
-    new T.ShaderMaterial({
-      uniforms: sunlight,
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader: `
-  varying vec3 dir;
-  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `
-  varying vec3 dir;
-  uniform float time, immersion, flash;
-  uniform vec3 lunar;
-  ${skyGradientGLSL}
-  uniform vec2 drift;
-  float hash(vec2 p) {
-    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-  }
-  float wisps(vec2 p){
-    vec2 i=floor(p), u=fract(p);
-    u=u*u*(3.-2.*u);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
-               mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
-  }
-  void main(){
-   vec3 v=normalize(dir);
-   float f=1.-exp(-max(0.,v.y)*4.6);
-   float g=max(dot(v,solar),0.);
-   vec3 color=skyGradient(v.y,f,g);
-   // High, windswept brushstrokes above the solid banks. Intersect a distant
-   // horizontal layer so they hold their position through banks and loops.
-   if (v.y>.025 && cloud<1.) {
-     vec2 p=(v.xz/v.y+(cameraPosition.xz-drift*1.7)/12000.)*vec2(1.17,2.25);
-     p.y+=sin(p.x*1.07)*.7+.8*wisps(p*.7);
-     float strands=wisps(p*vec2(2.,7.))*.67+wisps(p*vec2(4.,19.))*.33;
-     float vapor=wisps(p)*.57+wisps(p*vec2(1.7,3.8))*.23+strands*.2;
-     float veil=smoothstep(.5,.81,vapor)*smoothstep(.04,.23,v.y)*(.25+strands);
-     vec3 silk=mix(vec3(1.),vec3(1.45,.61,.34),dusk);
-     color=mix(color,silk,veil*(.22+.11*dusk)*(1.-night));
-   }
-   // Stereographic coordinates keep the stars fixed while the camera banks.
-   if(night>0. && v.y>0.) {
-     vec2 p=v.xz/(1.+v.y)*84.;
-     vec2 cell=floor(p);
-     float seed=hash(cell);
-     vec2 center=.18+.64*vec2(hash(cell+13.),hash(cell-7.));
-     float r=length(fract(p)-center);
-     float star=1.-smoothstep(.026,.084+.066*seed,r);
-     color+=vec3(.77,.89,1.)*star*step(.8,seed)*night*night*smoothstep(.02,.18,v.y)*(.77+.23*sin(seed*350.+time*1.7));
-     // Two folded curtains of aurora over Polar Sound. The green lower
-     // edge follows the folds and fades to violet at higher elevations.
-     if(frost>0.) {
-       float a = atan(v.x,-v.z);
-       for (int i=0;i<2;i++) {
-         float bend = 3.*a+float(i)*2.6+time*.065;
-         float phase = 2.*sin(bend)+.7*sin(3.*bend+time*.09);
-         float bottom = .21+.11*float(i)+.053*phase;
-         float y = v.y-bottom;
-         float rays = .63+.16*cos(53.*a+phase*4.)+.12*sin(139.*a+phase*5.-time*.43);
-         float curtain = smoothstep(-.04,.03,y)*(1.-smoothstep(.0,.29,y));
-         vec3 hue = mix(vec3(.025,.92,.46),vec3(.42,.09,.81),smoothstep(.025,.21,y));
-         color += hue*curtain*rays*(.31+.22*sin(bend))*frost*night*night;
-       }
-     }
-   }
-   color+=vec3(1.,.75,.39)*(.25*pow(g,16.)+.48*pow(g,128.)+.68*pow(g,570.))*(1.-night);
-   color=mix(color,vec3(1.5,1.28,.94),smoothstep(.9978,.9982,g)*(1.-night));
-   float m=max(dot(v,lunar),0.);
-   color+=vec3(.6,.81,1.)*night*(.17*pow(m,38.)+.31*pow(m,264.));
-   if (m>.9986 && night>0.) {
-     vec2 q=(v.xy-lunar.xy)*19.;
-     float crater=1.-smoothstep(.18,.21,length(q-vec2(.31,-.32)));
-     crater+=1.-smoothstep(.095,.12,length(q-vec2(.54,-.01)));
-     crater+=1.-smoothstep(.13,.16,length(q+vec2(.42,-.25)));
-     vec3 moon=vec3(.95,.99,1.)-vec3(.21,.12,.04)*(crater+.36*(q.x-q.y));
-     color=mix(color,moon,night*smoothstep(.9986,.9988,m));
-   }
-   if (cloud>.001) {
-     // The broad rain ceiling moves with the front. Draw its folds above
-     // the horizon, behind the volumetric towers and the local rain.
-     vec2 p=v.xz/(.24+max(0.,v.y))+(cameraPosition.xz-drift)/3800.;
-     float mass=wisps(p*.73);
-     vec2 fold=p*vec2(1.85,3.1)+mass*2.;
-     float band=mass*.48+wisps(fold)*.31+wisps(fold*2.6)*.14+wisps(fold*5.7)*.07;
-     vec3 rainSky=mist*(1.-f*(.19+.74*smoothstep(.27,.78,band)));
-     color=mix(color,rainSky,cloud);
-   }
-   color=mix(mist,color,smoothstep(-.015,.11,v.y));
-   color=mix(color,mist,.94*immersion)+vec3(.55,.69,.91)*flash;
-   gl_FragColor=vec4(color,1.);
-   #include <colorspace_fragment>
-  }`,
-    }),
-  )
-  sky.renderOrder = -20
+  const sky = skyDome()
   scene.add(sky)
   const cloudCover = cloudLayer(scene)
   const riverSolids = headwaters(scene)

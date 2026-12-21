@@ -133,6 +133,9 @@ export function cloudMaterial() {
         color=mix(color,color*vec3(.19,.25,.34),cloud)+flash*vec3(.79,.91,1.2);
         // Roll off the highlights without clipping all the sunward curls to white.
         color=min(color,vec3(.71))+.32*(1.-exp(-max(color-.71,0.)*3.125));
+        // The thinner curls around a backlit bank catch a bright fringe.
+        float fringe=smoothstep(.94,.998,edge)*lining*(1.-cloud)*(1.-immersion);
+        color+=mix(vec3(1.,.89,.59),vec3(.29,.62,1.),night)*fringe*.68;
         color=mix(color,mist,tile.w*.68);
         // Soft blue skylight keeps detail on crowns viewed from above.
         color*=1.-vec3(.19,.13,.06)*smoothstep(.12,.95,-edge)*(1.-.4*direct);
@@ -183,11 +186,13 @@ export function cloudPass(scene, clouds) {
     vertexShader: `
       varying vec2 coord;
       varying vec3 source;
-      uniform vec3 solar;
+      uniform vec3 solar, lunar;
+      uniform float night;
       void main() {
         coord=uv;
-        vec4 sun=projectionMatrix*vec4(mat3(viewMatrix)*solar,1.);
-        source=vec3(.5+.5*sun.xy/max(.1,sun.w),sun.w);
+        vec3 axis=night<.5 ? solar : lunar;
+        vec4 light=projectionMatrix*vec4(mat3(viewMatrix)*axis,1.);
+        source=vec3(.5+.5*light.xy/max(.1,light.w),light.w);
         gl_Position=vec4(position.xy,0.,1.);
       }`,
     fragmentShader: `
@@ -195,6 +200,7 @@ export function cloudPass(scene, clouds) {
       varying vec3 source;
       uniform sampler2D radiance, depths;
       uniform float dusk, night, cloud, immersion;
+      uniform bool rich;
       void main() {
         // Filter neighbouring integration phases together. Thin edges
         // stay premultiplied to prevent dark halos against a bright sky.
@@ -209,11 +215,13 @@ export function cloudPass(scene, clouds) {
         gl_FragColor=vec4(rgb,bank.a);
         #include <colorspace_fragment>
         gl_FragColor.rgb*=bank.a;
-        // Gather the actual gaps between banks along the line to the sun.
-        // Fade the shafts as the light source leaves the field of view.
+        // Trace the gaps toward one disc at a time. Fade to zero at the
+        // handover so the rays never swing across the sky at twilight.
         vec2 delta=source.xy-coord;
-        float power=smoothstep(.79,.985,source.z)*(1.-night)*(1.-cloud)*(1.-immersion);
-        power*=1.-smoothstep(.11,.58,length(delta));
+        float moon=rich ? smoothstep(.5,.95,night) : 0.;
+        float sun=1.-smoothstep(.17,.5,night);
+        float power=smoothstep(.79,.985,source.z)*(1.-cloud)*(1.-immersion);
+        power*=(sun+.21*moon)*(1.-smoothstep(.11,.58-.28*moon,length(delta)));
         if (power>.001) {
           float blocked=0.;
           float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -222,8 +230,8 @@ export function cloudPass(scene, clouds) {
             blocked+=texture2D(radiance,coord+delta*f*.94).a;
           }
           float gap=1.-smoothstep(.0,4.5,blocked);
-          vec3 gold=mix(vec3(.79,.88,1.),vec3(1.,.67,.31),dusk);
-          gl_FragColor.rgb+=power*gold*(.016+.18*gap)*(1.-.74*bank.a);
+          vec3 tint=moon>0. ? vec3(.29,.56,1.) : mix(vec3(.79,.88,1.),vec3(1.,.67,.31),dusk);
+          gl_FragColor.rgb+=power*tint*(.016+.18*gap)*(1.-.74*bank.a);
         }
       }`,
   })

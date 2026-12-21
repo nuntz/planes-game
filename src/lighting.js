@@ -13,9 +13,13 @@ export function lightDirection({ angle, twilight, night }, direction, solar, lun
   const x = Math.cos(angle),
     y = Math.sin(angle)
   solar.set((1.27 - 1.01 * twilight) * x, y + 0.16 * twilight, -0.91).normalize()
-  lunar.set(0.119 - 0.95 * x, -0.216 * y, -1).normalize()
-  direction.copy(solar).lerp(lunar, night)
-  direction.y = Math.max(0.22, direction.y)
+  lunar.set(0.119 - 0.95 * x, 0.055 - 0.22 * y, -1).normalize()
+  // Hold the shadows and cloud lighting on the sun through golden hour.
+  // Hand over to the moon as the solar disc sinks below the horizon.
+  direction.copy(solar).lerp(lunar, T.MathUtils.smoothstep(night, 0.19, 1))
+  // Ease into the minimum shadow elevation so interpolated shadow maps
+  // can follow the change of slope without a one-frame jump.
+  if (direction.y < 0.26) direction.y = 0.22 + Math.max(0, direction.y - 0.18) ** 2 / 0.16
   return direction.normalize()
 }
 // Linear-light swatches shared by the hemisphere, sun and cloud volumes.

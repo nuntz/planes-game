@@ -12,14 +12,40 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     sessionStorage.removeItem('landscape')
     if (save) localStorage.setItem('planes.airclub.v1', save)
   })
+  async function waitForSky(portrait = false) {
+    // WebKit can paint the HUD while the first WebGL frame is still
+    // queued. Read back the sky and ground before capturing the canvas.
+    await page.waitForFunction((portrait) => {
+      const gl = document.querySelector('#world').getContext('webgl2')
+      if (portrait && gl.drawingBufferWidth >= gl.drawingBufferHeight) return false
+      function sample(y) {
+        const color = new Uint8Array(4)
+        const x = Math.floor(gl.drawingBufferWidth / 2)
+        gl.readPixels(x, Math.floor(gl.drawingBufferHeight * y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, color)
+        return color
+      }
+      const sky = sample(0.8)
+      const ground = sample(0.2)
+      return sky.some((value, i) => value !== ground[i])
+    }, portrait)
+    // A resize replaces the backing store. Allow the completed frame to
+    // reach the compositor before taking the portrait screenshot.
+    if (portrait)
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      )
+  }
   const views = process.env.VIEWS?.split(',')
   const routes =
     kind === 'clouds' ? [
+      [0, 'cloud-dawn', -770, 400, 1500, 0.21, 0.24, 6],
+      [0, 'cloud-noon', 690, 930, 1300, -0.16, 0.93, 12],
       [0, 'cloud-sunset', 1000, 640, 550, -0.29, 0.38, 18],
       [0, 'cloud-tower', -1370, 1050, -1370, -0.16, 0.32],
       [0, 'cloud-glory', -1640, 1790, -2790, -2.52, -0.76],
       [7, 'cloud-interior', -1689, 1042, -4040, 0.57, -0.22],
       [0, 'cloud-squall', -1560, 810, -1900, -0.03, 0.3, 10, 0, 360],
+      [1, 'moon-trail', 3080, 96, 1510, 0.29, 0.17, 0],
       [0, 'cloud-moon', -700, 770, -380, 0.22, 0.36, 0],
     ] : kind === 'streets'
       ? [
@@ -132,11 +158,13 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
       (r) => document.getElementById('location')?.textContent === r,
       regions[region].name,
     )
+    if (kind === 'clouds') await waitForSky()
     const error = await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError())
     assert.equal(error, 0, name)
     await shot(name)
     if (kind === 'clouds' && name === 'cloud-interior') {
       await page.setViewportSize({ width: 390, height: 844 })
+      await waitForSky(true)
       await shot('cloud-portrait')
       assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
       await page.setViewportSize(original)
