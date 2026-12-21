@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { regions, height } from '../src/world.js'
-import { dayLength } from '../src/weather.js'
+import { dayLength, weatherStart } from '../src/weather.js'
 
 // Approach each formation from a reproducible point in free flight.
 export default async function landscapes(page, shot, kind = 'landscapes') {
@@ -44,7 +44,7 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
       [0, 'cloud-tower', -1370, 1050, -1370, -0.16, 0.32],
       [0, 'cloud-glory', -1640, 1790, -2790, -2.52, -0.76],
       [7, 'cloud-interior', -1689, 1042, -4040, 0.57, -0.22],
-      [0, 'cloud-squall', -1560, 810, -1900, -0.03, 0.3, 10, 0, 360],
+      [0, 'cloud-squall', -1560, 810, -1900, -0.03, 0.3, 10, 0, weatherStart('Squall')],
       [1, 'moon-trail', 3080, 96, 1510, 0.29, 0.17, 0],
       [0, 'cloud-moon', -700, 770, -380, 0.22, 0.36, 0],
     ] : kind === 'streets'
@@ -113,7 +113,7 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
                 [0, 'wind-farm', 573, 166, 683, -0.035, 0.04, 10, 0, 72],
                 [0, 'wind-farm-night', -1110, 198, 494, 0.08, 0.04, 0, 4],
                 [0, 'vineyard', -621, 241, 1152, -0.44, -0.53],
-                [0, 'squall', -300, 453, 1680, 0.12, 0.03, 18, 4.29, 360],
+                [0, 'squall', -300, 453, 1680, 0.12, 0.03, 18, 4.29, weatherStart('Squall')],
                 [1, 'crane', 6660, 96, 858, 2.32, -0.46],
                 [1, 'flamingos', 4530, 54, 141, -0.71, -0.31],
                 [0, 'sheep', -913, 151, 515, 0.94, -0.43],
@@ -136,6 +136,11 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
                 [5, 'fjord', -8150, 169, -919, 1.57, 0.07],
                 [2, 'kingfisher', 4940, 403, 4250, 2.55, -0.32],
                 [8, 'lavender', 5080, 515, -6250, -0.23, -0.16],
+                [1, 'camels', 4424, 58, -58, -0.08, -0.74],
+                [2, 'macaws', 6490, 190, 7154, 0.07, -0.25],
+                [4, 'condors', -5890, 418, 4700, 0.37, -0.4],
+                [5, 'puffins', -6770, 106, 95, 0.09, -0.26],
+                [6, 'orcas', -6360, 33, -4501, 0.2, -0.35, 10, 2],
                 [0, 'chalk', 310, 95, 291, 0, 0],
                 [1, 'dunes', 4940, 410, 825, -0.69, -0.19],
                 [2, 'karst', 6150, 396, 5950, 0.14, -0.14],
@@ -153,6 +158,7 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     await page.evaluate((s) => sessionStorage.setItem('landscape', JSON.stringify(s)), {
       flight,
       weatherTime,
+      skyVersion: 2,
       dayTime: (dayLength * hour) / 24,
     })
     await page.reload()

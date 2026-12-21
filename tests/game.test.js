@@ -60,7 +60,7 @@ import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt, h
 import { createTraffic, Encounters } from '../src/traffic.js'
 import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes.js'
 import { unlocked } from '../src/menus.js'
-import { conditions, tickWeather, weatherLength, forecast, dayLength } from '../src/weather.js'
+import { conditions, tickWeather, weatherLength, forecast, dayLength, weatherStart, migrateSky } from '../src/weather.js'
 import { control } from './pilot.js'
 import { flybyScore, resolveFlyby } from '../src/flyby.js'
 import { flightKeys } from '../src/keyboard.js'
@@ -512,8 +512,34 @@ test('landing still rejects grass, sideways approaches, boost and overruns', () 
 })
 
 test('all 54 flights remain flyable with digital controls through changing weather', () => {
-  const clock = { dayTime: 200, weatherTime: 0 }
+  const clock = { dayTime: 400, weatherTime: 0 }
   for (const m of missions) fly(launch(m.id, m.id ? m.id + 2 : 0), true, clock)
+})
+
+test('a day lasts sixteen minutes and old saves keep their local hour and weather on reload', () => {
+  const clock = { dayTime: 0, weatherTime: 0 }
+  assert.equal(tickWeather(clock, 480).hour, 12)
+  assert.equal(tickWeather(clock, 480).hour, 0)
+  const old = ['Clear', 'Breeze', 'Showers', 'Clear', 'Mist', 'Squall']
+  for (const [slot, name] of old.entries()) {
+    for (const offset of [23, 67]) {
+      const save = { dayTime: 360, weatherTime: slot * 72 + offset }
+      migrateSky(save)
+      migrateSky(save)
+      assert.equal(conditions(save).hour, 18)
+      assert.equal(conditions(save).name, offset === 23 ? name : old[(slot + 1) % old.length])
+      assert.equal(save.weatherTime % weatherLength, offset)
+    }
+  }
+})
+
+test('at least nine in ten weather slots are fair, with long breaks between fronts', () => {
+  const fronts = forecast.flatMap(({ name }, i) => ['Clear', 'Breeze'].includes(name) ? [] : [i])
+  assert.ok(fronts.length <= forecast.length / 10)
+  for (const [i, slot] of fronts.entries()) {
+    const next = fronts[i + 1] ?? fronts[0] + forecast.length
+    assert.ok(next - slot >= 9)
+  }
 })
 
 test('weather fronts blend continuously and the sun and wind return after a full cycle', () => {
@@ -548,8 +574,8 @@ test('weather fronts blend continuously and the sun and wind return after a full
 })
 
 test('gusts change the hands-off flight path and can be countered with the stick', () => {
-  function run(slot, plane = 0, pilot = () => ({})) {
-    const clock = { dayTime: 210, weatherTime: weatherLength * slot }
+  function run(name, plane = 0, pilot = () => ({})) {
+    const clock = { dayTime: 420, weatherTime: weatherStart(name) }
     const s = { ...launch(-1, plane), x: 1000, y: 1050, z: 0 }
     let roll = 0,
       pitch = 0,
@@ -565,19 +591,19 @@ test('gusts change the hands-off flight path and can be countered with the stick
     }
     return { roll, pitch, heading, drift: s.x - 1000 }
   }
-  assert.deepEqual(run(0), { roll: 0, pitch: 0, heading: 0, drift: 0 })
-  const breeze = run(1),
-    storm = run(5)
+  assert.deepEqual(run('Clear'), { roll: 0, pitch: 0, heading: 0, drift: 0 })
+  const breeze = run('Breeze'),
+    storm = run('Squall')
   assert.ok(breeze.roll > 0.03 && storm.roll > breeze.roll)
   assert.ok(storm.roll < 0.32 && storm.pitch > 0.03 && storm.heading > 0.05)
   assert.ok(storm.drift > 60)
-  assert.ok(run(5, 4).roll > run(5, 7).roll)
-  const corrected = run(5, 0, (s) => ({ steer: -0.012 * (s.x - 1000) - 1.6 * s.heading }))
+  assert.ok(run('Squall', 4).roll > run('Squall', 7).roll)
+  const corrected = run('Squall', 0, (s) => ({ steer: -0.012 * (s.x - 1000) - 1.6 * s.heading }))
   assert.ok(Math.abs(corrected.drift) < storm.drift * 0.4)
 })
 
 test('wind travel survives weather changes and reloads without jumping', () => {
-  const clock = { dayTime: 120, weatherTime: weatherLength * 5 }
+  const clock = { dayTime: 120, weatherTime: weatherStart('Squall') }
   const sky = tickWeather(clock, 0.1)
   assert.ok(sky.windTravel > 0)
   assert.equal(sky.driftX, sky.windX * 0.1)
@@ -590,7 +616,7 @@ test('wind travel survives weather changes and reloads without jumping', () => {
 })
 
 test('squalls move the plane aloft but allow landing and a stationary stop in either direction', () => {
-  const clock = { dayTime: 0, weatherTime: weatherLength * 5 }
+  const clock = { dayTime: 0, weatherTime: weatherStart('Squall') }
   const sky = conditions(clock)
   const level = launch(-1)
   advance(level, {}, 1 / 60, undefined, sky)
@@ -730,7 +756,7 @@ test('all nine Flyby Run aircraft follow their approach and align before a boost
 
 test('missions stamp postcards without tracking, refilling boost or enabling rainbow trails', () => {
   const save = { cards: [] }
-  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  const sky = conditions({ dayTime: 400, weatherTime: 0 })
   const s = { ...launch(0), charge: 0.12, failed: true, guide: 0, progress: 2 }
   explore(s, save, sky)
   const visitor = s.explore.events[0]
@@ -765,7 +791,7 @@ test('visitors stay clear of all mission legs, including moving targets and purs
     const legs = path.slice(1).map((p, i) => new T.Line3(ground(path[i]), ground(p)))
     for (const seed of [1, 831, 5341, 98545]) {
       const s = launch(m.id)
-      const sky = conditions({ dayTime: seed === 831 ? 0 : 200, weatherTime: 90 })
+      const sky = conditions({ dayTime: seed === 831 ? 0 : 400, weatherTime: 90 })
       s.explore = { events: [], next: 0, seed }
       explore(s, { cards: [] }, sky)
       for (const p of s.explore.events) {
@@ -783,7 +809,7 @@ test('visitors stay clear of all mission legs, including moving targets and purs
 
 test('discoveries skip Flyby Run and stay away from runways across old saves and reloads', () => {
   const save = { cards: [] }
-  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  const sky = conditions({ dayTime: 400, weatherTime: 0 })
   const run = flybyRun(launch(0))
   assert.equal(explore(run, save, sky), undefined)
   assert.equal(run.explore, undefined)
@@ -818,7 +844,7 @@ test('discoveries skip Flyby Run and stay away from runways across old saves and
 test('the whole postcard set is reachable, with weather-specific surprises, one reward per visit and no duplicate stamps', () => {
   const save = { cards: [] }
   const s = freeFlight(launch(0))
-  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  const sky = conditions({ dayTime: 400, weatherTime: 0 })
   s.explore = { events: [], next: 1e6, seed: 6888 }
   s.time = 1
   for (const card of landmarks) {
@@ -834,9 +860,9 @@ test('the whole postcard set is reachable, with weather-specific surprises, one 
   s.explore.next = 0
   const ids = new Set()
   for (const [dayTime, weatherTime] of [
-    [200, 0],
+    [400, 0],
     [0, 0],
-    [200, 144],
+    [400, weatherStart('Showers')],
   ]) {
     const now = conditions({ dayTime, weatherTime })
     for (let j = 0; j < 16; j++) {
@@ -893,7 +919,7 @@ test('sailing courses point along the track and leave room for the hull and neig
 test('wakes stay on the sea through turns and follow the stern track even in a crosswind', () => {
   const route = sailingRoutes()[0],
     scene = new T.Group(),
-    sky = conditions({ dayTime: 200, weatherTime: 360 })
+    sky = conditions({ dayTime: 400, weatherTime: weatherStart('Squall') })
   const fleet = regatta(scene, route, 0)
   for (const t of [0, 22, 130]) {
     fleet.animate(t, sky)
@@ -980,7 +1006,7 @@ test('both cable cars clear the alpine slope all the way to their platforms', ()
 
 test('a distant encounter emerges gradually and stays put through a long inspection and a return pass', () => {
   const s = freeFlight(launch(0))
-  const sky = conditions({ dayTime: 200, weatherTime: 0 }),
+  const sky = conditions({ dayTime: 400, weatherTime: 0 }),
     save = { cards: [] }
   s.explore = { events: [], seed: 1283, next: 0 }
   explore(s, save, sky)
@@ -1030,10 +1056,10 @@ test('a rainbow only awards its card while visible and the launchpad stays empty
   s.time = 12
   const event = { x: s.x, z: s.z, y: s.y, born: 0, id: 'rainbow', when: 'wet' }
   s.explore = { events: [event], seed: 2, next: 500 }
-  const day = conditions({ dayTime: 200, weatherTime: 0 })
+  const day = conditions({ dayTime: 400, weatherTime: 0 })
   assert.equal(explore(s, save, day), undefined)
   assert.equal(event.intensity, 0)
-  assert.equal(explore(s, save, conditions({ dayTime: 200, weatherTime: 144 })).card.id, 'rainbow')
+  assert.equal(explore(s, save, conditions({ dayTime: 400, weatherTime: weatherStart('Showers') })).card.id, 'rainbow')
   const pad = landmarks.find((p) => p.id === 'rocket')
   Object.assign(s, { x: pad.x, z: pad.z + 1100, time: 33 })
   explore(s, save, day)

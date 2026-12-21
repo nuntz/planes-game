@@ -63,7 +63,7 @@ for (let r of regions) {
   }
   fields.push({ x: r.x + (r.id ? 1000 : -440), z: r.z + (r.id ? 910 : 540) })
 }
-export { fields }
+export { fields, islands }
 export const runwaySize = { width: 58, length: 880 }
 export function runwayIndex(point) {
   return fields.findIndex((field) =>

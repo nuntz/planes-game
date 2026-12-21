@@ -91,7 +91,8 @@ const ease = T.MathUtils.smoothstep
 function herd(root, kind) {
   const animals = []
   const sheep = kind === 'sheep',
-    horse = kind === 'horse'
+    horse = kind === 'horse',
+    camel = kind === 'camel'
   const rng = random(7896)
   for (let i = 0; i < (sheep ? 10 : 6); i++) {
     const a = i * 2.4,
@@ -103,18 +104,24 @@ function herd(root, kind) {
     footprint(body, 5.4, 3.25)
     const m = model(body)
     const yaw = rng() * 1.4 + (i % 4 === 0 ? Math.PI : 0)
-    const coat = sheep ? cream : horse ? [0xbf6035, 0x65312e, cream][i % 3] : 0xc47439
+    const coat = sheep ? cream : horse ? [0xbf6035, 0x65312e, cream][i % 3] : camel ? 0xd59148 : 0xc47439
     const head = sheep ? ink : coat
-    const h = sheep ? 1.1 : 1.82
+    const h = sheep ? 1.1 : camel ? 2.17 : 1.82
     m.oval(coat, 0, h, 0, 1.49, 0.86, 0.83)
     const low = i % 3 === 1
-    const y = low ? 0.76 : sheep ? 1.32 : 2.97
-    m.beam(coat, [1, h, 0], [1.68, y, 0], 0.46)
-    m.oval(head, 1.95, y, 0, 0.71, 0.48, 0.48, -0.44)
-    m.oval(ink, 2.39, y - 0.27, 0, 0.27, 0.23, 0.31)
+    const y = low ? 0.76 : sheep ? 1.32 : camel ? 3.96 : 2.97
+    const neck = camel ? 2.26 : 1.68
+    if (camel) {
+      m.oval(0xba6f39, -0.3, h + 0.6, 0, 0.78, 1.04, 0.68, -0.19)
+      m.beam(coat, [1, h, 0], [1.73, h - 0.23, 0], 0.4)
+      m.beam(coat, [1.73, h - 0.23, 0], [neck, y, 0], 0.34)
+      m.oval(0x81422b, -1.56, 1.53, 0, 0.13, 0.75, 0.13, -0.27)
+    } else m.beam(coat, [1, h, 0], [neck, y, 0], 0.46)
+    m.oval(head, neck + 0.27, y, 0, 0.71, 0.48, 0.48, -0.44)
+    m.oval(camel ? 0x79452c : ink, neck + 0.71, y - 0.27, 0, 0.27, 0.23, 0.31)
     for (const s of [-1, 1]) {
-      m.oval(head, 1.68, y + 0.34, s * 0.37, 0.18, sheep ? 0.17 : 0.38, 0.17)
-      if (!sheep && !horse && !low) {
+      m.oval(head, neck, y + 0.34, s * 0.37, 0.18, sheep || camel ? 0.17 : 0.38, 0.17)
+      if (kind === 'deer' && !low) {
         m.beam(0x673729, [1.7, y + 0.3, s * 0.22], [1.37, y + 1.37, s * 0.93], 0.086)
         m.beam(0x673729, [1.57, y + 0.75, s * 0.52], [1.97, y + 1.24, s * 0.57], 0.077)
       }
@@ -226,17 +233,18 @@ function flamingos(root) {
     })
 }
 
-function eagles(root) {
+function raptors(root, condor) {
   const birds = []
   for (let i = 0; i < 3; i++) {
     const m = model(root),
-      chestnut = 0x663325
-    m.oval(chestnut, 0, 0, 0, 0.53, 0.46, 1.46)
-    m.oval(cream, 0, 0.15, 1.23, 0.44, 0.43, 0.58)
+      plumage = condor ? 0x252339 : 0x663325
+    m.oval(plumage, 0, 0, 0, 0.53, 0.46, 1.46)
+    m.oval(condor ? 0xef7451 : cream, 0, 0.15, 1.23, 0.44, 0.43, 0.58)
     m.oval(gold, 0, 0.1, 1.74, 0.19, 0.19, 0.39)
-    m.box(cream, 0, 0, -1.44, 1.19, 0.16, 1.21)
+    m.box(condor ? plumage : cream, 0, 0, -1.44, 1.19, 0.16, 1.21)
     for (const s of [-1, 1]) {
-      m.oval(chestnut, s * 1.93, 0.19, 0, 2.14, 0.19, 0.91, s * 0.1)
+      m.oval(plumage, s * 1.93, 0.19, 0, 2.14, 0.19, 0.91, s * 0.1)
+      if (condor) m.oval(cream, s * 2.35, 0.22, 0.42, 1.51, 0.21, 0.39, s * 0.1)
       for (let j = 0; j < 6; j++)
         m.oval(
           ink,
@@ -251,9 +259,123 @@ function eagles(root) {
         )
     }
     const orbit = { start: i * 2, rx: 137, rz: 94, rate: 0.21, rise: 19 * i, wave: 21, facing: 1, bank: 0.39 }
-    birds.push({ bird: m.finish(), orbit })
+    const bird = m.finish()
+    if (condor) {
+      bird.scale.set(1.46, 1.12, 1.21)
+      orbit.rate = 0.15
+      orbit.bank = 0.24
+    }
+    birds.push({ bird, orbit })
   }
   return (t, pass) => birds.forEach(({ bird, orbit }, i) => soar(bird, orbit, i, t, pass))
+}
+
+// The short wings of a puffin beat continuously. Macaws glide between
+// strokes, with a long, tapered tail trailing behind the scarlet body.
+function flock(root, macaw) {
+  const m = model(root)
+  const plumage = macaw ? 0xf33123 : 0x18243c
+  m.oval(plumage, 0, 0, 0, 0.54, 0.55, 1.14)
+  m.oval(plumage, 0, 0.32, 0.87, 0.5, 0.56, 0.6)
+  if (macaw) {
+    m.oval(0x165bdb, 0, 0, -1.69, 0.34, 0.09, 1.57)
+    m.oval(plumage, 0, 0.07, -1.36, 0.38, 0.09, 1.16)
+    m.oval(cream, 0, 0.41, 1.38, 0.31, 0.31, 0.36)
+    m.oval(ink, 0, 0.18, 1.54, 0.21, 0.27, 0.18)
+  } else {
+    m.oval(cream, 0, -0.21, 0.14, 0.5, 0.42, 0.94)
+    m.oval(gold, 0, 0.31, 1.32, 0.31, 0.42, 0.35)
+    m.oval(0xff551b, 0, 0.28, 1.53, 0.27, 0.31, 0.38)
+  }
+  for (const s of [-1, 1]) {
+    m.oval(cream, s * 0.36, 0.34, 1, 0.17, macaw ? 0.23 : 0.37, 0.36)
+    m.oval(ink, s * 0.51, 0.45, 1.05, 0.08, 0.09, 0.09)
+    if (!macaw) m.oval(0xff751b, s * 0.22, -0.22, -1.07, 0.18, 0.08, 0.32)
+    const wing = model(m.group, s * 0.36, 0.14, 0)
+    wing.oval(plumage, s * 0.69, 0, 0, 0.93, 0.14, 0.65)
+    if (macaw) wing.oval(gold, s * 1.38, 0, -0.1, 0.62, 0.13, 0.59)
+    for (let j = 0; j < 4; j++)
+      wing.oval(
+        macaw ? 0x1364e8 : plumage,
+        s * (macaw ? 2.06 : 1.37),
+        0,
+        -j * 0.24,
+        macaw ? 1.12 : 0.72,
+        0.09,
+        0.2,
+        0,
+        s * (0.15 + j * 0.1),
+      )
+    wing.finish()
+  }
+  const leader = m.finish()
+  const birds = Array.from({ length: 8 }, (_, i) => {
+    const bird = i ? leader.clone() : leader
+    if (i) root.add(bird)
+    const radius = 66 + (i % 3) * 12
+    const orbit = {
+      start: -i * 0.19,
+      rx: radius,
+      rz: radius * 0.81,
+      rate: macaw ? 0.23 : 0.31,
+      rise: i * 2,
+      wave: macaw ? 11 : 4,
+      facing: 1,
+      bank: macaw ? 0.26 : 0.42,
+    }
+    return { bird, orbit }
+  })
+  return (t, pass) =>
+    birds.forEach(({ bird, orbit }, i) => {
+      soar(bird, orbit, i, t, pass)
+      const beat = macaw ? ease(Math.sin(t * 1.5 + i * 0.4), -0.7, 0.2) : 1
+      const flap = 0.12 + beat * 0.69 * Math.sin(t * (macaw ? 13 : 24) + i * 2.4)
+      bird.children[0].rotation.z = -flap
+      bird.children[1].rotation.z = flap
+    })
+}
+
+// A calf swims just inside the adults' turn south of Penguin Passage.
+function orcas(root) {
+  root.name = 'Orcas'
+  const black = 0x111c32
+  const m = model(root)
+  m.oval(black, 0, 0, 0, 1.63, 1.65, 5.85)
+  m.oval(cream, 0, -0.72, 0.8, 1.4, 1.14, 4.64)
+  m.oval(black, 0, 0.13, 3.15, 1.38, 1.35, 2.96)
+  m.patch(black, 1, 6, (u, v) => [0, 1.28 + v * 3.28, 1.12 - v * 1.68 - u * 2.73 * (1 - v) ** 2])
+  for (const s of [-1, 1]) {
+    m.oval(cream, s * 1.31, 0.53, 3.29, 0.21, 0.39, 1.03, 0, -s * 0.13)
+    m.oval(black, s * 1.87, -0.58, 1.04, 1.66, 0.27, 0.84, -s * 0.24, s * 0.59)
+  }
+  const tail = model(m.group, 0, 0, -3.7)
+  tail.oval(black, 0, 0, -1.36, 0.62, 0.71, 2.58)
+  for (const s of [-1, 1]) tail.oval(black, s * 1.07, 0, -3.62, 1.48, 0.15, 0.62, 0, s * 0.41)
+  tail.finish()
+  const adult = m.finish()
+  const pod = [adult, adult.clone(), adult.clone()].map((body, i) => {
+    const wake = new T.Group()
+    if (i) root.add(body)
+    root.add(wake)
+    ripples(wake, [
+      [0, 0, 7, 12],
+      [0, -9, 9, 9],
+    ])
+    body.scale.setScalar([1, 0.62, 0.89][i])
+    return { body, wake, radius: [98, 83, 113][i] }
+  })
+  return (t) =>
+    pod.forEach(({ body, wake, radius: r }, i) => {
+      const a = t * 0.085 - i * 0.24
+      const phase = t * 0.87 - i * 1.63
+      const y = -1.9 + 2.78 * Math.sin(phase)
+      body.position.set(r * Math.sin(a), y, r * Math.cos(a))
+      body.rotation.set(-Math.atan2(2.78 * 0.87 * Math.cos(phase), r * 0.085), a + Math.PI / 2, 0, 'YXZ')
+      body.children[0].rotation.x = 0.31 * Math.sin(phase * 2)
+      wake.position.set(body.position.x, 0, body.position.z)
+      wake.rotation.y = body.rotation.y
+      wake.scale.setScalar(body.scale.x * ease(y, -4.6, -0.6))
+    })
 }
 
 function dolphins(root) {
@@ -304,7 +426,14 @@ export function islandLife(scene, boats) {
   site(lip.x, lip.y, lip.z, 80, 'Dam', spillway)
   for (const p of meadows) site(p.x, p.y, p.z, 40, null, (root) => herd(root, p.kind), p)
   site(lagoon.x, lagoon.y, lagoon.z, 60, null, flamingos, lagoon)
-  for (const p of eyries) site(p.x, p.y, p.z, 180, null, eagles, p)
+  for (const p of eyries) {
+    const build =
+      p.kind === 'condor' || p.kind === 'eagle'
+        ? (root) => raptors(root, p.kind === 'condor')
+        : (root) => flock(root, p.kind === 'macaw')
+    site(p.x, p.y, p.z, 220, null, build, p)
+  }
+  site(-6380, 0, -4650, 150, null, orcas)
   for (const [x, z] of fishingGrounds) site(x, 0, z, 200, null, dolphins)
   return {
     update(camera, time, passes) {

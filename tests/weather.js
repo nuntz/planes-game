@@ -57,7 +57,7 @@ export default async function weather(page, shot) {
   const flight = { ...freeFlight(launch(0)), ...fields[0], z: fields[0].z + 565, y: 83, heading: 0 }
   await page.addInitScript(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), {
     key,
-    state: { flight, dayTime: dayLength - 0.55, weatherTime: weatherLength - 8.5, audio: false },
+    state: { flight, skyVersion: 2, dayTime: dayLength - 0.55, weatherTime: weatherLength - 8.5, audio: false },
   })
   await page.reload()
   await page.waitForSelector('#weather:text("Clear")')

@@ -103,7 +103,7 @@ export const lighthouseIslets = [
   [-3550, -2900, -0.7, 87],
   [3080, -5300, 0.2, 71],
 ]
-const banks = [
+export const banks = [
   ...lighthouseIslets,
   [-3020, 800, 0.54, 41],
   [875, -3120, 0.18, 36],

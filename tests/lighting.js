@@ -12,7 +12,7 @@ import {
   sunlight,
   updateLandingLights,
 } from '../src/lighting.js'
-import { conditions, daylight, dayLength, weatherLength } from '../src/weather.js'
+import { conditions, daylight, dayLength, weatherStart } from '../src/weather.js'
 
 test('landing lights follow the wings while only the glare changes with camera angle', () => {
   const camera = new T.PerspectiveCamera()
@@ -113,8 +113,8 @@ test('the beacon fades in at dusk, loses reach in mist and turns off by day or f
   const towers = lighthouses()
   camera.position.copy(towers[0].position)
   const { update } = lighthouseBeam(scene, towers)
-  function sample(hour, weather = 0) {
-    const sky = conditions({ dayTime: (dayLength * hour) / 24, weatherTime: weatherLength * weather })
+  function sample(hour, weather = 'Clear') {
+    const sky = conditions({ dayTime: (dayLength * hour) / 24, weatherTime: weatherStart(weather) })
     sunlight.lamps.value = lampIntensity(sky)
     update(camera, 0, sky)
     return sunlight.beaconPower.value
@@ -124,7 +124,7 @@ test('the beacon fades in at dusk, loses reach in mist and turns off by day or f
   const dusk = sample(18)
   assert.ok(dusk > 0 && dusk < sample(0))
   const clear = sunlight.beaconRange.value
-  assert.ok(sample(10, 4) > 0)
+  assert.ok(sample(10, 'Mist') > 0)
   assert.ok(sunlight.beaconRange.value < clear)
   camera.position.x += 3500
   assert.equal(sample(0), 0)

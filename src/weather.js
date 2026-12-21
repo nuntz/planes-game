@@ -7,18 +7,49 @@ export function windExposure(s, clearance) {
 
 export const verticalWind = (sky, clearance) => (sky.draft ?? 0) * clamp((clearance - 35) / 45)
 
-export const dayLength = 480
+export const dayLength = 16 * 60
 export const times = { Dawn: 6, Day: 10, Sunset: 18, Night: 0 }
 export const weatherLength = 72
+const transition = 16
 const clear = { name: 'Clear', speed: 0, gust: 0, cloud: 0, rain: 0, mist: 0 }
+const breeze = { name: 'Breeze', speed: 4, gust: 1.5, cloud: 0.25, rain: 0, mist: 0 }
+const showers = { name: 'Showers', speed: 5, gust: 2, cloud: 0.78, rain: 0.62, mist: 0.58 }
+const mist = { name: 'Mist', speed: 1.5, gust: 0.5, cloud: 0.47, rain: 0, mist: 1 }
+const squall = { name: 'Squall', speed: 7, gust: 3.5, cloud: 1, rain: 1, mist: 0.82 }
+
+// Each front gets a long stretch of fair flying on either side. Keep the
+// six-slot wind period so gusts and contract conditions retain their pace.
+const fair = [clear, breeze, clear, clear, breeze, clear, clear, breeze]
 export const forecast = [
-  clear,
-  { name: 'Breeze', speed: 4, gust: 1.5, cloud: 0.25, rain: 0, mist: 0 },
-  { name: 'Showers', speed: 5, gust: 2, cloud: 0.78, rain: 0.62, mist: 0.58 },
-  clear,
-  { name: 'Mist', speed: 1.5, gust: 0.5, cloud: 0.47, rain: 0, mist: 1 },
-  { name: 'Squall', speed: 7, gust: 3.5, cloud: 1, rain: 1, mist: 0.82 },
+  ...fair, showers,
+  ...fair, clear, mist,
+  ...fair, clear, breeze, squall,
 ]
+export const weatherStart = (name) => weatherLength * forecast.findIndex((w) => w.name === name)
+
+// Old checkpoints and imported backups used an eight-minute day and six
+// weather slots. Keep the local hour and resume within the same front.
+export function migrateSky(save) {
+  if (!save || save.skyVersion === 2) return
+  if (Number.isFinite(save.dayTime)) save.dayTime *= 2
+  const old = [clear, breeze, showers, clear, mist, squall]
+  const slot = Math.floor(save.weatherTime / weatherLength)
+  if (old[slot]) {
+    const offset = save.weatherTime % weatherLength
+    const next = old[(slot + 1) % old.length]
+    const match = forecast.findIndex((w, i) => w === old[slot] && forecast[(i + 1) % forecast.length] === next)
+    // Mist no longer leads directly into a squall. Keep the displayed
+    // weather if the checkpoint falls partway through that transition.
+    let start = weatherStart(old[slot].name)
+    if (offset > weatherLength - transition) {
+      if (match >= 0) start = match * weatherLength
+      else if (offset >= weatherLength - transition / 2) start = weatherStart(next.name) - weatherLength
+    }
+    save.weatherTime = start + offset
+  }
+  save.skyVersion = 2
+}
+
 const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 // Separate clocks let the same route see different weather each night.
@@ -42,13 +73,13 @@ export function conditions(save, out = {}, job) {
   const crosswind = job?.condition === 'Crosswind'
   if (job?.wind) {
     dayTime = (dayLength * (job.condition === 'Night mail' ? times.Night : times.Day)) / 24
-    weatherTime = weatherLength * (crosswind ? 1 : job.condition === 'Squall' ? 5 : 0)
+    weatherTime = weatherStart(crosswind ? 'Breeze' : job.condition === 'Squall' ? 'Squall' : 'Clear')
   }
   daylight(dayTime, out)
   const slot = Math.floor(weatherTime / weatherLength)
   const a = forecast[slot],
     b = forecast[(slot + 1) % forecast.length]
-  const blend = smooth(((weatherTime % weatherLength) - (weatherLength - 16)) / 16)
+  const blend = smooth(((weatherTime % weatherLength) - (weatherLength - transition)) / transition)
   out.name = blend < 0.5 ? a.name : b.name
   out.cloud = mix(a.cloud, b.cloud, blend)
   out.rain = mix(a.rain, b.rain, blend)
@@ -56,7 +87,7 @@ export function conditions(save, out = {}, job) {
   const wet = !job?.wind && Number.isFinite(save.wetness) ? clamp(save.wetness) : 0
   out.wetness = Math.max(wet, smooth(out.rain * 3))
   out.mist = mix(a.mist, b.mist, blend)
-  const angle = ((weatherTime + (job?.elapsed ?? 0)) * TAU) / (forecast.length * weatherLength)
+  const angle = ((weatherTime + (job?.elapsed ?? 0)) * TAU) / (6 * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
   const direction = angle * 3 - 2.1 + 0.28 * Math.sin(angle * 63) + 0.12 * Math.sin(angle * 123)
   out.surge = 0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114)

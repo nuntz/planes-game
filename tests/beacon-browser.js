@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
-import { dayLength, weatherLength } from '../src/weather.js'
+import { dayLength, weatherStart } from '../src/weather.js'
 import { services } from '../src/traffic.js'
 import { timetable } from '../src/itinerary.js'
 
@@ -25,14 +25,15 @@ export default async function beacon(page, shot) {
         cb(window.clockMs)
       })
   })
-  async function view(name, x, y, z, heading, hour = 0, weather = 0) {
+  async function view(name, x, y, z, heading, hour = 0, weather = 'Clear') {
     const flight = { ...launch(-1), x, y, z, heading, itineraries: timetable(services, 139) }
     if (name === 'taxi') Object.assign(flight, { parked: true, speed: 0, y: 20.6 })
     const state = {
       flight,
       audio: false,
+      skyVersion: 2,
       dayTime: (dayLength * hour) / 24,
-      weatherTime: weatherLength * weather,
+      weatherTime: weatherStart(weather),
     }
     await page.evaluate((s) => sessionStorage.setItem('lighting', JSON.stringify(s)), state)
     await page.reload()
@@ -80,7 +81,7 @@ export default async function beacon(page, shot) {
   await page.keyboard.up('Alt')
   await view('departure', -418, 30, 303, -2.72)
   await view('apron', -461, 27, 666, -0.9, 10)
-  await view('turbine', 565, 183, 702, -0.05, 10, 1)
+  await view('turbine', 565, 183, 702, -0.05, 10, 'Breeze')
   await view('western-islet', -3592, 111, -2794, 0)
   await view('eastern-islet', 3038, 95, -5194, 0)
   await view('tower', 210, 115, 720, 0.12)
@@ -91,7 +92,7 @@ export default async function beacon(page, shot) {
   await page.waitForFunction(() => window.clockMs === 6800, null, { timeout: 90000 })
   await check('ridge')
   await view('bay', 0, 280, 1100, 0)
-  await view('mist', 210, 115, 720, 0.12, 0, 4)
+  await view('mist', 210, 115, 720, 0.12, 0, 'Mist')
   await view('dusk', 210, 115, 720, 0.12, 18)
   await view('day', 210, 115, 720, 0.12, 10)
 }

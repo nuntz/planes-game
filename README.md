@@ -142,7 +142,11 @@ Instant replays include the flight’s sky and paint. Rewind the opening seconds
 
 Try the **Overhead** camera west of the Azure Bay runway. Fly within 85 m of the meadow and watch the sheep break away from your path. Circle back to see them walk home. Look for horses in Lavender Cape and deer in Alpine Peaks.
 
-Fly through the gulls in Azure Bay on a clear day to split the flock. In Alpine Peaks, the eagles bank away as you approach. At the Sunset Keys lagoon, a low pass sends the flamingos out over the water. Instant replay captures the reactions, so you can watch from the ground with the free camera.
+On clear days, look for gulls along every island’s coast, even around the offshore lighthouse islets. Fly through a flock to see it split around your wings. Eagles in Alpine Peaks and condors over Copper Narrows bank away as you approach.
+
+In Sunset Keys, follow the flamingos across the lagoon, then fly northwest to see camels on the bank. Watch for scarlet macaws above Parrot Bend in Emerald Reach and puffins west of Cloudmill Falls in Mist Isles. Instant replay captures the reactions, so you can watch from the ground with the free camera.
+
+In Polar Sound, fly south through the ice arch at Penguin Passage. Look for two orcas and a calf surfacing in the channel ahead.
 
 ## Sound
 
@@ -154,11 +158,11 @@ Showers tap against the canopy. In a squall, listen for thunder about four secon
 
 ## Time and weather
 
-An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. Fly low along the beach to see turquoise bioluminescence where the waves break. The clock and weather carry across flights and reloads. Pausing freezes both.
+An in-game day takes 16 minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. Fly low along the beach to see turquoise bioluminescence where the waves break. The clock and weather carry across flights and reloads. Pausing freezes both.
 
 At dusk, look for the red-and-white lighthouse on the east shore of Azure Bay and its twins on two rocky islets to the northwest and northeast. Each beam sweeps the water every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
-Tap the time in the top right or choose **Pause → Weather** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
+Tap the time in the top right or choose **Pause → Weather** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Skies are clear or breezy 90% of the time. Showers, mist and squalls each come around once every 36 minutes, with at least nine minutes of fair flying between fronts. Changes blend in over 16 seconds.
 
 The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
 

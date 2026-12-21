@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { fields, height } from '../src/world.js'
+import { fields, height, islands, flightSurface } from '../src/world.js'
+import { banks } from '../src/relief.js'
 import { launch } from '../src/flight.js'
 import { wildlife, towerRadio, meadows, eyries, lagoon, gullColonies } from '../src/reactions.js'
 import { islandLife } from '../src/islandLife.js'
@@ -44,6 +45,43 @@ test('wildlife responds only to nearby live flight and remembers the incoming tr
   assert.equal(again.get(p).at, 19)
   assert.equal(passes.get(p).at, 0)
   assert.equal(observe(launch(0), clear, false).size, 0)
+})
+
+test('every island and outlying bank has a nearby flock with room to circle', () => {
+  for (const [x, z, width, depth] of islands) {
+    assert.ok(
+      gullColonies.some((p) => Math.hypot((p.x - x) / width, (p.z - z) / depth) <= 1.01),
+      [x, z],
+    )
+  }
+  for (const { x, z } of banks)
+    assert.ok(
+      gullColonies.some((p) => Math.hypot(p.x - x, p.z - z) < 330),
+      [x, z],
+    )
+
+  const scene = new T.Scene()
+  const draw = seabirds(scene, new T.MeshBasicMaterial())
+  const matrix = new T.Matrix4()
+  const point = new T.Vector3()
+  for (const [i, site] of gullColonies.entries()) {
+    const flock = scene.children[i]
+    assert.ok(flock.position.equals(site))
+    const passes = wildlife()(inbound(site), clear, true)
+    const label = JSON.stringify(site)
+    assert.ok(passes.has(site))
+    for (let t = 0; t < 80; t++) {
+      draw({ position: flock.position }, t, clear, t, passes)
+      assert.ok(flock.visible)
+      for (let j = 0; j < flock.count; j++) {
+        flock.getMatrixAt(j, matrix)
+        point.setFromMatrixPosition(matrix).add(flock.position)
+        assert.ok(point.y > flightSurface(point.x, point.z) + 5, label)
+      }
+    }
+  }
+  draw({ position: scene.children[0].position }, 0, { night: 1, rain: 0 })
+  assert.ok(scene.children.every((o) => !o.visible))
 })
 
 test('gulls fan out on both sides, regain their orbit and scatter again when seeking instant replay', () => {
@@ -98,6 +136,11 @@ test('herds bolt away from the track, follow the hillside, stay in the clearing 
       home,
     )
   }
+})
+
+test('flocks climb on a low pass and return to the same pose when rewinding', () => {
+  const scene = new T.Scene(),
+    life = islandLife(scene)
   for (const p of [lagoon, ...eyries]) {
     const root = scene.children.find((g) => g.position.x === p.x && g.position.z === p.z)
     life.update(root.position, 3)
@@ -107,6 +150,27 @@ test('herds bolt away from the track, follow the hillside, stay in the clearing 
     life.update(root.position, 3)
     assert.deepEqual(root.children[0].position, rest)
   }
+})
+
+test('the orca family surfaces and dives in open water south of Penguin Passage', () => {
+  const scene = new T.Scene()
+  const life = islandLife(scene)
+  const pod = scene.getObjectByName('Orcas')
+  const swimmers = pod.children.filter((o) => o.children.some((part) => part.isMesh && !part.isInstancedMesh))
+  assert.equal(swimmers.length, 3)
+  const surfaced = new Set(),
+    submerged = new Set()
+  for (let time = 0; time < 75; time += 0.5) {
+    life.update(pod.position, time)
+    for (const body of swimmers) {
+      const { x, y, z } = body.position
+      assert.ok(height(pod.position.x + x, pod.position.z + z) < -8)
+      if (y > 0) surfaced.add(body)
+      if (y < -4.5) submerged.add(body)
+    }
+  }
+  assert.equal(surfaced.size, 3)
+  assert.equal(submerged.size, 3)
 })
 
 test('the tower calls once on either final at all nine fields and rearms after a go-around', () => {

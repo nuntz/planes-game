@@ -34,7 +34,7 @@ import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.j
 import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
-import { dayLength, weatherLength, times, tickWeather, conditions } from './weather.js'
+import { dayLength, weatherLength, times, tickWeather, conditions, migrateSky } from './weather.js'
 import { storageKey } from './backup.js'
 import { platform } from './platform.js'
 
@@ -52,11 +52,14 @@ const save = {
   quality: 'auto',
   edgeBlur: true,
   manual: false,
+  skyVersion: 2,
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
 try {
-  Object.assign(save, JSON.parse(localStorage.getItem(storageKey)))
+  const saved = JSON.parse(localStorage.getItem(storageKey))
+  migrateSky(saved)
+  Object.assign(save, saved)
 } catch {}
 setLanguage(save.language ?? navigator.language)
 setupHUD()

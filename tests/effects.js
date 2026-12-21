@@ -9,7 +9,7 @@ import { adaptiveQuality } from '../src/quality.js'
 import { optics, sprayAt } from '../src/optics.js'
 import { sunlight } from '../src/lighting.js'
 import { regionalWeather, snowCover } from '../src/regionalWeather.js'
-import { conditions, tickWeather, weatherLength } from '../src/weather.js'
+import { conditions, tickWeather, weatherLength, weatherStart, dayLength } from '../src/weather.js'
 import { waterfalls } from '../src/waterfalls.js'
 import { fields } from '../src/world.js'
 
@@ -33,7 +33,7 @@ test('Auto can shed and restore optics without resizing the rest of the scene', 
 })
 
 test('a wet strip dries after a front, even across a reload', () => {
-  const clock = { dayTime: 0, weatherTime: weatherLength * 2 }
+  const clock = { dayTime: 0, weatherTime: weatherStart('Showers') }
   const sky = tickWeather(clock, 0.1)
   assert.equal(sky.wetness, 1)
   clock.weatherTime = 0
@@ -57,7 +57,7 @@ test('light shafts survive reduced motion, moving refraction and lens water do n
   }
   player.position.copy(camera.position)
   player.updateMatrixWorld()
-  const sky = conditions({ dayTime: 220, weatherTime: 0 })
+  const sky = conditions({ dayTime: 440, weatherTime: 0 })
   const s = launch(-1, 7)
   const old = sunlight.solar.value.clone()
   sunlight.solar.value.set(0, 0.6, -0.8)
@@ -161,11 +161,11 @@ test('local weather follows polar boundaries, alpine elevation, wind and dusk', 
   const [flakes, gusts, flies] = scene.children
   const camera = new T.PerspectiveCamera()
   camera.position.set(4510, 38, 112)
-  update(camera, conditions({ dayTime: 360, weatherTime: 0 }), true)
+  update(camera, conditions({ dayTime: dayLength * 0.75, weatherTime: 0 }), true)
   assert.ok(!flakes.visible && !gusts.visible && flies.visible && flies.geometry.drawRange.count > 0)
-  update(camera, conditions({ dayTime: 200, weatherTime: weatherLength }), true)
+  update(camera, conditions({ dayTime: 400, weatherTime: weatherLength }), true)
   assert.ok(!flies.visible && gusts.visible && gusts.geometry.drawRange.count > 0)
   camera.position.set(-1350, 730, -5320)
-  update(camera, conditions({ dayTime: 200, weatherTime: weatherLength * 2 }), true)
+  update(camera, conditions({ dayTime: 400, weatherTime: weatherStart('Showers') }), true)
   assert.ok(flakes.visible && gusts.visible && gusts.geometry.drawRange.count > 0)
 })

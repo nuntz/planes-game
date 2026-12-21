@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { adaptiveQuality } from '../src/quality.js'
 import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/backup.js'
+import { dayLength, forecast, weatherLength } from '../src/weather.js'
 import { defaults } from '../src/controls.js'
 import { advance, launch, flybyRun, freeFlight, startDelivery } from '../src/flight.js'
 import { startLesson } from '../src/school.js'
@@ -98,6 +99,14 @@ test('backup round trips both checkpoints and best runs without copying unrelate
   assert.deepEqual(loadGhost(0, save.records[0], target), best.trace.frames)
   assert.equal(target.getItem('other'), 'leave alone')
   assert.equal(target.getItem(ghostKey(5)), null)
+})
+
+test('backups accept the extended day and weather cycle only for the new sky clock', () => {
+  const save = { ...pilot(), skyVersion: 2, dayTime: dayLength - 1, weatherTime: forecast.length * weatherLength - 1 }
+  const read = () => parseBackup(exportBackup(save, memory())).save
+  assert.equal(read().weatherTime, save.weatherTime)
+  delete save.skyVersion
+  assert.throws(read, /Invalid Planes backup/)
 })
 
 test('backup supports free flight, races, flybys and deliveries including scenic legs', () => {

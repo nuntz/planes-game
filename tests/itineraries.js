@@ -7,7 +7,7 @@ import { advance, flybyRun, launch, landingStatus, park, resetLeg } from '../src
 import { fields, missions, height, dist, turn, bearing } from '../src/world.js'
 import { createTraffic, services } from '../src/traffic.js'
 import { flightDuration, harbors, flightPose, advanceSchedule, timetable } from '../src/itinerary.js'
-import { conditions, weatherLength } from '../src/weather.js'
+import { conditions, weatherStart } from '../src/weather.js'
 
 test('aircraft keep their wingspan on the apron, on scheduled flights and in every mission role', () => {
   const traffic = createTraffic(139)
@@ -31,7 +31,7 @@ test('scheduled pilots aim into a crosswind aloft and straighten on the runway',
   const traffic = createTraffic(139)
   const s = launch(-1)
   const plane = traffic.planes[0]
-  const sky = conditions({ dayTime: 200, weatherTime: 5 * weatherLength })
+  const sky = conditions({ dayTime: 400, weatherTime: weatherStart('Squall') })
   traffic.place(s, sky)
   assert.equal(plane.userData.phase, 'takeoff')
   assert.equal(plane.rotation.y, 0)

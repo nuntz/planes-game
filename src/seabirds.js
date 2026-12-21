@@ -102,7 +102,7 @@ export function seabirds(scene, ground) {
     scene.add(birds)
     const paths = Array.from({ length: birds.count }, () => {
       const start = rng() * TAU,
-        radius = 68 + 99 * rng(),
+        radius = site.radius ? 48 + (site.radius - 48) * rng() : 68 + 99 * rng(),
         speed = 13 + 4 * rng()
       return {
         start,
