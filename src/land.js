@@ -24,8 +24,8 @@ import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
 import { terrainMaterial, scatterZone, slopeField, terrainStart, vineyard } from './biomes.js'
-import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
-import { airfield, lighthouse } from './airfield.js'
+import { basin, dunes, farmland, lakeLevel, lighthouseIslets, oasis } from './relief.js'
+import { airfield, lighthouses } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
 import { model, cream, ink, coral, teal } from './models.js'
 import { lights } from './atmosphere.js'
@@ -267,6 +267,11 @@ function clearing(x, z, r) {
 const corridor = (x, z, r) => nearRoute(x, z, r) || nearStreet(x, z, r)
 const L = 1500
 function tile(ix, iz, near) {
+  // Keep the rocky summits under the towers even on the coarse distant grid.
+  const islet = lighthouseIslets.find(([x, z]) => Math.floor(x / L) === ix && Math.floor(z / L) === iz)
+  const nearLight = (x, z, padding = 0) =>
+    islet && (x - islet[0]) ** 2 + (z - islet[1]) ** 2 < (26 + padding) ** 2
+
   // Resolve narrow shorelines and cliffs close up. Keep the original
   // spacing for the random forest samples.
   const channel = valleys.some(({ sections }) => {
@@ -332,6 +337,7 @@ function tile(ix, iz, near) {
       const x = (p[0] + q[0]) / 2,
         z = (p[2] + q[2]) / 2
       if (
+        (islet && nearLight(x, z, Math.sqrt(length2) / 2)) ||
         inClearing(x, z) ||
         (channel && reach(x, z, 33 + Math.sqrt(length2) / 2)) ||
         corridor(x, z, 10 + Math.sqrt(length2) / 2)
@@ -385,6 +391,7 @@ function tile(ix, iz, near) {
     if (
       fields.some((p) => Math.abs(p.x - x) < 120 && Math.abs(p.z - z) < 486) ||
       corridor(x, z, 24) ||
+      nearLight(x, z) ||
       inClearing(x, z) ||
       (!reeds && clearing(x, z, r))
     )
@@ -457,7 +464,10 @@ function tile(ix, iz, near) {
           if (!(y < 14 && slope > 0.76)) rng()
           rng()
           const code = terrainStart + r.id
-          if (near && (inClearing(cx, cz) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
+          if (
+            nearLight(cx, cz, 2 * spacing) ||
+            (near && (inClearing(cx, cz) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
+          )
             hillside(a, b, c, color, code)
           else tri(a, b, c, color, code)
         }
@@ -540,6 +550,7 @@ function tile(ix, iz, near) {
   trees.addTo(
     root,
     (x, z) =>
+      nearLight(x, z) ||
       inClearing(x, z) ||
       vineyard(x, z) ||
       !!reach(x, z, 12) ||
@@ -675,9 +686,9 @@ export function landscape(scene) {
   const life = islandLife(scene)
   const gulls = seabirds(scene, ground)
   const bases = fields.map(airfield)
-  const beacon = lighthouse()
-  const sweep = lighthouseBeam(scene, beacon)
-  scene.add(...bases, beacon)
+  const towers = lighthouses()
+  const sweep = lighthouseBeam(scene, towers)
+  scene.add(...bases, ...towers)
   const rotors = []
   for (const { x, z } of settlements.turbines) {
     const h = height(x, z)
@@ -791,7 +802,7 @@ export function landscape(scene) {
       base.visible = true
       visit(base, 'Airfield')
     }
-    if (beacon.position.distanceToSquared(s) < 130 ** 2) visit(beacon, 'Lighthouse')
+    for (const tower of towers) if (tower.position.distanceToSquared(s) < 130 ** 2) visit(tower, 'Lighthouse')
     for (const { tower, rotor, spin } of rotors) {
       if (tower.position.distanceToSquared(s) > 125 ** 2) continue
       spin(s.time, sky)

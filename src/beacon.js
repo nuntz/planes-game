@@ -84,12 +84,13 @@ function halo() {
   )
 }
 
-export function lighthouseBeam(scene, tower) {
-  const projector = new T.PerspectiveCamera((2 * Math.atan(slope) * 180) / Math.PI, 1, near, far)
-  projector.layers.set(sceneryLayer)
-  const origin = tower.localToWorld(sunlight.lantern.value.copy(tower.userData.lantern))
-  const beam = shaft(),
-    glow = halo()
+function lampPower(distance) {
+  return sunlight.lamps.value * (1 - T.MathUtils.smoothstep(distance, 2100, 3300))
+}
+
+function lantern(scene, tower) {
+  const origin = tower.localToWorld(tower.userData.lantern.clone())
+  const glow = halo()
   const lens = new T.Mesh(
     new T.CylinderGeometry(7.26, 7.26, 9.6, 12, 1, true),
     new T.MeshBasicMaterial({
@@ -101,27 +102,17 @@ export function lighthouseBeam(scene, tower) {
   )
   lens.scale.copy(tower.scale)
   lens.position.copy(origin)
-  scene.add(beam, glow, lens)
-  const direction = new T.Vector3(),
-    observer = new T.Vector3(),
-    local = new T.Vector3()
-  function update(camera, t, weather) {
-    const angle = (TAU * t) / 15 + 0.18
-    direction.set(-Math.cos(angle), -0.093, -Math.sin(angle)).normalize()
-    projector.position.copy(origin).addScaledVector(direction, -focus)
-    projector.lookAt(origin)
+  scene.add(glow, lens)
+  const direction = new T.Vector3()
+  const observer = new T.Vector3()
+  function update(camera, dx, dz, mist) {
+    // Aim at the sea about 540 m out, even on the higher offshore cliffs.
+    direction.set(dx, -origin.y / 540, dz).normalize()
     const distance = observer.subVectors(camera.position, origin).length()
+    const power = lampPower(distance)
+    glow.visible = lens.visible = power > 0
+    if (!glow.visible) return distance
     observer.normalize()
-    const fade = 1 - T.MathUtils.smoothstep(distance, 2100, 3300)
-    const power = sunlight.lamps.value * fade
-    sunlight.beaconPower.value = power
-    sunlight.beaconRange.value = far - 690 * weather.mist
-    beam.visible = glow.visible = lens.visible = power > 0
-    if (!beam.visible) return
-    projector.worldToLocal(local.copy(camera.position))
-    beam.position.copy(projector.position)
-    beam.quaternion.copy(projector.quaternion)
-    beam.rotateZ(Math.atan2(-local.x, local.y))
     const alignment = clamp(observer.dot(direction))
     const flash = alignment ** 165
     const haze =
@@ -129,8 +120,49 @@ export function lighthouseBeam(scene, tower) {
     lens.material.opacity = power * haze * (0.88 + 0.5 * flash)
     glow.position.copy(origin).addScaledVector(observer, 8.3 * tower.scale.x)
     glow.quaternion.copy(camera.quaternion)
-    glow.scale.setScalar((39 * tower.scale.x + 0.024 * distance) * (1 + 1.1 * flash + 0.32 * weather.mist))
+    glow.scale.setScalar((39 * tower.scale.x + 0.024 * distance) * (1 + 1.1 * flash + 0.32 * mist))
     glow.material.uniforms.intensity.value = power * haze * (0.52 + 1.2 * flash) * clamp((distance - 9) / 36)
+    return distance
+  }
+  return { origin, direction, update }
+}
+
+export function lighthouseBeam(scene, towers) {
+  const projector = new T.PerspectiveCamera((2 * Math.atan(slope) * 180) / Math.PI, 1, near, far)
+  projector.layers.set(sceneryLayer)
+  const lamps = towers.map((tower) => lantern(scene, tower))
+  const beam = shaft()
+  scene.add(beam)
+  const local = new T.Vector3()
+  function update(camera, t, weather) {
+    const angle = (TAU * t) / 15 + 0.18
+    const dx = -Math.cos(angle),
+      dz = -Math.sin(angle)
+    // Keep every distant lantern flashing, but share the depth pass and
+    // shaft. Fade the projection out where two stations are equally close.
+    let closest,
+      first = Infinity,
+      second = Infinity
+    for (const lamp of lamps) {
+      const distance = lamp.update(camera, dx, dz, weather.mist)
+      if (distance < first) {
+        closest = lamp
+        second = first
+        first = distance
+      } else second = Math.min(second, distance)
+    }
+    sunlight.beaconPower.value = lampPower(first) * T.MathUtils.smoothstep(second - first, 0, 300)
+    sunlight.beaconRange.value = far - 690 * weather.mist
+    beam.visible = sunlight.beaconPower.value > 0
+    if (!beam.visible) return
+    const { origin, direction } = closest
+    sunlight.lantern.value.copy(origin)
+    projector.position.copy(origin).addScaledVector(direction, -focus)
+    projector.lookAt(origin)
+    projector.worldToLocal(local.copy(camera.position))
+    beam.position.copy(projector.position)
+    beam.quaternion.copy(projector.quaternion)
+    beam.rotateZ(Math.atan2(-local.x, local.y))
   }
   return { projector, update }
 }

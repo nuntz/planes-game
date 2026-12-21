@@ -99,9 +99,13 @@ export function relief(x, z, h) {
 
 // Outlying banks lie along the sea crossings, clear of the floatplane
 // lanes. The same submerged shelves tint the water and appear on the map.
-const banks = [
-  [-3020, 800, 0.54, 41],
+export const lighthouseIslets = [
   [-3550, -2900, -0.7, 87],
+  [3080, -5300, 0.2, 71],
+]
+const banks = [
+  ...lighthouseIslets,
+  [-3020, 800, 0.54, 41],
   [875, -3120, 0.18, 36],
   [-3130, 5870, 0.8, 58],
   [-5780, 2970, -0.32, 48],
@@ -110,7 +114,6 @@ const banks = [
   [3180, -720, -0.7, 11],
   [6300, -2870, 0.14, 32],
   [-3000, -6650, 0.66, 47],
-  [3080, -5300, 0.2, 71],
   [-440, 2970, -0.13, 9],
 ].map(([x, z, a, peak]) => ({ x, z, c: Math.cos(a), s: Math.sin(a), peak }))
 

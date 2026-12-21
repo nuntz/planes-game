@@ -193,9 +193,10 @@ test('inland water and lava stop a descent above the carved floor', () => {
   assert.equal(pass({ x: 2650, z: 2930, y: 471 }, 1), 'Ground')
 })
 
-test('the dam, chapel, outlying beacon and harbour crane have physical silhouettes', () => {
+test('the dam, chapel, outlying beacons and harbour crane have physical silhouettes', () => {
   assert.equal(pass({ x: -600, z: -7695, y: 310, heading: Math.PI }, 55), 'Dam')
   assert.equal(pass({ x: -5712, z: 1530, y: 143 }, 50), 'Hill chapel')
   assert.equal(pass({ x: -3550, z: -2860, y: 111 }, 50), 'Lighthouse')
+  assert.equal(pass({ x: 3080, z: -5260, y: 95 }, 50), 'Lighthouse')
   assert.equal(pass({ x: 6759, z: 977, y: 12 }, 38), 'Harbour')
 })

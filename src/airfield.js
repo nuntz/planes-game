@@ -5,7 +5,8 @@ import { airplane, fleet, paintGeometry, stationaryPropellers, axleHeight, tailD
 import { attachGear } from './gear.js'
 import { sceneryLayer, sunlit, windowColor } from './lighting.js'
 import { lights, pavementLights } from './atmosphere.js'
-import { runwaySize, TAU, turnout } from './world.js'
+import { lighthouseIslets } from './relief.js'
+import { height, runwaySize, TAU, turnout } from './world.js'
 
 const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true }), true)
 // Keep the runway in the airfield batch. Coordinates are local so the
@@ -304,7 +305,7 @@ export function airfield(p, i) {
   return g
 }
 
-export function lighthouse() {
+export function lighthouses() {
   const { box, drum, build } = construction()
   drum(0x637689, 0, -6, 0, 21, 32, 34)
   for (let k = 0; k < 5; k++) {
@@ -335,9 +336,15 @@ export function lighthouse() {
   box(trim, 0, 13.2, 13, 2.35, 4.4, 0.6)
   box(red, 0, 13, 13.32, 1.95, 4, 0.18)
   box(white, 0, 11.03, 16.3, 3.6, 0.12, 6)
-  const tower = build()
-  tower.scale.setScalar(0.55)
-  tower.position.set(317, 19 - 11 * tower.scale.y, 504)
-  tower.userData.lantern = new T.Vector3(0, 68, 0)
-  return tower
+  // Share one mesh design. The bay plinth meets the lane, while the
+  // offshore decks sit just above the rocky crests.
+  const model = build()
+  function place(x, deck, z) {
+    const tower = model.clone()
+    tower.scale.setScalar(0.55)
+    tower.position.set(x, deck - 11 * tower.scale.y, z)
+    tower.userData.lantern = new T.Vector3(0, 68, 0)
+    return tower
+  }
+  return [place(317, 19, 504), ...lighthouseIslets.map(([x, z]) => place(x, height(x, z) + 2, z))]
 }

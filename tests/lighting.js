@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { contactShadows, footprint } from '../src/contactShadows.js'
-import { lighthouse } from '../src/airfield.js'
+import { lighthouses } from '../src/airfield.js'
 import { lighthouseBeam } from '../src/beacon.js'
 import {
   lampIntensity,
@@ -54,35 +54,65 @@ test('landing lights follow the wings while only the glare changes with camera a
   }
 })
 
-test('the rotating lighthouse projection clears the lantern and sweeps the water once per revolution', () => {
+test('all three lighthouses sweep the same circle at sea level once every 15 seconds', () => {
   const camera = new T.PerspectiveCamera()
-  const tower = lighthouse()
-  const { projector, update } = lighthouseBeam(new T.Scene(), tower)
-  const origin = tower.localToWorld(new T.Vector3(0, 68, 0))
-  camera.position.copy(origin).add(new T.Vector3(-260, 30, 100))
-  sunlight.lamps.value = 1
-  const direction = (time) => {
-    update(camera, time, { mist: 0 })
-    return projector.getWorldDirection(new T.Vector3())
+  const towers = lighthouses()
+  assert.equal(towers.length, 3)
+  const { projector, update } = lighthouseBeam(new T.Scene(), towers)
+  for (const tower of towers) {
+    assert.equal(tower.geometry, towers[0].geometry)
+    assert.ok(tower.scale.equals(towers[0].scale))
+    const origin = tower.localToWorld(new T.Vector3(0, 68, 0))
+    camera.position.copy(origin).add(new T.Vector3(-260, 30, 100))
+    sunlight.lamps.value = 1
+    const direction = (time) => {
+      update(camera, time, { mist: 0 })
+      return projector.getWorldDirection(new T.Vector3())
+    }
+    const first = direction(0)
+    assert.ok(projector.layers.isEnabled(sceneryLayer))
+    const axis = new T.Ray(projector.position, first)
+    assert.ok(axis.distanceToPoint(origin) < 1e-6)
+    assert.ok(projector.near > projector.position.distanceTo(origin) + 7.2 * tower.scale.x)
+    const sea = axis.distanceToPlane(new T.Plane(new T.Vector3(0, 1, 0), 0))
+    assert.ok(sea > projector.near && sea < sunlight.beaconRange.value)
+    assert.ok(sunlight.lantern.value.equals(origin))
+    const hit = axis.at(sea, new T.Vector3())
+    assert.ok(Math.abs(Math.hypot(hit.x - origin.x, hit.z - origin.z) - 540) < 1e-6)
+    const opposite = direction(7.5)
+    assert.ok(Math.hypot(first.x + opposite.x, first.z + opposite.z) < 1e-6 && opposite.y < 0)
+    assert.ok(first.distanceTo(direction(15)) < 1e-6)
   }
-  const first = direction(0)
-  assert.ok(projector.layers.isEnabled(sceneryLayer))
-  const axis = new T.Ray(projector.position, first)
-  assert.ok(axis.distanceToPoint(origin) < 1e-6)
-  assert.ok(projector.near > projector.position.distanceTo(origin) + 7.2 * tower.scale.x)
-  const sea = axis.distanceToPlane(new T.Plane(new T.Vector3(0, 1, 0), 0))
-  assert.ok(sea > projector.near && sea < sunlight.beaconRange.value)
-  const opposite = direction(7.5)
-  assert.ok(first.dot(opposite) < -0.95 && opposite.y < 0)
-  assert.ok(first.distanceTo(direction(15)) < 1e-6)
+})
+
+test('the shared projection fades through a handover while both distant lanterns stay lit', () => {
+  const towers = lighthouses()
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera()
+  const { update } = lighthouseBeam(scene, towers)
+  const [bay, west] = towers.map((tower) => tower.localToWorld(tower.userData.lantern.clone()))
+  sunlight.lamps.value = 1
+  function sample(fraction) {
+    camera.position.lerpVectors(bay, west, fraction)
+    update(camera, 0, { mist: 0 })
+    return sunlight.beaconPower.value
+  }
+  const approach = sample(0.48)
+  assert.ok(approach > sample(0.49) && sunlight.lantern.value.equals(bay))
+  assert.ok(sample(0.5) < 1e-8)
+  assert.equal(
+    scene.children.filter((child) => child.visible && child.geometry.type === 'CylinderGeometry').length,
+    2,
+  )
+  assert.ok(sample(0.51) > 0 && sunlight.lantern.value.equals(west))
 })
 
 test('the beacon fades in at dusk, loses reach in mist and turns off by day or far from the bay', () => {
   const camera = new T.PerspectiveCamera()
   const scene = new T.Scene()
-  const tower = lighthouse()
-  camera.position.copy(tower.position)
-  const { update } = lighthouseBeam(scene, tower)
+  const towers = lighthouses()
+  camera.position.copy(towers[0].position)
+  const { update } = lighthouseBeam(scene, towers)
   function sample(hour, weather = 0) {
     const sky = conditions({ dayTime: (dayLength * hour) / 24, weatherTime: weatherLength * weather })
     sunlight.lamps.value = lampIntensity(sky)

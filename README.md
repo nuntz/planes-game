@@ -69,7 +69,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 
 An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. The clock and weather carry across flights and reloads. Pausing freezes both.
 
-At dusk, look for the lighthouse on the east shore of Azure Bay. Its beam sweeps the bay every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
+At dusk, look for the red-and-white lighthouse on the east shore of Azure Bay and its twins on two rocky islets to the northwest and northeast. Each beam sweeps the water every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
 Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
 
@@ -231,7 +231,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,plaza,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
 - `node check.mjs explore` checks mission postcards, switching to free flight, landmark tracking, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
-- `node check.mjs beacon` checks the lighthouse sweep, night approaches, mist and daylight in WebGL. Add `quick` for just the initial view, runway and lantern.
+- `node check.mjs beacon` checks all three lighthouses, night approaches, mist and daylight in WebGL. Add `quick` for the initial view, runway and towers.
 - `node check.mjs shadows` measures how smoothly hangar shadows move across the runway at sunset from a fixed viewpoint. Add `ipad` to check the WebKit tablet profile.
 - `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `motion` for side views of the flare, touchdown, rotation and liftoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.

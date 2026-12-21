@@ -81,6 +81,8 @@ export default async function beacon(page, shot) {
   await view('departure', -418, 30, 303, -2.72)
   await view('apron', -461, 27, 666, -0.9, 10)
   await view('turbine', 565, 183, 702, -0.05, 10, 1)
+  await view('western-islet', -3592, 111, -2794, 0)
+  await view('eastern-islet', 3038, 95, -5194, 0)
   await view('tower', 210, 115, 720, 0.12)
   if (process.argv.includes('quick')) return
   await page.evaluate(() => {

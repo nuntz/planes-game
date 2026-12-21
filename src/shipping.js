@@ -98,32 +98,6 @@ function harbour(root, paint) {
   }
 }
 
-function lantern(root, paint) {
-  const m = model(root)
-  m.drum(ink, 0, -7, 0, 10, 15, 21)
-  for (let i = 0; i < 5; i++) m.drum(i % 2 ? paint : cream, 0, 7 + 7 * i, 0, 7 - i * 0.6, 7.6 - i * 0.6, 7)
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.1,
-      r = 7.4 - i * 0.52
-    m.box(ink, r * Math.sin(a), 6 + 5.5 * i, r * Math.cos(a), 1.4, 2, 1, 0, a)
-  }
-  m.drum(ink, 0, 39, 0, 7, 5, 2)
-  m.drum(light, 0, 43, 0, 4, 4, 6)
-  m.drum(paint, 0, 48, 0, 0.5, 6.2, 4)
-  m.drum(gold, 0, 50, 0, 0.32, 0.38, 3)
-  m.ring(cream, 0, 41.3, 0, 6.6, 0.16, Math.PI / 2)
-  for (let i = 0; i < 10; i++) {
-    const a = (i * TAU) / 10
-    m.drum(ink, 4 * Math.sin(a), 43, 4 * Math.cos(a), 0.24, 0.24, 6, 5)
-    m.drum(ink, 6.6 * Math.sin(a), 40.6, 6.6 * Math.cos(a), 0.16, 0.16, 1.6, 5)
-  }
-  m.finish(true)
-  const lens = model(root, 0, 43, 0)
-  lens.patch(ink, 12, 1, (u, v) => [4.22 * Math.sin(u * 4.2), 6 * v - 3, 4.22 * Math.cos(u * 4.2)])
-  lens.finish()
-  return (t) => (lens.group.rotation.y = t * 1.4)
-}
-
 export const fishingGrounds = [
   [-3070, 180],
   [1400, -3300],
@@ -146,11 +120,6 @@ export function shipping(site) {
       return harbour(root, paint)
     })
   }
-  for (const [x, z, paint] of [
-    [-3550, -2900, coral],
-    [3080, -5300, teal],
-  ])
-    site(x, null, z, 78, 'Lighthouse', (root) => lantern(root, paint))
 
   for (const [i, [x, z]] of fishingGrounds.entries())
     site(x, 0, z, 370, 'Fishing boat', (root) => {
