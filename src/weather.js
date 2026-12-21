@@ -52,6 +52,9 @@ export function conditions(save, out = {}, job) {
   out.name = blend < 0.5 ? a.name : b.name
   out.cloud = mix(a.cloud, b.cloud, blend)
   out.rain = mix(a.rain, b.rain, blend)
+  // Keep the pavement wet as a front passes and into the next clear spell.
+  const wet = !job?.wind && Number.isFinite(save.wetness) ? clamp(save.wetness) : 0
+  out.wetness = Math.max(wet, smooth(out.rain * 3))
   out.mist = mix(a.mist, b.mist, blend)
   const angle = ((weatherTime + (job?.elapsed ?? 0)) * TAU) / (forecast.length * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
@@ -74,12 +77,14 @@ export function conditions(save, out = {}, job) {
 
 export function tickWeather(save, dt, out, job) {
   if (!job?.wind) {
+    save.wetness = Math.max(0, (out?.wetness ?? save.wetness ?? 0) - dt / 37)
     save.dayTime = (save.dayTime + dt) % dayLength
     save.weatherTime = (save.weatherTime + dt) % (forecast.length * weatherLength)
   }
   // Accumulate motion so changing the forecast never moves a blade or a
   // cloud retroactively. The same values drive drawing and collision tests.
   const sky = conditions(save, out, job)
+  if (!job?.wind) save.wetness = sky.wetness
   const motion = job?.wind ?? save
   motion.windTravel = sky.windTravel += sky.speed * dt
   motion.driftX = sky.driftX += sky.windX * dt

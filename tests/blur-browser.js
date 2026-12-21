@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
 
-// Freeze the clock over a runway so that changing the blur setting is
+// Freeze the clock over a wet runway (no heat shimmer) so that changing the blur setting is
 // the only difference between frames. Read the canvas before discard.
 export default async function blur(page, shot) {
   await page.setViewportSize({ width: 960, height: 600 })
@@ -10,7 +10,7 @@ export default async function blur(page, shot) {
   await page.addInitScript((flight) => {
     localStorage.setItem(
       'planes.airclub.v1',
-      JSON.stringify({ flight, records: {}, audio: false, quality: 'high' }),
+      JSON.stringify({ flight, records: {}, wetness: 1, audio: false, quality: 'high' }),
     )
     const frame = requestAnimationFrame
     window.requestAnimationFrame = (cb) =>

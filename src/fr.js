@@ -41,6 +41,8 @@ export const fr = {
   Tilt: 'Inclinaison',
   Exposure: 'Exposition',
   Shutter: 'Obturation',
+  'Depth of field': 'Profondeur de champ',
+  'Tilt-shift': 'Effet miniature',
   'Reduced motion': 'Animations réduites',
   Play: 'Lire',
   'Replay position': 'Position de lecture',

@@ -24,7 +24,7 @@ export function rainCurtain(scene) {
       transparent: true,
       depthWrite: false,
       uniforms: {
-        rain: sunlight.rain,
+        rain: { value: 0 },
         night: sunlight.night,
         offset: { value: offset },
         slope: { value: slope },
@@ -51,8 +51,10 @@ export function rainCurtain(scene) {
   drops.renderOrder = 3
   scene.add(drops)
   const liveOffset = new T.Vector3()
-  return (sky, dt, replayTime) => {
-    drops.visible = sky.rain > 0.001
+  return (sky, dt, replayTime, snow = 0) => {
+    const rain = sky.rain * (1 - snow)
+    drops.material.uniforms.rain.value = rain
+    drops.visible = rain > 0.001
     if (!drops.visible) return
     slope.set(sky.windX / 28, -1, sky.windZ / 28)
     if (replayTime === undefined) offset.copy(liveOffset.addScaledVector(slope, 28 * dt))
@@ -113,20 +115,47 @@ const pavement = new T.ShaderMaterial({
   blending: T.AdditiveBlending,
   vertexColors: true,
   vertexShader: `
-    uniform float lamps, visibility, rain;
+    uniform float lamps, visibility, rain, wetness;
+    attribute float bulb;
+    varying vec2 strip;
+    varying float reflection;
     varying vec2 offset;
     varying vec3 tint;
     void main(){
       offset=uv;
-      vec4 eye=modelViewMatrix*vec4(position,1.);
+      reflection=bulb;
+      vec3 p=position;
+      if(bulb>0.){
+        // Project the virtual bulb below the runway back onto the tarmac.
+        vec3 toEye=cameraPosition-(modelMatrix*vec4(p,1.)).xyz;
+        float span=length(toEye.xz);
+        vec2 axis=toEye.xz/max(.01,span);
+        float along=bulb*span/max(.01,toEye.y+bulb);
+        float smear=min(46.,along*.83+3.);
+        p.xz+=axis*(along+uv.y*smear)+vec2(axis.y,-axis.x)*uv.x*(.7+.004*span);
+        if(wetness<=0. || toEye.y<=0.) p=position;
+        reflection*=wetness;
+      }
+      strip=p.xz;
+      vec4 eye=modelViewMatrix*vec4(p,1.);
       float fade=1.-smoothstep(240.,min(visibility,1550.),length(eye.xyz));
       tint=color*fade*lamps*(1.+.35*rain);
+      if(bulb>0.) tint*=wetness;
       gl_Position=projectionMatrix*eye;
     }`,
   fragmentShader: `
     varying vec2 offset;
     varying vec3 tint;
+    varying vec2 strip;
+    varying float reflection;
     void main(){
+      if(reflection>0.) {
+        if(abs(strip.x)>29. || abs(strip.y)>440.) discard;
+        float ripple=sin(strip.y*4.7+sin(strip.x*11.));
+        float line=offset.x+.18*ripple;
+        gl_FragColor=vec4(tint,exp2(-line*line*6.-offset.y*offset.y*4.)*(.74+.26*ripple));
+        return;
+      }
       float r2=dot(offset,offset);
       float pool=max(0.,1.-r2);
       gl_FragColor=vec4(tint,pool*pool/(1.+4.*r2));
@@ -135,6 +164,7 @@ const pavement = new T.ShaderMaterial({
 
 export function pavementLights(bulbs) {
   const positions = [],
+    heights = [],
     colors = [],
     uv = []
   for (const [x, y, z, hex] of bulbs) {
@@ -142,23 +172,34 @@ export function pavementLights(bulbs) {
     const door = y > 4
     const radius = door ? 12 : y < 0.8 ? 6 : 10
     const color = new T.Color(hex).convertLinearToSRGB().multiplyScalar(door ? 0.4 : y < 0.8 ? 0.17 : 0.32)
-    for (const [u, v] of [
+    const corners = [
       [-1, -1],
       [-1, 1],
       [1, 1],
       [-1, -1],
       [1, 1],
       [1, -1],
-    ]) {
+    ]
+    for (const [u, v] of corners) {
       positions.push(x + (door ? 6 : 0) + u * radius, 0.42, z + v * radius)
       colors.push(color.r, color.g, color.b)
       uv.push(u, v)
+      heights.push(0)
+    }
+    if (!door && Math.abs(x) < 31) {
+      for (const [u, v] of corners) {
+        positions.push(x, 0.21, z)
+        colors.push(color.r * 4, color.g * 4, color.b * 4)
+        uv.push(u, v)
+        heights.push(y - 0.18)
+      }
     }
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('bulb', new T.Float32BufferAttribute(heights, 1))
   const mesh = new T.Mesh(geo, pavement)
   mesh.userData.effect = true
   return mesh

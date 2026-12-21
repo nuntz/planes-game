@@ -57,6 +57,7 @@ export class PhotoCamera {
     this.reset()
   }
   reset() {
+    this.aperture = this.miniature = 0
     this.shutter = this.exposure = this.roll = 0
     this.hour = null
     this.hidePlane = false

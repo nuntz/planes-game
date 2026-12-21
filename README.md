@@ -40,9 +40,9 @@ Pour jouer en français, ouvrez **Pause → Settings → Language** et choisisse
 
 ### Graphics
 
-Open **Pause → Settings → Graphics** to change the rendering quality. **Auto** starts on **Light** for touchscreens and **High** for other devices. It drops to Light after four seconds below 38 fps and tries High after at least ten seconds at 55 fps or more. Repeated attempts take longer to prevent frequent switching. Menus, photo mode, replays and hidden tabs don’t count. Settings shows the current Auto level. Select **Light** or **High** to keep that level fixed. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
+Open **Pause → Settings → Graphics** to change the rendering quality. **Auto** starts on **Light** for touchscreens and **High** for other devices. After two seconds below 38 fps, Auto switches off sun shafts, heat shimmer and lens droplets. After four seconds below 38 fps it drops to Light. It tries restoring detail after at least ten seconds at 55 fps or more. Repeated attempts take longer to prevent frequent switching. Menus, photo mode, replays and hidden tabs don’t count. Settings shows the current Auto level. Select **Light** or **High** to keep that level fixed. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
 
-Boosts and fast low passes blur the edges of the view on **High** and **Auto · High**. The centre, HUD and cockpit view stay sharp. Switch it off under **Pause → Settings → Edge blur**. Your device’s reduced motion setting disables both edge blur and shutter blur.
+Boosts and fast low passes blur the edges of the view on **High** and **Auto · High**. The centre, HUD and cockpit view stay sharp. Switch it off under **Pause → Settings → Edge blur**. Your device’s reduced motion setting disables edge blur, shutter blur, heat shimmer, lens droplets and the jet vapour cone.
 
 ### Mouse and controller
 
@@ -108,6 +108,8 @@ Press **V** or choose **Pause → Photo mode** to freeze the world. Drag to orbi
 
 Open **Lens** for field of view, tilt, exposure and temporary lighting. Tap the active time of day again to restore the original sky. Turn off **Show aircraft** for an unobstructed landscape. Use **G** for a thirds grid and **R** to reset the camera. **Save PNG** captures the scene without menus, flight instruments from the HUD or grid. It keeps the screen’s aspect ratio and uses a larger render buffer on smaller screens. Lighting changes stay in the viewer.
 
+Photo mode has two extra **Lens** sliders. Raise **Depth of field** to soften the background while keeping the aircraft sharp in Orbit. In Free or Cockpit view, or with the aircraft hidden, aim the centre of the frame at the subject. For a miniature village, look down from above and raise **Tilt-shift** to blur the top and bottom of the frame. Both sliders start at **Off** and reset with **R**.
+
 Use **Lens → Shutter** in photo mode or a replay to streak the scenery while tracking the aircraft. Start at **1/60 s** for a low pass or try **1/15 s** for longer trails. **Off** freezes the scene and is the default. The preview blends fewer frames during playback than when paused. **Save PNG** takes more samples and may take a few seconds. **R** resets the shutter along with the camera.
 
 ### Watch a flight
@@ -143,6 +145,12 @@ Tap the time in the top right or choose **Pause → Weather** to jump to dawn, d
 The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
 
 You can fly through the clouds. Watch the wisps race past your wings as visibility drops inside a bank. When rain rolls in, the clouds spread out and their bases drop. Lightning in squalls respects the reduced motion setting on your device.
+
+On **High**, look toward the low sun at dawn or sunset to see shafts of light between clouds and ridges. At midday, look for heat shimmer over Copper Canyon and dry runways. Hot air also ripples above the caldera and behind jet engines. Rain, waterfall spray and low passes over waves leave beads of water on the lens for a few seconds.
+
+Try a night approach after showers to see the runway lights reflected on wet tarmac. Over Polar Sound and high in Alpine Peaks, precipitation turns to snow. Choose **Breeze** to see spindrift on the ridges or sand blowing off dune crests in Sunset Keys. At dusk, watch for fireflies over the meadows and around the oasis. On clear nights, look up for shooting stars.
+
+Above 490 m, jets and island traffic leave white trails that drift with the wind. Hold full boost in a jet to see a brief vapour cone, especially in humid air. Take a propeller plane low over the sea to see the wash behind you. With the sun at your back, look for a small rainbow in the mist below a waterfall.
 
 For a pilot’s **glory**, choose **Day** and **Clear**. Climb above a cloud with the sun behind you and look down toward your plane’s shadow. A faint ring of rainbow colors can appear on the cloud.
 
@@ -308,6 +316,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs reactions` captures low passes over sheep, flamingos and gulls, and checks the French runway call with sound off.
+- `node check.mjs effects` captures nine flight views covering the new lighting, weather and aircraft effects. Run `node check.mjs studio` to check the photo sliders and PNG export.
 - `node check.mjs blur` compares the centre and edges of a fixed low pass, checks the reduced motion preference and saves a long exposure.
 - `node check.mjs studio` checks cockpit and photo mode, PNG export, instant and saved replays, paused progress and responsive layouts. Add `touch` to run with touch enabled.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.

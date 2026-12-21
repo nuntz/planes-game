@@ -75,7 +75,7 @@ const ocean = new T.ShaderMaterial({
  varying float h;
  varying vec3 pos;
  uniform vec2 wind;
- uniform vec3 lunar;
+ uniform vec3 lunar, wash;
  uniform sampler2D coastImage;
  uniform float coastStrength;
  varying vec4 mirrorUV;
@@ -160,8 +160,8 @@ const ocean = new T.ShaderMaterial({
   float lace=sin(p.x*.44+p.y*.23+time)+cos(p.y*.37-p.x*.22-time*.74);
   float wave=shore*.34+time*1.42+swell*.59+lace*.18;
   float breaker=smoothstep(.53,.99,cos(wave))*(.71+.14*lace);
-  float wash=1.-smoothstep(1.,6.,shore+swell+lace*.73);
-  float surf=wash+breaker*(1.-smoothstep(9.,38.,shore))*(.8+.02*breeze);
+  float shoreline=1.-smoothstep(1.,6.,shore+swell+lace*.73);
+  float surf=shoreline+breaker*(1.-smoothstep(9.,38.,shore))*(.8+.02*breeze);
   surf*=smoothstep(-31.,-7.,h)*(1.-.78*max(lagoonMask,pool));
   c=waterEdge(c,pos,shore,-h,surf);
   vec3 illumination=lightFilter(pos);
@@ -196,6 +196,17 @@ const ocean = new T.ShaderMaterial({
   }
   if(change>0.) highlight+=vec3(.21,.43,.86)*change*glitter(reflected,lunar,spark);
   c+=highlight*(1.-.93*mirror)*(1.-.98*cloud)*(1.-.83*lagoonMask)*illumination.r;
+  if(wash.z>0. && d<420.) {
+    vec2 delta=p-planeCenter.xz;
+    float along=dot(delta,wash.xy);
+    float across=abs(dot(delta,vec2(-wash.y,wash.x)));
+    float span=3.+max(0.,along)*.14;
+    float fade=wash.z*smoothstep(-6.,1.,along)*(1.-smoothstep(12.,61.,along));
+    float ripples=sin(across*6.-along*.91-time*8.+swell);
+    float rim=1.-smoothstep(.0,2.6,abs(across-span+.34*ripples));
+    c=mix(c,sky*.61,fade*.57*(1.-smoothstep(.4,1.,across/span)));
+    c+=skyPearl*fade*rim*(.28+.17*ripples+.22*fleck);
+  }
   // Bioluminescence follows the moving whitewater. Broad patches
   // under the crests light up first, then fade into isolated flecks.
   if(night>.05 && shoal>.0 && d<1850.) {
@@ -612,6 +623,7 @@ export function landscape(scene, boats) {
     sunlight.night.value = night
     sunlight.cloud.value = cloud
     sunlight.rain.value = rain
+    sunlight.wetness.value = weather.wetness
     sunlight.lamps.value = lampIntensity(weather)
     sunlight.dusk.value = dusk
     sunlight.frost.value = frost

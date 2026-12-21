@@ -387,6 +387,15 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
   }
 }
 
+@media (min-width: 610px) and (max-height: 540px) {
+  .lensPanel:not([hidden]):has([data-scale="aperture"]) {
+    width: min(650px, 100% - 2 * var(--margin));
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+}
+
 @media (max-height: 410px) {
   .lensPanel {
     padding-block: 5px;

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { focusShader } from './focus.js'
+import { optics, scattering, refraction } from './optics.js'
 
 // Keep the scene in linear light until the last draw, including transparent
 // clouds and lamps. Only the high setting allocates the reduced bloom buffer.
@@ -83,10 +85,12 @@ export function colorGrade(renderer) {
     },
   )
   average.material.transparent = true
+  const atmosphere = optics()
   const extract = pass(
     `
     varying vec2 coord;
     uniform sampler2D frame;
+    ${scattering}
     vec3 bright(vec2 p){
       vec3 c=texture2D(frame,p).rgb;
       float peak=max(c.r,max(c.g,c.b));
@@ -95,10 +99,10 @@ export function colorGrade(renderer) {
     void main(){
       vec2 d=1./vec2(textureSize(frame,0));
       gl_FragColor=vec4(.25*(bright(coord+d)+bright(coord-d)
-        +bright(coord+vec2(d.x,-d.y))+bright(coord-vec2(d.x,-d.y))),1.);
+        +bright(coord+vec2(d.x,-d.y))+bright(coord-vec2(d.x,-d.y))),scatter(coord));
     }
   `,
-    { frame },
+    { ...atmosphere.uniforms, frame },
   )
   const finish = pass(
     `
@@ -106,24 +110,28 @@ export function colorGrade(renderer) {
     uniform sampler2D frame, glow;
     uniform bool bloom, smoothEdges;
     uniform float exposure, edgeBlur;
+    ${refraction}
     // Without hardware MSAA, follow the local edge instead of blurring
     // the whole frame. Off-centre bilinear samples cover a 3x3 footprint.
-    float luma(vec2 offset){
-      return dot(texture2D(frame,coord+offset).rgb,vec3(.213,.715,.072));
+    float luma(vec2 uv){
+      return dot(texture2D(frame,uv).rgb,vec3(.213,.715,.072));
     }
-    vec3 antialias(vec3 center){
+    vec3 antialias(vec3 center, vec2 uv){
       vec2 d=.61/vec2(textureSize(frame,0));
-      float a=luma(-d), b=luma(vec2(d.x,-d.y)), c=luma(vec2(-d.x,d.y)), e=luma(d);
+      float a=luma(uv-d), b=luma(uv+vec2(d.x,-d.y)), c=luma(uv+vec2(-d.x,d.y)), e=luma(uv+d);
       vec2 tangent=vec2(a+b-c-e,b+e-a-c);
       float contrast=max(abs(tangent.x),abs(tangent.y));
       if(contrast<.067) return center;
       vec2 stepUV=tangent*d*(1.4/contrast);
-      vec3 sides=texture2D(frame,coord-stepUV).rgb+texture2D(frame,coord+stepUV).rgb;
+      vec3 sides=texture2D(frame,uv-stepUV).rgb+texture2D(frame,uv+stepUV).rgb;
       return mix(center,.5*sides,.58*smoothstep(.067,.26,contrast));
     }
     void main(){
-      vec3 c=texture2D(frame,coord).rgb;
-      if(smoothEdges) c=antialias(c);
+      vec2 size=vec2(textureSize(frame,0));
+      vec4 water=bead(coord,size.x/size.y);
+      vec2 uv=coord+water.xy+shimmer(coord);
+      vec3 c=texture2D(frame,uv).rgb;
+      if(smoothEdges) c=antialias(c,uv);
       vec2 lens=coord*2.-1.;
       // A broad, sharp window keeps the target and wings readable. Fetch
       // extra samples only in the outer band, along rays towards the centre.
@@ -131,21 +139,23 @@ export function colorGrade(renderer) {
       if(edgeBlur>0. && edge>.68){
         float spacing=min(.003,2./float(max(textureSize(frame,0).x,textureSize(frame,0).y)));
         vec2 stepUV=lens*(spacing*edgeBlur*smoothstep(.68,1.,edge));
-        vec3 streak=texture2D(frame,coord-stepUV).rgb
-                   +texture2D(frame,coord-2.*stepUV).rgb
-                   +texture2D(frame,coord-3.*stepUV).rgb
-                   +texture2D(frame,coord-4.*stepUV).rgb;
+        vec3 streak=texture2D(frame,uv-stepUV).rgb
+                   +texture2D(frame,uv-2.*stepUV).rgb
+                   +texture2D(frame,uv-3.*stepUV).rgb
+                   +texture2D(frame,uv-4.*stepUV).rgb;
         c=.28*c+.18*streak;
       }
       if(bloom){
         vec2 r=1.42/vec2(textureSize(glow,0));
-        vec3 sum=vec3(0.);
+        vec4 sum=vec4(0.);
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
           vec2 offset=vec2(i,j);
-          sum+=texture2D(glow,coord+offset*r).rgb*(4.-2.*dot(offset,offset)+abs(offset.x*offset.y));
+          sum+=texture2D(glow,uv+offset*r)*(4.-2.*dot(offset,offset)+abs(offset.x*offset.y));
         }
-        c+=sum*.009;
+        c+=sum.rgb*.009;
+        if(shafts>0.) c+=skyBeam*(sum.a/16.)*shafts*smoothstep(32.,185.,length(sightline(uv)));
       }
+      c=c*(1.-water.w)+water.z;
       // A short shoulder preserves rich midtones and rounds off hot glints.
       c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.055);
       // Keep the brightest view straight ahead. Cool the edges of the
@@ -157,6 +167,7 @@ export function colorGrade(renderer) {
     }
   `,
     {
+      ...atmosphere.uniforms,
       frame,
       glow,
       edgeBlur: { value: 0 },
@@ -165,7 +176,33 @@ export function colorGrade(renderer) {
       smoothEdges: { value: false },
     },
   )
-  let sceneTarget, bloomTarget, accumulation
+  let sceneTarget, bloomTarget, accumulation, focusTarget, focusPass
+  function focus(view, lens) {
+    focusPass ??= pass(focusShader, {
+      source: { value: null },
+      depths: atmosphere.uniforms.depths,
+      inverseProjection: atmosphere.uniforms.inverseProjection,
+      focusDistance: { value: 0 },
+      aperture: { value: 0 },
+      miniature: { value: 0 },
+    })
+    focusTarget ??= new T.WebGLRenderTarget(size.x, size.y, {
+      type: hdr ? T.HalfFloatType : T.UnsignedByteType,
+      depthBuffer: false,
+    })
+    focusTarget.setSize(size.x, size.y)
+    const u = focusPass.material.uniforms
+    u.source.value = frame.value
+    u.aperture.value = lens.aperture / 100
+    u.miniature.value = lens.miniature / 100
+    u.focusDistance.value =
+      lens.mode === 'Orbit' && !lens.hidePlane
+        ? view.position.distanceTo(atmosphere.uniforms.planeCenter.value)
+        : 0
+    renderer.setRenderTarget(focusTarget)
+    renderer.render(focusPass, camera)
+    frame.value = focusTarget.texture
+  }
   function expose(scene, view, shutter) {
     accumulation ??= new T.WebGLRenderTarget(size.x, size.y, {
       type: hdr ? T.HalfFloatType : T.UnsignedByteType,
@@ -183,7 +220,9 @@ export function colorGrade(renderer) {
     uniforms.stride.value = shutter.stride
     try {
       for (let i = 0; i < samples; i++) {
-        shutter.place((i + 0.5) / samples - 0.5)
+        // Leave the middle sample's depth for focus and light shafts.
+        const index = (i + Math.ceil(samples / 2)) % samples
+        shutter.place((index + 0.5) / samples - 0.5)
         renderer.autoClear = true
         renderer.setRenderTarget(sceneTarget)
         renderer.render(scene, view)
@@ -198,17 +237,21 @@ export function colorGrade(renderer) {
     }
     frame.value = accumulation.texture
   }
-  return (scene, view, rich, stops = 0, edge = 0, shutter) => {
+  function render(scene, view, rich, lens, edge, shutter) {
+    const u = atmosphere.uniforms
+    const blur = !!(lens?.aperture || lens?.miniature)
+    const depth =
+      blur || !!shutter || u.shafts.value > 0 || u.exhaustCount.value > 0 || u.heat.value.lengthSq() > 0
     finish.material.uniforms.edgeBlur.value = rich && !shutter ? edge : 0
-    finish.material.uniforms.exposure.value = 2 ** stops
+    finish.material.uniforms.exposure.value = 2 ** (lens?.exposure ?? 0)
     renderer.getDrawingBufferSize(size)
-    if (!sceneTarget || rich !== !!bloomTarget || !!shutter !== !!sceneTarget.depthTexture) {
+    if (!sceneTarget || rich !== !!bloomTarget || depth !== !!sceneTarget.depthTexture) {
       sceneTarget?.dispose()
       bloomTarget?.dispose()
       sceneTarget = new T.WebGLRenderTarget(size.x, size.y, {
         type: rich && hdr ? T.HalfFloatType : T.UnsignedByteType,
         samples: rich ? samples : 0,
-        depthTexture: shutter ? new T.DepthTexture(size.x, size.y) : null,
+        depthTexture: depth ? new T.DepthTexture(size.x, size.y) : null,
       })
       bloomTarget = rich ? new T.WebGLRenderTarget(1, 1, { depthBuffer: false }) : null
       glow.value = bloomTarget?.texture ?? null
@@ -216,6 +259,7 @@ export function colorGrade(renderer) {
       finish.material.uniforms.smoothEdges.value = !rich || !samples
     }
     sceneTarget.setSize(size.x, size.y)
+    u.depths.value = sceneTarget.depthTexture
     if (shutter) expose(scene, view, shutter)
     else {
       accumulation?.dispose()
@@ -223,6 +267,11 @@ export function colorGrade(renderer) {
       frame.value = sceneTarget.texture
       renderer.setRenderTarget(sceneTarget)
       renderer.render(scene, view)
+    }
+    if (blur) focus(view, lens)
+    else if (focusTarget) {
+      focusTarget.dispose()
+      focusTarget = null
     }
     if (bloomTarget) {
       bloomTarget.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4))
@@ -232,4 +281,5 @@ export function colorGrade(renderer) {
     renderer.setRenderTarget(null)
     renderer.render(finish, camera)
   }
+  return { render, update: atmosphere.update }
 }

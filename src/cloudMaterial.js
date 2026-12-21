@@ -186,12 +186,10 @@ export function cloudPass(scene, clouds) {
     vertexShader: `
       varying vec2 coord;
       varying vec3 source;
-      uniform vec3 solar, lunar;
-      uniform float night;
+      uniform vec3 lunar;
       void main() {
         coord=uv;
-        vec3 axis=night<.5 ? solar : lunar;
-        vec4 light=projectionMatrix*vec4(mat3(viewMatrix)*axis,1.);
+        vec4 light=projectionMatrix*vec4(mat3(viewMatrix)*lunar,1.);
         source=vec3(.5+.5*light.xy/max(.1,light.w),light.w);
         gl_Position=vec4(position.xy,0.,1.);
       }`,
@@ -199,7 +197,7 @@ export function cloudPass(scene, clouds) {
       varying vec2 coord;
       varying vec3 source;
       uniform sampler2D radiance, depths;
-      uniform float dusk, night, cloud, immersion;
+      uniform float night, cloud, immersion;
       uniform bool rich;
       void main() {
         // Filter neighbouring integration phases together. Thin edges
@@ -215,13 +213,12 @@ export function cloudPass(scene, clouds) {
         gl_FragColor=vec4(rgb,bank.a);
         #include <colorspace_fragment>
         gl_FragColor.rgb*=bank.a;
-        // Trace the gaps toward one disc at a time. Fade to zero at the
-        // handover so the rays never swing across the sky at twilight.
+        // Only the moon glows through gaps here. Daylight is integrated
+        // with the terrain shadows in the quarter-resolution bloom pass.
         vec2 delta=source.xy-coord;
         float moon=rich ? smoothstep(.5,.95,night) : 0.;
-        float sun=1.-smoothstep(.17,.5,night);
         float power=smoothstep(.79,.985,source.z)*(1.-cloud)*(1.-immersion);
-        power*=(sun+.21*moon)*(1.-smoothstep(.11,.58-.28*moon,length(delta)));
+        power*=.21*moon*(1.-smoothstep(.11,.58-.28*moon,length(delta)));
         if (power>.001) {
           float blocked=0.;
           float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -230,7 +227,7 @@ export function cloudPass(scene, clouds) {
             blocked+=texture2D(radiance,coord+delta*f*.94).a;
           }
           float gap=1.-smoothstep(.0,4.5,blocked);
-          vec3 tint=moon>0. ? vec3(.29,.56,1.) : mix(vec3(.79,.88,1.),vec3(1.,.67,.31),dusk);
+          vec3 tint=vec3(.29,.56,1.);
           gl_FragColor.rgb+=power*tint*(.016+.18*gap)*(1.-.74*bank.a);
         }
       }`,
@@ -255,5 +252,6 @@ export function cloudPass(scene, clouds) {
     renderer.render(layer, camera)
     renderer.setRenderTarget(null)
     renderer.setClearAlpha(alpha)
+    return image.texture
   }
 }

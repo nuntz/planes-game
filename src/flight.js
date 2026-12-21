@@ -137,6 +137,7 @@ export function resetLeg(s) {
     if (s.delivery.id) s.delivery.elapsed += 4
   }
   delete s.gear
+  delete s.condensedAt
   delete s.landing
   const m = missions[s.id]
   Object.assign(s, {
@@ -407,6 +408,10 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   // Triggers vary throttle and fuel use together. A key or mouse button
   // still requests full power, and braking always cuts boost.
   s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed
+  if (p.propulsion === 'jet') {
+    if (!s.boost || boost < 0.97) s.condensedAt = undefined
+    else if (s.speed >= 99) s.condensedAt ??= s.time
+  }
   if (!boost) s.failed = false
   s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
   if (s.charge < 0.003) s.failed = true

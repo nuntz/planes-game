@@ -15,14 +15,15 @@ const runway = finish.clone()
 runway.defines = { ...finish.defines }
 runway.onBeforeCompile = (shader) => {
   finish.onBeforeCompile(shader)
-  const local = 'varying vec3 apron;\n'
+  const local = 'uniform float wetness; varying vec3 apron;\n'
   shader.vertexShader =
     local + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\napron=position;')
   shader.fragmentShader =
     local +
-    shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
+    shader.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
     if (abs(apron.y-.18)<.001) {
       vec2 p=apron.xz;
       vec2 footprint=fwidth(p);
@@ -43,9 +44,32 @@ runway.onBeforeCompile = (shader) => {
       diffuseColor.rgb+=.009*grain*(1.-smoothstep(.016,.086,max(footprint.x,footprint.y)));
       vec3 view=normalize(cameraPosition-sunPosition);
       float sheen=.22*pow(1.-abs(view.y),4.);
-      diffuseColor.rgb=mix(diffuseColor.rgb,mist*.36,sheen*(.32+rain));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mist*.36,sheen*(.32+wetness));
+      diffuseColor.rgb*=1.-.23*wetness;
     }`,
-    )
+      )
+      .replace(
+        'vec3 ray=sunPosition-cameraPosition;',
+        `
+      if(wetness>0. && abs(apron.y-.18)<.001 && landingPower>0.) {
+        vec3 view=normalize(cameraPosition-sunPosition);
+        vec3 reflection=reflect(-view,vec3(0.,1.,0.));
+        float gleam=0.;
+        for(int i=0;i<2;i++){
+          vec3 delta=landingOrigins[i]-sunPosition;
+          float range=length(delta);
+          vec3 dir=delta/max(range,.001);
+          // Rough pavement stretches each reflected beam along the sightline.
+          float across=dir.x*reflection.z-dir.z*reflection.x;
+          float rise=dir.y-reflection.y;
+          float lobe=exp2(-across*across*620.-rise*rise*26.);
+          gleam+=lobe*smoothstep(.78,.98,dot(dir,reflection))*(1.-smoothstep(16.,156.,range));
+        }
+        float ripple=.75+.25*sin(apron.z*3.+sin(apron.x*6.));
+        outgoingLight+=vec3(1.,.88,.63)*gleam*wetness*landingLight(sunPosition)*ripple*2.;
+      }
+      vec3 ray=sunPosition-cameraPosition;`,
+      )
 }
 const white = 0xfffae5,
   red = 0xf24631,

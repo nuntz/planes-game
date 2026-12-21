@@ -67,8 +67,10 @@ export const sunlight = {
   immersion: { value: 0 },
   flash: { value: 0 },
   drift: { value: new T.Vector2() },
+  wash: { value: new T.Vector3() },
   wind: { value: new T.Vector2() },
   rain: { value: 0 },
+  wetness: { value: 0 },
   mist: { value: new T.Color() },
   visibility: { value: 7050 },
   lamps: { value: 0 },
@@ -226,6 +228,13 @@ float sceneryShadow(vec3 p) {
   }
   return landscapeShadow(p,rich?1.:0.);
 }
+float cloudShadow(vec3 p) {
+  vec2 projected = sunDir.xz/sunDir.y;
+  vec2 w = (p.xz - drift - p.y * projected) / 16000.;
+  float lower=texture2D(cloudMask,w+projected*(1240./16000.)).r*(1.-smoothstep(900.,1550.,p.y));
+  float upper=texture2D(cloudMask,w+projected*(2110./16000.)).g*(1.-smoothstep(1680.,2480.,p.y));
+  return max(lower,upper);
+}
 vec3 lightFilter(vec3 p) {
   float relief=sceneryShadow(p);
   float plane = shade(wingDepth,wingMatrix,p,.000012,rich?1.:0.);
@@ -237,11 +246,7 @@ vec3 lightFilter(vec3 p) {
     float contact=exp(-dot(offset,offset)/(11.+height*1.3));
     plane=max(plane,.65*contact*smoothstep(.55,1.8,height)*(1.-smoothstep(3.,24.,height)));
   }
-  vec2 projected = sunDir.xz/sunDir.y;
-  vec2 w = (p.xz - drift - p.y * projected) / 16000.;
-  float lower=texture2D(cloudMask,w+projected*(1240./16000.)).r*(1.-smoothstep(900.,1550.,p.y));
-  float upper=texture2D(cloudMask,w+projected*(2110./16000.)).g*(1.-smoothstep(1680.,2480.,p.y));
-  float bankShadow=max(lower,upper);
+  float bankShadow=cloudShadow(p);
   vec3 shadow = mix(vec3(.36,.51,.79), vec3(.49,.44,.65), dusk);
   return mix(vec3(1.), shadow, max(relief, plane)*(1.-.8*cloud)) * (1.-bankShadow*vec3(.32,.245,.16)*(1.-cloud));
 }

@@ -8,11 +8,14 @@ import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
-import { gateSparks, precisionTarget, ring, slipstream, trail, touchdownMist } from './flightEffects.js'
+import { contrail, gateSparks, precisionTarget, ring, slipstream, trail, touchdownMist } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { contactShadows } from './contactShadows.js'
 import { edgeBlur, shutterExposure } from './motionBlur.js'
+import { condensation, propWash } from './aircraftWeather.js'
+import { regionalWeather } from './regionalWeather.js'
+import { sprayBows } from './waterfalls.js'
 import { colorGrade } from './grade.js'
 import { airplane, attachPropellers, attachSurfaces, fleet } from './planes.js'
 import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
@@ -85,6 +88,8 @@ export function createView(canvas, quality = 'auto') {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sights = createSights(scene, boats)
   const rain = rainCurtain(scene)
+  const regions = regionalWeather(scene)
+  const bows = sprayBows(scene)
   const beacons = trafficLights(airTraffic, traffic.all)
   // Fade traffic into the haze without changing the route.
   const crossings = traffic.planes.map((plane) => {
@@ -101,7 +106,8 @@ export function createView(canvas, quality = 'auto') {
       mesh.visible = fade > 0
     }
   })
-  const contrails = traffic.planes.map(() => trail(airTraffic, 0.85, 0.62))
+  const contrails = traffic.planes.map(() => contrail(airTraffic))
+  const jetTrail = contrail(effects)
   const badge = ringBadges()
   const targetZone = precisionTarget()
   scene.add(targetZone.mesh)
@@ -135,6 +141,8 @@ export function createView(canvas, quality = 'auto') {
   const trails = [trail(wingTrails, 0.134, 0.68), trail(wingTrails, 0.134, 0.68)]
   const propellers = traffic.all.map(attachPropellers)
   const playerWash = floatWake(effects)
+  const cone = condensation()
+  const wash = propWash(scene)
   const arrivals = traffic.planes.map((plane, i) => {
     const spec = fleet[services[i].id]
     const gear = attachGear(plane, spec)
@@ -299,6 +307,7 @@ export function createView(canvas, quality = 'auto') {
     })
     player.updateMatrixWorld()
     if (!studio) {
+      jetTrail(player, sky, player.userData.propulsion === 'jet')
       const span = player.userData.span
       const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
       for (const ribbon of ribbons) ribbon(player, rainbow)
@@ -323,12 +332,16 @@ export function createView(canvas, quality = 'auto') {
     const trafficTime = s.time + (s.parkedTime || 0)
     land(camera, t, sky, s.time, trafficTime, passes)
     updateLandingLights(player, camera, altitude)
+    cone(player, s, sky, !inside && !reducedMotion.matches)
+    wash(player, s, !reducedMotion.matches)
     for (const part of player.children) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
     }
     sights(lens?.mode === 'Free' ? { ...s, ...camera.position } : s, sky)
     formation(s, sky, lens?.hidePlane)
-    rain(sky, dt, replay ? s.at : undefined)
+    const snow = regions(camera, sky, !reducedMotion.matches)
+    bows(camera, sky)
+    rain(sky, dt, replay ? s.at : undefined, snow)
     if (!replay) {
       if (!crash && !studio) traffic.place(s, sky)
       for (const fade of crossings) fade(s)
@@ -338,7 +351,7 @@ export function createView(canvas, quality = 'auto') {
       contrails.forEach((fn, i) => {
         const plane = traffic.planes[i]
         plane.updateMatrixWorld()
-        fn(plane, 0, 120 * clamp((plane.position.y - 220) / 280))
+        if (!studio) fn(plane, sky)
       })
     }
     if (!replay || s.run) propellers.forEach((spin, i) => {
@@ -439,13 +452,15 @@ export function createView(canvas, quality = 'auto') {
     shadows(player.position, exploring(s), sky.dayTime, ground, focus)
     contacts(camera.position)
     reflectSea(camera, t, !!studio)
-    land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))
+    const clouds = land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))
     const motion = !reducedMotion.matches && !crash
     const edge =
       rich && motion && blurEdges && !studio && !inside && !ready ? edgeBlur(s, altitude - ground) : 0
     const shutter =
       motion && lens?.shutter ? shutterExposure(studio, s, camera, player, cabin, wingTrails) : null
-    grade(scene, camera, rich, lens?.exposure, edge, shutter)
+    const optics = rich && (quality === 'high' || auto.optics)
+    grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds })
+    grade.render(scene, camera, rich, lens, edge, shutter)
     return crash ? undefined : active
   }
   function pass(s) {

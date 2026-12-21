@@ -238,6 +238,7 @@ export function trail(scene, width, opacity) {
     opacity: { value: opacity },
     width: { value: width },
     power: { value: 0 },
+    ice: { value: false },
     night: sunlight.night,
     dusk: sunlight.dusk,
   }
@@ -262,6 +263,7 @@ export function trail(scene, width, opacity) {
     fragmentShader: `
       varying vec2 shape;
       uniform float night, dusk, power, opacity;
+      uniform bool ice;
       void main(){
         float core=1.-abs(shape.x);
         float soft=core*core*(3.-2.*core);
@@ -271,7 +273,13 @@ export function trail(scene, width, opacity) {
         // A narrow white filament in a broader blue wake under load.
         float filament=pow(core,6.)*power;
         hue=mix(hue,vec3(.085,.72,1.),power*.78)+vec3(1.8,1.3,.93)*filament;
-        gl_FragColor=vec4(hue,opacity*soft*(1.-shape.y)*(1.-.54*night+.44*hot));
+        float fade=1.-shape.y;
+        if(ice){
+          hue=mix(vec3(1.15,1.23,1.3),vec3(1.,.64,.42),dusk);
+          hue=mix(hue,vec3(.19,.28,.46),night);
+          fade*=smoothstep(.0,.047,shape.y);
+        }
+        gl_FragColor=vec4(hue,opacity*soft*fade*(1.-.54*night+.44*hot));
         #include <colorspace_fragment>
       }`,
   })
@@ -282,16 +290,19 @@ export function trail(scene, width, opacity) {
   const history = Array.from({ length: 17 }, () => new T.Vector3())
   const tip = new T.Vector3(),
     tangent = new T.Vector3()
+  const drift = new T.Vector2()
   let started = false
-  return (obj, x, len, swell = 0) => {
+  return (obj, x, len, swell = 0, sky) => {
     m.visible = obj.visible && len > 0
     if (!m.visible) {
       started = false
       return
     }
+    uniforms.ice.value = !!sky
     uniforms.opacity.value = opacity * (obj.userData.fade ?? 1)
     uniforms.power.value = swell
     if (x) tip.set(x, obj.userData.tip[0], obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)
+    else if (sky) tip.set(0, 0, 4).applyMatrix4(obj.matrixWorld)
     else tip.copy(obj.position)
     const spacing = len / 16
     if (!started || history[0].distanceToSquared(tip) > 100 ** 2) {
@@ -302,7 +313,14 @@ export function trail(scene, width, opacity) {
           .add(tip),
       )
       started = true
+    } else if (sky) {
+      // Move old emissions by the integrated wind, including during gusts.
+      for (const point of history) {
+        point.x += sky.driftX - drift.x
+        point.z += sky.driftZ - drift.y
+      }
     }
+    if (sky) drift.set(sky.driftX, sky.driftZ)
     history[0].copy(tip)
     for (let i = 1; i < history.length; i++) {
       const distance = history[i].distanceTo(history[i - 1])
@@ -318,6 +336,14 @@ export function trail(scene, width, opacity) {
     }
     paths.needsUpdate = true
     directions.needsUpdate = true
+  }
+}
+
+export function contrail(scene) {
+  const draw = trail(scene, 2.7, .76)
+  return (plane, sky, enabled = true) => {
+    const cold = T.MathUtils.smoothstep(plane.position.y, 490, 710)
+    draw(plane, 0, enabled ? 1240 * cold : 0, 0, sky)
   }
 }
 

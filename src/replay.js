@@ -31,7 +31,7 @@ function clip(frames, splits) {
       const sky = (pose.sky = { ...a.sky })
       const delta = (b.sky.dayTime - sky.dayTime + dayLength) % dayLength
       daylight((sky.dayTime + delta * u) % dayLength, sky)
-      for (const key of ['driftX', 'driftZ', 'windTravel', 'cloud', 'rain', 'mist'])
+      for (const key of ['driftX', 'driftZ', 'windTravel', 'cloud', 'rain', 'wetness', 'mist'])
         sky[key] = mix(sky[key], b.sky[key], u)
     }
     return pose
@@ -128,6 +128,7 @@ export function flightRecorder() {
       speed: s.speed,
       plane: s.plane,
       boost: s.boost,
+      condensedAt: s.condensedAt,
       parked: s.parked,
       takeoff: s.takeoff,
       afloat: s.afloat,

@@ -16,6 +16,11 @@ const scales = [
   ['exposure', 'Exposure', -2, 2, 0.1],
   ['shutter', 'Shutter', 0, shutterSpeeds.length - 1, 1],
 ]
+const photoScales = [
+  ...scales,
+  ['aperture', 'Depth of field', 0, 100, 1],
+  ['miniature', 'Tilt-shift', 0, 100, 1],
+]
 const rates = [0.25, 0.5, 1, 2, 4]
 function timeline(duration) {
   return `<div class="timeline">
@@ -42,7 +47,7 @@ function layout(clip, title, modes) {
       ${action('exit', 'close', 'Close')}
     </div>
     <div class="lensPanel glass" hidden>
-      ${scales
+      ${(clip ? scales : photoScales)
         .map(
           ([key, name, min, max, step]) =>
             `<label>${tr(name)}<output></output><input data-scale="${key}" type="range" min="${min}" max="${max}" step="${step}"></label>`,
@@ -134,6 +139,9 @@ export function studioControls(clip, title, close) {
           : lens.shutter
             ? '1/' + shutterSpeeds[lens.shutter] + ' s'
             : tr('Off')
+        input.setAttribute('aria-valuetext', output.value)
+      } else if (key === 'aperture' || key === 'miniature') {
+        output.value = lens[key] ? lens[key] + '%' : tr('Off')
         input.setAttribute('aria-valuetext', output.value)
       } else output.value = key === 'exposure' ? decimal(lens[key], 1) + ' EV' : Math.round(lens[key]) + '°'
     }

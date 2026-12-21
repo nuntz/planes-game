@@ -57,6 +57,7 @@ try {
   if (process.argv.includes('landmarks')) await (await import('./tests/coast.js')).default(p, shot, true)
   if (process.argv.includes('explore')) await (await import('./tests/explore.js')).default(p, shot)
   if (process.argv.includes('weather')) await (await import('./tests/weather.js')).default(p, shot)
+  if (process.argv.includes('effects')) await (await import('./tests/effects-browser.js')).default(p, shot)
   if (process.argv.includes('beacon')) await (await import('./tests/beacon-browser.js')).default(p, shot)
   if (process.argv.includes('shadows')) await (await import('./tests/shadows-browser.js')).default(p, shot)
   if (process.argv.includes('scenery')) await (await import('./tests/scenery.js')).default(p, shot)

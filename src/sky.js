@@ -180,6 +180,23 @@ export function skyDome() {
      }
      vec3 tint=mix(vec3(.49,.72,1.),vec3(1.,.79,.56),hash(cell-4.));
      color+=tint*star*magnitude*fade*twinkle;
+     // An occasional meteor follows a short great-circle segment. Its
+     // radiant belongs to the sky, independent of the camera and replay.
+     float cycle=(time+12.)/17.;
+     float age=fract(cycle)*19.;
+     if(age<1. && cloud<.44) {
+       float bearing=2.4*floor(cycle)+.24;
+       vec3 axis=vec3(sin(bearing),0.,-cos(bearing));
+       vec3 start=normalize(axis+vec3(0.,.46+.17*sin(bearing),0.));
+       vec3 path=normalize(vec3(-axis.z,-.5,axis.x)+.5*start.y*start);
+       float along=atan(dot(v,path),dot(v,start));
+       float behind=.49*age-along;
+       float width=abs(dot(v,cross(start,path)))/max(.0007,pixel);
+       float streak=exp2(-width*width*.76-abs(behind)*19.);
+       float head=exp2(-.16*width*width-abs(behind)*215.);
+       float power=smoothstep(0.,.09,age)*(1.-smoothstep(.58,1.,age))*(1.-smoothstep(.08,.44,cloud));
+       color+=vec3(.6,.85,1.3)*power*fade*(head*2.+streak*smoothstep(-.003,0.,behind));
+     }
      // Fine dust and dark lanes along an oblique band of the night sky.
      if(rich) {
        float lat=dot(v,vec3(.54,.736,.41));

@@ -1,17 +1,9 @@
 import { clamp, dist, height, settlements, TAU } from './world.js'
 import { discoveryPosition, landmarks } from './explore.js'
 import { airborne, gullColonies } from './reactions.js'
-import { plungePools } from './watersheds.js'
+import { waterfalls as falls } from './waterfalls.js'
 
 const vessel = landmarks.find((p) => p.id === 'ship')
-const mill = landmarks.find((p) => p.id === 'mill')
-const falls = [
-  ...plungePools,
-  // Lower shelves of Cloudmill Falls and the east-facing basalt springs.
-  { x: mill.x - 52, y: mill.base - 77, z: mill.z + 128 },
-  { x: -6908, y: 0, z: -323 },
-  { x: -7016, y: 100, z: -331 },
-]
 const docks = settlements.streets.filter((way) => way.wharf).map((way) => way.wharf)
 const spokes = Array.from({ length: 8 }, (_, i) => [Math.cos((i * TAU) / 8), Math.sin((i * TAU) / 8)])
 
