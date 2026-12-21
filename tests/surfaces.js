@@ -3,12 +3,24 @@ import assert from 'node:assert/strict'
 import { Raycaster, Vector3 } from 'three'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
 
-// The full-size model uses a canvas only for number decals and lamp halos.
+// The full-size model uses a canvas only for wing paint and lamp halos.
 function model(t, id) {
   if (!globalThis.document) {
     globalThis.document = {
       createElement: () => ({
         getContext: () => ({
+          beginPath() {},
+          arc() {},
+          lineTo() {},
+          fill() {},
+          scale() {},
+          translate() {},
+          measureText: () => ({
+            actualBoundingBoxLeft: -5,
+            actualBoundingBoxRight: 154,
+            actualBoundingBoxAscent: 90,
+            actualBoundingBoxDescent: 2,
+          }),
           fillText() {},
           fillRect() {},
           createRadialGradient: () => ({ addColorStop() {} }),
@@ -40,6 +52,54 @@ test('each canopy has a clear sightline and can be hidden independently of the h
     glass.visible = false
     assert.ok(airplane(id).getObjectByName('canopy').visible, type)
     assert.equal(airplane(id, true).children.length, 1, type)
+  }
+})
+
+test('stars and numbers replace the upper wing skin and stay clear of the moving panels', (t) => {
+  for (const id of [0, 5, 9]) {
+    const plane = model(t, id)
+    const paint = plane.getObjectByName('wingPaint')
+    assert.ok(paint.material.map && !paint.material.transparent)
+    const parts = plane.children.filter((part) => part.isMesh)
+    const move = attachSurfaces(plane)
+    for (const steer of [-1, 1]) {
+      move({ steer, brake: 1 })
+      plane.updateMatrixWorld()
+      for (const side of [-1, 1]) {
+        // Sample both edges and the centre of the printed area. A loose
+        // decal would produce a third hit above the top and bottom skins.
+        const center = plane.userData.span * 0.69 - 0.75
+        for (const offset of [-0.54, 0, 0.54]) {
+          const x = side * (center + offset)
+          const ray = new Raycaster(new Vector3(x, 3, -0.55), new Vector3(0, -1, 0))
+          const hits = ray.intersectObjects(parts, false)
+          assert.equal(hits.length, 2, fleet[id].type)
+          assert.equal(hits[0].object, paint)
+          assert.ok(Math.abs(hits[0].uv.x - (0.5 + side * (0.25 + offset / 3))) < 1e-6)
+          assert.ok(Math.abs(hits[0].uv.y - 0.5) < 0.05)
+        }
+      }
+    }
+  }
+})
+
+test('tail stripes lie flush on both sides of the fixed fin and rudder', (t) => {
+  const plane = model(t, 0)
+  plane.updateMatrixWorld()
+  const parts = plane.children.filter((part) => part.isMesh)
+  for (const z of [3.2, 3.6]) {
+    const hits = (y) => new Raycaster(new Vector3(2, y, z), new Vector3(-1, 0, 0))
+      .intersectObjects(parts, false)
+    const bare = hits(1.1)
+    assert.equal(bare.length, 2)
+    for (const stripe of [1.31, 1.57]) {
+      const band = hits(stripe)
+      assert.equal(band.length, 2)
+      for (const [i, hit] of band.entries()) {
+        assert.ok(Math.abs(hit.distance - bare[i].distance) < 1e-6)
+        assert.equal(hit.object.name === 'rudder', z > 3.4)
+      }
+    }
   }
 })
 
