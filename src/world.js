@@ -85,7 +85,8 @@ export const nearStreet = works.near
 // Pilots, cameras and altitude warnings use the top surface instead.
 export function flightSurface(x, z) {
   const floor = height(x, z)
-  if ((x - volcano.x) ** 2 + (z - volcano.z) ** 2 < 195 ** 2) return Math.max(volcano.level, floor)
+  if ((x - volcano.x) ** 2 + (z - volcano.z) ** 2 < volcano.lakeRadius ** 2)
+    return Math.max(volcano.level, floor)
   return Math.max(reach(x, z)?.y ?? 0, floor)
 }
 export function height(x, z) {

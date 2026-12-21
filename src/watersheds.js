@@ -211,19 +211,4 @@ export function carve(x, z, h) {
   return h + blend * (wall - h) * (1 - estuary * 0.6 * smooth((q - 21) / 58))
 }
 
-export const volcano = { x: 2650, z: 2930, level: 467 }
-export function caldera(x, z, h) {
-  const u = x - volcano.x,
-    w = z - volcano.z
-  if (Math.abs(u) > 1130 || Math.abs(w) > 1130) return h
-  const a = Math.atan2(w, u),
-    r = Math.hypot(u, w)
-  const flutes =
-    0.5 * Math.cos(13 * a + r / 226) + 0.29 * Math.sin(21 * a) + 0.18 * Math.cos(35 * a + r / 128)
-  const radial = r * (1 + 0.056 * Math.sin(a * 4) + 0.036 * Math.cos(a * 7) + 0.046 * flutes)
-  const rim = 764 + 31 * Math.cos(5 * a) + 26 * flutes - 197 * smooth((Math.sin(a + 0.27) - 0.8) * 5)
-  const wall = volcano.level - 26 + smooth((radial - 118) / 144) * (rim - volcano.level + 26)
-  const cone = rim - 1.36 * Math.max(0, radial - 250) + Math.max(0, radial - 561) * 0.65
-  const peak = Math.max(Math.min(wall, cone), 145 - 0.32 * Math.max(0, radial - 540) + 18 * flutes)
-  return Math.max(h, -110 + (peak + 110) * smooth((1130 - r) / 260))
-}
+export { caldera, volcano } from './caldera.js'

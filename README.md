@@ -209,7 +209,7 @@ Open **M** to find the river sources and the volcanic caldera. The altimeter rea
 - **Copper Narrows** runs east through the mesas north of Copper Canyon airfield. Start at the lake and follow the bend to the right. Level off at about **175 m** to fly through the sandstone tunnel, then turn left with the river. The roof is solid.
 - **Glass Fjord** opens on the west coast of Mist Isles. Fly east between the cliffs, then climb before the waterfall at the head of the fjord. For an icy version, enter **Blue Ice Sound** from the north of Polar Sound.
 - **Bridal Veil** descends west from the ridge northeast of Azure Bay. Follow both falls to the bay, or fly north from **Kingfisher River** in Emerald Reach toward the sandbars. In Alpine Peaks, follow **Mirror Tarn** over the dam and down to the north coast.
-- **Caldera** rises between Azure Bay and Palm Atoll. Approach from the south through the low notch at about **700 m**. Climb above **850 m** before crossing the high rim.
+- **Caldera** rises between Azure Bay and Palm Atoll. At dusk, follow the glowing lava channels up to the rim. Look for the lava fountain on the northeast side of the lake and smaller vents down the flanks. Approach from the south through the low notch at about **700 m**. Climb above **850 m** before crossing the high rim.
 
 On sea crossings, look for the trawlers and diving dolphins near the red and green buoys. Follow the road down to Sunset Harbour to watch the crane unload a fishing boat, or head west to the oasis to see the flamingos.
 
@@ -371,7 +371,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs transport` checks the steam and freight loops, their stops and the original country roads in Chromium. Use `VIEWS=evening-express,cape-night node check.mjs transport` for dusk and night views.
 - `node check.mjs network` checks the branches, regional trains, stations, country roads and map. Use `VIEWS=keys-express,coast-arches,village-road node check.mjs network` for a shorter tour.
 - `node check.mjs clouds` captures dawn, noon, sunset, a cloud tower, a pilot’s glory, the inside of a cloud, a squall, the moon and its reflection. The screenshots go in `node_modules/.cache/planes-check`.
-- `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=slot,veil,dam,volcano,fjord,watersheds node check.mjs landscapes` to capture selected views.
+- `node check.mjs landscapes` checks all nine regions and the polar night sky for WebGL errors. Use `VIEWS=slot,veil,dam,volcano,volcano-night,lava-lake,caldera-pass,fjord,watersheds node check.mjs landscapes` to capture selected views.
 - `node check.mjs scenery` checks the runway, coastal approach, mountain crossing, Roundup join, pursuit leader, regional lighting, water shadows, jet boost and hangar preview in Chromium. Use `node check.mjs ipad scenery` for the WebKit tablet profile. Both check for WebGL errors and save screenshots under `/tmp`.
 - `node check.mjs coast` captures close and wide views of the discoveries, the sailboats and their wakes. Use `VIEWS=shore,wheel,plaza,cutter,wake node check.mjs coast` for the bay only. Use `VIEWS=stream,profile,pool,approach4350,approach3400,approach2050,approach800` to inspect Cloudmill Falls and the approach to a balloon flight.
 - `node check.mjs explore` checks mission postcards, switching to free flight, landmark tracking, reloads, rainbow trails and the return to missions. Add `ipad` for the WebKit touch profile.

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sunlit, sunlight, waterEdgeGLSL } from './lighting.js'
 import { volcano } from './watersheds.js'
+import { basaltGLSL, lavaMap } from './lava.js'
 import { basin, dunes, farmland, lakeLevel } from './relief.js'
 import { height, regions } from './world.js'
 import { brushMap } from './brushes.js'
@@ -63,11 +64,12 @@ const terrainGLSL = `
 `
 function biomeMaterial() {
   const material = sunlit(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), true)
+  material.defines.TERRAIN = 1
   const lightSurface = material.onBeforeCompile
   material.onBeforeCompile = (shader) => {
     lightSurface(shader)
     vegetationShader(shader, sunlight)
-    Object.assign(shader.uniforms, { brushMap, groundShade, shadeOrigin })
+    Object.assign(shader.uniforms, { brushMap, groundShade, shadeOrigin, lavaMap })
     shader.uniforms.rocks = { value: rocks }
     shader.vertexShader =
       'flat varying float surfaceCode; varying vec3 hillNormal;\n' +
@@ -77,15 +79,18 @@ function biomeMaterial() {
       )
     shader.fragmentShader =
       terrainGLSL +
-      shader.fragmentShader.replace('#include <common>', `#include <common>\n${waterEdgeGLSL}`).replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${waterEdgeGLSL}\n${basaltGLSL}`)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
         vec2 land = sunPosition.xz;
         float h = sunPosition.y;
         float zone = surfaceCode;
         vec3 hill=normalize(hillNormal);
         float slope = hill.y;
         float range=distance(cameraPosition,sunPosition);
+        vec3 incandescence=vec3(0.);
         float petals=0.;
         float cropMask=1., vineyardMask=1., lakeMask=1.;
         if(surfaceCode>=${terrainStart}.) {
@@ -141,8 +146,11 @@ function biomeMaterial() {
           float crater=length(land-vec2(${volcano.x}.,${volcano.z}.));
           if(crater<950. && h>9.) {
             zone=11.;
-            vec3 basalt=mix(vec3(.053,.039,.082),vec3(.5,.12,.064),smoothstep(600.,780.,h));
-            base=mix(base,basalt,smoothstep(15.,255.,h)*(1.-smoothstep(810.,950.,crater)));
+            vec3 facet=normalize(cross(dFdx(sunPosition),dFdy(sunPosition)));
+            hill=normalize(mix(hill,facet,.54));
+            vec3 basaltColor=basalt(sunPosition,hill,incandescence);
+            if(rich && range<1550.) basaltColor*=mix(vec3(1.),weatherStone(sunPosition*.65,hill),nearby);
+            base=mix(base,basaltColor,smoothstep(30.,216.,h+46.*fold)*(1.-smoothstep(810.,950.,crater)));
           } else if(id==1.) {
             float dunes=min(min((land.x-3250.)/500.,(5520.-land.x)/440.),(1770.-abs(land.y))/540.);
             if(dunes>.1) {
@@ -200,10 +208,6 @@ function biomeMaterial() {
           float hedge=smoothstep(-.4,.4,sin(row))*(1.-smoothstep(1.,3.,fwidth(row)));
           float lane=smoothstep(.975,.996,cos(field.y*.067));
           diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.43,.44,.085),vec3(.074,.25,.035),hedge),vec3(.68,.5,.19),lane),vineyardMask);
-        } else if(zone == 11.) {
-          float seam=abs(sin(h*.062+.85*sin(land.x*.062)+.93*cos(land.y*.058)));
-          diffuseColor.rgb*=.82+.28*seam;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.128,.018),(1.-smoothstep(170.,235.,length(land-vec2(${volcano.x}.,${volcano.z}.))))*(1.-smoothstep(.05,.22,seam)));
         } else if (zone == 1.) {
           float ripple = land.x*1.2+1.65*sin(land.y*.09)+sin(land.x*.11);
           diffuseColor.rgb *= 1.+.085*cos(ripple)*(1.-smoothstep(1.,3.,fwidth(ripple)));
@@ -269,12 +273,12 @@ function biomeMaterial() {
           float contact=texture2D(groundShade,(land-shadeOrigin)/1024.).r;
           diffuseColor.rgb*=1.-vec3(.68,.52,.37)*contact*(1.-smoothstep(240.,395.,range));
         }`,
-      )
+        )
     // Both sides of a thin blade receive the same soft skylight.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       `#include <normal_fragment_begin>
-       if(surfaceCode==${bladeZone}. || surfaceCode==${bladeZone + 1}.) normal=mat3(viewMatrix)*hill;`,
+       if(zone==11. || surfaceCode==${bladeZone}. || surfaceCode==${bladeZone + 1}.) normal=mat3(viewMatrix)*hill;`,
     )
   }
   return material

@@ -1,7 +1,9 @@
 import { puffGLSL } from './vapor.js'
 import * as T from 'three'
 import { waterGLSL, sunlight } from './lighting.js'
-import { plungePools, valleys, volcano } from './watersheds.js'
+import { plungePools, valleys } from './watersheds.js'
+import { eruption } from './eruption.js'
+import { lavaLake } from './lava.js'
 import { random } from './world.js'
 import { model } from './models.js'
 
@@ -22,31 +24,22 @@ const water = new T.ShaderMaterial({
     varying vec3 p, flow;
     void main(){
       float d=distance(cameraPosition,p);
-      vec3 c;
-      if(flow.x<0.) {
-        vec2 q=p.xz*.065;
-        float cells=sin(q.x+cos(q.y*1.7+time*.25))+cos(q.y+sin(q.x*1.6-time*.25));
-        float skin=smoothstep(.02,.31,abs(cells));
-        c=mix(vec3(2.6,1.15,.12),vec3(1.5,.125,.009),skin);
-        c=mix(c,vec3(.25,.016,.023),smoothstep(.6,1.64,abs(cells)));
-      }else{
-        float bank=flow.y, grade=flow.z;
-        float tumble=smoothstep(.42,2.,grade);
-        float wash=sin(p.x*.14+p.z*.061+time*1.4)+sin(p.z*.23-p.x*.06-time);
-        float edge=1.-smoothstep(.5,18.,bank+wash*1.6);
-        float shelf=1.-smoothstep(0.,65.,bank);
-        float sparkle=sin(bank*.72+sin(flow.x*.051-time)*1.7+sin(p.x*.18+p.z*.4));
-        float run=sin(flow.x*.21-p.y*.19-time*(2.1+tumble*4.)+sparkle+wash*.79);
-        float line=smoothstep(.53,.98,sparkle)*smoothstep(.16,.84,run);
-        float riffle=smoothstep(.69,.99,run)*smoothstep(.13,.49,grade)*smoothstep(-1.,.48,wash);
-        float foam=clamp(.65*edge+line*.29+riffle*.54+tumble*(.69+.22*sparkle),0.,1.);
-        c=mix(vec3(.009,.165,.38),vec3(.013,.66,.65),shelf);
-        c+=.04*wash+.09*run*line;
-        c=waterEdge(c,p,bank,.26*bank,foam);
-        float facing=abs(normalize(cameraPosition-p).y);
-        c=mix(c,mist,.21*pow(1.-facing,3.));
-        c*=lightFilter(p)*mix(vec3(1.),vec3(.07,.14,.26),night);
-      }
+      float bank=flow.y, grade=flow.z;
+      float tumble=smoothstep(.42,2.,grade);
+      float wash=sin(p.x*.14+p.z*.061+time*1.4)+sin(p.z*.23-p.x*.06-time);
+      float edge=1.-smoothstep(.5,18.,bank+wash*1.6);
+      float shelf=1.-smoothstep(0.,65.,bank);
+      float sparkle=sin(bank*.72+sin(flow.x*.051-time)*1.7+sin(p.x*.18+p.z*.4));
+      float run=sin(flow.x*.21-p.y*.19-time*(2.1+tumble*4.)+sparkle+wash*.79);
+      float line=smoothstep(.53,.98,sparkle)*smoothstep(.16,.84,run);
+      float riffle=smoothstep(.69,.99,run)*smoothstep(.13,.49,grade)*smoothstep(-1.,.48,wash);
+      float foam=clamp(.65*edge+line*.29+riffle*.54+tumble*(.69+.22*sparkle),0.,1.);
+      vec3 c=mix(vec3(.009,.165,.38),vec3(.013,.66,.65),shelf);
+      c+=.04*wash+.09*run*line;
+      c=waterEdge(c,p,bank,.26*bank,foam);
+      float facing=abs(normalize(cameraPosition-p).y);
+      c=mix(c,mist,.21*pow(1.-facing,3.));
+      c*=lightFilter(p)*mix(vec3(1.),vec3(.07,.14,.26),night);
       gl_FragColor=vec4(mix(c,mist,aerialDepth(d,p.y)),1.);
       #include <colorspace_fragment>
     }`,
@@ -82,7 +75,6 @@ function tunnel(scene, v) {
 }
 
 export function headwaters(scene) {
-  const clouds = plungePools.map(({ x, y, z }) => [x, y, z, 0])
   for (const v of valleys) {
     const points = [],
       data = [],
@@ -99,15 +91,9 @@ export function headwaters(scene) {
     }
     sheet(scene, points, data, indices)
   }
-  const { x, z, level } = volcano
-  sheet(
-    scene,
-    [x - 185, level, z - 185, x + 185, level, z - 185, x - 185, level, z + 185, x + 185, level, z + 185],
-    Array(12).fill(-1),
-    [0, 1, 2, 1, 3, 2],
-  )
-  clouds.push([x - 32, level, z, 1], [x + 41, level, z - 70, 1])
-  spray(scene, clouds)
+  lavaLake(scene)
+  eruption(scene)
+  spray(scene, plungePools)
   const roof = tunnel(
     scene,
     valleys.find((v) => v.profile === 'slot'),
@@ -122,14 +108,14 @@ function spray(scene, sources) {
   const rng = random(869),
     pos = [],
     seeds = []
-  for (const [x, y, z, steam] of sources)
+  for (const { x, y, z } of sources)
     for (let i = 0; i < 56; i++) {
       pos.push(x, y, z)
-      seeds.push(rng(), rng() * 6.283, steam)
+      seeds.push(rng(), rng() * 6.283)
     }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  g.setAttribute('seed', new T.Float32BufferAttribute(seeds, 3))
+  g.setAttribute('seed', new T.Float32BufferAttribute(seeds, 2))
   const plumes = new T.Points(
     g,
     new T.ShaderMaterial({
@@ -137,22 +123,20 @@ function spray(scene, sources) {
       transparent: true,
       depthWrite: false,
       vertexShader: `
-      attribute vec3 seed;
+      attribute vec2 seed;
       uniform vec2 wind;
       uniform float time,night,visibility;
       varying vec4 tint;
       void main(){
-        float hot=seed.z;
-        float age=fract(seed.x+time*mix(.43,.053,hot));
+        float age=fract(seed.x+time*.43);
         vec3 p=position;
-        p.y+=age*mix(32.,540.,hot);
-        p.xz+=vec2(cos(seed.y),sin(seed.y))*(9.+age*mix(31.,118.,hot));
-        p.xz+=(wind+vec2(5.,-1.))*age*mix(1.,26.,hot);
+        p.y+=age*32.;
+        p.xz+=vec2(cos(seed.y),sin(seed.y))*(9.+age*31.);
+        p.xz+=(wind+vec2(5.,-1.))*age;
         float d=distance(p,cameraPosition);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-        gl_PointSize=clamp((14.+age*27.)*(1.+hot*4.)*760./max(1.,d),1.,210.);
-        vec3 color=mix(vec3(.83,1.,1.),mix(vec3(.78,.25,.095),vec3(.36,.38,.46),smoothstep(0.,.32,age)),hot);
-        tint=vec4(color*(1.-.72*night),.34*(1.-age)*(1.-smoothstep(visibility*.32,visibility,d))*smoothstep(4.,64.,d));
+        gl_PointSize=clamp((14.+age*27.)*760./max(1.,d),1.,210.);
+        tint=vec4(vec3(.83,1.,1.)*(1.-.72*night),.34*(1.-age)*(1.-smoothstep(visibility*.32,visibility,d))*smoothstep(4.,64.,d));
       }`,
       fragmentShader: `
       ${puffGLSL}

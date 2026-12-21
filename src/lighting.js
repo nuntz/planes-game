@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { volcano } from './caldera.js'
 import { daylight, dayLength } from './weather.js'
 import { vegetationShader } from './vegetation.js'
 
@@ -327,6 +328,15 @@ export function sunlit(material, windows = false) {
           outgoingLight += rim*coat*bright*(.022*sky+(.048+.28*edge)*horizon+.38*edge+.19*strip)*(1.-.57*cloud);
           outgoingLight += skyBeam*gloss*(1.-cloud)*bright*coat;
           outgoingLight += diffuseColor.rgb*night*(.13+.12*max(n.y,0.));
+          // Lava lights the underside and polished edges on a low pass.
+          vec3 toPool=vec3(${volcano.x}.,${volcano.level}.,${volcano.z}.)-sunPosition;
+          float reach=length(toPool*vec3(1.,.68,1.));
+          if(reach<335.) {
+            float wrap=max(0.,.26+.74*dot(n,normalize(toPool)));
+            float flicker=.92+.08*sin(time*2.4)+.05*sin(time*5.6);
+            float heat=(1.-smoothstep(50.,335.,reach))*flicker;
+            outgoingLight+=vec3(1.,.162,.016)*heat*(wrap*(.25+diffuseColor.rgb)+.33*edge);
+          }
         #endif
         #endif
         #ifdef LIT_WINDOWS
@@ -341,6 +351,9 @@ export function sunlit(material, windows = false) {
           float wrap=smoothstep(-.84,.85,dot(leafNormal,sunDir));
           outgoingLight*=.64+.44*crown;
           outgoingLight+=diffuseColor.rgb*skyPearl*(.07+.28*wrap)*crown*(1.-cloud*.63);
+        #endif
+        #ifdef TERRAIN
+          outgoingLight+=incandescence;
         #endif
         vec3 ray=sunPosition-cameraPosition;
         float depth=aerialDepth(length(ray),sunPosition.y);

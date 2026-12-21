@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { height, nearStreet } from '../src/world.js'
+import { height, flightSurface, nearStreet } from '../src/world.js'
 import { valleys, reach, volcano } from '../src/watersheds.js'
+import { fumaroles, mainVent, lavaBed } from '../src/caldera.js'
 import { nearRoute } from '../src/routes.js'
 import { fishingGrounds } from '../src/shipping.js'
 import { cloudLayer } from '../src/clouds.js'
@@ -43,6 +44,26 @@ test('the caldera has a sunken floor and a low entrance from the south', () => {
   assert.ok(height(x, z) < level)
   assert.ok(height(x, z - 251) > 700)
   for (let d = 0; d < 1000; d += 5) assert.ok(height(x, z + d) < 690)
+})
+
+test('the lava lake ends inside the wall and the high rim clears the published crossing altitude', () => {
+  const { x, z, level, lakeRadius } = volcano
+  assert.ok(height(mainVent.x, mainVent.z) < level)
+  assert.equal(flightSurface(mainVent.x, mainVent.z), level)
+  for (let a = 0; a < 2 * Math.PI; a += 0.012) {
+    const at = (r) => height(x + r * Math.cos(a), z + r * Math.sin(a))
+    assert.ok(at(lakeRadius) > level)
+    for (let r = lakeRadius; r < 360; r += 5) assert.ok(at(r) < 850)
+  }
+})
+
+test('secondary vents emerge from open lava channels on the flanks', () => {
+  assert.ok(fumaroles.length > 0)
+  for (const { x, z } of fumaroles) {
+    assert.ok(lavaBed(x - volcano.x, z - volcano.z) > 0.66)
+    assert.ok(height(x, z) > 0)
+    assert.ok(Math.hypot(x - volcano.x, z - volcano.z) > volcano.lakeRadius)
+  }
 })
 
 test('trawler courses and dolphin pods stay in open water', () => {

@@ -16,6 +16,7 @@ import {
 import { landmarks } from './explore.js'
 import { house, villageLots } from './houses.js'
 import { reach, volcano, valleys } from './watersheds.js'
+import { lavaBed } from './caldera.js'
 import { headwaters } from './headwaters.js'
 import { inClearing, islandLife } from './islandLife.js'
 import { forest, canopyMaterial } from './trees.js'
@@ -46,10 +47,11 @@ const deep = new T.Color('#0563ad'),
   shallow = new T.Color('#0bdac9')
 export function chartColor(y, r, x, z) {
   if (reach(x, z)) return shallow
-  if (Math.hypot(x - volcano.x, z - volcano.z) < 750 && y > 80)
-    return new T.Color(
-      y < volcano.level && Math.hypot(x - volcano.x, z - volcano.z) < 210 ? 0xff7426 : 0x674356,
-    )
+  const crater = Math.hypot(x - volcano.x, z - volcano.z)
+  if (crater < 750 && y > 80) {
+    const molten = (y < volcano.level && crater < volcano.lakeRadius) || lavaBed(x - volcano.x, z - volcano.z) > 0.32
+    return new T.Color(molten ? 0xff7426 : 0x674356)
+  }
   if (y < 0) return deep.clone().lerp(shallow, clamp(1 + y / 120))
   if (r.id === 7 && y === lakeLevel) return shallow
   if (r.id === 1 && dunes(x, z) > 0.4) return sand
@@ -306,6 +308,7 @@ function tile(ix, iz, near) {
       (ix >= 3 && ix <= 5 && iz === 3) ||
       ((ix === -1 || ix === 0) && iz === 3) ||
       ((ix === -2 || ix === -1) && (iz === -5 || iz === -4)))
+  const volcanic = Math.abs((ix + 0.5) * L - volcano.x) < L && Math.abs((iz + 0.5) * L - volcano.z) < L
   const root = new T.Group(),
     m = fine ? 96 : near ? 48 : channel ? 40 : 16,
     spacing = L / m,
@@ -352,8 +355,16 @@ function tile(ix, iz, near) {
       colors.push(tint.r, tint.g, tint.b)
     }
   }
-  // Refine only the edges that can cross a graded shoulder. Neighbouring
-  // triangles make the same midpoint decision, so the cut has no seams.
+  // Resolve the broken rim more finely than the foot. The skirts
+  // follow exactly the same splits so they never protrude above a gully.
+  function volcanicEdge(x, z, length2) {
+    if (!volcanic) return false
+    const r2 = (x - volcano.x) ** 2 + (z - volcano.z) ** 2
+    const step = r2 < 340 ** 2 ? 12 : 23
+    return r2 < 705 ** 2 && length2 > (near ? step : 2 * step) ** 2
+  }
+  // Neighbouring triangles make the same midpoint decision, so the
+  // cut has no seams along graded shoulders, rivers or the caldera.
   function hillside(a, b, c, color, zone) {
     // Stop thin slivers on the boundary of a refinement band.
     const area = Math.abs((a[0] - c[0]) * (b[2] - c[2]) - (a[2] - c[2]) * (b[0] - c[0]))
@@ -373,6 +384,7 @@ function tile(ix, iz, near) {
         z = (p[2] + q[2]) / 2
       const padding = Math.sqrt(length2) / 2
       if (
+        volcanicEdge(x, z, length2) ||
         inClearing(x, z, padding) ||
         (length2 > 8 * 8 &&
           (nearLight(x, z, padding) || (channel && reach(x, z, 33 + padding)) || corridor(x, z, 10 + padding)))
@@ -455,7 +467,7 @@ function tile(ix, iz, near) {
   // Anchor each clump to the actual triangle plane. Independent seeds
   // keep a change in grass density from moving trees or houses.
   const scatter = random(ix * 6703 + iz * 9013 + 361)
-  function cover(x, y, z, n, r, zone) {
+  function cover(x, y, z, n, r, zone, anchor) {
     if (y < 0.4 || y > 620 || n.y < 0.43 || zone === 7 || zone === 8 || zone === 12) return
     const stream = channel && reach(x, z, 18)
     if (stream && (stream.bank < 3 || y < stream.y)) return
@@ -490,6 +502,14 @@ function tile(ix, iz, near) {
         py = y - (dx * n.x + dz * n.z) / n.y
       const s = (size * (0.8 + 0.5 * scatter())) / (1 + i * (stone ? 0.69 : 0.085))
       const c = tint.clone().multiplyScalar(0.76 + scatter() * 0.57)
+      // Subdivision can put the centre of a cliff face metres above the
+      // final surface. Its original vertices always stay on the rock.
+      if (zone === 11) {
+        const [ax, ay, az] = anchor
+        if (!i && ay > 12 && lavaBed(ax - volcano.x, az - volcano.z) < 0.36)
+          rock(ax, ay, az, s, c, s > 3)
+        continue
+      }
       if (stone || shrubs) rock(px, py + 0.16 * s, pz, s, c, stone && s > 3, shrubs ? coverZone : stoneZone)
       else {
         // A splayed pair of blades with one shared root. Only the
@@ -550,12 +570,13 @@ function tile(ix, iz, near) {
             if (green + plants() + 1.1 * slope > 1.15)
               trees.plant(cx, y, cz, 15 + 15 * plants(), 2, plants(), 'vines')
           }
-          if (near) cover(cx, y, cz, normal, r, zone)
+          if (near) cover(cx, y, cz, normal, r, zone, a)
           // Preserve the original terrain jitter sequence for tree placement.
           if (!(y < 14 && slope > 0.76)) rng()
           rng()
           const code = terrainStart + r.id
           if (
+            (volcanic && Math.hypot(cx - volcano.x, cz - volcano.z) < 705 + 2 * spacing) ||
             nearLight(cx, cz, 2 * spacing) ||
             (near &&
               (inClearing(cx, cz, spacing * 1.5) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
@@ -618,22 +639,28 @@ function tile(ix, iz, near) {
   }
   if (stacks.length) root.add(chimneySmoke(stacks))
   // Skirts close cracks at changes in terrain detail.
+  function skirt(a, b) {
+    const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
+    if (volcanicEdge(x, z, (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2)) {
+      const mid = [x, height(x, z), z]
+      skirt(a, mid)
+      skirt(mid, b)
+    } else if (Math.max(a[1], b[1]) > 0) {
+      const c = [a[0], a[1] - 115, a[2]], d = [b[0], b[1] - 115, b[2]]
+      const code = volcanic && (x - volcano.x) ** 2 + (z - volcano.z) ** 2 < 705 ** 2
+        ? terrainStart + regionAt(x, z).id
+        : 0
+      tri(a, b, c, stone, code)
+      tri(c, b, d, stone, code)
+    }
+  }
   for (let i = 0; i < m; i++)
     for (let [k, step] of [
       [i, 1],
       [m * (m + 1) + i, 1],
       [i * (m + 1), m + 1],
       [i * (m + 1) + m, m + 1],
-    ]) {
-      let a = grid[k],
-        b = grid[k + step],
-        c = [a[0], a[1] - 115, a[2]],
-        d = [b[0], b[1] - 115, b[2]]
-      if (Math.max(a[1], b[1]) > 0) {
-        tri(a, b, c, stone)
-        tri(c, b, d, stone)
-      }
-    }
+    ]) skirt(grid[k], grid[k + step])
   if (faces.length) root.add(geometry({ pos, colors, normals, zones, faces, solids }))
   trees.addTo(
     root,
