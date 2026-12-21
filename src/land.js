@@ -90,7 +90,7 @@ const ocean = new T.ShaderMaterial({
    float shine=max(0.,dot(reflected,source));
    float broad=pow(shine,32.);
    float trail=pow(shine,170.);
-   return (.26+.16*source.y)*broad+(.54+spark)*trail+1.08*trail*trail*trail;
+   return (.26+.16*source.y)*broad+(.54+spark)*trail+1.36*trail*trail*trail;
  }
  void main(){
   vec3 view=cameraPosition-pos;
@@ -101,7 +101,7 @@ const ocean = new T.ShaderMaterial({
   float swell=sin(sea.x*.032+sea.y*.083+time)+sin(sea.y*.09-time*.82)+sin(sea.x*.016-sea.y*.18+time*.66);
   float coast=h+swell*1.24;
   float shoal=smoothstep(-110.,-18.,coast);
-  vec3 c=mix(vec3(.006,.175,.47),vec3(.008,.75,.71),shoal);
+  vec3 c=mix(vec3(.009,.127,.395),vec3(.012,.73,.68),shoal);
   c=mix(c,vec3(.33,.97,.81),smoothstep(-25.,0.,coast));
   vec2 lagoon = p - vec2(-94.,5840.);
   float lagoonMask=1.-smoothstep(475.,730.,length(lagoon));
@@ -123,7 +123,10 @@ const ocean = new T.ShaderMaterial({
   float polar = smoothstep(3100.,4800.,min(-p.x,-p.y));
   c=mix(c,mix(vec3(.016,.12,.26),vec3(.24,.79,.91),shoal),polar);
   c=mix(c,c*vec3(.65,.68,.82)+vec3(.095,.028,.13),dusk);
-  c+=.009*swell+.018*sin(p.x*.007+p.y*.015);
+  // Striations of deeper water between the turquoise banks.
+  float current=sin(p.x*.012+p.y*.008+1.4*sin(p.y*.023)+.13*swell);
+  float streak=sin(p.x*.031-p.y*.017+1.2*current);
+  c+=vec3(.005,.053,.039)*(.72*current+.28*streak)+vec3(.003,.011,.013)*swell;
   // Crossed wave trains focus moving bands of light on the shallow seabed.
   if (shoal>.12 && d<1450.) {
     vec2 bed=p*.28+vec2(.68*sin(p.y*.34+time),.52*cos(p.x*.29-time));
@@ -140,7 +143,7 @@ const ocean = new T.ShaderMaterial({
   float stroke=1.-smoothstep(.29,.51,shape.x+shape.y*shape.y*2.5);
   float crest=sin(p.y*.67 + sin(p.x*.18+time*.9)*1.7 + time*1.3);
   float fleck=smoothstep(.67,.96,id)*smoothstep(.18,.84,crest)*stroke;
-  c+=vec3(.4,.5,.49)*fleck*(1.-smoothstep(450.,1650.,d));
+  c+=vec3(.56,.73,.79)*fleck*(1.-smoothstep(450.,1650.,d));
   // Broken strokes of foam travel with the swell in windy weather.
   float breeze=length(wind);
   if(breeze>2. && d<1600.) {
@@ -193,6 +196,16 @@ const ocean = new T.ShaderMaterial({
   }
   if(change>0.) highlight+=vec3(.21,.43,.86)*change*glitter(reflected,lunar,spark);
   c+=highlight*(1.-.93*mirror)*(1.-.98*cloud)*(1.-.83*lagoonMask)*illumination.r;
+  // Bioluminescence follows the moving whitewater. Broad patches
+  // under the crests light up first, then fade into isolated flecks.
+  if(night>.05 && shoal>.0 && d<1850.) {
+    float colony=sin(.038*p.x+.57*swell)+cos(.053*p.y+.32*lace);
+    float plankton=smoothstep(-1.27,1.36,colony)*shoal;
+    float shallows=1.-smoothstep(5.,84.,shore);
+    float foam=surf*(.13+.4*plankton)+plankton*(.08*shallows+.41*fleck);
+    float glow=night*night*(1.-.83*cloud)*(1.-smoothstep(660.,1850.,d));
+    c+=vec3(.015,.83,1.)*foam*glow*(1.-polar);
+  }
   float beam=beaconLight(pos);
   c+=vec3(.14,.19,.18)*landingLight(pos)*(.6+.4*crest+fleck);
   if (beam>0.) {
@@ -552,12 +565,12 @@ function tile(ix, iz, near) {
   return root
 }
 export function landscape(scene, boats) {
-  scene.fog = new T.Fog('#b7e5f6', 560, 7050)
+  scene.fog = new T.Fog('#abdafa', 560, 7050)
   const skyLight = new T.HemisphereLight(0xe2f5ff, 0xb2cde5, 2.03)
   scene.add(skyLight)
   const sun = new T.DirectionalLight(0xffedcb, 2.58)
   scene.add(sun)
-  const blue = new T.Color('#b7e5f6'),
+  const blue = new T.Color('#abdafa'),
     peach = new T.Color('#ffba9b'),
     ice = new T.Color('#e3f6ff')
   const midnight = new T.Color(0x435888),
@@ -619,8 +632,8 @@ export function landscape(scene, boats) {
       .lerp(sunlight.skyPearl.value, 0.45)
       .lerp(sunlight.skyShade.value, 0.13)
       .lerp(nightFill, night)
-    skyLight.groundColor.set(0xabc8e2).lerp(sunlight.skyShade.value, 0.43).lerp(nightGround, night)
-    skyLight.intensity = sunlight.flash.value + (2.03 - night * 1.12) * (1 - 0.22 * cloud)
+    skyLight.groundColor.set(0x98b8e4).lerp(sunlight.skyShade.value, 0.43).lerp(nightGround, night)
+    skyLight.intensity = sunlight.flash.value + (1.85 - night * .94) * (1 - 0.22 * cloud)
     lightDirection(weather, sun.position, sunlight.solar.value, sunlight.lunar.value)
     sunlight.sunDir.value.copy(sun.position)
     sun.color.copy(sunlight.skyBeam.value)
@@ -628,7 +641,7 @@ export function landscape(scene, boats) {
       .multiplyScalar(1 / Math.max(0.001, sun.color.r, sun.color.b))
       .lerp(sunlight.skyPearl.value, 0.32 * dusk)
       .lerp(moonlight, night)
-    sun.intensity = (2.58 - 1.53 * night) * (1 - 0.84 * cloud)
+    sun.intensity = (3.18 - 2.13 * night) * (1 - 0.84 * cloud)
     sky.position.copy(camera.position)
     sunlight.drift.value.set(weather.driftX, weather.driftZ)
     sunlight.wind.value.set(weather.windX, weather.windZ)

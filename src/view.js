@@ -1,3 +1,4 @@
+import { flyover } from './formation.js'
 import { ringBadges } from './ringSymbols.js'
 import { adaptiveQuality } from './quality.js'
 import { chaseView, pilotView, flightViews } from './camera.js'
@@ -7,7 +8,7 @@ import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
-import { gateSparks, precisionTarget, ring, trail, touchdownMist } from './flightEffects.js'
+import { gateSparks, precisionTarget, ring, slipstream, trail, touchdownMist } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { contactShadows } from './contactShadows.js'
@@ -77,6 +78,7 @@ export function createView(canvas, quality = 'auto') {
   const challengers = new T.Group()
   challengers.add(...traffic.course)
   scene.add(challengers)
+  const formation = flyover(scene)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -105,9 +107,11 @@ export function createView(canvas, quality = 'auto') {
   const rings = Array.from({ length: 5 }, (_, i) =>
     ['', 'roll', 'boost'].map((action) => {
       const gate = ring(action, !i)
-      if (i) gate.children[0].material.opacity = 0.88 - i * 0.12
-      gate.userData.badge = badge(action)
-      gate.add(gate.userData.badge)
+      if (i) gate.children[0].material.opacity = 0.79 - i * 0.16
+      if (action) {
+        gate.userData.badge = badge(action)
+        gate.add(gate.userData.badge)
+      }
       return gate
     }),
   )
@@ -176,15 +180,7 @@ export function createView(canvas, quality = 'auto') {
   rival.userData.ghost = true
   rival.userData.id = 1
   scene.add(rival)
-  const streaks = new T.BufferGeometry(),
-    streak = new Float32Array(60 * 6)
-  streaks.setAttribute('position', new T.BufferAttribute(streak, 3))
-  const stream = new T.LineSegments(
-    streaks,
-    new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }),
-  )
-  stream.frustumCulled = false
-  scene.add(stream)
+  const stream = slipstream(scene)
   const contacts = contactShadows(scene)
   const shadows = shadowPass(renderer, scene, land.projector)
   const reflectSea = seaReflections(renderer, scene)
@@ -281,9 +277,10 @@ export function createView(canvas, quality = 'auto') {
     const { altitude, pitch } = gear
     if (!studio) pose = s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
     const sway = replay || inside || (studio && flightViews[mode] === 'Cockpit') ? 0 : pose
-    const roll = mix(-gear.bank, -0.195 + Math.sin(t * 0.72) * 0.035, sway)
-    player.position.set(s.x, altitude + sway * 0.09 * Math.sin(t * 3), s.z)
-    player.rotation.set(pitch + sway * 0.1, -gear.heading + sway * 0.23, roll, 'YXZ')
+    const idle = reducedMotion.matches ? 0 : sway
+    const roll = mix(-gear.bank, -0.215, sway) + idle * Math.sin(t * 0.72) * 0.025
+    player.position.set(s.x, altitude + idle * 0.09 * Math.sin(t * 3), s.z)
+    player.rotation.set(pitch + sway * 0.12, -gear.heading + sway * 0.24, roll, 'YXZ')
     player.gear?.(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
     const running = !s.parked || s.speed > 0
     const rpm = s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1
@@ -307,7 +304,7 @@ export function createView(canvas, quality = 'auto') {
       const wake = Math.max(power, load * 0.76)
       const length = s.parked || rainbow ? 0 : (12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
       trails.forEach((fn, i) => fn(player, i ? span : -span, length, wake))
-      bank = mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
+      bank = reducedMotion.matches ? 0 : mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
       angle = reducedMotion.matches ? 0 : mix(angle, power * 7, 1 - Math.exp(-4 * dt))
     }
     camera.near = inside ? 0.16 : 0.32
@@ -326,6 +323,7 @@ export function createView(canvas, quality = 'auto') {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
     }
     sights(lens?.mode === 'Free' ? { ...s, ...camera.position } : s, sky)
+    formation(s, sky, lens?.hidePlane)
     rain(sky, dt, replay ? s.at : undefined)
     if (!replay) {
       if (!crash && !studio) traffic.place(s, sky)
@@ -364,20 +362,7 @@ export function createView(canvas, quality = 'auto') {
       rival.position.copy(pace)
       rival.rotation.set(pace.pitch, -pace.heading, -pace.bank, 'YXZ')
     }
-    stream.visible = !studio && !crash && !inside && angle > 0.4
-    if (stream.visible) {
-      stream.material.opacity = angle * 0.062
-      for (let i = 0; i < 60; i++) {
-        const a = i * 2.4,
-          r = 6 + (i % 10),
-          z = (t * 88 + i * 23) % 58
-        for (let j = 0; j < 2; j++) {
-          v.set(r * Math.sin(a), r * Math.cos(a), -66 + z + j * 6).applyMatrix4(camera.matrixWorld)
-          streak.set([v.x, v.y, v.z], 6 * i + 3 * j)
-        }
-      }
-      streaks.attributes.position.needsUpdate = true
-    }
+    stream(studio || crash || inside || ready ? 0 : angle / 7)
     const m = missions[s.id]
     const job = s.delivery
     markings.visible = !studio && !!job?.id && (!job.leg || job.gate === 2)
@@ -415,7 +400,7 @@ export function createView(canvas, quality = 'auto') {
       if (!g) return
       let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : 0]
       r.visible = !chase
-      r.userData.badge.visible = !tag && (!j || !!g.action)
+      if (r.userData.badge) r.userData.badge.visible = !tag
       if (!j) r.userData.finish.value = !tag && s.progress === m.goal - 1
       r.position.copy(g)
       // Roundup uses proximity. Its marker must stay readable even when the

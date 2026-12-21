@@ -112,7 +112,7 @@ Press **I** or choose **Pause → Replays → Instant replay** for up to 60 seco
 
 Drag the timeline to pause and seek. Press **Space** to play or pause and **,** or **.** to step by 1/30 second. Cycle the speed from ¼× to 4× or loop a run. **Fly-by** pans from a new vantage point every four seconds. All the photo controls work during playback, including **Save PNG**. On ring courses you can hide the rings under **Lens**.
 
-Instant replays include the flight’s sky and paint. Flyby Run also shows the nine oncoming planes so you can check a close pass in slow motion. Other traffic stays hidden. Saved ghosts contain the path, attitude and aircraft type, so the viewer estimates speed, uses the current sky and livery, and skips penalty time at respawns. Watching a flight never advances the live clock or awards progress.
+Instant replays include the flight’s sky and paint. Rewind the opening seconds of First Flight to watch three jets climb over Azure Bay. In fair weather they trail coloured smoke by day and ribbons of light at night. Flyby Run also shows the nine oncoming planes so you can check a close pass in slow motion. Other traffic stays hidden. Saved ghosts contain the path, attitude and aircraft type, so the viewer estimates speed, uses the current sky and livery, and skips penalty time at respawns. Watching a flight never advances the live clock or awards progress.
 
 ## Low passes
 
@@ -130,7 +130,7 @@ Showers tap against the canopy. In a squall, listen for thunder about four secon
 
 ## Time and weather
 
-An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. The clock and weather carry across flights and reloads. Pausing freezes both.
+An in-game day takes eight minutes of flight. Watch for stars, lit windows, aircraft navigation lights and glowing runway edges after sunset. Fly low along the beach to see turquoise bioluminescence where the waves break. The clock and weather carry across flights and reloads. Pausing freezes both.
 
 At dusk, look for the red-and-white lighthouse on the east shore of Azure Bay and its twins on two rocky islets to the northwest and northeast. Each beam sweeps the water every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
@@ -244,7 +244,7 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain all three ring types together.
 
-The active ring carries a white symbol on a dark badge. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost badges appear ahead of time. Look for a chequered rim at the finish.
+Look for a white symbol beside the distance to the active ring. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost gates also carry a badge you can see ahead of time. Look for a chequered rim at the finish.
 
 Aim inside the four white arcs for a **Perfect** pass. The arcs and sight turn mint when your current path and the wind line you up within 30% of the ring radius from center. A check mark on a pink or blue ring tells you when your roll or boost is ready.
 

@@ -34,8 +34,14 @@ button {
     background 0.16s,
     transform 0.16s;
 }
-button:hover {
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud button, #hud #controls { transition: none; }
+  #hud button:is(:hover, :active) { transform: none; }
 }
 button:active {
   transform: scale(0.97);
@@ -70,10 +76,10 @@ svg {
   pointer-events: auto;
 }
 .glass {
-  background: linear-gradient(126deg, #092442eb, #0a2948d9);
-  border: 1px solid #d0eeff50;
+  background: linear-gradient(120deg, #071d39f2, #0b3052dd);
+  border: 1px solid #d0eeff64;
   box-shadow:
-    0 4px 12px #05244424,
+    0 5px 14px #05244433,
     inset 0 1px 1px #fff1;
   border-radius: 15px;
 }
@@ -88,9 +94,9 @@ button.glass:hover {
 .brand {
   display: flex;
   align-items: center;
-  font: italic 900 47px/0.99 var(--display);
+  font: italic 900 54px/0.99 var(--display);
   letter-spacing: -1px;
-  filter: drop-shadow(0 3px 0 #153a61) drop-shadow(0 3px 6px #12405c3b);
+  filter: drop-shadow(0 4px 0 #0a2b50) drop-shadow(0 3px 6px #12405c60);
 }
 .brand svg {
   width: 69px;
@@ -106,7 +112,7 @@ nav b {
   color: var(--gold);
 }
 #objective {
-  margin-top: 20px;
+  margin-top: 17px;
   text-align: left;
   min-width: 248px;
   max-width: 300px;
@@ -156,7 +162,8 @@ label,
 }
 #segments i {
   background: #ebf7ff4a;
-  height: 5px;
+  transform: skewX(-16deg);
+  height: 6px;
   flex: 1;
   border-radius: 2px;
 }
@@ -1336,10 +1343,28 @@ button.postcard:hover {
   padding: 0 19px;
   font-weight: 850;
 }
+#launch {
+  min-height: 52px;
+  padding: 0 29px;
+  color: var(--ink);
+  background: linear-gradient(175deg, #ffe875, var(--gold) 65%, #ffc21a);
+  border: 1px solid #fff6b1;
+  border-radius: 15px;
+  box-shadow: 0 4px 0 #b5670c, 0 8px 20px #03204460;
+  text-transform: uppercase;
+  font: italic 800 24px/1 var(--display);
+  letter-spacing: .35px;
+}
+@media (hover: hover) and (pointer: fine) {
+  #launch:hover { background: #ffe775; }
+}
+#launch:active {
+  box-shadow: 0 2px 0 #b5670c, 0 4px 9px #03204460;
+}
 #launch i {
-  width: 13px;
-  height: 15px;
-  background: var(--gold);
+  width: 14px;
+  height: 17px;
+  background: currentColor;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 #split {
@@ -1381,6 +1406,7 @@ button.postcard:hover {
     bottom: 23.5%;
     font-size: 14px;
   }
+  #launch { font-size: 20px; min-height: 42px; padding: 0 19px; }
   #split strong {
     font-size: 21px;
   }
@@ -1438,7 +1464,13 @@ button.postcard:hover {
     transform: scale(0.59);
   }
 }
+@media (min-width: 721px) and (min-height: 521px) and (max-height: 690px) {
+  #launch { bottom: 13%; min-height: 42px; font-size: 21px; }
+  #controls { bottom: min(16px, var(--edge)); }
+}
 @media (max-height: 520px) {
+  #launch { font-size: 18px; padding: 0 15px; }
+  #hud #controls, #compass { display: none; }
   #launch,
   #split,
   #recover {
@@ -1758,17 +1790,14 @@ body[data-input='gamepad'] #overlay button:focus {
   align-items: center;
   gap: 11px;
   margin-top: 9px;
-  background: linear-gradient(120deg, #ffe587, var(--gold) 80%);
-  color: var(--ink);
   text-align: left;
-  padding: 10px 15px 10px 12px;
-  border-radius: 14px;
-  box-shadow: 0 3px 0 #b67110, 0 6px 16px #05244442;
+  padding: 9px 15px 9px 12px;
   width: 100%;
 }
-#school:hover { transform: translateY(-2px); }
+
 #school b {
-  font: italic 800 22px/1 var(--display);
+  color: var(--gold);
+  font: italic 800 20px/1 var(--display);
   text-transform: uppercase;
 }
 #school small {
@@ -1779,9 +1808,8 @@ body[data-input='gamepad'] #overlay button:focus {
 #school i {
   border-radius: 50%;
   color: var(--gold);
-  background: var(--ink);
+  background: #ffce321c;
   padding: 8px;
-  transform: rotate(35deg);
 }
 #school > svg { margin-left: auto; }
 .school, .graduate { max-width: 496px; }

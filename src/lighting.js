@@ -24,9 +24,9 @@ export function lightDirection({ angle, twilight, night }, direction, solar, lun
 }
 // Linear-light swatches shared by the hemisphere, sun and cloud volumes.
 const palette = [
-  ['skyShade', [0.18, 0.31, 0.59], [0.127, 0.051, 0.243], [0.009, 0.018, 0.061]],
-  ['skyPearl', [0.81, 0.94, 1.06], [0.91, 0.32, 0.32], [0.048, 0.104, 0.24]],
-  ['skyBeam', [1.26, 1.2, 1.04], [3.18, 1.16, 0.38], [0.35, 0.58, 1.1]],
+  ['skyShade', [0.119, 0.207, 0.49], [0.127, 0.051, 0.243], [0.009, 0.018, 0.061]],
+  ['skyPearl', [0.89, 0.97, 1.07], [0.91, 0.32, 0.32], [0.048, 0.104, 0.24]],
+  ['skyBeam', [1.32, 1.18, 0.91], [3.18, 1.16, 0.38], [0.35, 0.58, 1.1]],
 ].map(([name, ...colors]) => [name, ...colors.map((rgb) => new T.Color(...rgb))])
 
 export function lightPalette(dusk, night) {
@@ -138,7 +138,7 @@ uniform bool rich;
 float aerialDepth(float d, float altitude) {
   float low=exp2(-max(0.,.5*(cameraPosition.y+altitude))*.00145);
   float layer=smoothstep(180.,min(4200.,visibility),d)*.22*low;
-  float distant=smoothstep(visibility*.07,visibility,d*(.87+.18*low));
+  float distant=smoothstep(visibility*.07,visibility,d*(.76+.29*low));
   return mix(layer,1.,distant);
 }
 `
@@ -149,8 +149,10 @@ export const skyGradientGLSL = `
 uniform vec3 mist, solar;
 uniform float dusk, night, cloud, frost, haze;
 vec3 skyGradient(float altitude, float f, float g) {
-   vec3 color=mix(vec3(.43,.88,1.),vec3(.004,.104,.56),f);
-   color+=vec3(-.048,.13,.095)*sin(f*3.14159);
+   // A turquoise strip at sea level gives way to cobalt above the thermals.
+   vec3 color=mix(vec3(.44,.91,1.),vec3(.009,.073,.48),f);
+   color+=vec3(-.134,.018,.135)*sin(f*3.14159);
+   color+=vec3(.58,.38,.15)*pow(g,9.);
    color=mix(color,mix(vec3(.82,.93,1.),vec3(.04,.27,.69),f),frost);
    vec3 horizon=mix(vec3(1.45,.38,.09), vec3(1.25,.52,.36),smoothstep(-.4,.4,solar.x));
    vec3 duskSky=mix(horizon,vec3(.36,.116,.39),smoothstep(.0,.34,altitude));
@@ -240,7 +242,7 @@ vec3 lightFilter(vec3 p) {
   float lower=texture2D(cloudMask,w+projected*(1240./16000.)).r*(1.-smoothstep(900.,1550.,p.y));
   float upper=texture2D(cloudMask,w+projected*(2110./16000.)).g*(1.-smoothstep(1680.,2480.,p.y));
   float bankShadow=max(lower,upper);
-  vec3 shadow = mix(vec3(.50,.62,.78), vec3(.49,.44,.65), dusk);
+  vec3 shadow = mix(vec3(.36,.51,.79), vec3(.49,.44,.65), dusk);
   return mix(vec3(1.), shadow, max(relief, plane)*(1.-.8*cloud)) * (1.-bankShadow*vec3(.32,.245,.16)*(1.-cloud));
 }
 `
@@ -310,9 +312,15 @@ export function sunlit(material, windows = false) {
           float horizon = 1.-smoothstep(.0,.19,abs(ref.y-.06));
           vec3 rim = mix(vec3(.58,.88,1.),vec3(1.,.55,.23),dusk);
           rim = mix(rim,vec3(.31,.66,1.),night);
-          float gloss = pow(max(0.,dot(ref,sunDir)),86.);
+          float spec = max(0.,dot(ref,sunDir));
+          float gloss = .14*pow(spec,32.)+.91*pow(spec,183.);
           float bright = .25+.75*smoothstep(-.45,.68,dot(n,sunDir));
-          outgoingLight += rim*mix(vec3(1.),diffuseColor.rgb,.65)*bright*(.009*sky+(.028+.14*edge)*horizon+.22*edge+gloss*.58)*(1.-.57*cloud);
+          // Reflect a pale band of sea and a thin line of light along the
+          // leading edges. The grazing reflection picks up the sky colour.
+          float strip=1.-smoothstep(.016,.061,abs(ref.y-.22));
+          vec3 coat=mix(diffuseColor.rgb,vec3(1.),.24+.47*edge);
+          outgoingLight += rim*coat*bright*(.022*sky+(.048+.28*edge)*horizon+.38*edge+.19*strip)*(1.-.57*cloud);
+          outgoingLight += skyBeam*gloss*(1.-cloud)*bright*coat;
           outgoingLight += diffuseColor.rgb*night*(.13+.12*max(n.y,0.));
         #endif
         #endif

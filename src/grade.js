@@ -51,10 +51,26 @@ export function colorGrade(renderer) {
     `
     varying vec2 coord;
     uniform sampler2D frame, glow;
-    uniform bool bloom;
+    uniform bool bloom, smoothEdges;
     uniform float exposure;
+    // Without hardware MSAA, follow the local edge instead of blurring
+    // the whole frame. Off-centre bilinear samples cover a 3x3 footprint.
+    float luma(vec2 offset){
+      return dot(texture2D(frame,coord+offset).rgb,vec3(.213,.715,.072));
+    }
+    vec3 antialias(vec3 center){
+      vec2 d=.61/vec2(textureSize(frame,0));
+      float a=luma(-d), b=luma(vec2(d.x,-d.y)), c=luma(vec2(-d.x,d.y)), e=luma(d);
+      vec2 tangent=vec2(a+b-c-e,b+e-a-c);
+      float contrast=max(abs(tangent.x),abs(tangent.y));
+      if(contrast<.067) return center;
+      vec2 stepUV=tangent*d*(1.4/contrast);
+      vec3 sides=texture2D(frame,coord-stepUV).rgb+texture2D(frame,coord+stepUV).rgb;
+      return mix(center,.5*sides,.58*smoothstep(.067,.26,contrast));
+    }
     void main(){
       vec3 c=texture2D(frame,coord).rgb;
+      if(smoothEdges) c=antialias(c);
       if(bloom){
         vec2 r=1.42/vec2(textureSize(glow,0));
         vec3 sum=vec3(0.);
@@ -66,12 +82,16 @@ export function colorGrade(renderer) {
       }
       // A short shoulder preserves rich midtones and rounds off hot glints.
       c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.055);
-      c=max(vec3(0.),c)*exposure;
+      // Keep the brightest view straight ahead. Cool the edges of the
+      // lens slightly without darkening the cockpit or crushing night detail.
+      vec2 lens=coord*2.-1.;
+      float corner=dot(lens,lens);
+      c=max(vec3(0.),c)*exposure*(1.045-vec3(.079,.067,.042)*corner*corner);
       gl_FragColor=vec4(min(c,vec3(.74))+.26*(1.-exp(-max(c-.74,0.)/.26)),1.);
       #include <colorspace_fragment>
     }
   `,
-    { frame, glow, exposure: { value: 1 }, bloom: { value: false } },
+    { frame, glow, exposure: { value: 1 }, bloom: { value: false }, smoothEdges: { value: false } },
   )
   let sceneTarget, bloomTarget
   return (scene, view, rich, stops = 0) => {
@@ -88,6 +108,7 @@ export function colorGrade(renderer) {
       frame.value = sceneTarget.texture
       glow.value = bloomTarget?.texture ?? null
       finish.material.uniforms.bloom.value = rich
+      finish.material.uniforms.smoothEdges.value = !rich || !samples
     }
     sceneTarget.setSize(size.x, size.y)
     renderer.setRenderTarget(sceneTarget)

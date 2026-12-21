@@ -13,6 +13,7 @@ export const ringGlyph = (action) =>
 export function ringBadges() {
   const materials = {}
   for (const [name, path] of Object.entries(paths)) {
+    if (name === 'ring') continue
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 128
     const c = canvas.getContext('2d')
@@ -36,7 +37,7 @@ export function ringBadges() {
     materials[name] = new T.SpriteMaterial({ map, depthWrite: false })
   }
   return (action) => {
-    const badge = new T.Sprite(materials[action || 'ring'])
+    const badge = new T.Sprite(materials[action])
     badge.position.set(1.23, 0, 0)
     badge.scale.setScalar(0.44)
     return badge

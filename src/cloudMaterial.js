@@ -126,10 +126,10 @@ export function cloudMaterial() {
         float high=smoothstep(4.,42.,height/alpha);
         float dist=range/alpha*scale;
         float lining=glow*(1.-smoothstep(.35,1.,alpha));
-        float bounce=.32*high+.04*glow;
+        float bounce=.26*high+.04*glow;
         vec3 shade=skyShade, pearl=skyPearl, beam=skyBeam;
         vec3 color=mix(shade,pearl,clamp(bounce+direct*.97,0.,1.));
-        color+=beam*(direct*(.38+.46*glow)+lining*.72);
+        color+=beam*(direct*(.51+.51*glow)+lining*.92);
         color=mix(color,color*vec3(.19,.25,.34),cloud)+flash*vec3(.79,.91,1.2);
         // Roll off the highlights without clipping all the sunward curls to white.
         color=min(color,vec3(.71))+.32*(1.-exp(-max(color-.71,0.)*3.125));
@@ -142,7 +142,7 @@ export function cloudMaterial() {
         if (edge<-.98 && dist<1850.) color=glory(color,normalize(worldRay),dist);
         vec3 direction=normalize(worldRay);
         float amount=aerialDepth(dist,cameraPosition.y+direction.y*dist);
-        color=mix(color,distantAir(direction,amount),amount*.72+immersion*.22);
+        color=mix(color,distantAir(direction,amount),amount*.53+immersion*.22);
         alpha*=fade*(1.-smoothstep(5300.,6980.,dist));
         // Close streamers anchored in the air mass rush past the cockpit.
         // Even deep inside a bank, brighter vapour points toward the sun.

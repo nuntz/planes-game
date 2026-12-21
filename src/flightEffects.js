@@ -5,8 +5,8 @@ import { sweetSpot } from './racing.js'
 
 // The marker bands and traveling glints share one continuous surface.
 // Compute the edge softness in pixels so the pattern stays crisp at range.
-const rim = new T.TorusGeometry(1, 0.052, 16, 128)
-const bloom = new T.RingGeometry(0.83, 1.17, 128)
+const rim = new T.TorusGeometry(1, 0.062, 24, 160)
+const bloom = new T.RingGeometry(0.79, 1.21, 128)
 function gateColor(action) {
   return action === 'roll' ? 0xff3389 : action === 'boost' ? 0x00dcff : 0xffbe10
 }
@@ -17,7 +17,7 @@ export function ring(action, active) {
   if (!active) {
     group.add(
       new T.Mesh(
-        new T.TorusGeometry(1, 0.036, 6, 80),
+        new T.TorusGeometry(1, 0.031, 8, 96),
         new T.MeshBasicMaterial({ color, opacity: 0.86, transparent: true, depthWrite: false }),
       ),
     )
@@ -47,10 +47,15 @@ export function ring(action, active) {
         float aa=min(.19,max(.008,fwidth(band)*.55));
         float white=smoothstep(.87-aa,.87+aa,band);
         float flash=pow(max(0.,cos(3.*coord.x-2.7*time)),38.);
-        float glint=1.-smoothstep(.0,.24,abs(side+.52));
-        vec3 paint=ink*mix(1.17,.45,smoothstep(.16,.96,side));
-        paint=mix(paint,vec3(1.,.97,.78),.32*glint+.48*flash);
-        paint=mix(paint,vec3(1.,1.,.91),max(white,smoothstep(.68,.89,-side)));
+        // Enamel around a hot inner light, with a darker outer bevel so
+        // the gate remains readable against white clouds.
+        float glint=1.-smoothstep(.035,.2,abs(side-.46));
+        float bevel=smoothstep(.58,.95,side);
+        vec3 paint=ink*mix(1.28,.71,side*.5+.5);
+        paint*=1.-.68*bevel;
+        paint+=vec3(1.,.89,.62)*(.52*glint+flash*1.18)*(1.-bevel);
+        float bar=max(white,smoothstep(.53,.84,-side));
+        paint=mix(paint,vec3(2.,1.84,1.37),bar*(1.-bevel));
         if(finish){
           float flag=sin(32.*coord.x)*side;
           float edge=clamp(.5*fwidth(flag),.001,.5);
@@ -79,29 +84,35 @@ export function ring(action, active) {
       }`,
         fragmentShader: `
       uniform vec3 ink;
-      uniform float night;
+      uniform float night, time;
       varying vec2 xy;
       void main(){
-        float edge=abs(length(xy)-1.);
-        float aura=1.-smoothstep(.014,.16,edge);
-        gl_FragColor=vec4(ink,aura*aura*(.48+.26*night));
+        float r=length(xy);
+        float edge=abs(r-1.);
+        float aura=1.-smoothstep(.02,.2,edge);
+        float a=atan(xy.y,xy.x);
+        float chase=pow(max(0.,cos(3.*a-2.7*time)),16.);
+        float light=aura*aura*(.46+.32*night+.38*chase);
+        gl_FragColor=vec4(ink*1.22,light);
         #include <colorspace_fragment>
       }`,
       }),
     ),
   )
+  if (!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    group.add(gateStars(uniforms))
   // Four inward pointers make the live ring distinct against cloud or snow.
   const positions = []
   for (let i = 0; i < 4; i++) {
     const a = (i * TAU) / 4
     for (const edge of [-0.105, 0.105])
       for (const [x, y] of [
-        [edge, 1.19],
-        [0, 1.085],
-        [0, 1.155],
-        [edge, 1.19],
-        [0, 1.155],
-        [edge, 1.26],
+        [edge, 1.205],
+        [0, 1.105],
+        [0, 1.175],
+        [edge, 1.205],
+        [0, 1.175],
+        [edge, 1.275],
       ])
         positions.push(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y, 0)
   }
@@ -111,6 +122,51 @@ export function ring(action, active) {
   group.add(pointers)
   group.userData.pointers = pointers
   return group
+}
+
+// A single batch of flecks catches the three travelling highlights on
+// the rim. Project each point in world units, capped for close passes.
+function gateStars(uniforms) {
+  const rng = random(177)
+  const seeds = []
+  for (let i = 0; i < 72; i++) seeds.push((i + rng()) * TAU / 72, rng(), rng())
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(seeds, 3))
+  // The position attribute holds seeds rather than Cartesian coordinates.
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1.4)
+  const material = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float time;
+      varying float shine;
+      void main(){
+        float phase=fract(position.y+time*.37);
+        float a=position.x+time*.085;
+        float bright=pow(max(0.,cos(3.*a-2.7*time)),8.);
+        float radius=1.05+phase*(.055+.24*position.z);
+        vec3 p=vec3(radius*vec2(cos(a),sin(a)),.05+.13*phase);
+        float scale=length(modelViewMatrix[0].xyz);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        float size=scale/max(1.,gl_Position.w);
+        shine=sin(3.14159*phase)*(.5+.5*position.z)*(1.-smoothstep(.32,.87,size));
+        gl_PointSize=clamp(size*(39.+73.*position.z+95.*bright),2.,43.);
+      }`,
+    fragmentShader: `
+      uniform vec3 ink;
+      varying float shine;
+      void main(){
+        vec2 q=abs(gl_PointCoord*2.-1.);
+        float d=length(q);
+        float star=1.-smoothstep(.14,1.,d+5.*min(q.x,q.y));
+        float core=1.-smoothstep(.08,.32,d);
+        float halo=max(0.,1.-d);
+        gl_FragColor=vec4(mix(ink*1.5,vec3(2.),core),shine*min(1.,star+.54*halo*halo));
+        #include <colorspace_fragment>
+      }`,
+  })
+  return new T.Points(geometry, material)
 }
 
 // A broken circle in the gate plane marks the exact scoring radius. Keep
@@ -212,7 +268,10 @@ export function trail(scene, width, opacity) {
         vec3 hue=mix(vec3(.88,.98,1.),vec3(1.,.72,.54),dusk);
         hue=mix(hue,vec3(.21,.78,1.),night*.54+power*.39);
         float hot=power*core*(1.-shape.y);
-        gl_FragColor=vec4(hue+hot,opacity*soft*(1.-shape.y)*(1.-.54*night+.48*hot));
+        // A narrow white filament in a broader blue wake under load.
+        float filament=pow(core,6.)*power;
+        hue=mix(hue,vec3(.085,.72,1.),power*.78)+vec3(1.8,1.3,.93)*filament;
+        gl_FragColor=vec4(hue,opacity*soft*(1.-shape.y)*(1.-.54*night+.44*hot));
         #include <colorspace_fragment>
       }`,
   })
@@ -402,5 +461,70 @@ export function touchdownMist(scene) {
     uniforms.track.value = frame === 6 ? 1.28 : frame === 1 || frame === 9 ? 1.06 : 1.65
     uniforms.water.value = s.afloat
     uniforms.light.value = 1 - sunlight.night.value * 0.78
+  }
+}
+
+// A tapered slipstream at the edge of the pilot's field of view. Keep the
+// centre clear for precision passes. Each streak accelerates as it sweeps
+// past, with its own launch phase so they never pulse in unison.
+export function slipstream(scene) {
+  const quad = new T.PlaneGeometry(1, 1)
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.setIndex(quad.index)
+  geometry.setAttribute('position', quad.attributes.position)
+  geometry.setAttribute('uv', quad.attributes.uv)
+  const rng = random(394)
+  const seeds = []
+  for (let i = 0; i < 84; i++) seeds.push((i + rng()) * TAU / 84, rng(), rng())
+  geometry.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(seeds), 3))
+  const uniforms = {
+    power: { value: 0 },
+    time: sunlight.time,
+    night: sunlight.night,
+  }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader: `
+      attribute vec3 seed;
+      uniform float time, power;
+      varying vec2 shape;
+      varying float strength;
+      void main(){
+        float f=fract(time*(1.32+seed.z*.92)+seed.y);
+        vec2 direction=vec2(cos(seed.x),sin(seed.x));
+        vec2 side=vec2(-direction.y,direction.x);
+        float radius=.49+seed.z*.23+f*(.34+.68*f);
+        float extent=(.04+.33*f)*(.5+seed.z)*power;
+        vec2 p=direction*(radius-extent*uv.y);
+        float width=(.002+.009*seed.z*seed.z)*(.45+f);
+        p+=side*width*position.x*2.;
+        shape=vec2(position.x*2.,uv.y);
+        strength=smoothstep(.0,.45,f)*(1.-smoothstep(.77,1.,f))*power;
+        strength*=.27+.32*seed.z;
+        gl_Position=vec4(p,0.,1.);
+      }`,
+    fragmentShader: `
+      uniform float night;
+      varying vec2 shape;
+      varying float strength;
+      void main(){
+        float head=smoothstep(0.,.1,shape.y);
+        float tail=1.-smoothstep(.1,1.,shape.y);
+        float edge=1.-smoothstep(.0,1.,abs(shape.x));
+        vec3 color=mix(vec3(.38,.83,1.),vec3(1.6),edge*tail);
+        gl_FragColor=vec4(color,strength*head*tail*edge*edge*(1.-night*.67));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const mesh = new T.Mesh(geometry, material)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 10
+  scene.add(mesh)
+  return (power) => {
+    mesh.visible = power > 0.06
+    uniforms.power.value = power
   }
 }

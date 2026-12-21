@@ -99,8 +99,8 @@ export function setupHUD() {
  <div class="row"><i>${icon('flag')}</i><strong id="title"></strong><b id="count"></b></div>
  <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
  </button>
- <button id="school" data-panel="school" aria-keyshortcuts="L" title="Flight school (L)" hidden>
-   <i>${icon('plane')}</i><span><b data-i18n>Flight school</b><small data-i18n>Takeoff & landing</small></span>${icon('arrow')}
+ <button id="school" class="glass" data-panel="school" aria-keyshortcuts="L" title="Flight school (L)" hidden>
+   <i>${icon('school')}</i><span><b data-i18n>Flight school</b><small data-i18n>Takeoff & landing</small></span>${icon('arrow')}
  </button>
  <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
  <canvas id="compass" width="680" height="118"></canvas>
@@ -669,7 +669,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
     const x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
     // Leave the objective panel clear on narrow portrait screens.
-    const top = symbol && innerWidth < 620 && innerHeight > 500 ? 165 : 109
+    const top = innerHeight <= 520 ? 54 : symbol && innerWidth < 620 ? 165 : 109
     const y = outside
       ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
       : Math.max(top, pos.y - radius - 12)

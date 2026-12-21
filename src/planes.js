@@ -82,7 +82,7 @@ const mat = new T.MeshPhongMaterial({
   vertexColors: true,
   side: T.DoubleSide,
   shininess: 48,
-  specular: 0x505865,
+  specular: 0x3c4149,
 })
 const paintCache = new Map()
 export function paintGeometry(g, color) {

@@ -92,7 +92,15 @@ function biomeMaterial() {
             if(size<2.) detail+=.65*flecks(p*.64)*(1.-smoothstep(.35,2.,size));
             detail*=1.-smoothstep(1100.,1800.,range);
           }
-          float up=slope+.043*patchiness+.074*detail;
+          // Broken ridgelines and alternating cool and sun-bleached grass.
+          float fold=flecks(p*.018+patchiness*.51);
+          float up=slope+.051*patchiness+.091*fold+.086*detail;
+          if(id==0. || id==2. || id==5. || id==7. || id==8.) {
+            float lush=smoothstep(-.5,.4,fold+.21*patchiness);
+            grass*=mix(vec3(.65,.88,1.18),vec3(1.12,1.04,.91),lush);
+            float crag=smoothstep(.55,.78,1.-up+.26*fold+.11*detail);
+            rock=mix(rock,vec3(.19,.235,.29)*(.87+.37*patchiness),crag);
+          }
           float meadow=smoothstep(.59,.91,up)*(1.-smoothstep(290.,505.,h));
           float beach=(1.-smoothstep(7.,id==3.?26.:20.,h+patchiness*2.+detail*3.))*smoothstep(.53,.87,up);
           float snowLine=id==7.?485.+22.*sin(land.x/43.+land.y/56.):566.;
@@ -105,6 +113,7 @@ function biomeMaterial() {
           }
           if(id==7.) rock=mix(rock,vec3(.28,.37,.49),smoothstep(260.,510.,h));
           vec3 base=mix(rock,grass,meadow);
+          base*=1.+.16*fold;
           base=mix(base,sand,beach);
           base=mix(base,vec3(.87,.97,1.),snow);
           float crater=length(land-vec2(${volcano.x}.,${volcano.z}.));
