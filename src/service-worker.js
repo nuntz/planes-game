@@ -12,7 +12,12 @@ self.addEventListener('install', (event) => {
   )
 })
 
-// Leave the old worker in charge until its open games close.
+// Stay waiting until a pilot accepts the update or all open games close.
+self.addEventListener('message', (event) => {
+  if (event.data === 'release-notes') event.source.postMessage({ type: 'release-notes', version, notes })
+  if (event.data === 'load-update') event.waitUntil(self.skipWaiting())
+})
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {

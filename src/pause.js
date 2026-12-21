@@ -205,6 +205,7 @@ function settings(s, save, hasGhost) {
     </div>
     <div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>
     ${resume(s)}
+    <button id="reviewUpdate" class="secondary" hidden>${icon('download')}${tr('Update available')}</button>
     <div id="offline" role="status"></div>
     <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
       ${icon('github')} ${tr('View on GitHub')} ${icon('external')}

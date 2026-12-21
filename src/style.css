@@ -615,18 +615,22 @@ kbd:last-of-type {
   }
 }
 
+#update::backdrop,
+#overlay {
+  background: #031b3699;
+  backdrop-filter: blur(7px);
+}
 #overlay {
   position: fixed;
   inset: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  background: #031b3699;
-  backdrop-filter: blur(7px);
   padding: 18px;
   touch-action: pan-y;
   overflow: auto;
 }
+#update,
 section {
   width: min(950px, 100%);
   border-radius: 25px;
@@ -634,6 +638,44 @@ section {
   background: linear-gradient(120deg, #163958, #071b38 85%);
   box-shadow: 0 24px 68px #09234177;
   border: 1px solid #fff3;
+}
+#update {
+  width: min(460px, 100% - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: clamp(18px, 4vw, 28px);
+  color: inherit;
+  touch-action: pan-y;
+}
+#update .row {
+  color: var(--gold);
+  gap: 8px;
+}
+#update .row svg {
+  transform: rotate(45deg);
+}
+#update ul {
+  padding-left: 20px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: #dfefff;
+}
+#update li + li {
+  margin-top: 8px;
+}
+#update li::marker {
+  color: #70ffe1;
+}
+#update p:empty {
+  display: none;
+}
+.updateActions {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+}
+.updateActions button {
+  min-height: 44px;
+  margin: 0;
 }
 header,
 .stats,
@@ -1630,7 +1672,7 @@ button.postcard:hover {
   border-radius: 50%;
   z-index: 1;
 }
-body[data-input='gamepad'] #overlay button:focus {
+body[data-input='gamepad'] :is(#overlay, #update) button:focus {
   outline: 3px solid #67ffe0;
   outline-offset: 2px;
   box-shadow: 0 0 12px #67ffe04d;

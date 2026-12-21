@@ -37,6 +37,7 @@ import { explore, exploring, postcards } from './explore.js'
 import { dayLength, weatherLength, times, tickWeather, conditions, migrateSky } from './weather.js'
 import { storageKey } from './backup.js'
 import { platform } from './platform.js'
+import { gameUpdates } from './updates.js'
 
 let restoring = false
 const save = {
@@ -66,11 +67,20 @@ $('loading').stage('building', language)
 // Give the poster a paint even when the entire game is cached or in one file.
 await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 setupHUD()
-const bindSettings = platform(save, () => {
-  // pagehide and visibilitychange must not write the previous flight back.
-  restoring = true
-  location.reload()
+const updates = gameUpdates(persist, () => {
+  clear()
+  if (updates.dialog.open) studio?.blur()
+  syncAudio()
 })
+const bindSettings = platform(
+  save,
+  () => {
+    // pagehide and visibilitychange must not write the previous flight back.
+    restoring = true
+    location.reload()
+  },
+  updates,
+)
 const courier = migrateCourier(save)
 const currentTrail = () => smoke.find((item) => item.id === courier.trail)?.color
 let trailColor = currentTrail()
@@ -158,14 +168,17 @@ function persist() {
           storageKey,
           JSON.stringify({ ...save, flight: { ...save.flight, trace: undefined } }),
         )
-        return
+        return true
       } catch {}
     }
     toast(tr('Progress could not be saved on this device'))
+    return false
   }
+  return true
 }
 function syncAudio() {
-  audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, studio ? 'pause' : panel)
+  const scene = studio || updates.dialog.open ? 'pause' : panel
+  audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, scene)
 }
 function setSound(toggle = false) {
   if (toggle) save.audio = !save.audio
@@ -360,7 +373,7 @@ function enterStudio(source) {
 }
 
 document.addEventListener('click', (e) => {
-  if (studio) return
+  if (studio || updates.dialog.contains(e.target)) return
   const b = e.target.closest('button')
   if (!b) {
     if (e.target === $('overlay')) open('')
@@ -572,6 +585,14 @@ addEventListener(
     if ($('loading')?.inert === false) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = keyName(e)
+    if (updates.dialog.open) {
+      if (k.startsWith('Arrow')) {
+        e.preventDefault()
+        focusMenu(updates.dialog, k.slice(5).toLowerCase())
+      }
+      if (e.repeat && (k === 'Enter' || k === 'Space')) e.preventDefault()
+      return
+    }
     if (studio) {
       if (device === 'gamepad') useDevice('keyboard')
       return studio.keydown(e, k)
@@ -641,7 +662,7 @@ addEventListener(
   { capture: true },
 )
 addEventListener('pointerdown', (e) => {
-  if (studio) return
+  if (studio || updates.dialog.open) return
   wake()
   if (e.pointerType === 'touch') useDevice('touch')
   else if (e.pointerType === 'mouse' && device === 'gamepad') useDevice('mouse')
@@ -720,6 +741,15 @@ function pollController(t) {
     list = []
   }
   pad = pads.sample(list, settings, t)
+  if (updates.dialog.open) {
+    if (!pad.stick || !document.hasFocus()) return
+    if (pad.intent) useDevice('gamepad')
+    if (device !== 'gamepad') return
+    if (pad.pressed & (buttons.back | buttons.pause)) return updates.dialog.close()
+    const button = focusMenu(updates.dialog, pad.nav)
+    if (pad.pressed & buttons.fly) button?.click()
+    return
+  }
   if (panel === 'tuning' && selection === 'gamepad') {
     const label = pad.connected
       ? tr('Connected')
@@ -805,6 +835,11 @@ function frame(t) {
   let dt = clamp((t - last) / 1000, 0, 0.2)
   last = t
   pollController(t)
+  if (updates.dialog.open) {
+    view.sampleFrame(null)
+    requestAnimationFrame(frame)
+    return
+  }
   view.sampleFrame(panel || studio || document.hidden ? null : t)
   if (studio) {
     const shot = studio.update(dt, device === 'gamepad' && document.hasFocus() ? pad : null)

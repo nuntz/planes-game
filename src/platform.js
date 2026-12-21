@@ -2,7 +2,7 @@ import { $, icon } from './hud.js'
 import { tr } from './i18n.js'
 import { exportBackup, maxBackupSize, parseBackup, restoreBackup } from './backup.js'
 
-export function platform(save, restored) {
+export function platform(save, restored, updates) {
   const root = document.documentElement
   const enter = root.requestFullscreen ?? root.webkitRequestFullscreen
   const exit = document.exitFullscreen ?? document.webkitExitFullscreen
@@ -41,6 +41,7 @@ export function platform(save, restored) {
     navigator.serviceWorker
       .register('./sw.js')
       .then(async (registration) => {
+        updates.watch(registration)
         const worker = registration.installing
         worker?.addEventListener('statechange', () => {
           if (worker.state === 'redundant' && !registration.active) unavailable()
@@ -59,6 +60,7 @@ export function platform(save, restored) {
   // The pause menu is rebuilt on every section or language change.
   return function bindSettings(autoHigh) {
     refresh()
+    updates.bindSettings()
     document.querySelector('[data-quality=auto]').textContent =
       tr('Auto') + ' · ' + tr(autoHigh ? 'High' : 'Light')
     const status = $('backupStatus')

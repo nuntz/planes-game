@@ -14,7 +14,9 @@ Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller 
 
 ### Install, offline play and fullscreen
 
-Open the hosted game online and look for **Ready to play offline** in **Pause → Settings**. Once the game is cached, reopen the same address or launch the installed app without a connection. Updates take effect after you close all open copies of the game and reopen it. For a local install test, run `npm run build` and `npm run preview` and open the localhost address.
+Open the hosted game online and look for **Ready to play offline** in **Pause → Settings**. Once the game is cached, reopen the same address or launch the installed app without a connection. For a local install test, run `npm run build` and `npm run preview` and open the localhost address.
+
+When an update finishes downloading, the game pauses to show what’s new in your chosen language. Choose **Load update** to save your flight and reload, or **Later** to keep playing. You can return to **Pause → Settings → Update available**. Closing every copy of the game also lets the downloaded version take over on the next launch. The standalone `Planes.html` file stays offline and doesn’t check for updates.
 
 Choose **Install app** when offered, or use your browser’s install menu. On iPhone or iPad, use **Share → Add to Home Screen**. In browsers that support fullscreen, **Pause → Settings → Fullscreen** expands the game and its controls. Return there to exit fullscreen.
 
@@ -350,10 +352,12 @@ Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium 
 
 Run `node check.mjs career` to exercise the logbook, Spanish controls, daily contract, reload, challenge links, credits and wing trails. Use the [first-time pilot playtest](docs/playtesting.md) for human feedback on the learning curve and delivery range.
 
+Before each release, replace the lists in [src/release-notes.json](src/release-notes.json) with a few short descriptions of the changes in English, French and Spanish. The build checks that each language has notes and includes them in the new service worker so older games can display them before reloading.
+
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
-- After `npm run build`, run `node check.mjs platform` to check the loading screen with delayed downloads and reduced motion, Auto on a simulated slow display, mobile ring symbols, fullscreen, a simulated install prompt, file export, invalid and cancelled imports, and offline restoration from the production cache in Chromium.
+- After `npm run build`, run `node check.mjs platform` to check the loading screen with delayed downloads and reduced motion, Auto on a simulated slow display, mobile ring symbols, fullscreen, a simulated install prompt, file export, invalid and cancelled imports, offline restoration, localized update prompts and offline update activation in Chromium.
 - After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, open the livery preview and restore First Flight.
 - After `npm run build`, run `node check.mjs audio` to check the boat horn and tower radio, measure aircraft, waterfall, menu and finish audio and verify the music, mute and pause controls in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.

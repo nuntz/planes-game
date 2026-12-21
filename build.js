@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto'
 import { build } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
+import { languages } from './src/i18n.js'
+
+// The running game needs the incoming build's translations before it reloads.
+const notes = JSON.parse(await readFile('src/release-notes.json', 'utf8'))
+for (const language of languages) {
+  const lines = notes[language]
+  if (!Array.isArray(lines) || !lines.length || !lines.every((line) => typeof line === 'string' && line.trim()))
+    throw new Error('Missing release notes for ' + language)
+}
 
 // One self-contained build also works when opened directly from the filesystem.
 const result = await build({
@@ -47,7 +56,7 @@ await writeFile('dist/Planes.html', page)
 // Cache exactly the hosted build. Planes.html stays independent of the site.
 const files = result.output.map((entry) => entry.fileName)
 files.push('manifest.webmanifest', 'planes-192.png', 'planes-512.png')
-const worker = await readFile('src/service-worker.js', 'utf8')
+const worker = `const notes = ${JSON.stringify(notes)}\n` + await readFile('src/service-worker.js', 'utf8')
 const hash = createHash('sha256').update(worker)
 for (const file of files) hash.update(file).update(await readFile('dist/' + file))
 const assets = files.map((file) => (file === 'index.html' ? './' : file))

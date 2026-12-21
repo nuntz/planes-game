@@ -6,7 +6,26 @@ import { launch } from '../src/flight.js'
 import { missions } from '../src/world.js'
 
 export default async function platform(page, shot) {
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  // Start one release behind. Switch to the real build for the update so
+  // these checks exercise both worker versions without rewriting dist.
+  const notes = JSON.parse(await readFile('src/release-notes.json', 'utf8'))
+  const previous = (await readFile('dist/sw.js', 'utf8'))
+    .replace(/const version = '[^']+'/, "const version = 'previous'")
+    .replace(/^const notes = .*$/m, 'const notes = {"en":["Old release"]}')
+  let published = false
+  const server = await preview({
+    preview: { host: '127.0.0.1', port: 0 },
+    plugins: [{
+      name: 'previous-release',
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (published || req.url !== '/sw.js') return next()
+          res.setHeader('Content-Type', 'application/javascript')
+          res.end(previous)
+        })
+      },
+    }],
+  })
   const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/'
   const settings = async () => {
     await page.keyboard.press('p')
@@ -75,6 +94,8 @@ export default async function platform(page, shot) {
     assert.equal(await page.textContent('[data-quality=auto]'), 'Auto · Light')
     assert.equal((await read()).quality, 'auto')
     await page.waitForSelector('#offline:text("Ready to play offline")')
+    assert.ok(await page.isHidden('#update'))
+    assert.ok(await page.isHidden('#reviewUpdate'))
     const manifest = await page.evaluate(async () => {
       const link = document.querySelector('link[rel=manifest]')
       const data = await (await fetch(link.href)).json()
@@ -132,6 +153,56 @@ export default async function platform(page, shot) {
     await page.waitForSelector('#marker[data-symbol=ring] svg')
     assert.equal((await read()).quality, 'low')
     assert.equal((await read()).flight.id, original.save.flight.id)
+
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#clock')
+    published = true
+    await page.context().setOffline(false)
+    // Chromium's network emulation changes requests without firing online.
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.waitForSelector('#update[open]')
+    assert.deepEqual(await page.locator('#update li').allTextContents(), notes.en)
+    const clock = await page.textContent('#clock')
+    await page.keyboard.press('m')
+    await shot('platform-update')
+    assert.equal(await page.textContent('#clock'), clock)
+    assert.ok(await page.isHidden('#overlay'))
+
+    // Refuse to leave a flight behind when even the smaller checkpoint fails.
+    await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem
+      Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+    })
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#update [role=status]:text("Progress could not be saved")')
+    await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem })
+    assert.ok(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#update', { state: 'hidden' })
+    await settings()
+    await page.click('[data-language=es]')
+    await page.click('#reviewUpdate')
+    assert.deepEqual(await page.locator('#update li').allTextContents(), notes.es)
+    await page.getByRole('button', { name: 'Más tarde' }).click()
+    await page.click('[data-language=fr]')
+    const checkpoint = (await read()).flight
+
+    // A waiting release and its translations must survive offline reload.
+    await page.context().setOffline(true)
+    await page.reload()
+    await page.waitForSelector('#update[open]')
+    assert.deepEqual(await page.locator('#update li').allTextContents(), notes.fr)
+    await shot('platform-update-fr')
+    const updated = page.waitForEvent('response', (r) => r.request().isNavigationRequest())
+    await page.getByRole('button', { name: 'Mettre à jour' }).click()
+    assert.ok((await updated).fromServiceWorker())
+    await page.waitForSelector('#update', { state: 'attached' })
+    await page.waitForSelector('#loading', { state: 'detached' })
+    assert.ok(await page.isHidden('#update'))
+    assert.equal(await page.evaluate(() => caches.has('planes-airclub-previous')), false)
+    assert.equal((await read()).flight.time, checkpoint.time)
+    assert.equal((await read()).language, 'fr')
     for (const action of ['roll', 'boost']) {
       const m = missions[5]
       const progress = m.route.findIndex((g) => g.action === action)
