@@ -1,3 +1,5 @@
+import { lessonProgress } from './school.js'
+import { lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { goldTime, landingStatus, touchdownAge } from './flight.js'
@@ -70,6 +72,9 @@ export function setupHUD() {
  <div class="row"><i>${icon('flag')}</i><strong id="title"></strong><b id="count"></b></div>
  <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
  </button>
+ <button id="school" data-panel="school" aria-keyshortcuts="L" title="Flight school (L)" hidden>
+   <i>${icon('plane')}</i><span><b data-i18n>Flight school</b><small data-i18n>Takeoff & landing</small></span>${icon('arrow')}
+ </button>
  <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
  <canvas id="compass" width="680" height="118"></canvas>
  <nav>
@@ -95,6 +100,11 @@ export function setupHUD() {
  <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
  <div id="split" hidden><strong></strong><b></b></div>
  <button data-i18n id="recover" class="glass" hidden><span></span>Retry leg · +4 s</button>
+ <div id="coach" class="glass" role="status" aria-live="polite" aria-atomic="true" hidden>
+   <div class="steps"><b></b><i></i><i></i><i></i><i></i></div>
+   <div class="cue"><kbd></kbd><strong></strong></div>
+   <div class="tip"></div>
+ </div>
  <div id="notice" class="glass"></div>
  <div id="toast" class="glass"></div>
  </div>
@@ -413,6 +423,29 @@ function flightHint(s, m, g, climb, mode) {
   if (g) return tr('Fly over {region} runway below 110 m', { region: tr(regions[g.field].name) })
   return tr('All runways found · Look for turquoise diamonds')
 }
+function schoolHUD(s, mode, save, ready) {
+  $('school').hidden = !(ready && s.id === 0 && !s.time && !save.records[0] && !save.courier.completed)
+  const coach = $('coach')
+  coach.hidden = !s.lesson
+  $('radar').disabled = !!s.lesson
+  if (!s.lesson) return
+  const { id, step, title, tip, key, pace } = lessonPrompt(s, mode, save)
+  coach.style.setProperty('--progress', Math.round(100 * lessonProgress(s)) + '%')
+  const tag = [language, id, key, pace].join('/')
+  if (coach.dataset.cue === tag) return
+  coach.dataset.cue = tag
+  coach.dataset.phase = id
+  setText(coach.querySelector('b'), tr('Flight school') + ' · ' + step + '/4' + pace)
+  coach.querySelectorAll('i').forEach((bar, i) => {
+    bar.classList.toggle('lit', i + 1 < step)
+    bar.classList.toggle('active', i + 1 === step)
+  })
+  const kbd = coach.querySelector('kbd')
+  kbd.hidden = !key
+  setText(kbd, key)
+  setText(coach.querySelector('strong'), title)
+  setText(coach.querySelector('.tip'), tip)
+}
 let old = ''
 export function updateHUD(s, active, save, ready, crash, traffic, sky, record, device, connected) {
   $('album').hidden = !exploring(s)
@@ -442,6 +475,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
         : touch
           ? ''
           : save.climbKey
+  schoolHUD(s, mode, save, ready)
   showBindings(mode === 'touch' ? 'keyboard' : mode)
   const launch = $('launch')
   launch.hidden = !ready || !!crash || s.parked || s.takeoff || s.done || !!$('toast').textContent
@@ -466,6 +500,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     climb,
     s.id,
     s.run,
+    !!s.lesson,
     s.delivery?.to,
     s.delivery?.gate,
     s.unloading,
@@ -481,11 +516,11 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   ].join('/')
   if (old !== key) {
     old = key
-    $('objective').dataset.panel = s.delivery ? 'deliveries' : 'map'
+    $('objective').dataset.panel = s.lesson ? 'pause' : s.delivery ? 'deliveries' : 'map'
     let title = m?.name || 'Free flight'
     if (s.run) title = 'Flyby Run'
     if (s.parked) title = s.afloat ? 'On water' : 'On runway'
-    if (s.delivery) title = s.parked ? regions[s.delivery.to].name : 'Delivery'
+    if (s.delivery) title = s.parked && !s.lesson ? regions[s.delivery.to].name : 'Delivery'
     if (flaring) title = 'Landing'
     if (s.unloading) title = 'Delivered'
     $('title').textContent = tr(title)
@@ -499,7 +534,11 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
           : m
             ? Math.floor(s.progress) + ' / ' + m.goal
             : save.visited.length + ' / 9'
-    $('hint').textContent = flaring ? tr('Flare') : flightHint(s, m, g, climb, mode)
+    $('hint').textContent = s.lesson
+      ? tr('Sunset Keys') + ' → ' + tr('Lavender Cape')
+      : flaring
+        ? tr('Flare')
+        : flightHint(s, m, g, climb, mode)
     $('segments').innerHTML =
       m || s.run
         ? Array.from(
@@ -613,5 +652,5 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   $('recover').hidden = (mode !== 'mouse' && !touch) || !retry || !!alert || ready
   if (!$('recover').hidden) setText($('recover').firstChild, retry)
   if (s.time >= splitUntil || retry || ready || alert || $('toast').textContent) $('split').hidden = true
-  setText($('notice'), alert)
+  setText($('notice'), s.lesson ? '' : alert)
 }

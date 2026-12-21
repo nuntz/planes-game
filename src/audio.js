@@ -96,8 +96,8 @@ function tone(output, type, level) {
 // All channels, including already scheduled chimes, pass through one fader.
 export function audioMode(on, music, panel) {
   enabled = on
-  const browsing = ['map', 'hangar', 'album', 'paint', 'deliveries'].includes(panel)
-  const finished = panel === 'complete' || panel === 'delivered'
+  const browsing = ['map', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
+  const finished = panel === 'complete' || panel === 'delivered' || panel === 'graduate'
   track = on && music ? (finished ? 'finish' : browsing ? 'menu' : null) : null
   if (!ctx) return
   output.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.015)

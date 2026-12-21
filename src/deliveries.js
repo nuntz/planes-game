@@ -117,7 +117,10 @@ export function deliver(s, account) {
     return
   }
   const result = payout(job, landing, account.streak)
-  if (job.id) {
+  // A first guided landing earns a fare and counts toward promotion.
+  // Assisted times never compete with solo records or change a streak.
+  const practice = s.lesson && account.completed > 0
+  if (job.id && !s.lesson) {
     account.streak = result.streak
     account.bests ??= {}
     const best = account.bests[job.id]
@@ -126,14 +129,22 @@ export function deliver(s, account) {
       stars: Math.max(result.stars, best?.stars ?? 0),
     }
   }
-  account.coins += result.total
-  account.completed++
-  account.last = { ...job, ...result }
+  const bill = { ...job, ...result }
+  if (practice) {
+    bill.practice = true
+    bill.total = 0
+  }
+  if (s.lesson) s.lesson.bill = bill
+  if (!practice) {
+    account.coins += result.total
+    account.completed++
+    account.last = bill
+  }
   delete s.delivery
   s.field = -1
   s.deliveryField = job.to
   s.unloading = true
-  return account.last
+  return bill
 }
 
 export function offersFrom(from) {

@@ -58,6 +58,7 @@ export function board(selection, account, current, icon) {
         ${record ? '<br>' + tr('Route record') + ' · ' + raceTime(record.time) + ' · ' + stars(record.stars) : ''}</div>
       </div>
       <div class="info">
+        ${!current && !account.completed ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Try a guided delivery')}</button>` : ''}
         <label>${current ? tr('Cargo aboard') : tr('Pick a departure on the map')}</label>
         <h2>${tr('From {region}', { region: tr(regions[from].name) })}</h2>
         ${
@@ -94,7 +95,7 @@ export function board(selection, account, current, icon) {
 function contractScore(bill, account) {
   if (!bill.id) return ''
   return `<p class="contractScore"><strong>${stars(bill.stars)} · ${raceTime(bill.elapsed)}</strong> / ${time(bill.par)}<br>
-    ${bestLine(account.bests[bill.id])}<br>
+    ${bestLine(account.bests?.[bill.id])}<br>
     ${tr('Speed')} +${bill.speed} · ${tr('Short field')} +${bill.shortField}<br>
     ${tr(bill.condition)} · ${tr('Streak')} ${bill.streak} · ${factor(bill.multiplier)}
     ${bill.late ? ' · ' + tr('Late') : ''}${bill.crashed ? ' · ' + tr('Crash') : ''}

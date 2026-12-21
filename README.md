@@ -12,6 +12,14 @@ To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for
 
 Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
 
+### Flight school
+
+New to flying? Choose **Flight school** under First Flight, or press **L** on that starting screen. You can also open **Pause → Flight school** at any time during a flight. The optional lesson takes about a minute. To skip it, fly straight through the gold rings as usual.
+
+Take a load of fresh peaches from Sunset Keys to Lavender Cape. The instructor holds your heading and steadies the glide. You control takeoff, leveling out, descent and braking. Follow the gold prompts for your keyboard, mouse, controller or touch stick. The lesson waits for your input at each critical step, including stopping the contract clock. The straight crossing runs at 2.5× speed. Both runway sequences run at normal speed.
+
+The lesson saves separately. Reload to resume, or choose **Pause → Leave lesson** to return to your previous flight. If this is your first delivery, it earns coins and counts toward Island courier. Preview a new fleet livery on the finish screen or browse solo contracts. Once you have a delivery on record, the lesson is unpaid practice. Guided flights leave solo times, stars and streaks untouched.
+
 ### Language / Langue
 
 PLANES! starts in French if your browser’s preferred language is French, and in English otherwise. Switch at any time under **Pause → Language**. Your choice is saved on this device, including when playing offline.
@@ -222,6 +230,7 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, open the livery preview and restore First Flight.
 - After `npm run build`, run `node check.mjs audio` to measure aircraft, waterfall, menu and finish audio and check the music, mute and pause controls in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.

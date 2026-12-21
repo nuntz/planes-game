@@ -1,6 +1,7 @@
 import './i18n.js'
 import './deliveries.js'
 import './contracts.js'
+import './school.js'
 import './lighting.js'
 import './style.js'
 import './vegetation.js'

@@ -1,5 +1,6 @@
 import './style.css'
 import { setLanguage, tr } from './i18n.js'
+import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
 import { migrateCourier, buyLivery, equipLivery, deliver, contracts } from './deliveries.js'
 import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
 import {
@@ -50,13 +51,13 @@ const courier = migrateCourier(save)
 const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
-let s = save.flight || launch(firstUnfinished(), save.plane)
+let s = save.lesson || save.flight || launch(firstUnfinished(), save.plane)
 // Keep the approach sky through rollout, even on a saved touchdown.
-const contractSky = () => (s.unloading ? courier.last : s.delivery)
+const contractSky = () => (s.unloading ? (s.lesson?.bill ?? courier.last) : s.delivery)
 const sky = conditions(save, {}, contractSky())
 let ghost = loadGhost(s.id, save.records[s.id])
 let crash = null,
-  ready = !s.unloading,
+  ready = !s.unloading && !s.lesson,
   mode = 0,
   panel = '',
   selection = 0,
@@ -97,15 +98,23 @@ const beep = (notes) => {
   if (save.audio) sound(notes)
 }
 function persist() {
-  save.flight = s.done ? null : s
-  save.plane = s.plane
+  // A lesson has its own checkpoint. Never replace a paused race or job.
+  if (s.lesson) save.lesson = s
+  else {
+    delete save.lesson
+    save.flight = s.done ? null : s
+    save.plane = s.plane
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify(save))
   } catch {
     // Drop optional replay data before sacrificing a checkpoint or unlock.
     if (save.flight?.trace) {
       try {
-        localStorage.setItem(storageKey, JSON.stringify({ ...save, flight: { ...s, trace: undefined } }))
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ ...save, flight: { ...save.flight, trace: undefined } }),
+        )
         return
       } catch {}
     }
@@ -127,7 +136,7 @@ function setSound(toggle = false) {
   }
 }
 setSound()
-if (!s.run && !s.time && !s.explore) {
+if (!s.lesson && !s.run && !s.time && !s.explore) {
   explore(s, save, sky)
   persist()
 }
@@ -145,6 +154,7 @@ function clear() {
   $('stick').firstChild.style.transform = ''
 }
 function open(name, index) {
+  if (s.lesson && name && name !== 'tuning') name = 'pause'
   clear()
   $('hud').inert = !!name
   $('split').hidden = true
@@ -154,7 +164,7 @@ function open(name, index) {
   }
   conditions(save, sky, contractSky())
   if (crash && crash.owner !== s) crash = null
-  if (!name && !s.explore && !s.time) explore(s, save, sky)
+  if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
   panel = name
   syncAudio()
   selection =
@@ -168,6 +178,7 @@ function open(name, index) {
   menu(panel, s, save, selection, earned, !!ghost)
   if (panel) {
     if (device === 'gamepad') focusMenu($('overlay'))
+    else if (name === 'school' && device === 'keyboard') $('overlay').querySelector('[data-lesson]').focus()
   } else focusFlight()
   persist()
 }
@@ -190,8 +201,28 @@ function startRun() {
       : tr('Skim past the planes · Tap the sky or press Enter'),
   )
 }
+function beginLesson() {
+  if (s.unloading) return
+  if (!s.lesson) persist()
+  s = startLesson()
+  ready = false
+  orbit = 0
+  $('toast').textContent = ''
+  open('')
+}
+
+function endLesson() {
+  const bill = s.lesson.bill
+  s = save.flight || launch(firstUnfinished(), save.plane)
+  ghost = loadGhost(s.id, save.records[s.id])
+  ready = !s.unloading
+  orbit = 0
+  open(bill ? 'graduate' : '', bill)
+}
+
 function retry() {
   if (s.unloading) return
+  if (s.lesson) return beginLesson()
   if (s.run) return startRun()
   $('toast').textContent = ''
   crash = null
@@ -216,6 +247,11 @@ document.addEventListener('click', (e) => {
   }
   const data = b.dataset
   if (device !== 'gamepad') b.blur()
+  if ('lesson' in data) {
+    if (e.pointerType === 'mouse' && settings.mouseMode !== 'look') useDevice('mouse')
+    return beginLesson()
+  }
+  if ('leave' in data && !s.unloading) return endLesson()
   if ('language' in data) {
     save.language = setLanguage(data.language)
     localizeHUD()
@@ -298,6 +334,7 @@ document.addEventListener('click', (e) => {
     s.field = -1
     open('deliveries')
   }
+  if ('preview' in data) open('paint', { plane: s.plane, id: data.preview })
   if ('paint' in data) open('paint', { plane: +data.paint, id: courier.equipped })
   if ('swatch' in data) open('paint', { ...selection, id: data.swatch })
   if ('buy' in data && buyLivery(courier, data.buy)) {
@@ -373,6 +410,12 @@ addEventListener(
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = keyName(e)
     if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
+    if (!panel && !s.lesson && k === 'KeyL' && !$('school').hidden) {
+      wake()
+      useDevice('keyboard')
+      open('school')
+      return
+    }
     const fly = flyKeys.includes(k)
     if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyJ', 'KeyC', 'KeyR'].includes(k)) return
     if (!panel || !fly) e.preventDefault()
@@ -566,13 +609,23 @@ function frame(t) {
       crash.age += dt
       if (crash.age >= 1.35) crash = null
     } else if (!ready && !panel) {
-      for (let left = dt; left > 0 && !panel; left -= 1 / 60) {
+      const duration = crossing(s) ? dt * crossingSpeed : dt
+      for (let left = duration; left > 0 && !panel; left -= 1 / 60) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
         const gate = s.delivery?.gate
+        const controls = input(step)
+        const leg = s.lesson?.leg
+        const command = s.lesson ? lessonInput(s, controls) : controls
+        if (s.lesson) s.lesson.waiting = !command
+        if (leg !== s.lesson?.leg) {
+          beep([659, 880])
+          persist()
+        }
+        if (!command) break
         tickWeather(save, step, sky, contractSky())
-        const command = input(step)
-        const event = advance(s, command, step, view.traffic, sky, view.obstacles)
+        // Reserve the training corridor. Other pilots remain visible.
+        const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
         if (s.delivery?.gate !== gate) {
           if (!s.delivery.gate) toast(tr('Above ceiling · Return to gate 1'))
           else {
@@ -609,7 +662,8 @@ function frame(t) {
           }
         }
         if (event === 'delivered') {
-          open('delivered')
+          if (s.lesson) endLesson()
+          else open('delivered')
           break
         }
         if (event === 'pass') {
@@ -619,6 +673,10 @@ function frame(t) {
           showSplit(s, timingRecord(s.id, save, ghost))
           persist()
         } else if (event === 'crash' || event === 'collision') {
+          if (s.lesson) {
+            beginLesson()
+            break
+          }
           if (s.delivery?.id) {
             courier.streak = 0
             s.delivery.crashed = true
@@ -643,6 +701,7 @@ function frame(t) {
           toast(tr('Flyby Run complete · Pause to fly again'))
           persist()
         }
+        if (s.lesson) continue
         const found = explore(s, save, sky)
         if (found) {
           beep(found.fresh ? [659, 988, 1319, 1568] : [784, 1047])
@@ -702,4 +761,5 @@ function frame(t) {
   }
   requestAnimationFrame(frame)
 }
+if (s.lesson && !s.unloading) open('pause')
 requestAnimationFrame(frame)

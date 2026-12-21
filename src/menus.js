@@ -3,6 +3,7 @@ import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
 import { instructions, board, receipt, paintShop } from './courierMenus.js'
+import { briefing, graduation } from './schoolUI.js'
 import { livery } from './deliveries.js'
 import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
@@ -253,7 +254,11 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
  <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
-  if (panel === 'deliveries') {
+  if (panel === 'school') {
+    html = head('Flight school', tr('1 min')) + briefing(wallet, icon)
+  } else if (panel === 'graduate') {
+    html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
+  } else if (panel === 'deliveries') {
     html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
@@ -388,14 +393,24 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
    <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
   } else {
-    const sky = conditions(save, {}, s.delivery)
-    const locked = s.delivery?.id ? 'disabled' : ''
+    const contract = s.delivery ?? s.lesson?.bill
+    const sky = conditions(save, {}, contract)
+    const locked = contract?.id ? 'disabled' : ''
     html =
       head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty)) +
       `
   <div class="pause">
-  <h2>${fleet[s.plane].name} · ${tr(s.delivery ? 'Delivery' : s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight')}</h2>
-  <p>${s.delivery ? instructions(s.delivery) : tr(s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.')}</p>
+  ${
+    s.lesson
+      ? `<button class="primary" data-panel="">${tr('Resume lesson')} ${icon('arrow')}</button>
+  <div class="pair" ${s.unloading ? 'hidden' : ''}><button class="secondary" data-lesson>${tr('Restart lesson')}</button>
+  <button class="secondary" data-leave>${tr('Leave lesson')}</button></div>`
+      : !s.unloading
+        ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Flight school')} · ${tr('Takeoff & landing')}</button>`
+        : ''
+  }
+  <h2>${fleet[s.plane].name} · ${tr(s.lesson ? 'Flight school' : s.delivery ? 'Delivery' : s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight')}</h2>
+  <p>${s.lesson ? tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.') : s.delivery ? instructions(s.delivery) : tr(s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.')}</p>
   <div class="conditions pitch">
     <span id="languageLabel">${tr('Language')}</span>
     <div role="group" aria-labelledby="languageLabel">
@@ -404,7 +419,7 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
     </div>
   </div>
   <div class="conditions">
-    ${locked ? '<small>' + tr('Contract weather') + ' · ' + tr(s.delivery.condition) + '</small>' : ''}
+    ${locked ? '<small>' + tr('Contract weather') + ' · ' + tr(contract.condition) + '</small>' : ''}
     <div role="group" aria-label="${tr('Time of day')}">${Object.entries(times)
       .map(
         ([name, hour]) =>
@@ -477,7 +492,10 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
             ['Space', 'Brake'],
             ['Q / E', 'Roll'],
             ['C', 'Camera'],
-            ['R', s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s'],
+            [
+              'R',
+              s.lesson ? 'Restart lesson' : s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s',
+            ],
           ]) +
           (language === 'fr'
             ? '<p class="azerty">Sur clavier AZERTY, utilisez ZQSD pour piloter, A et E pour les tonneaux et la virgule pour la carte.</p>'
@@ -485,13 +503,18 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
   }
   <p class="touchHelp">${tr('Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.')}</p>
   <button class="secondary tuneButton" data-panel="tuning">${tr('Mouse & controller')} ${icon('arrow')}</button>
-  <button class="primary" data-panel="">${tr('Resume flight')} ${icon('arrow')}</button>
+  ${
+    s.lesson
+      ? ''
+      : `<button class="primary" data-panel="">${tr('Resume flight')} ${icon('arrow')}</button>
   <button class="secondary" data-panel="deliveries">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)}</button>
   <div class="pair"><button class="secondary" data-panel="hangar">${tr('Hangar')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div>
   <div class="pair"><button class="secondary" data-free="-1">${tr('Free flight')}</button>
   ${s.run ? `<button class="secondary" data-retry>${tr('Restart run')}</button>` : `<button data-panel="album" class="secondary">${icon('postcard')} ${tr('Postcards')} · ${save.cards.length}/${postcards.length}</button>`}</div>
   ${missions[s.id] ? `<div class="pair"><button class="secondary" data-retry>${tr('Retry leg · +4 s')}</button><button class="secondary" data-launch="${s.id}">${tr('Restart flight')}<span class="restartKey">${tr('Shift + R')}</span></button></div>` : s.run ? '' : `<button class="secondary" data-retry>${tr('Recover')}</button>`}
   ${s.run ? '' : `<button class="secondary" data-run>${tr('Flyby Run')} · ${save.nearMisses >= flybyGoal ? tr('{count} near misses', { count: save.nearMisses }) : tr('{progress} for Sundog', { progress })}</button>`}
+  `
+  }
   <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
     ${icon('github')} ${tr('View on GitHub')} ${icon('external')}
   </a>
