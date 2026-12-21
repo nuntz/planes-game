@@ -241,11 +241,16 @@ export function instruments(cabin, design, scale, offset) {
   const movingMap = gauges.some((g) => g.kind === 'map')
   let last
   return (plane, s) => {
-    const { x: pitch, y: yaw, z: bank } = plane.rotation
+    let { x: pitch, y: yaw, z: bank } = plane.rotation
+    if (Math.cos(pitch) < 0) {
+      bank += Math.PI
+      yaw += Math.PI
+    }
+    pitch = Math.asin(Math.sin(pitch))
     const hdg = degrees((-yaw * 360) / TAU)
     const speed = Math.round(s.speed * 3.6),
       altitude = Math.round(plane.position.y)
-    const rate = s.parked ? 0 : Math.round(s.speed * Math.sin(s.pitch ?? pitch))
+    const rate = s.parked ? 0 : Math.round(s.verticalSpeed ?? s.speed * Math.sin(s.pitch ?? pitch))
     const state = [speed, altitude, hdg, pitch, bank, movingMap && s.x, movingMap && s.z, language, rate]
     if (last && state.every((v, i) => v === last[i])) return
     last = state

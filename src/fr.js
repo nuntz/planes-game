@@ -1,5 +1,27 @@
 // English display strings are the keys. Keep game and save identifiers language-independent.
 export const fr = {
+  'Takeoff and landing': 'Décollage et atterrissage',
+  Assisted: 'Assistés',
+  Manual: 'Manuels',
+  'Previous model': 'Ancien modèle',
+  'Top speed': 'Vitesse max.',
+  Stall: 'Décrochage',
+  Climb: 'Montée',
+  'Min. sink': 'Chute min.',
+  'Race tow': 'Remorquage',
+  Immelmann: 'Immelmann',
+  'Hold Boost and tap Roll for a loop. Hold Brake and tap Roll for an Immelmann.':
+    'Maintenez le boost et touchez Tonneau pour une boucle. Avec le frein, vous faites un Immelmann.',
+  'Hold Alt and scroll up for a loop or down for an Immelmann.':
+    'Maintenez Alt et faites défiler vers le haut pour une boucle ou vers le bas pour un Immelmann.',
+  'Level your wings': 'Remettez les ailes à plat',
+  'Ease back to flare': 'Cabrez doucement pour arrondir',
+  'Boost to start · Pull up at {speed} km/h': 'Boost pour démarrer · Cabrez à {speed} km/h',
+  'Find lift under clouds and on windward slopes': 'Cherchez les ascendances sous les nuages et sur les pentes au vent',
+  'Rotate · Pull up': 'Rotation · Cabrez',
+  'Bounce · Ease back or go around': 'Rebond · Cabrez doucement ou remettez les gaz',
+  'Stall · Ease off the climb': 'Décrochage · Relâchez le manche',
+  Drafting: 'Aspiration',
   Display: 'Affichage',
   'Share → Add to Home Screen': 'Partager → Sur l’écran d’accueil',
   Fullscreen: 'Plein écran',

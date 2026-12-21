@@ -310,6 +310,14 @@ label svg {
   height: 100%;
   transform-origin: left;
 }
+#vario {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #d1eaff;
+}
+#vario.rising {
+  color: #66ffdb;
+}
 #release {
   color: #ffb297;
   font-size: 14px;
@@ -773,7 +781,9 @@ p {
   justify-content: center;
 }
 .stats {
-  justify-content: space-evenly;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 4px;
   font-size: 13px;
   margin: 20px auto;
   color: #d1eaff;

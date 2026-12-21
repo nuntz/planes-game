@@ -13,9 +13,11 @@ import './soundscape.js'
 import './reactions.js'
 import './flightEffects.js'
 import './controls.js'
+import './dynamics.js'
 import './pause.js'
 import './input.js'
 import './racing.js'
+import { goldSplit } from '../src/racing.js'
 import './studio.js'
 import './cockpit.js'
 import './gear.js'
@@ -144,7 +146,7 @@ function fly(s, digital = false, clock) {
       const event = advance(s, input, 1 / 60, undefined, clock && tickWeather(clock, 1 / 60, sky))
       if (event === 'pass') passed++
       if (event === 'complete') complete = true
-      assert.ok(s.speed <= topSpeed)
+      assert.ok(s.speed <= fleet[s.plane].topSpeed)
     }
   }
   let m = missions[s.id],
@@ -268,7 +270,7 @@ test('one continuous free flight crosses all nine regions without a reset or fas
     const start = s.time
     while (Math.hypot(field.x - s.x, field.z - s.z) > 150 && s.time - start < 200) {
       const cmd = {
-        lift: s.y < 1450 ? 1 : 0,
+        lift: s.y < 1450 ? 0.55 : 0,
         steer: clamp(2 * turn(bearing(s, field) - s.heading), -1, 1),
       }
       advance(s, cmd, 1 / 60)
@@ -690,18 +692,14 @@ test('Roundup aircraft fly through their orbit and join the V without teleportin
 test('gold pace planes have continuous positions and headings across every race gate', () => {
   for (const m of missions.filter((m) => [0, 4, 5].includes(m.kind))) {
     const s = launch(m.id)
-    let previous = m.start,
-      distance = 0
-    for (const point of m.route.slice(0, -1)) {
-      distance += dist(previous, point)
-      s.time = distance / 68 - 0.0001
+    for (let i = 0; i < m.route.length - 1; i++) {
+      s.time = goldSplit(m, i) - 0.0001
       const a = pacePlane(s)
       s.time += 0.0002
       const b = pacePlane(s)
       assert.ok(dist(a, b) < 0.02 && b.y > height(b.x, b.z) + 35)
       assert.ok(Math.abs(turn(a.heading - b.heading)) < 0.001)
       assert.ok(Math.abs(a.pitch - b.pitch) < 0.001 && Math.abs(a.bank - b.bank) < 0.001)
-      previous = point
     }
   }
 })

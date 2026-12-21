@@ -172,3 +172,16 @@ test('a shutter follows the recorded track even at a clip boundary and never str
     assert.deepEqual(clip.sample(time), pose)
   }
 })
+
+test('the Immelmann exit stays level through a simultaneous heading, pitch and bank wrap', () => {
+  const frames = [
+    [0, 0, 400, 0, 0, 3142, 3050, 1, 0],
+    [20, 0, 400, 40, 3142, 0, 0, 1, 0],
+  ]
+  for (const sample of [ghostClip(frames).sample(0.1), replayPose(frames, 0.1)]) {
+    const rotation = new T.Euler(sample.pitch, -sample.heading, -sample.bank, 'YXZ')
+    const forward = new T.Vector3(0, 0, -1).applyEuler(rotation)
+    const up = new T.Vector3(0, 1, 0).applyEuler(rotation)
+    assert.ok(forward.z > 0.99 && up.y > 0.99)
+  }
+})

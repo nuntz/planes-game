@@ -5,7 +5,7 @@ import { advanceSchedule, flightPose, timetable, yieldToPilot } from './itinerar
 import { escortPath, flybyApproach } from './trajectory.js'
 import { target } from './flight.js'
 import { inboundSpeed, lanes, resolveFlyby } from './flyby.js'
-import { groundVelocity } from './racing.js'
+import { predictFlight } from './racing.js'
 
 export const closePass = 10
 const range = 66
@@ -220,25 +220,24 @@ export function createTraffic(seed) {
     player.rotation.set(s.pitch, -s.heading, -s.bank - s.roll, 'YXZ')
   }
 
-  // Sweep a separate pair of hulls at constant velocity. The challengers
-  // are level by the intercept. Looking ahead must never score a pass.
+  // Predict the intercept with the same held controls as the ring
+  // sight. Sweep the last few metres in the challenger's frame.
   let path, obstacle
   const approach = new T.Object3D()
   function predict(s, sky, plane) {
     if (s.shield || s.parked || s.takeoff) return
-    const velocity = groundVelocity(s, sky)
-    const closing = inboundSpeed - velocity.z
     const distance = s.z - plane.position.z
-    if (closing <= 0 || distance < 0 || distance > closing * 3) return
-    alignPlayer(s)
+    if (distance < 0 || distance > (inboundSpeed + fleet[s.plane].topSpeed + (sky?.speed || 0)) * 3) return
+    const hit = predictFlight(s, sky, 3, (p, t) => p.z - plane.position.z - inboundSpeed * t)
+    if (!hit) return
+    hit.z = plane.position.z
+    alignPlayer(hit)
     if (path?.hull !== player.userData.hull) path = new Trace(player)
     path.valid = false
     path.sample(player)
-    const time = (distance + 30) / closing
-    for (const p of path.end) {
-      p.x += time * velocity.x
-      p.y += time * velocity.y
-      p.z -= time * closing
+    for (let i = 0; i < path.end.length; i++) {
+      path.start[i].z += 10
+      path.end[i].z -= 10
     }
     const [x, y] = lanes[course.indexOf(plane)]
     approach.position.set(x, 1440 + y, plane.position.z)

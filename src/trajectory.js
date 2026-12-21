@@ -1,9 +1,12 @@
 import { clamp, height, turn } from './world.js'
+import { turnRate } from './dynamics.js'
+import { fleet } from './planes.js'
 import { inboundSpeed } from './flyby.js'
 
 // Fly from the tag point toward a slot in the V, with limited turn rate and
 // acceleration so a sharp player turn cannot swing an escort sideways.
 export function escortPath(plane, s, index, restored) {
+  const frame = fleet[plane.userData.id]
   const row = 1 + Math.floor(index / 2)
   const offset = (index % 2 ? 1 : -1) * (32 + row * 16)
   const behind = 18 + row * 18
@@ -32,10 +35,11 @@ export function escortPath(plane, s, index, restored) {
       const vz = -forward * cos + (z - p.z) * 0.7
       const heading = -plane.rotation.y
       const error = turn(Math.atan2(vx, -vz) - heading)
-      const rate = clamp(2 * error, -1.05, 1.05)
+      const limitRate = turnRate(frame, Math.max(speed, frame.stall + 6), 1.02, 1)
+      const rate = clamp(2 * error, -limitRate, limitRate)
       const next = heading + rate * dt
-      const desired = clamp(Math.hypot(vx, vz), 26, 120)
-      speed += clamp(desired - speed, -28 * dt, 24 * dt)
+      const desired = clamp(Math.hypot(vx, vz), frame.stall + 4, frame.topSpeed)
+      speed += clamp(desired - speed, -28 * dt, frame.acceleration * dt)
       const dx = Math.sin(next),
         dz = -Math.cos(next)
       p.x += dx * speed * dt
@@ -53,7 +57,7 @@ export function escortPath(plane, s, index, restored) {
       p.y = Math.max(ground + 14, p.y + clamp((goal - p.y) * (1 - Math.exp(-3 * dt)), -limit, limit))
       const pitch = Math.atan2(p.y - before, dt * speed)
       const bank = -Math.atan((speed * rate) / 25)
-      const blend = 1 - Math.exp(-6 * dt)
+      const blend = 1 - Math.exp(-5.58 * dt / frame.rollTime)
       plane.rotation.set(
         plane.rotation.x + (pitch - plane.rotation.x) * blend,
         -next,

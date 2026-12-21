@@ -1,68 +1,28 @@
 import * as T from 'three'
-import { random, clamp, TAU } from './world.js'
+import { random, clamp } from './world.js'
 import { sunlight } from './lighting.js'
 import { cloudShapes, extent, origin } from './cloudShapes.js'
 import { cloudMaterial, cloudPass } from './cloudMaterial.js'
 
-const wrap = (x) => x - 16000 * Math.round(x / 16000)
+import { banks as layout, wrap } from './cloudBanks.js'
+
 const half = extent.clone().multiplyScalar(0.5)
 
 function skyBanks() {
-  const rng = random(4032)
-  const banks = []
-  function add(x, y, z, shape, scale, rise, yaw, fog = false) {
-    const size = new T.Vector3(scale, scale * rise, scale * (0.73 + rng() * 0.44))
+  return layout.map(({ position, shape, scale, rise, yaw, depth, fog }) => {
+    const size = new T.Vector3(scale, scale * rise, depth)
     const matrix = new T.Matrix4().makeRotationY(yaw).scale(size)
-    const position = new T.Vector3(x, y + (half.y - 5) * size.y, z)
     const inverse = new T.Matrix3().setFromMatrix4(matrix).invert()
-    banks.push({
-      position,
+    return {
+      position: new T.Vector3().copy(position),
       basis: matrix,
       matrix: matrix.clone(),
       inverse,
       offset: origin(shape),
       fog,
       distance: 0,
-    })
-  }
-  // Frame the first flight with two taller banks and a gap out to sea.
-  add(-1560, 865, -2680, 6, 16, 1.08, -0.24)
-  add(1780, 848, -2260, 4, 14, 1, 0.31)
-  add(-1689, 938, -4117, 5, 15, 1, 0.11)
-  add(480, 1070, -3980, 1, 12, 0.77, 0.24)
-  add(-530, 790, -3100, 0, 7.8, 0.63, -0.2)
-  for (let i = 0; i < 360 && banks.length < 117; i++) {
-    const x = (rng() - 0.5) * 16000,
-      z = (rng() - 0.5) * 16000
-    const y = 820 + rng() ** 2 * 1610
-    if (Math.hypot(x, z) < 2500 || (Math.abs(x) < 2200 && z < 0 && z > -4900)) continue
-    if (banks.some(({ position: p }) => wrap(p.x - x) ** 2 + wrap(p.z - z) ** 2 < 1090 ** 2)) continue
-    const shape = Math.floor(rng() * 8)
-    add(x, y, z, shape, 11 + rng() * 8, 0.71 + rng() * 0.64, rng() * TAU)
-  }
-  // Fragments peeling off the edges give the eye smaller landmarks for speed.
-  for (const { position: p } of banks.slice(0, 75)) {
-    const a = rng() * TAU
-    add(
-      p.x + 840 * Math.cos(a),
-      p.y - 295,
-      p.z + 840 * Math.sin(a),
-      Math.floor(rng() * 3),
-      4 + rng() * 5,
-      0.52 + rng() * 0.4,
-      a,
-    )
-  }
-  for (const [x, y, z] of [
-    [-7870, 241, -980],
-    [-6820, 335, 75],
-    [-480, 486, -7520],
-    [-920, 582, -6030],
-    [5220, 375, 5020],
-    [-5480, 332, -7380],
-  ])
-    add(x, y, z, 0, 17, 0.18, 0.1, true)
-  return banks
+    }
+  })
 }
 
 export function cloudLayer(scene) {

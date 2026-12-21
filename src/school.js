@@ -30,7 +30,8 @@ export function lessonInput(s, { lift: pitch = 0, boost = 0, brake = 0 }) {
   if (lesson.leg === 'climb') {
     if (s.y < 245) {
       if (pitch < 0.06 && !s.takeoff) return null
-      return { lift: 1 }
+      // Stay below the sustained climb limit even straight after rotation.
+      return { lift: 0.58 }
     }
     lesson.leg = 'level'
   }

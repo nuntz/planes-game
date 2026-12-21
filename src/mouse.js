@@ -76,7 +76,10 @@ export function flightMouse(world, dial, settings, engage, tap) {
     (e) => {
       if (e.ctrlKey || e.metaKey || settings.mouseMode === 'look' || !e.deltaY) return
       e.preventDefault()
-      if (e.timeStamp - wheelAt > 240 && engage()) tap(e.deltaY < 0 ? 'KeyQ' : 'KeyE')
+      if (e.timeStamp - wheelAt > 240 && engage()) {
+        if (e.altKey) tap(e.deltaY < 0 ? 'KeyK' : 'KeyU')
+        else tap(e.deltaY < 0 ? 'KeyQ' : 'KeyE')
+      }
       wheelAt = e.timeStamp
     },
     { passive: false },

@@ -5,21 +5,26 @@ import { canopy } from './canopy.js'
 import { lamp, landingLamp, turbine } from './finish.js'
 import { TAU, clamp, mix } from './world.js'
 
+// Speeds in m/s, acceleration in m/s², roll time in seconds. Climb is
+// sustained vertical speed at cruise power, before banking or loading cargo.
 const frames = [
-  'Racer',
-  'Biplane',
-  'Twin Prop',
-  'Delta',
-  'Glider',
-  'Aerobatic',
-  'Floatplane',
-  'Airliner',
-  'Sport Jet',
-  'Bush Plane',
-  'Flying Wing',
-  'Twin Boom',
-  'Triwing',
-]
+  // type            cruise  max  stall  climb  accel  roll  handling
+  ['Racer',              62, 112,    28,    25,    38, 0.93, 1],
+  ['Biplane',            52,  83,    19,    21,    24, 0.79, 1.16],
+  ['Twin Prop',          62, 102,    27,    23,    28, 1.18, 0.92],
+  ['Delta',              76, 124,    37,    34,    39, 0.98, 0.89],
+  ['Glider',             61,  92,    21,     0,    22, 1.36, 0.90],
+  ['Aerobatic',          66, 106,    23,    31,    37, 0.65, 1.24],
+  ['Floatplane',         54,  86,    22,    19,    23, 1.24, 0.89],
+  ['Airliner',           70, 114,    39,    24,    21, 1.82, 0.78],
+  ['Sport Jet',          74, 122,    32,    35,    42, 0.84, 1],
+  ['Bush Plane',         55,  88,    17,    22,    29, 1.04, 0.99],
+  ['Flying Wing',        69, 116,    30,    28,    32, 0.89, 1.08],
+  ['Twin Boom',          64, 108,    26,    26,    33, 1.01, 1.03],
+  ['Triwing',            53,  81,    18,    20,    25, 0.72, 1.21],
+].map(([type, speed, topSpeed, stall, climb, acceleration, rollTime, handling]) => ({
+  type, speed, topSpeed, stall, climb, acceleration, rollTime, handling,
+}))
 const names =
   'Firefly Sunbeam Bluebird Marlin Comet Bumblebee Nimbus Gull Cyclone Orion Peregrine Comet-II Starling Skipper Volt Arrow Merlin Tiger Swift Echo Ripple Kiwi Magpie Phoenix Tempest Zephyr Mako Wren Corsair Kestrel Sirocco Finch Stardust Moth Raven Nova Nomad Cloudhopper Dash Odyssey Rocket Skua Albatross Hawk Nautilus Skylark Dart Kite Blitz Alba Atlas Osprey Condor Typhoon Arrowhead Halo Zenith Goldfinch Mango Lagoon Albatross-II Rusty Nimbus-II Frostbite Yeti Aurora'.split(
     ' ',
@@ -52,11 +57,10 @@ export const fleet = names.map((name, i) => {
     frame,
     propulsion: [3, 7, 8, 10].includes(frame) ? 'jet' : frame === 4 ? 'glider' : 'prop',
     paint,
-    type: frames[frame],
+    ...frames[frame],
     id: i,
     number: String(i + 7).padStart(2, '0'),
-    speed: [62, 52, 62, 76, 61, 66, 54, 70, 74, 55, 69, 64, 53][frame] + Math.floor(i / 13),
-    handling: [1, 1.16, 0.92, 0.89, 0.9, 1.24, 0.89, 0.78, 1, 0.99, 1.08, 1.03, 1.21][frame],
+    speed: frames[frame].speed + Math.floor(i / 13),
     boost: 5 + ((i * 7) % 5),
   }
 })
@@ -70,6 +74,8 @@ fleet.push({
   paint: '#262452',
   speed: 81,
   handling: 1.18,
+  topSpeed: 125,
+  rollTime: 0.76,
   boost: 9,
 })
 
@@ -232,6 +238,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   if (cache.has(key)) return cache.get(key).clone()
   const root = new T.Group(),
     parts = []
+  root.userData.id = id
   root.userData.propellers = []
   const { frame: f, number, propulsion } = fleet[id]
   root.userData.livery = livery

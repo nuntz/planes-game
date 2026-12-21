@@ -46,7 +46,7 @@ Boosts and fast low passes blur the edges of the view on **High** and **Auto · 
 
 ### Mouse and controller
 
-Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and drag to look around.
+Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and scroll up for a loop or down for an Immelmann. Hold **Alt** and drag to look around.
 
 For a controller with a standard browser mapping, press a button to connect. The left stick steers and the right stick looks around. Squeeze the triggers partway for finer speed control. Disconnecting the active controller pauses the flight.
 
@@ -54,6 +54,7 @@ For a controller with a standard browser mapping, press a button to connect. The
 | --- | --- |
 | RT / R2 and LT / L2 | Boost and brake |
 | LB / L1 and RB / R1 | Roll left and right |
+| L3 / R3 | Loop / Immelmann |
 | A / × and B / ○ | Fly or select, and go back in menus |
 | X / □ and Y / △ | Retry and change camera |
 | D-pad left, right, up | Flight map, hangar, postcards |
@@ -65,7 +66,13 @@ Navigate menus with the D-pad or left stick. In **Pause → Controls → Control
 
 Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
-Climbing costs airspeed and diving builds it. The steeper the climb or dive, the faster your speed changes. After you level out, the plane gradually returns to cruise speed. You can carry speed from a dive into your next climb.
+Compare cruise, top speed, stall speed, climb and roll time in the **Hangar**. A biplane can bank quickly and take a tight inside line. An airliner needs more room to turn and more speed on final. Brake before the bend and use boost on the way out. Hard turns bleed speed. In Pursuit, tuck in behind the leader to reduce drag and watch for **Drafting**.
+
+Climbing costs airspeed and diving builds it. Carry speed from a dive into your next climb, or save boost for a steep ridge. Below stall speed the nose drops and supported controllers vibrate. Ease off the climb to regain speed, then pull up gradually.
+
+**Gliders** launch from the runway and fly unpowered in free flight. Look for rising air under drifting cumulus clouds and on slopes facing into the wind. Watch the vertical speed readout turn mint as you gain height. Expect rough air on the far side of a ridge. On missions, Flyby Run and deliveries, use the boost control for a short rechargeable tow. It also counts at blue rings.
+
+**Aerobatics** work in any aircraft. Enter near cruise speed with room overhead. A loop returns you to your original heading. An Immelmann climbs through half a loop and rolls upright on the opposite heading. Both count at pink rings. On touchscreens, hold Boost and tap Roll for a loop, or hold Brake and tap Roll for an Immelmann.
 
 Watch the trailing edges as you fly. Bank right and the right aileron rises, the left drops and the rudder swings right. Pull up to raise the elevators, or brake to lower both flaps. On the Delta and Flying Wing, the outer wing panels combine pitch and roll as elevons.
 
@@ -80,6 +87,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Shift | Boost. Release to recharge |
 | Space | Brake and tighten turns |
 | Q / E | Roll left / right |
+| K / U | Loop / Immelmann |
 | C | Cycle Chase, Wide, Overhead and Cockpit |
 | V | Freeze the flight and open photo mode |
 | I | Watch the last minute of flight |
@@ -264,13 +272,15 @@ Aim inside the four white arcs for a **Perfect** pass. The arcs and sight turn m
 
 Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successive ring, up to a full tank. Mint segments mark perfect passes. A gold segment means you cleared the ring outside the center and broke the streak. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
-Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Older records use gold pace until you beat them.
+Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear on the map until you finish a fresh run. Your stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
 
 Chain every ring in a single streak to earn a **Perfect** badge on the flight map. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
 
 In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
 
 **Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. The plane flares automatically, touches down on the main wheels and settles into its rollout. On takeoff, watch the nose wheel lift first. Biplanes and bush planes raise their tails as they gain speed. Retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
+
+**Manual runways.** Choose **Pause → Settings → Takeoff and landing → Manual**. Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
 
 **Water landings.** In a floatplane such as Nimbus, find a stretch of open water with about 300 m clear ahead. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Use the climb key or boost to take off along the same heading. Stay clear of boats and the shore.
 
@@ -316,6 +326,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - After `npm run build`, run `node check.mjs audio` to check the boat horn and tower radio, measure aircraft, waterfall, menu and finish audio and verify the music, mute and pause controls in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
+- `node check.mjs dynamics` checks manual takeoff, resuming a loop, and the glider hangar on desktop and mobile.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs reactions` captures low passes over sheep, flamingos and gulls, and checks the French runway call with sound off.
 - `node check.mjs effects` captures nine flight views covering the new lighting, weather and aircraft effects. Run `node check.mjs studio` to check the photo sliders and PNG export.

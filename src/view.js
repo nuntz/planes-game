@@ -25,7 +25,7 @@ import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
 import { zone } from './contracts.js'
 import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
-import { target, runway, touchdownAge, topSpeed } from './flight.js'
+import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
 const v = new T.Vector3()
@@ -311,7 +311,8 @@ export function createView(canvas, quality = 'auto') {
       const span = player.userData.span
       const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
       for (const ribbon of ribbons) ribbon(player, rainbow)
-      const speed = T.MathUtils.smoothstep(s.speed, 82, topSpeed)
+      const frame = fleet[s.plane]
+      const speed = T.MathUtils.smoothstep(s.speed, frame.speed + 10, frame.topSpeed)
       const power = s.boost ? 1 : speed * 0.58
       const load = Math.max(Math.abs(s.bank) * 0.55, Math.abs(Math.sin(s.roll / 2)))
       const wake = Math.max(power, load * 0.76)
@@ -467,13 +468,16 @@ export function createView(canvas, quality = 'auto') {
     sparks.emit(s, livePlane, missions[s.id].route[s.progress - 1].action)
   }
   function deflect(input, s, dt) {
-    if (s.parked || s.takeoff) {
+    if (s.manual && s.takeoff && !s.afloat) livePlane?.surfaces(input, 0, dt)
+    else if (s.parked || s.takeoff) {
       const t = touchdownAge(s)
       const lift = s.takeoff
         ? 0.65 * T.MathUtils.smoothstep(s.speed, 14, 30) * (1 - T.MathUtils.smoothstep(s.speed, 34, 50))
         : 0.53 * (1 - T.MathUtils.smoothstep(t, 0, 0.9))
       const brake = s.takeoff ? 0.42 : T.MathUtils.smoothstep(s.speed, 0, 16)
       livePlane?.surfaces({ lift, brake }, 0, dt)
+    } else if (s.arc) {
+      livePlane?.surfaces({ lift: s.arc.twist ? 0 : 1 }, s.arc.twist ? 1 : 0, dt)
     } else livePlane?.surfaces(input, s.spin, dt)
   }
   const soundScene = {

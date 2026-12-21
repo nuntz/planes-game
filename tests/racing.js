@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { advance, launch, resetLeg, score } from '../src/flight.js'
 import { missions, turn } from '../src/world.js'
 import {
+  flightModel,
   raceTime,
   recordPose,
   replayPose,
@@ -32,7 +33,8 @@ test('the sight predicts the point of passage in a crosswind and drops a gate be
   const drift = aimAtGate(s, gate, sky, 52)
   assert.ok(drift.point.x > 25 && !drift.centered)
   assert.ok(drift.point.y > gate.y)
-  assert.deepEqual(aimAtGate({ ...s, shield: 3 }, gate, sky, 52), still)
+  const protectedPass = aimAtGate({ ...s, shield: 3 }, gate, sky, 52)
+  assert.ok(protectedPass.point.x > still.point.x && protectedPass.point.x < drift.point.x)
   const low = aimAtGate({ ...s, y: 30 }, gate, sky, 52)
   assert.ok(low.point.x < drift.point.x)
   assert.equal(low.point.y, 30)
@@ -113,14 +115,14 @@ test('gate splits compare with the corresponding best pass or fall back to gold 
   assert.deepEqual(split(s, { splits: [5.25] }), { label: 'Best', delta: -1.25 })
   const gold = split(s, { time: 90 })
   assert.equal(gold.label, 'Gold')
-  assert.equal(gold.delta, 4 - 315 / 68)
+  assert.equal(gold.delta, 4 - 315 / 76)
   assert.deepEqual(split(s), gold)
   assert.equal(raceTime(59.999), '1:00.00')
 })
 
 test('the timer and splits share a reference when hiding the ghost, selecting gold or flying Roundup', () => {
-  const best = { time: 48, splits: Array(missions[0].goal).fill(6) }
-  const roundup = { time: 55, splits: Array(missions[1].goal).fill(7) }
+  const best = { model: flightModel, time: 48, splits: Array(missions[0].goal).fill(6) }
+  const roundup = { model: flightModel, time: 55, splits: Array(missions[1].goal).fill(7) }
   const save = { records: { 0: best, 1: roundup }, pace: 'best' }
   assert.equal(timingRecord(0, save, true), best)
   assert.equal(timingRecord(0, save, false), undefined)

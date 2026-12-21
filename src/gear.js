@@ -71,8 +71,9 @@ function groundPose(s, g, frame) {
   g.heading = s.heading
   if (!s.parked && !s.takeoff) {
     if (!s.boost && !s.spin && s.pitch <= 0) {
-      if (g.down && Math.abs(Math.sin(s.heading)) < 0.38) g.pitch = finalPitch(s.pitch, s.y, false)
-      else if (frame === 6 && s.speed <= 44) g.pitch = finalPitch(s.pitch, s.y, true)
+      if (g.down && Math.abs(Math.sin(s.heading)) < 0.38) {
+        if (!s.manual) g.pitch = finalPitch(s.pitch, s.y, false)
+      } else if (frame === 6 && s.speed <= 44) g.pitch = finalPitch(s.pitch, s.y, true)
     }
     return
   }
@@ -88,8 +89,8 @@ function groundPose(s, g, frame) {
     g.altitude += 0.11 * onStep * (1 - climb)
   } else if (s.takeoff) {
     const tail = fixed ? tailDown * (1 - ease(speed, 5, 22)) : 0
-    g.pitch = tail + 0.14 * rotate * (1 - climb) + s.pitch
-    if (!fixed && frame !== 6) g.altitude += 0.13 * rotate * (1 - climb)
+    g.pitch = tail + (s.manual ? 0 : 0.14 * rotate * (1 - climb)) + s.pitch
+    if (!s.manual && !fixed && frame !== 6) g.altitude += 0.13 * rotate * (1 - climb)
   } else if (fixed) {
     g.pitch = mix(tailDown, 0.066, ease(speed, 5, 24))
   }

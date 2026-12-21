@@ -80,12 +80,12 @@ export function contractBoard(routes, account) {
 export function updateCargo(s, dt, exposure, sky) {
   const job = s.delivery
   if (job.cargo === 'Fragile') {
-    const strain = 6 * clamp((Math.abs(s.bank) - 0.5) / 0.5) + (s.spin ? 15 : 0)
+    const strain = 6 * clamp((Math.abs(s.bank) - 0.5) / 0.5) + (s.spin || s.arc ? 15 : 0)
     const gust = exposure * Math.abs(sky?.surge ?? 0) * (sky?.speed ?? 0) * 0.055
     job.smoothness = Math.max(0, job.smoothness - dt * (strain + (s.boost ? 4 : 0) + gust))
     if (!job.smoothness) job.damaged = true
   }
-  if (job.cargo === 'Livestock' && (s.spin || s.pitch < -Math.PI / 6)) job.damaged = true
+  if (job.cargo === 'Livestock' && (s.spin || s.arc || s.pitch < -Math.PI / 6)) job.damaged = true
   const leg = job.leg
   if (!leg || job.gate === 2) return
   if (s.y > leg.ceiling) job.gate = 0

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { advance, launch, score } from '../src/flight.js'
-import { recordPose } from '../src/racing.js'
+import { ghostKey, recordPose } from '../src/racing.js'
 import { control } from './pilot.js'
 
 export default async function studio(page, shot) {
@@ -120,13 +120,13 @@ export default async function studio(page, shot) {
   assert.ok(s.done)
   recordPose(s)
   await page.addInitScript(
-    ({ record, frames }) => {
+    ({ key, record, frames }) => {
       const save = JSON.parse(localStorage.getItem('planes.airclub.v1'))
       save.records[0] = record
       localStorage.setItem('planes.airclub.v1', JSON.stringify(save))
-      localStorage.setItem('planes.ghost.v1.0', JSON.stringify({ time: record.time, frames }))
+      localStorage.setItem(key, JSON.stringify({ time: record.time, frames }))
     },
-    { record: score(s), frames: s.trace.frames },
+    { key: ghostKey(0), record: score(s), frames: s.trace.frames },
   )
   await page.reload()
   await page.waitForSelector('#launch')

@@ -45,6 +45,8 @@ export const buttons = {
   leftRoll: 1 << 4,
   rightRoll: 1 << 5,
   pause: 1 << 9,
+  loop: 1 << 10,
+  immelmann: 1 << 11,
   up: 1 << 12,
   down: 1 << 13,
   left: 1 << 14,

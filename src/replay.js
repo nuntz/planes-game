@@ -1,6 +1,6 @@
-import { clamp, dist, mix, turn } from './math.js'
+import { clamp, dist, mix } from './math.js'
 import { missions } from './world.js'
-import { ringCourse } from './racing.js'
+import { interpolateAttitude, ringCourse } from './racing.js'
 import { fleet } from './planes.js'
 import { daylight, dayLength } from './weather.js'
 
@@ -26,7 +26,7 @@ function clip(frames, splits) {
     const pose = { ...a, at }
     for (const key of ['x', 'y', 'z', 'speed', 'time', 'travel', 'clock', 'parkedTime'])
       pose[key] = mix(a[key], b[key], u)
-    for (const key of ['heading', 'pitch', 'bank']) pose[key] += turn(b[key] - a[key]) * u
+    Object.assign(pose, interpolateAttitude(a, b, u))
     if (a.sky) {
       const sky = (pose.sky = { ...a.sky })
       const delta = (b.sky.dayTime - sky.dayTime + dayLength) % dayLength
@@ -54,7 +54,7 @@ function clip(frames, splits) {
   }
 }
 
-// v1 ghosts store quarter metres, milliradians and a centisecond race
+// Ghosts store quarter metres, milliradians and a centisecond race
 // clock. Cut out penalty time and never interpolate through a respawn.
 export function ghostClip(frames, id, splits = []) {
   if (!frames?.length) return

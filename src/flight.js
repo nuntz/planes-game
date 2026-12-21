@@ -10,33 +10,24 @@ import {
   flightSurface,
   mix,
   turn,
-  TAU,
 } from './world.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { reach } from './watersheds.js'
 import { fleet } from './planes.js'
-import { checkpoint, goldSpeed, ringCourse } from './racing.js'
-import { windExposure, verticalWind } from './weather.js'
+import { checkpoint, flightModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
+import { flyStep } from './dynamics.js'
 
-export const topSpeed = 112
-const minimumSpeed = 30
-const rollDuration = 0.93
+export { goldTime }
 
-// Integrate a constant roll rate with short ramps at both ends. The hull,
-// cockpit and recorded bank all use the same angle, even after a reload.
-function rollAngle(t) {
-  const ramp = 0.13
-  const edge = Math.min(t, 1 - t)
-  const distance = edge < ramp ? edge * edge / (2 * ramp) : edge - ramp / 2
-  const angle = TAU * distance / (1 - ramp)
-  return t < 0.5 ? angle : TAU - angle
-}
+// Fleet-wide bound for course length and audio normalization.
+export const topSpeed = Math.max(...fleet.map((p) => p.topSpeed))
 
 export function launch(id, plane = 0) {
   const mission = missions[id] || missions[0]
   return {
     ...mission.start,
+    model: flightModel,
     plane,
     id,
     heading: mission.hd,
@@ -136,6 +127,10 @@ export function resetLeg(s) {
     s.delivery.recoveries++
     if (s.delivery.id) s.delivery.elapsed += 4
   }
+  delete s.arc
+  delete s.stick
+  delete s.verticalSpeed
+  s.stalled = s.unload = s.drafting = false
   delete s.gear
   delete s.condensedAt
   delete s.landing
@@ -183,16 +178,14 @@ export function resetLeg(s) {
   })
   s.penalty += 4
 }
-export function goldTime(m) {
-  return m.kind === 3 ? m.goal * 1.18 + 5 : m.length / goldSpeed
-}
 export function score(s) {
   const m = missions[s.id],
     time = s.time + s.penalty
   return {
     time,
+    model: s.model,
     splits: s.splits,
-    stars: time < goldTime(m) ? 3 : time < (m.kind === 3 ? m.goal * 1.6 + 10 : m.length / 49) ? 2 : 1,
+    stars: time < goldTime(m) ? 3 : time < silverTime(m) ? 2 : 1,
   }
 }
 export function park(s, field) {
@@ -242,6 +235,7 @@ export function landingStatus(s) {
   if (s.y >= 90) return
   const remaining = runwayRemaining(s)
   if (s.parked || s.takeoff) return 'ground'
+  if (s.arc || s.spin) return remaining === null ? undefined : 'wings'
   if (remaining === null) {
     if (fleet[s.plane].frame !== 6 || height(s.x, s.z) >= -12) return
     if (!openWater(s)) return 'shore'
@@ -250,11 +244,13 @@ export function landingStatus(s) {
     return 'water'
   }
   if (Math.abs(Math.sin(s.heading)) >= 0.38) return 'align'
+  if (s.manual && Math.abs(s.bank) > 0.22) return 'wings'
+  if (s.manual && s.speed > fleet[s.plane].stall + 19) return 'brake'
   // Allow the speed picked up on final, but still require room to stop.
   if (s.boost || s.speed > fleet[s.plane].speed + 6) return 'brake'
   const stoppingDistance = s.speed ** 2 / (2 * rolloutDeceleration)
   if (remaining < stoppingDistance + 5) return 'short'
-  return 'clear'
+  return s.manual ? 'flare' : 'clear'
 }
 function checkContact(s, traffic, sky, obstacles, ground) {
   const obstacle = ground || s.shield ? undefined : obstacles?.check(s, sky)
@@ -273,43 +269,12 @@ function checkContact(s, traffic, sky, obstacles, ground) {
   }
 }
 
-// Resolve gusts in aircraft axes. A gust across the wings rolls the
-// aircraft, while air arriving head-on and rising air lift the nose.
-// Feed the disturbances through the normal controls so they change the
-// flight path and the pilot can bank or pitch against them.
-function attitude(s, p, steer, lift, dt, sky, clearance) {
-  let bank = steer * 1.02,
-    pitch = lift * (lift > 0 && s.delivery?.cargo === 'Heavy' ? 0.45 : 0.68),
-    exposure = 0
-  if (sky?.speed) {
-    exposure = windExposure(s, clearance)
-    const sin = Math.sin(s.heading),
-      cos = Math.cos(s.heading)
-    const cross = sky.windX * cos + sky.windZ * sin
-    const head = sky.windZ * cos - sky.windX * sin
-    const t = s.time - dt
-    const gust = 0.58 * (sky.surge ?? 0) + 0.42 * Math.sin(5.1 * t)
-    const eddy = 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t)
-    const response =
-      exposure *
-      clamp((clearance - 32) / 65) *
-      clamp(t) *
-      clamp(62 / s.speed, 0.6, 1.2) *
-      (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
-    bank += response * (cross * gust * 0.024 + sky.speed * eddy * 0.009)
-    pitch += response * (head * gust * 0.008 + sky.draft * 0.034 + sky.speed * eddy * 0.003)
-  }
-  s.bank = mix(s.bank, bank, 1 - Math.exp(-6 * dt))
-  s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-5 * dt))
-  return exposure
-}
-
 // Capture the entry to the assisted flare on the physics tick. A slow
 // renderer or a save between frames must start at the same height and attitude.
 function land(s, altitude, water) {
   const y = water ? 1.85 : 20.6
   const drop = Math.max(0, altitude - y)
-  const duration = water ? 0.12 : clamp(Math.sqrt(drop) * 0.31, 0.24, 1)
+  const duration = water ? 0.12 : s.manual ? 0.02 : clamp(Math.sqrt(drop) * 0.31, 0.24, 1)
   // Use aerodynamic drag until the wheels load up, reserving enough
   // pavement for full braking even on a late assisted landing.
   const spare = water ? 0 : runwayRemaining(s) - 5 - s.speed ** 2 / (2 * rolloutDeceleration)
@@ -323,6 +288,8 @@ function land(s, altitude, water) {
     bank: turn(s.bank + s.roll),
     heading: s.heading,
   }
+  s.stalled = s.unload = s.drafting = false
+  delete s.verticalSpeed
   s.afloat = water
   if (water) s.shield = 0
   else s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
@@ -339,19 +306,54 @@ export function touchdownAge(s) {
   return l ? s.time + (s.parkedTime || 0) - l.start - l.duration : Infinity
 }
 
+export function rotationSpeed(s) {
+  return Math.max(27, fleet[s.plane].stall + 8) + (s.delivery?.cargo === 'Heavy' ? 4 : 0)
+}
+
+const groundAcceleration = (s) => fleet[s.plane].acceleration * (s.delivery?.cargo === 'Heavy' ? 0.4 : 0.62)
+
+// Throttle starts the ground roll. The pilot steers until rotation, then
+// takes over pitch and bank as soon as the wheels are clear.
+function groundRoll(s, input, dt, sky) {
+  const { steer = 0, lift = 0, brake = 0 } = input
+  const p = fleet[s.plane]
+  const acceleration = groundAcceleration(s)
+  s.speed = clamp(s.speed + dt * mix(acceleration, -rolloutDeceleration, +brake), 0, p.speed)
+  s.heading = turn(s.heading + steer * dt * 0.48 * clamp(s.speed / 12))
+  const rotate = s.speed >= rotationSpeed(s) && lift > 0
+  s.pitch = mix(s.pitch, rotate ? lift * 0.32 : 0, 1 - Math.exp(-5 * dt))
+  const drift = clamp(s.speed / rotationSpeed(s)) * (0.16 + 0.49 * clamp((s.y - 20.6) / 2))
+  s.x += dt * (s.speed * Math.sin(s.heading) + (sky?.windX || 0) * drift)
+  s.z += dt * (-s.speed * Math.cos(s.heading) + (sky?.windZ || 0) * drift)
+  s.y += dt * s.speed * Math.sin(s.pitch)
+  if (!s.speed) {
+    s.takeoff = false
+    s.parked = true
+    s.pitch = 0
+    s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
+  } else if (s.y >= 21.2) {
+    s.takeoff = false
+    if (s.delivery) s.delivery.departed = true
+  }
+}
+
 export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.done) return
   const m = missions[s.id],
     p = fleet[s.plane]
-  const { steer = 0, lift = 0, boost = false, brake = false, roll = 0 } = input
+  const { steer = 0, lift = 0, boost = false, brake = false } = input
   const heavy = s.delivery?.cargo === 'Heavy'
-  if (s.delivery?.id && (s.delivery.departed || s.takeoff || lift > 0 || boost)) s.delivery.elapsed += dt
+  if (input.manual !== undefined) s.manual = input.manual
+  const manual = s.manual && !s.afloat
+  const departing = manual ? boost && !brake : lift > 0 || boost
+  if (s.delivery?.id && (s.delivery.departed || s.takeoff || departing)) s.delivery.elapsed += dt
   if (s.landing && touchdownAge(s) > 1.6) delete s.landing
   if (s.parked) {
     // A late touchdown may leave enough room to stop but not accelerate again.
-    const turnAround = !s.afloat && runwayRemaining(s) < (heavy ? 155 : 100)
+    const required = manual ? rotationSpeed(s) ** 2 / (2 * groundAcceleration(s)) + 55 : heavy ? 155 : 100
+    const turnAround = !s.afloat && runwayRemaining(s) < required
     const unloading = s.unloading || (s.delivery && touchdownAge(s) < 0)
-    if (!unloading && (lift > 0 || boost) && (!turnAround || s.speed === 0)) {
+    if (!unloading && departing && (!turnAround || s.speed === 0)) {
       if (turnAround) s.heading = s.heading === 0 ? Math.PI : 0
       if (s.landing) s.landing.power = s.time + (s.parkedTime || 0)
       s.parked = false
@@ -385,6 +387,15 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   s.shield = Math.max(0, (s.shield || 0) - dt)
   if ((!s.takeoff || s.afloat) && !s.shield) obstacles?.begin(s)
   s.time += dt
+  if (s.takeoff && manual) {
+    groundRoll(s, input, dt, sky)
+    if (runwayIndex(s) < 0 && s.y < 24) {
+      // A runway excursion must also reset a delivery before departure.
+      if (s.delivery) s.delivery.departed = true
+      return checkContact(s, traffic, sky, obstacles, true)
+    }
+    return
+  }
   if (s.takeoff) {
     s.speed = Math.min(50, s.speed + dt * (s.afloat ? 12 : heavy ? 15 : 23))
     // Flight path angle trails the nose through rotation. Build lift
@@ -405,57 +416,16 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     }
     return
   }
-  // Triggers vary throttle and fuel use together. A key or mouse button
-  // still requests full power, and braking always cuts boost.
-  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed
+  const x0 = s.x,
+    y0 = s.y,
+    z0 = s.z
+  const alighting = p.frame === 6 && s.y < 31 && (!boost || brake) && landingStatus(s) === 'water'
+  const leader = m?.kind === 3 ? target(s) : undefined
+  s.stick = { steer, lift, boost, brake }
+  const exposure = flyStep(s, input, dt, sky, leader, alighting)
   if (p.propulsion === 'jet') {
     if (!s.boost || boost < 0.97) s.condensedAt = undefined
     else if (s.speed >= 99) s.condensedAt ??= s.time
-  }
-  if (!boost) s.failed = false
-  s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
-  if (s.charge < 0.003) s.failed = true
-  const cruise = m?.kind === 3 && s.near ? 51 : p.speed
-  const targetSpeed = brake ? mix(cruise, minimumSpeed, +brake) : s.boost ? mix(cruise, topSpeed, +boost) : cruise
-  // Carry momentum through level-off. Only respond faster when the trigger
-  // acts in the requested direction, so a little boost can't slow a dive.
-  const powered = brake ? s.speed > targetSpeed : s.boost && s.speed < targetSpeed
-  const response = powered ? 2.2 : 0.65
-  s.speed = mix(s.speed, targetSpeed, 1 - Math.exp(-response * dt))
-  const factor = p.handling * (brake ? 1 + 0.2 * brake : s.boost ? 1 - 0.15 * boost : 1)
-  const clearance = sky?.speed ? s.y - flightSurface(s.x, s.z) : 0
-  const exposure = attitude(s, p, steer, lift, dt, sky, clearance)
-  s.heading = turn(s.heading + dt * (0.7 * s.bank + 0.26 * steer) * factor)
-  if (s.spin === 0 && roll) {
-    s.spin = roll
-    s.rollStart = s.time - dt
-  }
-  if (s.spin) {
-    // Complete an old save's linear roll without jumping to a different angle.
-    if (s.rollStart == null) s.roll += (dt * TAU * s.spin) / rollDuration
-    else s.roll = rollAngle(clamp((s.time - s.rollStart) / rollDuration)) * s.spin
-    s.rollReady = 1.15
-    if (Math.abs(s.roll) >= TAU) s.roll = s.spin = 0
-  }
-  s.rollReady = Math.max(0, s.rollReady - dt)
-  // Ease a slow descent into a flare instead of snapping to sea level.
-  const alighting = p.frame === 6 && s.y < 31 && landingStatus(s) === 'water'
-  if (alighting) s.pitch = Math.max(s.pitch, -0.055 - 0.022 * Math.max(0, s.y - 2))
-  const x0 = s.x,
-    y0 = s.y,
-    z0 = s.z,
-    v = s.speed * dt
-  s.x += v * Math.cos(s.pitch) * Math.sin(s.heading)
-  s.z -= v * Math.cos(s.pitch) * Math.cos(s.heading)
-  s.y = Math.min(2450, s.y + v * Math.sin(s.pitch))
-  // Trade kinetic energy for height along the flight path, before wind drift.
-  const speedSquared = s.speed ** 2 - 2 * 9.81 * (s.y - y0)
-  s.speed = Math.sqrt(clamp(speedSquared, minimumSpeed ** 2, topSpeed ** 2))
-  if (exposure) {
-    const drift = dt * exposure
-    s.x += sky.windX * drift
-    s.z += sky.windZ * drift
-    s.y = Math.min(2450, s.y + verticalWind(sky, clearance) * drift)
   }
   if (s.delivery?.id) updateCargo(s, dt, exposure, sky)
   if (s.delivery) s.delivery.flown += Math.hypot(s.x - x0, s.z - z0)
@@ -464,10 +434,24 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     s.bank = 0
   }
   const surface = flightSurface(s.x, s.z)
-  const ground = s.y < surface + 6
+  const onStrip = manual && s.y < 31 && runwayIndex(s) >= 0
+  const ground = onStrip ? s.y <= 20.6 : s.y < surface + 6
+  if (onStrip && ground && landingStatus(s) === 'flare' && s.verticalSpeed > -12) {
+    if (s.verticalSpeed >= -3.5) return land(s, 20.6, false)
+    // Return part of the impact speed. A pilot can ease off, settle,
+    // or add power and climb out without recording a delivery.
+    s.y = 20.61
+    s.pitch = Math.atan2(-0.58 * s.verticalSpeed, s.speed)
+    s.speed *= 0.93
+    if (s.delivery?.cargo === 'Fragile') {
+      s.delivery.smoothness = Math.max(0, s.delivery.smoothness + 2 * s.verticalSpeed)
+      if (!s.delivery.smoothness) s.delivery.damaged = true
+    }
+    return 'bounce'
+  }
   // Preserve the gentle braking assist. At normal cruise, leave low passes
   // alone until the step that would otherwise register a terrain strike.
-  if ((ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear')
+  if (!manual && (ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear')
     return land(s, y0, false)
   const climbingOffWater = p.frame === 6 && s.pitch > 0 && s.y > 2 && s.y < 6 && height(s.x, s.z) < -12
   const contact = checkContact(
@@ -496,7 +480,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   if (m.kind === 3) {
     s.near = d < 180
     if (s.near) s.progress += dt
-  } else if (m.kind === 1 ? d < m.radius : d < m.radius + v + 1) {
+  } else if (m.kind === 1 ? d < m.radius : d < m.radius + s.speed * dt + 1) {
     // Measure precision exactly at the ring plane, even during a fast dive.
     const side = (x, z) => (x - g.x) * Math.sin(g.heading) - (z - g.z) * Math.cos(g.heading)
     const from = side(x0, z0),
@@ -581,17 +565,19 @@ export function runway(s, visited) {
 export function pacePlane(s) {
   const m = missions[s.id]
   if (!ringCourse(m) || s.done) return
-  let distance = (s.time + s.penalty) * goldSpeed
+  const time = s.time + s.penalty
+  let start = 0
   let prev,
     a = m.start
   for (const [i, b] of m.route.entries()) {
-    const len = dist(a, b)
-    if (distance <= len) {
+    const end = goldSplit(m, i)
+    if (time <= end) {
+      const distance = (dist(a, b) * (time - start)) / (end - start)
       const pose = coursePose(prev, a, b, m.route[i + 1], distance)
       pose.y += 3
       return pose
     }
-    distance -= len
+    start = end
     prev = a
     a = b
   }

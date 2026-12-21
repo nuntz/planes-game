@@ -1,0 +1,194 @@
+import { clamp, mix, turn, TAU, flightSurface } from './world.js'
+import { fleet } from './planes.js'
+import { windExposure, verticalWind } from './weather.js'
+import { thermal } from './cloudBanks.js'
+
+const gravity = 9.81
+
+// Sample terrain along the actual wind vector. The lee has a descending
+// mean flow and alternating eddies. High above a ridge both fade away.
+export function airMotion(s, sky, clearance) {
+  const wind = sky?.speed || 0
+  const exposure = windExposure(s, clearance)
+  let rise = 0,
+    rough = 0
+  if (exposure && wind && clearance < 430) {
+    const dx = (90 * sky.windX) / wind,
+      dz = (90 * sky.windZ) / wind
+    const slope = (flightSurface(s.x + dx, s.z + dz) - flightSurface(s.x - dx, s.z - dz)) / 180
+    const flow = wind * clamp(slope, -1, 1) * clamp((430 - clearance) / 300)
+    rough = Math.max(0, -flow)
+    rise = flow > 0 ? flow : flow * 0.4 + rough * 0.65 * Math.sin(4.3 * s.time)
+  }
+  if (exposure && sky && !s.run) rise += thermal(s, sky)
+  const drift = wind ? Math.max(exposure, s.manual && !s.run ? 0.65 * clamp(1 - s.shield / 3) : 0) : 0
+  return {
+    exposure: wind ? exposure : 0,
+    x: drift ? sky.windX * drift : 0,
+    z: drift ? sky.windZ * drift : 0,
+    y: exposure * (rise + (wind ? verticalWind(sky, clearance) : 0)),
+    rough: exposure * rough,
+  }
+}
+
+// A narrow wake behind the Pursuit leader. Crossing its track or flying
+// alongside it gives no benefit.
+export function slipstream(s, lead) {
+  if (!lead) return 0
+  const dx = lead.x - s.x,
+    dz = lead.z - s.z
+  const sin = Math.sin(lead.heading),
+    cos = Math.cos(lead.heading)
+  const behind = dx * sin - dz * cos
+  if (behind < 12 || behind > 165) return 0
+  const offset = Math.hypot(dx * cos + dz * sin, lead.y - s.y - behind * Math.tan(lead.pitch))
+  return (
+    clamp((165 - behind) / 80) * clamp(1 - offset / 24) * clamp(2 * Math.cos(s.heading - lead.heading) - 1)
+  )
+}
+
+// Integrate constant angular speed with short ramps at both ends.
+function rollAngle(t) {
+  const ramp = 0.13
+  const edge = Math.min(t, 1 - t)
+  const distance = edge < ramp ? (edge * edge) / (2 * ramp) : edge - ramp / 2
+  const angle = (TAU * distance) / (1 - ramp)
+  return t < 0.5 ? angle : TAU - angle
+}
+
+function aerobatics(s, p, input, dt) {
+  const { roll, loop, immelmann } = input
+  if (!s.spin && !s.arc && !s.stalled) {
+    if ((loop || immelmann) && s.speed >= Math.max(43, p.stall + 12) && s.y < 2280) {
+      // Parameterize the arc by distance, so losing airspeed at the top
+      // slows the rotation too. Reserve kinetic energy to clear the crest.
+      const radius = Math.min(75, (s.speed ** 2 - (p.stall + 3) ** 2) / (5 * gravity))
+      s.arc = { radius, angle: 0, half: !!immelmann, pitch: s.pitch }
+    } else if (roll) {
+      s.spin = roll
+      s.rollStart = s.time - dt
+    }
+  }
+  s.rollReady = Math.max(0, s.rollReady - dt)
+  if (s.spin) {
+    if (s.rollStart == null) s.roll += (dt * TAU * s.spin) / p.rollTime
+    else s.roll = rollAngle(clamp((s.time - s.rollStart) / p.rollTime)) * s.spin
+    s.rollReady = 1.15
+    if (Math.abs(s.roll) >= TAU) s.roll = s.spin = 0
+  }
+  const arc = s.arc
+  if (!arc) return false
+  s.bank *= Math.exp(-6 * dt)
+  s.rollReady = 1.15
+  const end = arc.half ? Math.PI : TAU
+  arc.angle = Math.min(end, arc.angle + (s.speed * dt) / arc.radius)
+  s.pitch = arc.angle + arc.pitch * clamp(1 - arc.angle)
+  if (arc.angle === end) {
+    if (arc.half) {
+      arc.twist = clamp((arc.twist || 0) + (dt * 2) / p.rollTime)
+      s.roll = rollAngle(arc.twist) / 2
+      if (arc.twist < 1) return true
+      s.heading = turn(s.heading + Math.PI)
+    }
+    s.roll = s.pitch = 0
+    delete s.arc
+  }
+  return true
+}
+
+export function turnRate(p, speed, bank, steer) {
+  // Arcade lift scale, with a finite rate as control authority fades near stall.
+  const authority = clamp((speed - p.stall * 0.65) / (p.stall * 0.45))
+  return (0.7 * bank + 0.26 * steer) * p.handling * clamp(62 / speed, 0.5, 1.48) * authority
+}
+
+function attitude(s, p, steer, lift, dt, sky, air, clearance) {
+  let bank = steer * 1.02
+  let pitch = lift * (lift > 0 && s.delivery?.cargo === 'Heavy' ? 0.45 : 0.68)
+  if (air.exposure) {
+    const sin = Math.sin(s.heading),
+      cos = Math.cos(s.heading)
+    const cross = sky.windX * cos + sky.windZ * sin
+    const head = sky.windZ * cos - sky.windX * sin
+    const t = s.time - dt
+    const gust = 0.58 * (sky.surge ?? 0) + 0.42 * Math.sin(5.1 * t)
+    const eddy = 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t)
+    const response =
+      air.exposure *
+      clamp((clearance - 32) / 65) *
+      clamp(t) *
+      clamp(62 / s.speed, 0.6, 1.2) *
+      (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
+    bank += response * (cross * gust * 0.024 + sky.speed * eddy * 0.009) + air.rough * eddy * 0.027
+    pitch += response * (head * gust * 0.008 + (sky.draft ?? 0) * 0.034 + sky.speed * eddy * 0.003)
+  }
+  // Hysteresis keeps the warning steady. Require unloading the stick
+  // before another steep climb to avoid a hands-off series of zoom climbs.
+  if (s.speed < p.stall) s.stalled = true
+  if (s.speed > p.stall + 6) s.stalled = false
+  if (s.stalled) s.unload = true
+  if (lift < 0.45 || s.boost) s.unload = false
+  if (s.stalled) {
+    pitch = Math.min(pitch, -0.29)
+    bank *= 0.35
+  } else if (s.unload) pitch = Math.min(pitch, 0)
+  s.bank = mix(s.bank, bank, 1 - Math.exp((-5.58 * dt) / p.rollTime))
+  s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-5 * dt))
+  s.heading = turn(s.heading + dt * turnRate(p, s.speed, s.bank, steer))
+}
+
+export function canTow(s) {
+  return s.id >= 0 || !!s.delivery || !!s.run
+}
+
+function power(s, p, boost, brake, dt) {
+  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed && (p.climb > 0 || canTow(s))
+  if (!boost) s.failed = false
+  s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
+  if (s.charge < 0.003) s.failed = true
+  const cruise = s.near ? 51 : p.speed
+  // Limit excess thrust by sustained climb performance. Steep climbs
+  // spend momentum even when the speed governor calls for more power.
+  const trim = Math.min(0.65 * (cruise - s.speed), (gravity * p.climb) / p.speed)
+  const thrust = p.climb ? trim : s.near ? Math.min(0, trim) : 0
+  const boostForce = (p.acceleration * (p.topSpeed - s.speed)) / (p.topSpeed - p.speed)
+  const braking = clamp(1.8 * (p.stall + 7 - s.speed), -32, 0)
+  if (s.boost) return mix(thrust, Math.max(thrust, Math.min(p.acceleration, boostForce)), +boost)
+  if (brake && !s.stalled && !s.arc) return mix(thrust, Math.min(thrust, braking), +brake)
+  return thrust
+}
+
+// Shared by live physics and sight prediction. Time has already advanced.
+// Only air-relative vertical travel spends energy. Moving air carries the
+// whole aircraft, so a thermal can lift a glider without slowing it down.
+export function flyStep(s, input, dt, sky, lead, alighting = false) {
+  const p = fleet[s.plane]
+  const { steer = 0, lift = 0, boost = 0, brake = 0 } = input
+  const clearance = s.y - flightSurface(s.x, s.z)
+  const air = airMotion(s, sky, clearance)
+  const thrust = power(s, p, boost, brake, dt)
+  const arc = aerobatics(s, p, input, dt)
+  if (!arc) attitude(s, p, steer, lift, dt, sky, air, clearance)
+  if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.055 - 0.022 * Math.max(0, s.y - 2))
+  const cushion = clamp((16 - clearance) / 14)
+  const gliding = !p.climb && !s.boost
+  // At idle the aeroplane settles even with its nose level. A small
+  // positive pitch in ground effect lets the pilot bleed off the sink.
+  const idleSink = s.manual && !arc ? 3 * brake * clamp((40 - clearance) / 20) : 0
+  const sink = (gliding ? 1.1 + 0.0009 * (s.speed - 43) ** 2 : idleSink) * (1 - 0.45 * cushion)
+  const draft = slipstream(s, lead)
+  s.drafting = draft > 0.15
+  const drag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft) * (s.stalled ? 0.15 : 1)
+  const acceleration = thrust - drag + (p.climb ? draft * 2.2 : 0)
+  s.speed = clamp(s.speed + acceleration * dt, p.stall * 0.5, p.topSpeed)
+  const horizontal = s.speed * Math.cos(s.pitch)
+  const vertical = s.speed * Math.sin(s.pitch)
+  const rise = Math.min(2450 - s.y, (vertical < 0 ? vertical * (1 - 0.38 * cushion) : vertical) * dt)
+  s.x += (horizontal * Math.sin(s.heading) + air.x) * dt
+  s.z += (air.z - horizontal * Math.cos(s.heading)) * dt
+  const y = s.y
+  s.y = Math.min(2450, y + rise + (air.y - sink) * dt)
+  if (dt > 1e-8) s.verticalSpeed = (s.y - y) / dt
+  s.speed = Math.sqrt(clamp(s.speed ** 2 - 2 * gravity * rise, (p.stall * 0.5) ** 2, p.topSpeed ** 2))
+  return air.exposure
+}

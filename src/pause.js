@@ -183,6 +183,7 @@ function settings(s, save, hasGhost) {
       ['high', 'High'],
     ])}
     ${row('edgeblur', 'Edge blur', save.edgeBlur === false ? 'off' : 'on', toggle)}
+    ${row('runway', 'Takeoff and landing', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
     ${ringCourse(missions[s.id]) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
@@ -249,6 +250,8 @@ function tuning(s, save, device) {
         ['Shift', 'Boost'],
         ['Space', 'Brake'],
         ['Q / E', 'Roll'],
+        ['K', 'Loop'],
+        ['U', 'Immelmann'],
         ['C', 'Camera'],
         ['V', 'Photo mode'],
         ['I', 'Instant replay'],
@@ -269,6 +272,7 @@ function tuning(s, save, device) {
       ${language === 'fr' ? '<p>Sur clavier AZERTY, utilisez ZQSD pour piloter, A et E pour les tonneaux et la virgule pour la carte.</p>' : ''}`
     if (device === 'touch')
       return `<p>${tr('Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.')}</p>
+      <p>${tr('Hold Boost and tap Roll for a loop. Hold Brake and tap Roll for an Immelmann.')}</p>
       <div class="touchDiagram" aria-hidden="true"><i>${icon('compass')}</i>${icon('brake')}${icon('roll')}${icon('boost')}</div>
       <p>${tr('Swipe across the sky to look around. Tap the clock to change the weather.')}</p>`
     if (device === 'mouse')
@@ -285,6 +289,7 @@ function tuning(s, save, device) {
       ])}
       ${option('mouseInvert', 'Mouse pitch', pitch)}
       <p>${tr('Toggle lets you click once to set the stick center, then click again to release it. Look only restores drag-to-look and disables mouse flight actions.')}</p>
+      <p>${tr('Hold Alt and scroll up for a loop or down for an Immelmann.')}</p>
       ${bindings(mouseBindings)}
 `
     return `<div class="padTest"><div><strong id="padStatus"></strong><p>${tr('Test the left stick here. Use the D-pad to change settings.')}</p></div>
@@ -312,6 +317,8 @@ function tuning(s, save, device) {
         ['LT / L2', 'Brake'],
         ['LB / L1', 'Roll left'],
         ['RB / R1', 'Roll right'],
+        ['L3', 'Loop'],
+        ['R3', 'Immelmann'],
         ['A / ×', 'Fly · Select'],
         ['B / ○', 'Back'],
         ['X / □', 'Retry leg'],

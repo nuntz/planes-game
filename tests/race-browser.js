@@ -24,7 +24,7 @@ export default async function race(page, shot) {
             sessionStorage.setItem('race', '1')
             localStorage.setItem(
               key,
-              JSON.stringify({ flight, records: { 0: { time: 72, stars: 1 } }, audio: false }),
+              JSON.stringify({ flight, records: { 0: { model: flight.model, time: 72, stars: 1 } }, audio: false }),
             )
           }
           const frame = window.requestAnimationFrame.bind(window)

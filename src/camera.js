@@ -30,14 +30,16 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
     (crash?.age || 0) * 10
   const low = gear.down || gear.departing || s.afloat || fleet[s.plane].frame === 6
   const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
-  const heading = gear.heading + orbit
+  // Follow the half roll around to the outbound heading, including
+  // during replay where only the final aircraft attitude is available.
+  const heading = gear.heading + orbit + (Math.cos(pitch) < 0 ? gear.bank : 0)
   // Slide slightly into the turn so the nose leads the tail while the
   // sight stays on course. Release the offset for manual looks and landings.
   const lead =
     crash || mode === 'Overhead'
       ? 0
       : bank * 0.48 * Math.max(0, 1 - Math.abs(orbit)) * T.MathUtils.smoothstep(altitude, 35, 80)
-  const theta = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - pitch * follow
+  const theta = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - Math.sin(pitch) * follow
   camera.position.set(
     s.x - Math.sin(heading + lead) * back * Math.cos(theta),
     altitude + Math.sin(theta) * back,

@@ -10,7 +10,7 @@ import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { pauseMenu } from './pause.js'
 import { score, goldTime } from './flight.js'
-import { raceTime, ringCourse, loadGhost } from './racing.js'
+import { raceTime, ringCourse, loadGhost, flightModel } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export function unlocked(id, save) {
@@ -272,7 +272,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
      )
      .join('')}</div>
    <p>${tr(m.description)} · ${m.kind === 3 ? m.goal + ' s' : decimal(m.length / 1000, 1) + ' km'}<br>
-   ${record ? tr('Best') + ' ' + raceTime(record.time) : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
+   ${record ? tr(record.model === flightModel ? 'Best' : 'Previous model') + ' ' + raceTime(record.time) : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
    ${record?.longest ? '<br>' + tr('Best streak · {count} / {total} rings', { count: record.longest, total: m.goal }) : ''}</p>
    <button class="primary" data-launch="${m.id}">${tr(m.id === s.id && !s.done ? 'Restart flight' : 'Start flight')} ${icon('arrow')}</button>
    ${loadGhost(m.id, record) ? `<button class="secondary" data-replay="${m.id}">${icon('film')}${tr('Watch best run')}</button>` : ''}
@@ -291,7 +291,14 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
    <div class="details">
     <div id="showroom"></div>
     <label>${tr(a.type)} · ${tr('No.')} ${a.number}</label><h2>${a.name}</h2>
-    <div class="stats"><div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div><div>${tr('Agility')}<b>${Math.round(a.handling * 100)}</b></div><div>${tr('Boost')}<b>${a.boost} ${tr('sec')}</b></div></div>
+    <div class="stats">
+      <div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div>
+      <div>${tr('Top speed')}<b>${Math.round(a.topSpeed * 3.6)} km/h</b></div>
+      <div>${tr('Stall')}<b>${Math.round(a.stall * 3.6)} km/h</b></div>
+      <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(1.1, 1)} m/s</b></div>
+      <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
+      <div>${tr(a.climb ? 'Boost' : 'Race tow')}<b>${a.boost} s</b></div>
+    </div>
     ${own ? `<button class="primary" data-plane="${a.id}">${tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>` : a.id === flybyPrize ? `<button class="primary" data-run>${tr('Flyby Run')} · ${progress}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`}
     ${own ? `<button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>` : ''}
    </div>
@@ -333,7 +340,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
     const delta = s.improvement ?? result.time - best.time
     const timeNote = s.improvement
       ? tr('New best · −{time} s', { time: decimal(delta, 2) })
-      : earned
+      : earned || s.firstModelFinish
         ? tr('First finish')
         : delta > 0
           ? tr('+{time} s from best', { time: decimal(delta, 2) })

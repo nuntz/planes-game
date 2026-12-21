@@ -5,7 +5,7 @@ import { route, liveries } from './deliveries.js'
 import { cargoRules, premiums } from './contracts.js'
 import { defaults } from './controls.js'
 import { dayLength, forecast, weatherLength } from './weather.js'
-import { ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
+import { flightModel, ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
 import { services, closePass } from './traffic.js'
 import { lanes } from './flyby.js'
 
@@ -79,6 +79,17 @@ function checkFlight(s, lesson) {
   check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
   if (s.guide != null) check(index(s.guide, fields))
   if (s.field != null) check(s.field === -1 || index(s.field, fields))
+  if (s.arc != null) {
+    check(object(s.arc) && numbers(s.arc, ['angle', 'pitch', 'radius']) && typeof s.arc.half === 'boolean')
+    check(s.arc.radius > 0 && s.arc.radius <= 75 && s.arc.angle >= 0 && s.arc.angle <= 2 * Math.PI)
+    if (s.arc.twist != null) check(Number.isFinite(s.arc.twist) && s.arc.twist >= 0 && s.arc.twist <= 1)
+  }
+  if (s.stick != null) {
+    check(object(s.stick) && numbers(s.stick, ['steer', 'lift']))
+    for (const value of [s.stick.boost, s.stick.brake])
+      check(typeof value === 'boolean' || Number.isFinite(value))
+  }
+  if (s.verticalSpeed != null) check(Number.isFinite(s.verticalSpeed))
   if (s.rollStart != null) check(Number.isFinite(s.rollStart) && s.rollStart <= s.time)
   if (s.centers != null) check(ringCourse(m) && unique(s.centers, (i) => count(i) && i < s.progress))
   if (s.flybys != null) {
@@ -137,6 +148,7 @@ export function parseBackup(text) {
   check(unique(save.cards, (id) => postcards.some((card) => card.id === id)))
   check(['low', 'auto', 'high'].includes(save.quality) && ['gold', 'best', 'off'].includes(save.pace))
   check(['W', 'S'].includes(save.climbKey) && [undefined, 'en', 'fr'].includes(save.language))
+  check(save.manual === undefined || typeof save.manual === 'boolean')
   check(save.edgeBlur === undefined || typeof save.edgeBlur === 'boolean')
   check(typeof save.audio === 'boolean' && typeof save.music === 'boolean')
   check(numbers(save, ['dayTime', 'weatherTime']) && save.dayTime >= 0 && save.dayTime < dayLength)
@@ -182,8 +194,10 @@ export function restoreBackup({ save, ghosts }, storage) {
   }
   try {
     for (const key of previous.keys()) storage.removeItem(key)
-    for (const [id, frames] of Object.entries(ghosts))
+    for (const [id, frames] of Object.entries(ghosts)) {
+      if (save.records[id].model !== flightModel) continue
       storage.setItem(ghostKey(id), JSON.stringify({ time: save.records[id].time, frames }))
+    }
     storage.setItem(storageKey, JSON.stringify(save))
   } catch (error) {
     for (const key of previous.keys()) storage.removeItem(key)

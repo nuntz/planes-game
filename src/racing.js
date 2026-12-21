@@ -1,30 +1,72 @@
 import { language } from './i18n.js'
-import { dist, flightSurface, missions, mix, turn } from './world.js'
-import { windExposure, verticalWind } from './weather.js'
+import { bearing, dist, missions, mix, turn } from './world.js'
+import { flyStep } from './dynamics.js'
 import { fleet } from './planes.js'
 
 export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
-export const goldSpeed = 68
+export const flightModel = 2
 export const sweetSpot = 0.3
 
-// Both the gate sight and the flyby warning include wind drift.
-export function groundVelocity(s, sky) {
-  const speed = s.speed * Math.cos(s.pitch)
-  const clearance = sky.speed ? s.y - flightSurface(s.x, s.z) : 0
-  const exposure = windExposure(s, clearance)
-  const x = speed * Math.sin(s.heading) + (exposure ? sky.windX * exposure : 0)
-  const z = -speed * Math.cos(s.heading) + (exposure ? sky.windZ * exposure : 0)
-  const y = s.speed * Math.sin(s.pitch) + (exposure ? verticalWind(sky, clearance) * exposure : 0)
-  return { x, y, z }
+// Firefly with well-timed boost averages 80–86 m/s over the campaign.
+// Allow for climbing and re-accelerating after each change of direction.
+// The clock, ghost and score all use the same cumulative leg times.
+const schedules = missions.map((m) => {
+  let time = 0,
+    previous = m.start,
+    heading = m.hd
+  return m.route.map((gate) => {
+    const course = bearing(previous, gate)
+    const corner = turn(course - heading)
+    const climb = Math.max(0, gate.y - previous.y)
+    time += dist(previous, gate) / (m.kind === 1 ? 73 : 76) + 0.95 * corner ** 2 + climb / 170
+    previous = gate
+    heading = course
+    return time
+  })
+})
+export const goldSplit = (m, index) => schedules[m.id][index]
+export const goldTime = (m) => (m.kind === 3 ? m.goal * 1.12 + 6 : schedules[m.id].at(-1))
+export const silverTime = (m) => (m.kind === 3 ? m.goal * 1.45 + 10 : goldTime(m) * 1.4)
+
+// Hold current controls and weather. Sample the same integrator as live
+// flight, without mutating the aircraft, traffic, mission or recording.
+export function predictFlight(s, sky, seconds, crossing) {
+  const next = { ...s, arc: s.arc && { ...s.arc } }
+  const input = s.stick || {}
+  const wind = sky && { ...sky }
+  const dt = 1 / 30
+  let from = crossing(next, 0)
+  for (let i = 1; i <= seconds / dt; i++) {
+    const { x, y, z } = next
+    next.time += dt
+    next.shield = Math.max(0, next.shield - dt)
+    if (wind?.speed && wind.driftX != null) {
+      wind.driftX += wind.windX * dt
+      wind.driftZ += wind.windZ * dt
+    }
+    flyStep(next, input, dt, wind)
+    const to = crossing(next, i * dt)
+    if (from * to <= 0 && from !== to) {
+      const u = from / (from - to)
+      next.x = mix(x, next.x, u)
+      next.y = mix(y, next.y, u)
+      next.z = mix(z, next.z, u)
+      next.time = s.time + (i - 1 + u) * dt
+      return next
+    }
+    from = to
+  }
 }
 
 export function aimAtGate(s, g, sky, radius) {
-  const { x, y, z } = groundVelocity(s, sky)
+  if (s.parked || s.takeoff) return
   const nx = Math.sin(g.heading),
     nz = -Math.cos(g.heading)
-  const sec = ((g.x - s.x) * nx + (g.z - s.z) * nz) / (x * nx + z * nz)
-  if (!(sec > 0 && sec < 6)) return
-  const point = { x: s.x + x * sec, y: s.y + y * sec, z: s.z + z * sec }
+  const side = (p) => (g.x - p.x) * nx + (g.z - p.z) * nz
+  if (Math.abs(side(s)) > (fleet[s.plane].topSpeed + (sky?.speed || 0)) * 6) return
+  const hit = predictFlight(s, sky, 6, side)
+  if (!hit) return
+  const point = { x: hit.x, y: hit.y, z: hit.z }
   return { point, centered: dist(point, g) <= radius * sweetSpot }
 }
 
@@ -55,7 +97,13 @@ export function checkpoint(s, offset) {
 export function timingRecord(id, save, ghost) {
   const m = missions[id]
   const best = save.records[id]
-  if (!m || best?.splits?.length !== m.goal || !best.splits.every(Number.isFinite)) return
+  if (
+    !m ||
+    best?.model !== flightModel ||
+    best.splits?.length !== m.goal ||
+    !best.splits.every(Number.isFinite)
+  )
+    return
   if (m.kind === 1 || save.pace === 'off' || (save.pace === 'best' && ghost)) return best
 }
 
@@ -64,9 +112,7 @@ export function split(s, record) {
   const elapsed = s.splits[s.progress - 1]
   const best = record?.splits?.[s.progress - 1]
   if (best != null) return { label: 'Best', delta: elapsed - best }
-  let length = 0
-  for (let i = 0; i < s.progress; i++) length += dist(m.route[i - 1] || m.start, m.route[i])
-  return { label: 'Gold', delta: elapsed - length / goldSpeed }
+  return { label: 'Gold', delta: elapsed - goldSplit(m, s.progress - 1) }
 }
 
 export function raceTime(seconds) {
@@ -84,9 +130,12 @@ export function raceTime(seconds) {
 // improve precision on a slower run without replacing their fastest ghost.
 export function finishRace(s, records, result) {
   const previous = records[s.id]
-  const faster = !previous || result.time < previous.time
+  const comparable = previous && previous.model === result.model
+  const faster = !comparable || result.time < previous.time
   if (faster) {
-    if (previous) s.improvement = previous.time - result.time
+    if (!comparable && previous) s.firstModelFinish = true
+    if (comparable) s.improvement = previous.time - result.time
+    if (previous?.stars) result.stars = Math.max(result.stars, previous.stars)
     records[s.id] = result
   }
   if (s.longest != null || previous?.longest != null)
@@ -123,6 +172,22 @@ export function recordPose(s) {
   ])
 }
 
+// At the end of an Immelmann the same attitude changes Euler coordinates
+// by half a turn on all three axes. Interpolate on the incoming branch.
+export function interpolateAttitude(a, b, t) {
+  let { heading, pitch, bank } = b
+  if (Math.cos(heading - a.heading) < 0 && Math.cos(pitch - a.pitch) < 0) {
+    heading += Math.PI
+    pitch = Math.PI - pitch
+    bank += Math.PI
+  }
+  return {
+    heading: a.heading + turn(heading - a.heading) * t,
+    pitch: a.pitch + turn(pitch - a.pitch) * t,
+    bank: a.bank + turn(bank - a.bank) * t,
+  }
+}
+
 export function replayPose(frames, seconds) {
   const tick = seconds * 100
   if (tick < frames[0][0] || tick > frames.at(-1)[0]) return
@@ -139,23 +204,21 @@ export function replayPose(frames, seconds) {
   if (a[8] !== b[8]) return
   const t = (tick - a[0]) / (b[0] - a[0] || 1)
   const position = (i) => mix(a[i], b[i], t) / 4
-  const angle = (i) => a[i] / 1000 + turn((b[i] - a[i]) / 1000) * t
+  const angles = (f) => ({ heading: f[4] / 1000, pitch: f[5] / 1000, bank: f[6] / 1000 })
   return {
     x: position(1),
     y: position(2),
     z: position(3),
-    heading: angle(4),
-    pitch: angle(5),
-    bank: angle(6),
+    ...interpolateAttitude(angles(a), angles(b), t),
     plane: a[7],
   }
 }
 
 // Keep optional recordings separate so saving progress never rewrites the
 // whole fleet of ghosts. A missing or out-of-date replay falls back to gold.
-export const ghostKey = (id) => 'planes.ghost.v1.' + id
+export const ghostKey = (id) => 'planes.ghost.v' + flightModel + '.' + id
 export function saveGhost(s, storage) {
-  if (!s.trace?.frames.length) return
+  if (s.model !== flightModel || !s.trace?.frames.length) return
   try {
     ;(storage ?? localStorage).setItem(
       ghostKey(s.id),
@@ -167,7 +230,7 @@ export function saveGhost(s, storage) {
 }
 
 export function loadGhost(id, record, storage) {
-  if (!ringCourse(missions[id]) || !record) return
+  if (!ringCourse(missions[id]) || record?.model !== flightModel) return
   try {
     const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id)))
     if (ghost?.time === record.time && validFrames(ghost.frames) && ghost.frames.length >= 2)

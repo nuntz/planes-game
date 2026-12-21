@@ -1,8 +1,9 @@
+import { canTow } from './dynamics.js'
 import { lessonProgress } from './school.js'
 import { lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { goldTime, landingStatus, touchdownAge } from './flight.js'
+import { goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
 import {
   missions,
   regions,
@@ -118,7 +119,8 @@ export function setupHUD() {
  <div><label data-i18n>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
  <div><label data-i18n>${icon('altitude')} Altitude</label><strong id="alt">280</strong><small>m</small></div>
  </div>
- <div class="power">${icon('boost')}<div><div id="fuel"></div></div><span id="release" hidden data-i18n>Release boost</span></div>
+ <div id="vario" hidden></div>
+ <div class="power" id="power">${icon('boost')}<div><div id="fuel"></div></div><span id="release" hidden data-i18n>Release boost</span></div>
  </div>
  <div id="controls" class="glass"></div>
  <div id="mouseStick" hidden><i></i></div>
@@ -333,6 +335,8 @@ export function toast(t, duration = 2200) {
 }
 const landingHints = {
   ground: '',
+  wings: 'Level your wings',
+  flare: 'Ease back to flare',
   waterBrake: 'Hold brake to land on water',
   shore: 'Shore ahead · Go around',
   level: 'Level your wings to land on water',
@@ -435,10 +439,14 @@ function showBindings(mode) {
 }
 function flightHint(s, m, g, climb, mode) {
   if (s.unloading) return tr('Braking · Unloading cargo')
+  if (s.manual && !s.afloat && (s.parked || s.takeoff))
+    return tr('Boost to start · Pull up at {speed} km/h', { speed: Math.ceil(rotationSpeed(s) * 3.6) })
   if (s.parked) {
     const action = mode === 'keyboard' ? tr('Press {key}', { key: climb }) : climb || tr('Push up')
     return tr('{action} or boost to take off', { action })
   }
+  if (fleet[s.plane].propulsion === 'glider' && !canTow(s))
+    return tr('Find lift under clouds and on windward slopes')
   if (s.delivery?.leg && s.delivery.gate < 2) {
     const { leg, gate } = s.delivery
     return tr('{site} · Gate {gate}/2 · Below {height} m', {
@@ -558,6 +566,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     s.near,
     s.done,
     s.parked,
+    s.manual,
+    s.plane,
+    s.takeoff,
     s.afloat,
     g?.field,
     s.guide,
@@ -609,6 +620,15 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   setText($('location'), tr(regionAt(s.x, s.z).name))
   setText($('speed'), String(Math.round(s.speed * 3.6)))
   setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
+  const glider = fleet[s.plane].propulsion === 'glider'
+  const vario = $('vario')
+  vario.hidden = s.parked || s.takeoff || (!glider && !s.drafting && !(s.manual && s.y < 90))
+  if (!vario.hidden) {
+    const rate = s.verticalSpeed || 0
+    vario.classList.toggle('rising', rate > 0 || s.drafting)
+    setText(vario, s.drafting ? tr('Drafting') : (rate > 0 ? '+' : '') + decimal(rate, 1) + ' m/s')
+  }
+  $('power').hidden = glider && !canTow(s) && !s.parked && !s.takeoff
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
   $('release').hidden = !s.failed || ready || s.parked || s.takeoff || !!crash
   $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
@@ -710,6 +730,8 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
   const landing = landingHints[landingStatus(s)]
   if (landing !== undefined) alert = tr(landing)
+  if (s.manual && s.takeoff && !s.afloat && s.speed >= rotationSpeed(s)) alert = tr('Rotate · Pull up')
+  if (s.stalled || s.unload) alert = tr('Stall · Ease off the climb')
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = tr('Edge of the archipelago · Turn back')
   if (!ready && s.shield > 0 && !alert) alert = tr('Traffic shield · {time} s', { time: Math.ceil(s.shield) })
   if (crash) {

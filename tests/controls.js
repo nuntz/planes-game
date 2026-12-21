@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { flightKeys } from '../src/keyboard.js'
-import { launch, advance, topSpeed } from '../src/flight.js'
+import { fleet } from '../src/planes.js'
+import { launch, advance } from '../src/flight.js'
 
 test('rolls ease in and out and keep the same direction and duration across a save', () => {
   for (const direction of [-1, 1]) {
@@ -36,16 +37,19 @@ test('climbs cost airspeed, dives build it, and leveling out gradually restores 
   }
 })
 
-test('steep flight respects the boost ceiling and braking floor', () => {
+test('steep flight reaches the class ceiling or stalls below minimum flying speed', () => {
   const dive = launch(-1)
   dive.y = 1200
   const climb = launch(-1)
+  let stalled = false
   for (let i = 0; i < 240; i++) {
     advance(dive, { lift: -1, boost: true }, 1 / 60)
     advance(climb, { lift: 1, brake: true }, 1 / 60)
-    assert.ok(dive.speed <= topSpeed && climb.speed >= 30)
+    assert.ok(dive.speed <= fleet[0].topSpeed)
+    if (climb.stalled && climb.speed < fleet[0].stall) stalled = true
   }
-  assert.ok(dive.speed > topSpeed - 1 && climb.speed < 31)
+  assert.equal(dive.speed, fleet[0].topSpeed)
+  assert.ok(stalled && climb.pitch < 0)
 })
 
 test('light trigger pressure cannot slow a dive with boost or speed up a climb with brakes', () => {

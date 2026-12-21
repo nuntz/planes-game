@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { adaptiveQuality } from '../src/quality.js'
 import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/backup.js'
 import { defaults } from '../src/controls.js'
-import { launch, flybyRun, freeFlight, startDelivery } from '../src/flight.js'
+import { advance, launch, flybyRun, freeFlight, startDelivery } from '../src/flight.js'
 import { startLesson } from '../src/school.js'
 import { contracts } from '../src/deliveries.js'
-import { loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
+import { flightModel, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
 import { services } from '../src/traffic.js'
 import { timetable } from '../src/itinerary.js'
 import { missions } from '../src/world.js'
@@ -56,7 +56,7 @@ function memory() {
 function pilot() {
   return {
     plane: 3,
-    records: { 0: { time: 60, stars: 2, longest: 3 } },
+    records: { 0: { model: flightModel, time: 60, stars: 2, longest: 3 } },
     visited: [0, 1],
     cards: ['pier', 'ship'],
     nearMisses: 5,
@@ -157,4 +157,26 @@ test('storage quota failure preserves the old save and rolls back ghost changes'
 test('ring symbols have distinct silhouettes independent of their colors', () => {
   const paths = ['ring', 'roll', 'boost'].map((action) => ringGlyph(action).match(/d="([^"]+)"/)[1])
   assert.equal(new Set(paths).size, 3)
+})
+
+test('manual settings and in-progress manoeuvres round trip, including legacy backup imports', () => {
+  const save = pilot()
+  save.manual = true
+  const s = save.flight
+  advance(s, { immelmann: true, manual: true }, 1 / 60)
+  const backup = parseBackup(exportBackup(save, memory()))
+  const restored = backup.save.flight
+  for (const state of [s, restored]) advance(state, {}, 1 / 60)
+  assert.deepEqual(restored.arc, s.arc)
+  assert.equal(restored.pitch, s.pitch)
+  restored.arc.radius = 0
+  assert.throws(() => parseBackup(JSON.stringify(backup)))
+  delete save.manual
+  delete save.records[0].model
+  const legacy = parseBackup(exportBackup(save, memory()))
+  legacy.ghosts[0] = [[0, 0, 100, 0, 0, 0, 0, 0, 0], [100, 0, 100, 100, 0, 0, 0, 0, 0]]
+  const storage = memory()
+  restoreBackup(parseBackup(JSON.stringify(legacy)), storage)
+  assert.equal(storage.getItem(ghostKey(0)), null)
+  assert.deepEqual(JSON.parse(storage.getItem(storageKey)).records, save.records)
 })

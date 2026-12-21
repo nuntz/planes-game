@@ -49,6 +49,7 @@ const save = {
   pace: 'best',
   quality: 'auto',
   edgeBlur: true,
+  manual: false,
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
@@ -67,6 +68,7 @@ const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.lesson || save.flight || launch(firstUnfinished(), save.plane)
+s.manual = !s.lesson && save.manual
 // Keep the approach sky through rollout, even on a saved touchdown.
 const contractSky = () => (s.unloading ? (s.lesson?.bill ?? courier.last) : s.delivery)
 const sky = conditions(save, {}, contractSky())
@@ -185,6 +187,7 @@ function open(name, index) {
     s = freeFlight(s)
     ready = true
   }
+  s.manual = !s.lesson && save.manual
   conditions(save, sky, contractSky())
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
@@ -386,10 +389,13 @@ document.addEventListener('click', (e) => {
     'pace' in data ||
     'music' in data ||
     'edgeblur' in data ||
+    'runway' in data ||
     'quality' in data
   ) {
     if ('music' in data) {
       save.music = data.music === 'on'
+    } else if ('runway' in data) {
+      save.manual = data.runway === 'manual'
     } else if ('edgeblur' in data) {
       save.edgeBlur = data.edgeblur === 'on'
     } else if ('quality' in data) {
@@ -478,9 +484,12 @@ document.addEventListener('click', (e) => {
       toast(tr('Take off before switching to a land plane'))
       return
     }
-    if (s.plane !== +data.plane) delete s.gear
-    s.plane = +data.plane
-    if (!s.parked && !s.takeoff) s.speed = fleet[s.plane].speed
+    if (s.plane !== +data.plane) {
+      delete s.gear
+      s.plane = +data.plane
+      const p = fleet[s.plane]
+      s.speed = !s.time && !s.parked ? p.speed : Math.min(s.speed, p.topSpeed)
+    }
     open('')
     toast(tr('Now flying · {plane}', { plane: fleet[s.plane].name }))
   }
@@ -488,6 +497,7 @@ document.addEventListener('click', (e) => {
     const reward = s.id + 3
     s = freeFlight(s)
     s.plane = reward
+    s.speed = fleet[reward].speed
     open('')
     ready = true
   }
@@ -508,6 +518,8 @@ const flyKeys = [
   'Space',
   'ShiftLeft',
   'ShiftRight',
+  'KeyK',
+  'KeyU',
   'KeyQ',
   'KeyE',
   'Enter',
@@ -707,7 +719,9 @@ function pollController(t) {
   if (pressed & buttons.up && !s.run) return open('album')
   if (pressed & buttons.retry && (!ready || s.time)) return retry()
   if (pressed & buttons.camera) changeCamera()
-  if (pressed & buttons.fly || pad.boost > 0.12 || Math.hypot(pad.stick.x, pad.stick.y) > 0.24) go()
+  if (pressed & buttons.loop) taps.add('KeyK')
+  if (pressed & buttons.immelmann) taps.add('KeyU')
+  if (pressed & (buttons.fly | buttons.loop | buttons.immelmann) || pad.boost > 0.12 || Math.hypot(pad.stick.x, pad.stick.y) > 0.24) go()
 }
 addEventListener('visibilitychange', () => {
   view.sampleFrame(null)
@@ -730,13 +744,17 @@ function input(dt) {
   const boost = held('ShiftLeft', 'ShiftRight') || +mouse.output.boost || gamepad?.boost || 0
   const brake = held('Space') || +mouse.output.brake || gamepad?.brake || 0
   const roll = held('KeyE') - held('KeyQ') || gamepad?.roll || 0
+  const combo = device === 'touch' && roll
+  const loop = held('KeyK') || (combo && boost)
+  const immelmann = held('KeyU') || (combo && brake)
   taps.clear()
   const { steer, lift } = keys.step(dt, save.climbKey)
   const analog = axis !== null ? stick : gamepad?.stick || mouse.output
-  return { steer: steer || analog.x, lift: lift || analog.y, boost, brake, roll }
+  return { steer: steer || analog.x, lift: lift || analog.y, boost, brake, roll, loop, immelmann }
 }
 let elapsed = 0,
   last = performance.now(),
+  stallBuzz = 0,
   saveAt = 0,
   painted = false
 addEventListener('resize', () => { painted = false })
@@ -787,6 +805,14 @@ function frame(t) {
         tickWeather(save, step, sky, contractSky())
         // Reserve the training corridor. Other pilots remain visible.
         const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
+        if (s.stalled && t >= stallBuzz) {
+          buzz(180, 0.38)
+          stallBuzz = t + 200
+        }
+        if (event === 'bounce') {
+          buzz(150, 0.62)
+          toast(tr('Bounce · Ease back or go around'))
+        }
         if (s.delivery?.gate !== gate) {
           if (!s.delivery.gate) toast(tr('Above ceiling · Return to gate 1'))
           else {

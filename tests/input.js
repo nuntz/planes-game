@@ -75,7 +75,9 @@ test('trigger pressure scales thrust, fuel use and braking with steering still a
     half = run(0.52),
     full = run(1)
   assert.ok(!idle.boost && half.boost && full.boost)
-  assert.ok(Math.abs(half.speed - (full.speed + idle.speed) / 2) < 0.001)
+  // Thrust is proportional, but the airframe loses speed to drag as it accelerates.
+  const fraction = (half.speed - idle.speed) / (full.speed - idle.speed)
+  assert.ok(fraction > 0.47 && fraction < 0.53)
   assert.ok(Math.abs(half.charge - (full.charge + 1) / 2) < 0.001)
   const slow = run(1, 0.52),
     stop = run(1, 1)

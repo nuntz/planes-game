@@ -1,0 +1,174 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { advance, launch, park, resetLeg, score, target, pacePlane } from '../src/flight.js'
+import { airMotion } from '../src/dynamics.js'
+import { fields, missions, turn } from '../src/world.js'
+import { fleet } from '../src/planes.js'
+import { conditions } from '../src/weather.js'
+import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
+import { control } from './pilot.js'
+
+const dt = 1 / 60
+function fly(s, seconds, input = {}, sky) {
+  for (let i = 0; i < Math.round(seconds / dt); i++) advance(s, input, dt, undefined, sky)
+  return s
+}
+const high = (plane = 0) => ({ ...launch(-1, plane), y: 1300 })
+
+test('every class has a usable envelope, with distinct acceleration, climb and roll response', () => {
+  for (const p of fleet) {
+    assert.ok(p.stall < p.speed && p.speed < p.topSpeed && p.rollTime > 0)
+    assert.equal(p.climb === 0, p.propulsion === 'glider')
+  }
+  const [racer, biplane, airliner] = [0, 1, 7].map((id) => {
+    const s = high(id)
+    advance(s, { boost: true, roll: 1 }, dt)
+    return fly(s, 1 - dt, { boost: true })
+  })
+  assert.ok(racer.speed - fleet[0].speed > airliner.speed - fleet[7].speed)
+  assert.ok(racer.speed > biplane.speed && airliner.spin && !biplane.spin)
+  assert.ok(fly(high(3), 4, { lift: 1 }).y > fly(high(1), 4, { lift: 1 }).y + 40)
+})
+
+test('braking into a turn tightens the line and hard banking consumes energy at cruise', () => {
+  const straight = fly(high(), 2)
+  const hard = fly(high(), 2, { steer: 1 })
+  const slow = fly(high(), 2, { steer: 1, brake: 1 })
+  assert.ok(slow.heading > hard.heading && slow.z > hard.z)
+  assert.ok(straight.speed > hard.speed + 4 && hard.speed > slow.speed)
+})
+
+test('holding a steep climb stalls every class and easing off restores control', () => {
+  for (let plane = 0; plane < 13; plane++) {
+    const s = high(plane)
+    while (!s.stalled && s.time < 40) advance(s, { lift: 1 }, dt)
+    assert.ok(s.stalled && s.speed < fleet[plane].stall, fleet[plane].name)
+    fly(s, 0.7, { lift: 1 })
+    assert.ok(s.pitch < 0)
+    fly(s, 5, { lift: 1 })
+    assert.ok(!s.stalled && s.pitch <= 0 && !s.crashes)
+    fly(s, 0.5, { lift: 0.2 })
+    assert.ok(s.pitch > 0)
+  }
+})
+
+test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
+  const sky = conditions({ dayTime: 200, weatherTime: 0, driftX: 260, driftZ: -100 })
+  const calm = fly(high(4), 4, { boost: true }, sky)
+  assert.ok(calm.y < 1295 && !calm.boost && calm.charge === 1)
+  const s = { ...high(4), x: -1300, z: -2780, y: 520 }
+  assert.ok(airMotion({ ...s, x: s.x + 16000 }, sky, 100).y > 5)
+  fly(s, 1, {}, sky)
+  assert.ok(s.y > 523 && s.verticalSpeed > 3)
+  assert.ok(fly(launch(0, 4), 1, { boost: 1 }).speed > fleet[4].speed)
+})
+
+test('reversing the wind swaps slope lift for rough lee air and a low flare reduces sink', () => {
+  const s = { ...high(), x: 700, z: -170, y: 400 }
+  const wind = { windX: 8, windZ: 0, speed: 8, draft: 0 }
+  const up = airMotion(s, wind, 100)
+  const down = airMotion(s, { ...wind, windX: -8 }, 100)
+  assert.ok(up.y > 3 && !up.rough && down.y < 0 && down.rough > 0)
+  assert.equal(airMotion(s, wind, 600).y, 0)
+  const low = { ...high(), ...fields[0], y: 27, pitch: -0.1, manual: true }
+  const far = { ...low, y: 130 }
+  for (const plane of [low, far]) advance(plane, {}, dt)
+  assert.ok(low.verticalSpeed < 0 && low.verticalSpeed > far.verticalSpeed)
+})
+
+test('only trailing in the Pursuit wake gives a draft', () => {
+  const s = launch(3)
+  const lead = target(s)
+  Object.assign(s, lead, { x: lead.x - 70 * Math.sin(lead.heading), z: lead.z + 70 * Math.cos(lead.heading) })
+  const wide = { ...s, x: s.x + 45 * Math.cos(s.heading), z: s.z + 45 * Math.sin(s.heading) }
+  for (const plane of [s, wide]) fly(plane, 0.5)
+  assert.ok(s.drafting && !wide.drafting && s.speed > wide.speed)
+})
+
+test('manual runway rotation, abort, crosswind correction and default takeoff assist', () => {
+  const start = () => park(launch(-1), 0)
+  const wind = { speed: 7, windX: 7, windZ: 0, draft: 0 }
+  const s = fly(start(), 2, { manual: true, boost: 1 }, wind)
+  assert.ok(s.takeoff && s.y === 20.6 && !s.pitch && s.x > fields[0].x)
+  const abort = fly({ ...s }, 3, { brake: 1 })
+  assert.ok(abort.parked && !abort.speed && !abort.takeoff)
+  const straight = fly({ ...s }, 1.5, { lift: 0.55 }, wind)
+  fly(s, 1.5, { lift: 0.55, steer: -0.1 }, wind)
+  assert.ok(!s.takeoff && s.y > 30 && s.x < straight.x && !s.crashes)
+  assert.ok(fly(start(), 3, { boost: 1 }).y > 34)
+})
+
+test('manual approach skips capture, bounces a hard touchdown and allows a go-around', () => {
+  const s = { ...high(), ...fields[0], y: 27, speed: 36, pitch: -0.08, manual: true }
+  advance(s, { brake: 1 }, dt)
+  assert.ok(!s.parked && s.y > 25)
+  const hard = { ...s, y: 20.62, pitch: -0.28 }
+  assert.equal(advance(hard, { brake: 1 }, dt), 'bounce')
+  assert.ok(!hard.parked && hard.pitch > 0 && !hard.landing)
+  fly(hard, 2, { lift: 0.6, boost: 1 })
+  assert.ok(hard.y > 40 && !hard.crashes)
+  let event
+  for (let i = 0; i < 300 && !event; i++) event = advance(s, { brake: 1 }, dt)
+  assert.equal(event, 'landed')
+  assert.ok(s.parked && s.y === 20.6 && !s.landing.drop)
+})
+
+test('loop and Immelmann fly through the vertical, survive a reload and exit upright', () => {
+  for (const action of ['loop', 'immelmann']) {
+    let s = high()
+    advance(s, { [action]: true }, dt)
+    fly(s, 1.5)
+    assert.ok(s.arc && s.pitch > 1 && s.y > 1330 && s.speed < fleet[0].speed)
+    const retry = structuredClone(s)
+    resetLeg(retry)
+    assert.ok(!retry.arc && retry.pitch === 0)
+    s = JSON.parse(JSON.stringify(s))
+    while (s.arc && s.time < 10) advance(s, {}, dt)
+    assert.ok(!s.arc && s.pitch === 0 && s.roll === 0 && s.rollReady > 0)
+    const half = action === 'immelmann'
+    assert.ok(Math.abs(turn(s.heading - (half ? Math.PI : 0))) < 1e-6)
+    assert.ok(half ? s.y > 1400 : Math.abs(s.y - 1300) < 1)
+  }
+})
+
+test('the sight integrates held turn and boost through the crossing without flying the player', () => {
+  const s = high()
+  const input = { steer: 0.24, boost: true }
+  fly(s, 0.2, input)
+  const actual = fly(structuredClone(s), 2, input)
+  const before = structuredClone(s)
+  const hit = aimAtGate(s, { ...actual, heading: 0 }, {}, 52)
+  assert.ok(hit.centered && Math.abs(hit.point.x - actual.x) < 2)
+  assert.deepEqual(s, before)
+})
+
+test('old times and ghosts cannot win against current runs or erase earned stars', () => {
+  const old = { time: 1, stars: 3, longest: 6, splits: Array(8).fill(1) }
+  const save = { records: { 0: old }, pace: 'best' }
+  assert.equal(timingRecord(0, save, true), undefined)
+  assert.equal(loadGhost(0, old, { getItem: () => assert.fail('read an old ghost') }), undefined)
+  const s = { ...launch(0), time: 100 }
+  assert.ok(finishRace(s, save.records, score(s)))
+  assert.equal(s.improvement, undefined)
+  assert.equal(save.records[0].stars, 3)
+  assert.equal(save.records[0].longest, 6)
+  assert.equal(save.records[0].time, 100)
+})
+
+test('three-star pace is achievable with the starter on all 54 routes', () => {
+  for (const m of missions) {
+    const s = launch(m.id)
+    while (!s.done && s.time < goldTime(m)) {
+      const input = control(s)
+      if (m.kind !== 3 && s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt)
+    }
+    assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
+    const reference = launch(m.id)
+    reference.time = goldTime(m) + 0.01
+    assert.equal(score(reference).stars, 2)
+    assert.equal(pacePlane(reference), undefined)
+    reference.time = silverTime(m) + 0.01
+    assert.equal(score(reference).stars, 1)
+  }
+})
