@@ -223,6 +223,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
   const trim = scheme.trim ?? originalTrim
   root.userData.livery = scheme.id
+  root.userData.propulsion = propulsion
   const paint = new T.Color(p)
   const seam = paint.clone().lerp(new T.Color(ink), 0.72)
   const edge = paint.clone().lerp(new T.Color(white), 0.25)

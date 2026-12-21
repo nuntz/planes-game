@@ -1,6 +1,13 @@
 import * as T from 'three'
 import { random, clamp, TAU } from './world.js'
 
+export const gullColonies = [
+  [202, 91, 145],
+  [156, 210, 690],
+  [-6660, 113, -278],
+  [-150, 86, 5950],
+].map(([x, y, z]) => ({ x, y, z }))
+
 // The body faces -Z. The black-tipped outer wing flexes a little behind
 // the inner wing on each stroke. One instanced draw serves each flock.
 export function seabirds(scene, ground) {
@@ -50,12 +57,7 @@ export function seabirds(scene, ground) {
       )
   }
   const rng = random(298)
-  const flocks = [
-    [202, 91, 145],
-    [156, 210, 690],
-    [-6660, 113, -278],
-    [-150, 86, 5950],
-  ].map(([x, y, z]) => {
+  const flocks = gullColonies.map(({ x, y, z }) => {
     const birds = new T.InstancedMesh(shape, material, 13)
     birds.position.set(x, y, z)
     birds.userData.effect = true

@@ -643,6 +643,7 @@ export function landscape(scene) {
     scene.fog.color.copy(blue).lerp(ice, frost).lerp(peach, dusk).lerp(rainCloud, cloud).lerp(midnight, night)
     scene.fog.far = (7050 - haze * 3600) * (1 - mist) + 1420 * mist
     const immersion = cloudCover(camera.position, t, weather)
+    update.strike = cloudCover.strike
     sunlight.immersion.value = immersion
     scene.fog.far = 1 / ((1 - immersion) / scene.fog.far + immersion / 430)
     scene.fog.near = scene.fog.far * 0.08
@@ -700,6 +701,7 @@ export function landscape(scene) {
       }
   }
   update.clouds = cloudCover.render
+  update.trains = transport.trains
   update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
     transport.solids(s, sky, visit)

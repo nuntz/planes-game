@@ -1,7 +1,7 @@
 import { puffGLSL } from './vapor.js'
 import * as T from 'three'
 import { waterGLSL, sunlight } from './lighting.js'
-import { valleys, volcano } from './watersheds.js'
+import { plungePools, valleys, volcano } from './watersheds.js'
 import { random } from './world.js'
 import { model } from './models.js'
 
@@ -82,15 +82,12 @@ function tunnel(scene, v) {
 }
 
 export function headwaters(scene) {
-  const clouds = []
+  const clouds = plungePools.map(({ x, y, z }) => [x, y, z, 0])
   for (const v of valleys) {
     const points = [],
       data = [],
       indices = []
-    let steep = false
     for (const s of v.sections) {
-      if (steep && s.slope < 0.75) clouds.push([s.x, s.y, s.z, 0])
-      steep = s.slope >= 0.75
       const k = points.length / 3
       for (const side of [-1, 0, 1]) {
         const off = side * (s.width + Math.min(s.d * 0.8, 18))

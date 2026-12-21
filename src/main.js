@@ -18,7 +18,7 @@ import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
-import { motor, wake, sound, impactSound, gateSound } from './audio.js'
+import { audioMode, motor, wake, sound, impactSound, gateSound } from './audio.js'
 import { recordPose, replayPose, saveGhost, loadGhost, finishRace, timingRecord } from './racing.js'
 import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
 import { flightMouse } from './mouse.js'
@@ -34,6 +34,7 @@ let save = {
   cards: [],
   nearMisses: 0,
   audio: true,
+  music: true,
   climbKey: 'W',
   pace: 'best',
   quality: 'auto',
@@ -111,8 +112,13 @@ function persist() {
     toast(tr('Progress could not be saved on this device'))
   }
 }
+function syncAudio() {
+  audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, panel)
+}
 function setSound(toggle = false) {
   if (toggle) save.audio = !save.audio
+  syncAudio()
+  if (toggle && save.audio) wake()
   $('sound').innerHTML = icon(save.audio ? 'sound' : 'mute')
   $('sound').setAttribute('aria-pressed', String(save.audio))
   if (toggle) {
@@ -150,6 +156,7 @@ function open(name, index) {
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.explore && !s.time) explore(s, save, sky)
   panel = name
+  syncAudio()
   selection =
     index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
   if (name === 'tuning') selection = index ?? (device === 'gamepad' ? 'gamepad' : 'mouse')
@@ -160,7 +167,6 @@ function open(name, index) {
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
   menu(panel, s, save, selection, earned, !!ghost)
   if (panel) {
-    motor(s, false)
     if (device === 'gamepad') focusMenu($('overlay'))
   } else focusFlight()
   persist()
@@ -235,8 +241,17 @@ document.addEventListener('click', (e) => {
     go()
   }
   if (b.id === 'sound') setSound(true)
-  if ('hour' in data || 'weather' in data || 'climb' in data || 'pace' in data || 'quality' in data) {
-    if ('quality' in data) {
+  if (
+    'hour' in data ||
+    'weather' in data ||
+    'climb' in data ||
+    'pace' in data ||
+    'music' in data ||
+    'quality' in data
+  ) {
+    if ('music' in data) {
+      save.music = data.music === 'on'
+    } else if ('quality' in data) {
       save.quality = data.quality
       view.setQuality(save.quality)
     } else if ('pace' in data) save.pace = data.pace
@@ -512,7 +527,10 @@ function pollController(t) {
   if (pressed & buttons.camera) changeCamera()
   if (pressed & buttons.fly || pad.boost > 0.12 || Math.hypot(pad.stick.x, pad.stick.y) > 0.24) go()
 }
+addEventListener('visibilitychange', syncAudio)
+addEventListener('focus', syncAudio)
 addEventListener('blur', () => {
+  audioMode(false)
   clear()
   if (!ready && !panel) open('pause')
 })
@@ -616,7 +634,7 @@ function frame(t) {
           const record = score(s)
           earned = !save.records[s.id]
           const faster = finishRace(s, save.records, record)
-          beep([523, 659, 784, 1047, 1319])
+          if (!save.music) beep([523, 659, 784, 1047, 1319])
           open('complete')
           if (faster) saveGhost(s)
         }
@@ -655,7 +673,6 @@ function frame(t) {
         saveAt = t + 5000
       }
     }
-    motor(s, save.audio && !ready && !panel && (!s.parked || s.speed > 0) && !crash, sky)
     const pose = crash?.pose || s
     const record = timingRecord(s.id, save, ghost)
     const pace =
@@ -679,6 +696,7 @@ function frame(t) {
       lookHeight,
       courier.equipped,
     )
+    motor(s, !ready && !panel && !crash, sky, view.soundScene)
     updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true
   }

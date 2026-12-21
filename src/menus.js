@@ -420,6 +420,13 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
       .join('')}</div>
   </div>
   <div class="conditions pitch">
+    <span id="musicLabel">${tr('Music')}</span>
+    <div role="group" aria-labelledby="musicLabel">
+      <button data-music="on" aria-pressed="${save.music !== false}">${tr('On')}</button>
+      <button data-music="off" aria-pressed="${save.music === false}">${tr('Off')}</button>
+    </div>
+  </div>
+  <div class="conditions pitch">
     <span id="qualityLabel">${tr('Graphics')}</span>
     <div role="group" aria-labelledby="qualityLabel">
       ${[

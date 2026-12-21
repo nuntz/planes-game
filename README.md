@@ -62,8 +62,14 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Shift + R | Restart a mission from the first checkpoint with a fresh clock |
 | M / H | Flight map / hangar |
 | J | Open or close Postcards during missions and free flight |
-| F | Sound |
+| F | Mute or restore all sound, including music |
 | Esc or P | Pause, switch to free flight, or close the current menu |
+
+## Sound
+
+Try a low pass in the glider with headphones. Follow the surf past the gulls in Azure Bay, listen for village bells and rigging at the quays, or follow the roar up a waterfall. Train wheels slow as you reach a station. Listen for steam whistles, diesel horns and the low call of the Scarlet Gull. Passing aircraft change pitch as they approach and recede. Turn the camera to hear which side they’re on.
+
+Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Music → Off** to keep flight sounds alone. All sounds are synthesised locally and work offline.
 
 ## Time and weather
 
@@ -216,6 +222,7 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- After `npm run build`, run `node check.mjs audio` to measure aircraft, waterfall, menu and finish audio and check the music, mute and pause controls in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.

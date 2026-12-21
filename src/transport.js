@@ -85,7 +85,7 @@ function place(body, p, direction = 1) {
   body.position.set(p.x, p.y, p.z)
   body.rotation.set(-direction * p.slope, p.yaw + (direction < 0 ? Math.PI : 0), 0, 'YXZ')
 }
-function railway(root, route) {
+function railway(root, route, trains) {
   const steam = route.kind === 'steam'
   const local = route.service
   const schedule = local ? shuttle(route) : timetable(route)
@@ -93,6 +93,7 @@ function railway(root, route) {
     for (const stop of schedule.stops) localStop(root, route, stop)
   } else station(root, route, schedule.platform)
   const cars = local ? localTrain(root, local.color) : train(root, steam)
+  trains.push({ root, steam, position: cars[0].body.position })
   const plume = steam && steamTrail(root, schedule)
   const lamp = headlight(root, route, local ? 28.5 : steam ? 7.5 : 10)
   return (time, sky) => {
@@ -154,6 +155,7 @@ function highway(root, route) {
   return (time, sky) => drivers.forEach((drive) => drive(time, sky))
 }
 export function groundTransport(scene) {
+  const trains = []
   const lines = [...routes, ...regionals, ...roads, ...settlements.streets].map((route) => {
     const bounds = new T.Box3().setFromPoints(route.samples)
     if (route.branch) bounds.union(new T.Box3().setFromPoints(route.branch.samples))
@@ -171,7 +173,7 @@ export function groundTransport(scene) {
         } else {
           rightOfWay(group, route).userData.obstacle = road ? 'Road' : 'Railway'
           if (route.branch) rightOfWay(group, route.branch).userData.obstacle = road ? 'Road' : 'Railway'
-          move = road ? highway(group, route) : railway(group, route)
+          move = road ? highway(group, route) : railway(group, route, trains)
         }
       }
       group.visible = true
@@ -187,6 +189,7 @@ export function groundTransport(scene) {
     }
   })
   return {
+    trains,
     update(camera, time, sky) {
       for (const line of lines) {
         if (line.bounds.distanceToPoint(camera) < 2500) line.position(time, sky)

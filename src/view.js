@@ -389,5 +389,21 @@ export function createView(canvas, quality = 'auto') {
       player?.surfaces({ lift, brake }, 0, dt)
     } else player?.surfaces(input, s.spin, dt)
   }
-  return { render, setQuality, pass, deflect, traffic, obstacles: createObstacles(land.solids, sights) }
+  const soundScene = {
+    planes: traffic.all,
+    trains: land.trains,
+    right: camera.matrixWorld.elements,
+    get strike() {
+      return land.strike
+    },
+  }
+  return {
+    render,
+    setQuality,
+    pass,
+    deflect,
+    traffic,
+    soundScene,
+    obstacles: createObstacles(land.solids, sights),
+  }
 }

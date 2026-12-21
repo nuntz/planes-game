@@ -1,10 +1,13 @@
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
+import { createMixer } from './mixer.js'
 
-let ctx, master, prop, jet, wind, rain, noiseBuffer
+let enabled = true,
+  track
+let ctx, output, mixer, master, prop, jet, wind, rain, noiseBuffer
 let unavailable = false
 export function wake() {
-  if (unavailable) return
+  if (unavailable || !enabled) return
   try {
     initialize()
   } catch {
@@ -20,7 +23,10 @@ function initialize() {
     return
   }
   ctx = new AudioContext()
-  master = gain(ctx.destination, 0)
+  output = gain(ctx.destination, 1)
+  master = gain(output, 0)
+  mixer = createMixer(ctx, output)
+  mixer.score(track)
 
   // Reuse one noise source for the airflow, exhaust rumble and turbine hiss.
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
@@ -87,19 +93,39 @@ function tone(output, type, level) {
   return node.frequency
 }
 
-export function motor(s, audible, sky) {
+// All channels, including already scheduled chimes, pass through one fader.
+export function audioMode(on, music, panel) {
+  enabled = on
+  const browsing = ['map', 'hangar', 'album', 'paint', 'deliveries'].includes(panel)
+  const finished = panel === 'complete' || panel === 'delivered'
+  track = on && music ? (finished ? 'finish' : browsing ? 'menu' : null) : null
   if (!ctx) return
+  output.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.015)
+  mixer.score(track)
+  if (!on || panel) quiet()
+}
+
+function quiet() {
+  master.gain.setTargetAtTime(0, ctx.currentTime, 0.035)
+  mixer.silence()
+}
+
+export function motor(s, audible, sky, scene) {
+  if (!ctx) return
+  if (!enabled || !audible) return quiet()
+  mixer.update(s, sky, scene)
   const { propulsion, frame } = fleet[s.plane]
   const t = ctx.currentTime
   const power = s.speed / topSpeed + (s.boost ? 0.16 : 0)
-  master.gain.setTargetAtTime(audible ? 0.05 : 0, t, 0.08)
+  const running = !s.parked || s.speed > 0
+  master.gain.setTargetAtTime(0.05, t, 0.08)
   const rush = (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
   wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush, t, 0.15)
-  rain.gain.setTargetAtTime((sky?.rain || 0) * 0.34, t, 0.24)
+  rain.gain.setTargetAtTime(sky.rain * 0.21, t, 0.24)
 
   // Crossfade the engine buses when changing planes. Gliders keep only the wind.
-  prop.level.setTargetAtTime(propulsion === 'prop' ? 0.8 + power * 0.3 : 0, t, 0.07)
-  jet.level.setTargetAtTime(propulsion === 'jet' ? 0.55 + power * 0.65 : 0, t, 0.07)
+  prop.level.setTargetAtTime(running && propulsion === 'prop' ? 0.8 + power * 0.3 : 0, t, 0.07)
+  jet.level.setTargetAtTime(running && propulsion === 'jet' ? 0.55 + power * 0.65 : 0, t, 0.07)
   if (propulsion === 'prop') {
     const fundamental = 38 + power * 65 + (frame % 5) * 3
     prop.cutoff.setTargetAtTime(270 + 440 * power, t, 0.12)
@@ -116,7 +142,7 @@ export function motor(s, audible, sky) {
 }
 
 export function sound(notes) {
-  if (!ctx) return
+  if (!ctx || !enabled) return
   notes.forEach((f, i) => {
     const t = ctx.currentTime + i * 0.093,
       o = ctx.createOscillator(),
@@ -127,14 +153,14 @@ export function sound(notes) {
     g.gain.exponentialRampToValueAtTime(0.095, t + 0.016)
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.53)
     o.connect(g)
-    g.connect(ctx.destination)
+    g.connect(output)
     o.start(t)
     o.stop(t + 0.57)
   })
 }
 
 export function gateSound(s) {
-  if (!ctx) return
+  if (!ctx || !enabled) return
   // Climb a pentatonic scale on successive centered gates. A short sweep
   // of filtered wind gives faster passes a sharper leading edge.
   const root = [392, 523, 587, 659, 784, 880, 1047][Math.min(6, s.streak || 0)]
@@ -142,7 +168,7 @@ export function gateSound(s) {
   const t = ctx.currentTime
   const source = ctx.createBufferSource()
   source.buffer = noiseBuffer
-  const volume = gain(ctx.destination, 0)
+  const volume = gain(output, 0)
   volume.gain.linearRampToValueAtTime((0.09 * s.speed) / topSpeed, t + 0.055)
   volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.45)
   const rush = filter(volume, 'bandpass', 2200)
@@ -153,11 +179,11 @@ export function gateSound(s) {
 }
 
 export function impactSound() {
-  if (!ctx) return
+  if (!ctx || !enabled) return
   const t = ctx.currentTime,
     source = ctx.createBufferSource()
   source.buffer = noiseBuffer
-  const volume = gain(ctx.destination, 0.24)
+  const volume = gain(output, 0.24)
   volume.gain.exponentialRampToValueAtTime(0.0001, t + 1.2)
   const rumble = filter(volume, 'lowpass', 2500)
   rumble.frequency.exponentialRampToValueAtTime(95, t + 0.54)

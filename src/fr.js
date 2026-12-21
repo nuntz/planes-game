@@ -429,6 +429,7 @@ export const fr = {
   Map: 'Carte',
   'Flight map (M)': 'Carte des vols (M)',
   Sound: 'Son',
+  Music: 'Musique',
   'Toggle sound (F)': 'Activer ou couper le son (F)',
   Pause: 'Pause',
   'Pause (Esc)': 'Pause (Échap)',

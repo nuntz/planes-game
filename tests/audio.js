@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict'
-import { freeFlight, launch } from '../src/flight.js'
+import { advance, freeFlight, launch } from '../src/flight.js'
+import { plungePools } from '../src/watersheds.js'
+import { control } from './pilot.js'
 
 export default async function audio(page) {
+  await page.setViewportSize({ width: 800, height: 500 })
   // A high free flight keeps terrain and checkpoint chimes out of the sample.
   const flight = { ...freeFlight(launch(0)), y: 1800 }
   await page.addInitScript((flight) => {
     const record = { time: 60, stars: 2 }
-    localStorage.setItem('planes.airclub.v1', JSON.stringify({ flight, records: { 0: record, 1: record } }))
+    const save =
+      sessionStorage.getItem('audioTest') || JSON.stringify({ flight, records: { 0: record, 1: record } })
+    localStorage.setItem('planes.airclub.v1', save)
     // Monitor the rendered audio going to the speakers, without changing the game mix.
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop && this.buffer?.sampleRate === 22050) window.ambient = true
+      return start.apply(this, args)
+    }
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (output, ...args) {
       if (output === this.context.destination) {
@@ -24,7 +34,7 @@ export default async function audio(page) {
   await page.reload()
   await page.waitForSelector('#title:text("Free flight")')
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => window.meter?.context.state === 'running', null, { timeout: 5000 })
+  await page.waitForFunction(() => window.meter?.context.state === 'running', null, { timeout: 15000 })
 
   async function sample(label) {
     await page.waitForTimeout(1100)
@@ -57,6 +67,19 @@ export default async function audio(page) {
   }
 
   const prop = await sample('Racer')
+  await page.keyboard.press('h')
+  const menu = await sample('Hangar theme')
+  assert.ok(menu.rms > 0.005)
+  await page.keyboard.press('f')
+  assert.ok((await sample('Muted mid-theme')).rms < 0.0001)
+  await page.keyboard.press('h')
+  await page.keyboard.press('Escape')
+  await page.click('[data-music="off"]')
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('planes.airclub.v1')).music), false)
+  await page.keyboard.press('f')
+  await page.keyboard.press('h')
+  assert.ok((await sample('Hangar without music')).rms < 0.0001)
+  await page.keyboard.press('h')
   await change(3)
   const jet = await sample('Delta')
   await page.keyboard.down('Shift')
@@ -72,4 +95,28 @@ export default async function audio(page) {
   assert.ok(boost.high > jet.high || boost.rms > jet.rms)
   assert.ok(wind.rms > 0 && wind.rms < prop.rms / 2 && wind.rms < jet.rms / 2)
   assert.ok(muted.rms < 0.0001)
+
+  async function resume(state) {
+    await page.evaluate((flight) => sessionStorage.setItem('audioTest', JSON.stringify({ flight })), state)
+    await page.reload()
+    await page.waitForSelector('#count')
+    await page.keyboard.press('Enter')
+  }
+  const { x, y, z } = plungePools[0]
+  await resume({ ...freeFlight(launch(0, 4)), x, y: y + 95, z, heading: Math.PI / 2 })
+  await page.waitForFunction(() => window.ambient)
+  assert.ok((await sample('Glider over falls')).rms > wind.rms * 1.5)
+  await page.keyboard.press('Escape')
+  assert.ok((await sample('Paused')).rms < 0.0001)
+
+  const race = launch(0)
+  let finalGate
+  while (!race.done && race.time < 150) {
+    finalGate = { ...race }
+    advance(race, control(race), 1 / 60)
+  }
+  assert.ok(race.done)
+  await resume(finalGate)
+  await page.waitForSelector('.complete')
+  assert.ok((await sample('Finish theme')).rms > 0.005)
 }

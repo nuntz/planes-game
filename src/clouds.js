@@ -81,7 +81,7 @@ export function cloudLayer(scene) {
   const size = new T.Vector3()
   return update
   function update(camera, t, weather) {
-    storm(camera, t, weather)
+    update.strike = storm(camera, t, weather)
     let opacity = 0
     visible.length = 0
     for (const bank of banks) {
@@ -181,7 +181,8 @@ function lightning(scene) {
     bolt.visible = weather.rain > 0.88 && !reduced?.matches && phase > 0 && phase < 0.58
     sunlight.flash.value = 0
     if (!bolt.visible) return
-    if (previous !== strike) {
+    const fresh = previous !== strike
+    if (fresh) {
       previous = strike
       const a = 2.4 * strike
       bolt.position.set(camera.x + 1380 * Math.sin(a), 0, camera.z - 1380 * Math.cos(a))
@@ -190,5 +191,6 @@ function lightning(scene) {
     const intensity = Math.sin((Math.PI * phase) / 0.58) ** 2
     bolt.material.opacity = intensity
     sunlight.flash.value = intensity * 0.26
+    if (fresh) return bolt.position
   }
 }

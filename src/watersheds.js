@@ -158,6 +158,11 @@ export const valleys = [
   ),
 ]
 
+// Where each steep run flattens out, spray and sound share a source.
+export const plungePools = valleys.flatMap(({ sections }) =>
+  sections.filter((s, i) => i > 0 && sections[i - 1].y > 0 && sections[i - 1].slope >= 0.75 && s.slope < 0.75),
+)
+
 // The hot loop samples only one section. Interpolate its height as a
 // continuous surface, including on the steepest drop.
 export function reach(x, z, margin = 0) {
