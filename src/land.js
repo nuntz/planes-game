@@ -3,7 +3,7 @@ import * as T from 'three'
 import { skyDome } from './sky.js'
 import { cloudLayer } from './clouds.js'
 import { coastLayer, seaMirror } from './reflections.js'
-import { fields, regions, random, height, settlements, nearStreet, regionAt, clamp, TAU } from './world.js'
+import { fields, regions, random, height, nearStreet, regionAt, clamp } from './world.js'
 import {
   lampIntensity,
   lightDirection,
@@ -27,45 +27,10 @@ import { terrainMaterial, scatterZone, slopeField, terrainStart, vineyard } from
 import { basin, dunes, farmland, lakeLevel, lighthouseIslets, oasis } from './relief.js'
 import { airfield, lighthouses } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
-import { model, cream, ink, coral, teal } from './models.js'
-import { lights } from './atmosphere.js'
+import { windTurbines } from './windTurbines.js'
 import { nearRoute } from './routes.js'
 import { groundTransport } from './transport.js'
 
-function windTurbine(scene, x, y, z) {
-  const mast = model(scene, x, y, z)
-  mast.drum(ink, 0, -4, 0, 6, 10, 13)
-  mast.drum(cream, 0, 38, 0, 2, 4, 76)
-  mast.drum(teal, 0, 6, 0, 3.9, 4.1, 7)
-  mast.box(ink, 0, 3.62, 4, 1.32, 2.24, 0.5)
-  mast.box(cream, 0, 76, -1, 5.6, 5.6, 10)
-  mast.box(teal, 0, 76, -5.7, 5.7, 5.7, 1)
-  mast.drum(ink, 0, 79.4, -4, 0.5, 0.65, 1.3)
-  mast.group.add(lights([[0, 80.2, -4, 0xff4334]]))
-  const blades = model(scene, x, y + 76, z + 5)
-  blades.oval(cream, 0, 0, 0, 3.7, 3.7, 3.5)
-  blades.oval(coral, 0, 0, 2.2, 2.6, 2.6, 2)
-  for (let j = 0; j < 3; j++) {
-    const a = (TAU * j) / 3
-    for (const [r, length, w, color] of [
-      [5, 6, 2, ink],
-      [15, 16, 3.5, cream],
-      [26.75, 7.5, 2.7, cream],
-      [32.5, 4, 2.7, coral],
-    ]) {
-      blades.box(color, -r * Math.sin(a), r * Math.cos(a), 0, w, length, 1.55, a)
-    }
-  }
-  const tower = mast.finish(true)
-  const rotor = blades.finish(true)
-  return {
-    tower,
-    rotor,
-    spin(time, weather) {
-      rotor.rotation.z = x * 0.5 + time * 0.34 + (weather?.windTravel ?? 0) * 0.12
-    },
-  }
-}
 const sand = new T.Color('#ffdf9b'),
   stone = new T.Color('#947f72'),
   snow = new T.Color('#f1ffff')
@@ -613,12 +578,7 @@ export function landscape(scene, boats) {
   const towers = lighthouses()
   const sweep = lighthouseBeam(scene, towers)
   scene.add(...bases, ...towers)
-  const rotors = []
-  for (const { x, z } of settlements.turbines) {
-    const h = height(x, z)
-    if (h < 4) continue
-    rotors.push(windTurbine(scene, x, h, z))
-  }
+  const turbines = windTurbines(scene)
   const tiles = new Map()
   const lastStream = new T.Vector2(Infinity, Infinity)
   function getTile(i, j, near) {
@@ -676,7 +636,7 @@ export function landscape(scene, boats) {
     gulls(camera, t, weather, trafficTime, passes)
     life.update(camera.position, trafficTime, passes)
     transport.update(camera.position, trafficTime, weather)
-    rotors.forEach(({ spin }) => spin(flightTime, weather))
+    turbines.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {
       b.visible = b.position.distanceTo(camera.position) < 3600
       if (b.visible) b.setWind(weather, flightTime)
@@ -729,11 +689,10 @@ export function landscape(scene, boats) {
       visit(base, 'Airfield')
     }
     for (const tower of towers) if (tower.position.distanceToSquared(s) < 130 ** 2) visit(tower, 'Lighthouse')
-    for (const { tower, rotor, spin } of rotors) {
+    for (const { tower, spin } of turbines) {
       if (tower.position.distanceToSquared(s) > 125 ** 2) continue
       spin(s.time, sky)
       visit(tower, 'Wind turbine')
-      visit(rotor, 'Wind turbine')
     }
   }
   return update

@@ -46,9 +46,9 @@ export function model(parent, x = 0, y = 0, z = 0) {
   function patch(color, columns, rows, sample) {
     put(patchGeometry(columns, rows, sample), color, 0, 0, 0)
   }
-  function finish(castsShadow = false) {
+  function finish(castsShadow = false, material = surface) {
     for (const [parts, mat] of [
-      [lit, surface],
+      [lit, material],
       [bright, glow],
     ]) {
       if (!parts.length) continue
