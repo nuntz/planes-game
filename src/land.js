@@ -675,7 +675,7 @@ export function landscape(scene, boats) {
     turbines.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {
       b.visible = b.position.distanceTo(camera.position) < 3600
-      if (b.visible) b.setWind(weather, flightTime)
+      if (b.visible) b.update(weather, trafficTime)
     })
     forestCenter.value.set(x, z)
     if (lastStream.distanceToSquared(forestCenter.value) < streamStep ** 2) return
@@ -720,7 +720,7 @@ export function landscape(scene, boats) {
     for (const base of bases) {
       if (s.y > 110 || Math.abs(s.x - base.position.x) > 130 || Math.abs(s.z - base.position.z) > 470)
         continue
-      if (sky) base.setWind(sky, s.time)
+      if (sky) base.update(sky, s.time + (s.parkedTime || 0))
       base.visible = true
       visit(base, 'Airfield')
     }

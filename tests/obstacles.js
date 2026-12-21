@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createObstacles } from '../src/obstacles.js'
 import { islandLife } from '../src/islandLife.js'
 import { headwaters } from '../src/headwaters.js'
+import { airfield } from '../src/airfield.js'
 import { landscape } from '../src/land.js'
 import { createSights } from '../src/sights.js'
 import { landmarks } from '../src/explore.js'
@@ -74,6 +75,32 @@ test('airfield structures, the lighthouse and wind turbines are solid but the ru
     assert.equal(pass({ x, z, heading, y: 26 }, 380), undefined)
     assert.equal(pass({ x, z, heading, y: 25, speed: 40 }), 'landed')
   }
+})
+
+test('the centre hangar is open to its back wall and the next bay is shut', () => {
+  const { x, z } = fields[0]
+  const enter = (bay, end) => {
+    const s = { ...launch(-1), x: x - 52, y: 23, z: z + bay, heading: -Math.PI / 2 }
+    obstacles.begin(s)
+    s.x = x - end
+    s.time += 1 / 60
+    return obstacles.check(s, sky)
+  }
+  assert.equal(enter(0, 74), undefined)
+  assert.equal(enter(0, 96), 'Hangar')
+  assert.equal(enter(-100, 74), 'Hangar')
+})
+
+test('the tower radar tracks the airfield clock through a replay seek', () => {
+  const field = airfield(fields[0], 0)
+  const scanner = field.children.find((part) => part.userData.obstacle === 'Control tower')
+  const pose = (time) => {
+    field.update(sky, time)
+    return scanner.localToWorld(new T.Vector3(4, 1, 0))
+  }
+  const first = pose(0)
+  assert.ok(pose(1).distanceTo(first) > 2)
+  assert.deepEqual(pose(0), first)
 })
 
 test('the same pass clears an open gap and hits a rotating blade a second later', () => {

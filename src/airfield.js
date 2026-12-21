@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { airfieldPaint, buildingLight, controlTower, hangar, radar } from './airfieldBuildings.js'
+import { language } from './i18n.js'
 import { coastLayer } from './reflections.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { airplane, fleet, paintGeometry, stationaryPropellers, axleHeight, tailDown } from './planes.js'
@@ -12,19 +14,33 @@ const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true }), true)
 // Keep the runway in the airfield batch. Coordinates are local so the
 // touchdown marks and paving joints line up at every airport.
 const runway = finish.clone()
-runway.defines = { ...finish.defines }
+const signs = { value: null }
+let signLanguage
+runway.onBeforeRender = () => {
+  if (language === signLanguage) return
+  signs.value?.dispose()
+  signs.value = airfieldPaint()
+  signLanguage = language
+}
+runway.defines = { ...finish.defines, USE_UV: 1 }
 runway.onBeforeCompile = (shader) => {
   finish.onBeforeCompile(shader)
+  shader.uniforms.signs = signs
   const local = 'uniform float wetness; varying vec3 apron;\n'
   shader.vertexShader =
     local + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\napron=position;')
   shader.fragmentShader =
     local +
+    'uniform sampler2D signs;\n' +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-    if (abs(apron.y-.18)<.001) {
+    if (vUv.x>1.5) {
+      vec4 decal=texture2D(signs,vUv-vec2(2.,0.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,decal.rgb,decal.a);
+    }
+    if (abs(apron.x)<30. && abs(apron.y-.18)<.001) {
       vec2 p=apron.xz;
       vec2 footprint=fwidth(p);
       float fade=1.-smoothstep(.18,1.3,footprint.x);
@@ -51,7 +67,8 @@ runway.onBeforeCompile = (shader) => {
       .replace(
         'vec3 ray=sunPosition-cameraPosition;',
         `
-      if(wetness>0. && abs(apron.y-.18)<.001 && landingPower>0.) {
+      ${buildingLight}
+      if(wetness>0. && abs(apron.x)<30. && abs(apron.y-.18)<.001 && landingPower>0.) {
         vec3 view=normalize(cameraPosition-sunPosition);
         vec3 reflection=reflect(-view,vec3(0.,1.,0.));
         float gleam=0.;
@@ -108,7 +125,7 @@ function parkedPlane(id, z) {
 // The pavement, paint and buildings share a single static draw per airfield.
 function construction() {
   const parts = []
-  function put(shape, color, x, y, z, rx, rz) {
+  function put(shape, color, x, y, z, rx = 0, rz = 0) {
     shape.rotateX(rx).rotateZ(rz).translate(x, y, z)
     parts.push(paintGeometry(shape, color))
   }
@@ -144,16 +161,22 @@ function construction() {
         part.translate(-x, -y, -z).scale(width, height, depth).translate(x, y, z)
     }
   }
-  return { box, drum, build, mark, fit }
+  // Give each building local coordinates without adding a scene node.
+  function at(dx, dz) {
+    return {
+      box: (color, x, y, z, ...args) => box(color, x + dx, y, z + dz, ...args),
+      drum: (color, x, y, z, ...args) => drum(color, x + dx, y, z + dz, ...args),
+      put: (shape, color, x, y, z) => put(shape, color, x + dx, y, z + dz),
+    }
+  }
+  return { box, drum, build, mark, fit, at }
 }
 
 export function airfield(p, i) {
   const g = new T.Group()
   g.position.set(p.x, 18.5, p.z)
-  const { box, drum, build, mark, fit } = construction()
-  const towerScale = 0.55,
-    hangarHeight = 0.56
-  const bulbs = [[-65, 75.5 * towerScale, -320, 0xff3827]]
+  const { box, drum, build, mark, fit, at } = construction()
+  const bulbs = []
   const roof = [0x397caa, 0xd45242, 0x149491, 0x168bba, 0xb1472f, 0x3b8190, 0x3062a5, 0xc23944, 0x885bb5][i]
   box(0x425268, 0, 0, 0, runwaySize.width, 0.36, runwaySize.length)
   box(0x849099, -45, -0.15, 0, 34, 0.49, 513)
@@ -221,29 +244,8 @@ export function airfield(p, i) {
   mark('Hangar')
   for (let j = -2; j <= 2; j++) {
     const z = j * 100
-    const hangar = fit(-76, 0, z, 1, hangarHeight, 1)
-    box(0xf4e8cd, -76, 8, z, 42, 16, 51)
-    for (const s of [-1, 1]) {
-      box(roof, -76, 18.8, z + 13 * s, 45, 1.9, 27.95, s * 0.23)
-      box(trim, -76, 1.6, z + 25.42 * s, 42, 3.2, 0.42)
-      box(glass, -76, 10.8, z + 25.57 * s, 38, 4.1, 0.33)
-      for (let k = -2; k <= 2; k++) box(white, -76 + 7 * k, 10.8, z + 25.8 * s, 0.56, 4.32, 0.36)
-      box(red, -54.8, 7, z + s * 22, 1, 14, 2)
-      box(roof, -54.65, 6, z + s * 16, 1, 12, 8)
-      box(trim, -53.9, 13.4, z + s * 12, 2.4, 0.6, 3.6)
-      box(glass, -53.1, 12.95, z + s * 12, 0.86, 0.48, 3)
-      bulbs.push([-52.6, 12.8 * hangarHeight, z + s * 12, 0xffca7a])
-    }
-    // Stepped gable, recessed door and clerestory above the apron.
-    box(trim, -65, 2.1, z + 25.8, 1.7, 4.2, 0.6)
-    box(roof, -65, 2, z + 26.16, 1.45, 4, 0.2)
-    box(glass, -65, 2.92, z + 26.3, 1.1, 1.4, 0.16)
-    box(yellow, -64.5, 2, z + 26.4, 0.17, 0.38, 0.25)
-    for (let n = 0; n < 5; n++) box(0xe8e3d4, -76, 16.5 + n, z, 42, 1.1, 44 - n * 8)
-    box(0x192f48, -54.96, 6.7, z, 0.26, 13.4, 39)
-    box(glass, -54.88, 15, z, 0.45, 2.5, 42)
-    for (let k = -2; k <= 2; k++) box(white, -54.5, 15, z + k * 8, 0.35, 2.6, 0.74)
-    hangar()
+    hangar(at(-76, z), roof, i, 2 - j)
+    for (const s of [-1, 1]) bulbs.push([-52.7, 8.28, z + s * 13, 0xffca7a])
     box(yellow, -45, 0.135, z, 19, 0.12, 0.44)
     box(yellow, -39, 0.135, z, 0.25, 0.12, 17)
     // Leave the floatplanes in the harbors.
@@ -251,24 +253,9 @@ export function airfield(p, i) {
     g.add(parkedPlane(fleet[id].frame === 6 ? id + 5 : id, z))
   }
   mark('Control tower')
-  // Glazed control room, observation deck and radio aerial.
-  const tower = fit(-65, 0, -320, towerScale)
-  box(white, -65, 24, -320, 15, 48, 15)
-  box(trim, -57.5, 2.45, -320, 0.8, 4.9, 5)
-  box(glass, -57, 2.25, -320, 0.3, 4.5, 4)
-  box(white, -56.75, 2.25, -320, 0.22, 4.5, 0.22)
-  box(roof, -56, 5, -320, 4, 0.5, 7)
-  box(roof, -65, 23, -312.4, 5, 46, 0.45)
-  box(trim, -65, 47, -320, 28, 3, 28)
-  box(glass, -65, 53, -320, 24, 10, 24)
-  for (let j = -2; j <= 2; j++) {
-    box(white, -65 + 6 * j, 53, -307.8, 0.55, 10, 0.46)
-    box(white, -52.8, 53, -320 + 6 * j, 0.46, 10, 0.55)
-  }
-  box(red, -65, 59, -320, 28, 3, 28)
-  drum(trim, -65, 67, -320, 0.36, 0.65, 14)
-  drum(red, -65, 74, -320, 1, 1, 2)
-  tower()
+  controlTower(at(-65, -320), roof, (x, y, z) => bulbs.push([x - 65, y, z - 320, 0xff3827]))
+  const scanner = radar(construction())
+  g.add(scanner)
   // A tow tractor and short baggage trailer in the gap between two stands.
   mark('Baggage cart')
   const cartZ = i % 2 ? -50 : 50
@@ -322,7 +309,8 @@ export function airfield(p, i) {
   sock.position.set(43, 10.02, 285)
   const spill = pavementLights(bulbs)
   g.add(build(runway), lights(bulbs), spill, sock)
-  g.setWind = ({ speed, windX, windZ }, t) => {
+  g.update = ({ speed, windX, windZ }, t) => {
+    scanner.rotation.y = t * 1.2 + i + 0.52
     if (speed > 0.01) sock.rotation.y = Math.atan2(-windZ, windX)
     sock.rotation.z = 0.12 - 1.09 / (1 + speed * 0.8) + 0.045 * Math.sin(6 * t + i)
   }
