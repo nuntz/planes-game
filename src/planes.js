@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { livery } from './deliveries.js'
-import { canopy, lamp, landingLamp, turbine } from './finish.js'
+import { canopy } from './canopy.js'
+import { lamp, landingLamp, turbine } from './finish.js'
 import { TAU, clamp, mix } from './world.js'
 
 const frames = [
@@ -333,19 +334,8 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         ],
       )
     }
-  if (simple) {
-    if (f === 7) oval(ink, 0, 0.47, -3.94, 0.696, 0.38, 0.708)
-    else oval('#163451', 0, 0.61, -0.73 * long, 0.55, 0.59, 1.37)
-  } else if (f === 7) {
-    canopy(root, 0, 0.47, -3.94, 0.7, 0.41, 0.72)
-  } else {
-    const z = -0.73 * long
-    oval(ink, 0, 0.52, z, 0.61, 0.34, 1.51)
-    canopy(root, 0, 0.59, z, 0.555, 0.64, 1.37)
-    for (const offset of [-0.79, 0.46]) {
-      const r = Math.sqrt(1 - (offset / 1.37) ** 2)
-      add(new T.TorusGeometry(0.556 * r, 0.042, 6, 28).scale(1, 1.15, 1), ink, 0, 0.59, z + offset)
-    }
+  canopy(root, add, { frame: f, simple, long, rad, shell, paint: p, ink, metal })
+  if (!simple && f !== 7) {
     // Dorsal trim and cooling slots aft of the canopy.
     for (let k = 0; k < 4; k++) {
       const t = 0.18 + k * 0.129
@@ -403,12 +393,16 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     const split = twin ? 0.64 : 0.56
     const start = tail ? 0.17 : y !== wingY ? split : twin ? 2.86 / len : delta ? 0.29 : 0.19
     const end = 0.94
+    // Drop the inboard end of shoulder-height wings into the fuselage
+    // below the sill, keeping the glazing clear on both sides.
+    const shoulder = !tail && y > 0.8 && y < 1
+    const roots = shoulder ? [0.42 / len, 1 / len] : [0]
     const segs = simple
-      ? [0, 0.78, 1]
-      : [0, start, ...(start < split && !tail ? [split] : []), 0.69, 0.746, 0.79, 0.89, end, 0.96, 1]
+      ? [...roots, 0.78, 1]
+      : [...roots, start, ...(start < split && !tail ? [split] : []), 0.69, 0.746, 0.79, 0.89, end, 0.96, 1]
     function section(t) {
       let x = t * len * s,
-        cy = y + t * up,
+        cy = shoulder && t === roots[0] ? 0.306 : y + t * up,
         cz = z + sweep * t,
         w = mix(chord, tip, t) * (t > 0.96 ? 0.78 : 1),
         h = (tail ? 0.087 : 0.153) * (1 - 0.59 * t)
@@ -468,7 +462,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     }
     const band = (t) => (t === 0.746 || t === 0.89 ? trim : p)
     if (!simple) {
-      if (!tail) stripe(section(0.14), section(end), 0.64, 0.73, edge)
+      if (!tail) stripe(section(shoulder ? 1 / len : 0.14), section(end), 0.64, 0.73, edge)
       const panel = (from, to, name) => {
         const first = parts.length
         let a = cut(from)
@@ -505,7 +499,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       const moving = !simple && from >= start && t <= end
       const a = moving ? cut(from).fixed : section(from)
       const b = moving ? cut(t).fixed : section(t)
-      const color = simple && i === 2 ? trim : band(t)
+      const color = simple && t === 1 ? trim : band(t)
       skin(a, b, (j) => {
         if (j === a.length - 1 && jet) return metal
         if (moving && j === 3) return seam

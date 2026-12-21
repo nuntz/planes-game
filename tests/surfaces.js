@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Raycaster, Vector3 } from 'three'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
 
 // The full-size model uses a canvas only for number decals and lamp halos.
@@ -22,6 +22,26 @@ function model(t, id) {
 
 const panels = (plane) => plane.children.filter((c) => c.userData.hinge)
 const aft = (mesh) => new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
+
+test('each canopy has a clear sightline and can be hidden independently of the hangar model', (t) => {
+  for (const { frame, id, type } of fleet.slice(0, 13)) {
+    const plane = model(t, id)
+    const glass = plane.getObjectByName('canopy')
+    plane.updateMatrixWorld()
+    const parts = plane.children.filter((part) => part.isMesh)
+    for (const side of [-1, 1]) {
+      // Look across the cabin below the upper wing, or straight into
+      // the airliner windscreen on either side of the centre post.
+      const ray = frame === 7
+        ? new Raycaster(new Vector3(side * 0.21, 0.64, -6), new Vector3(0, 0, 1))
+        : new Raycaster(new Vector3(side * 0.7, 0.9, -0.73), new Vector3(-side, 0, 0))
+      assert.equal(ray.intersectObjects(parts, false)[0]?.object.name, 'canopy', type)
+    }
+    glass.visible = false
+    assert.ok(airplane(id).getObjectByName('canopy').visible, type)
+    assert.equal(airplane(id, true).children.length, 1, type)
+  }
+})
 
 test('all airframes bank, pitch and yaw in aircraft axes and lower both flaps on braking', (t) => {
   for (const { frame, id, type } of fleet.slice(0, 13)) {

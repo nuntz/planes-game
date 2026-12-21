@@ -1,45 +1,6 @@
 import * as T from 'three'
 import { sunlight } from './lighting.js'
 
-// Broad color bands keep the cockpit reflective without an environment map.
-const glass = new T.ShaderMaterial({
-  uniforms: { sunDir: sunlight.sunDir, dusk: sunlight.dusk, night: sunlight.night, cloud: sunlight.cloud },
-  vertexShader: `
-    varying vec3 eye, n;
-    void main() {
-      vec4 p=modelMatrix*vec4(position,1.);
-      eye=cameraPosition-p.xyz;
-      n=mat3(modelMatrix)*normal;
-      gl_Position=projectionMatrix*viewMatrix*p;
-    }`,
-  fragmentShader: `
-    varying vec3 eye, n;
-    uniform vec3 sunDir;
-    uniform float dusk, night, cloud;
-    void main(){
-      vec3 normal=normalize(n), view=normalize(eye);
-      vec3 ref=reflect(-view,normal);
-      float rim=1.-max(0.,dot(view,normal));
-      vec3 sky=mix(vec3(.012,.32,.78),vec3(.62,.15,.29),dusk);
-      vec3 horizon=mix(vec3(.28,.95,1.1),vec3(1.4,.61,.18),dusk);
-      sky=mix(horizon,sky,smoothstep(.01,.68,ref.y));
-      vec3 color=mix(vec3(.004,.013,.053),sky,smoothstep(-.02,.13,ref.y)*.87);
-      color+=vec3(.17,.43,.53)*smoothstep(.45,.9,rim);
-      float stripe=abs(ref.x+.34*ref.z+.31);
-      color+=vec3(.44,.59,.62)*(1.-smoothstep(.034,.056,stripe))*smoothstep(.1,.58,normal.y);
-      color *= mix(vec3(1.),vec3(.105,.23,.54),night) * (1.-.48*cloud);
-      color+=mix(vec3(1.,.91,.68),vec3(.43,.74,1.),night)*smoothstep(.965,.998,dot(ref,sunDir))*(1.-cloud);
-      gl_FragColor=vec4(color,1.);
-      #include <colorspace_fragment>
-    }`,
-})
-export function canopy(root, x, y, z, w, h, d) {
-  const mesh = new T.Mesh(new T.SphereGeometry(1, 30, 18).scale(w, h, d), glass)
-  mesh.name = 'canopy'
-  mesh.position.set(x, y, z)
-  root.add(mesh)
-}
-
 let halo
 export function lamp(root, x, y, z, color, size) {
   if (!halo) {
