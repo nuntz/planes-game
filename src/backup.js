@@ -6,7 +6,8 @@ import { cargoRules, premiums } from './contracts.js'
 import { defaults } from './controls.js'
 import { dayLength, forecast, weatherLength } from './weather.js'
 import { ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
-import { services } from './traffic.js'
+import { services, closePass } from './traffic.js'
+import { lanes } from './flyby.js'
 
 export const storageKey = 'planes.airclub.v1'
 export const maxBackupSize = 12 * 1024 * 1024
@@ -78,6 +79,16 @@ function checkFlight(s, lesson) {
   check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
   if (s.guide != null) check(index(s.guide, fields))
   if (s.field != null) check(s.field === -1 || index(s.field, fields))
+  if (s.rollStart != null) check(Number.isFinite(s.rollStart) && s.rollStart <= s.time)
+  if (s.centers != null) check(ringCourse(m) && unique(s.centers, (i) => count(i) && i < s.progress))
+  if (s.flybys != null) {
+    check(s.run && Array.isArray(s.flybys) && s.flybys.length <= lanes.length)
+    for (const p of s.flybys) {
+      if (p === null) continue
+      check(object(p) && Number.isFinite(p.gap) && p.gap > 0 && p.gap < closePass)
+      check(typeof p.boost === 'boolean')
+    }
+  }
   if (s.splits != null)
     check(Array.isArray(s.splits) && s.splits.every((n) => n === null || Number.isFinite(n)))
   if (s.trace) check(validFrames(s.trace.frames) && count(s.trace.step) && s.trace.step > 0)
@@ -121,6 +132,7 @@ export function parseBackup(text) {
   const { format, version, save, ghosts } = data
   check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
   check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
+  if (save.flybyBest != null) check(count(save.flybyBest))
   check(unique(save.visited, (v) => index(v, fields)))
   check(unique(save.cards, (id) => postcards.some((card) => card.id === id)))
   check(['low', 'auto', 'high'].includes(save.quality) && ['gold', 'best', 'off'].includes(save.pace))

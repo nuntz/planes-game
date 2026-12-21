@@ -21,6 +21,17 @@ import { windExposure, verticalWind } from './weather.js'
 
 export const topSpeed = 112
 const minimumSpeed = 30
+const rollDuration = 0.93
+
+// Integrate a constant roll rate with short ramps at both ends. The hull,
+// cockpit and recorded bank all use the same angle, even after a reload.
+function rollAngle(t) {
+  const ramp = 0.13
+  const edge = Math.min(t, 1 - t)
+  const distance = edge < ramp ? edge * edge / (2 * ramp) : edge - ramp / 2
+  const angle = TAU * distance / (1 - ramp)
+  return t < 0.5 ? angle : TAU - angle
+}
 
 export function launch(id, plane = 0) {
   const mission = missions[id] || missions[0]
@@ -256,6 +267,7 @@ function checkContact(s, traffic, sky, obstacles, ground) {
   }
   if (encounter === 'nearMiss') {
     s.charge = clamp(s.charge + 0.5)
+    s.failed = false
     s.nearMisses = (s.nearMisses || 0) + 1
   }
 }
@@ -409,9 +421,14 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const clearance = sky?.speed ? s.y - flightSurface(s.x, s.z) : 0
   const exposure = attitude(s, p, steer, lift, dt, sky, clearance)
   s.heading = turn(s.heading + dt * (0.7 * s.bank + 0.26 * steer) * factor)
-  if (s.spin === 0 && roll) s.spin = roll
+  if (s.spin === 0 && roll) {
+    s.spin = roll
+    s.rollStart = s.time - dt
+  }
   if (s.spin) {
-    s.roll += (dt * TAU * s.spin) / 0.93
+    // Complete an old save's linear roll without jumping to a different angle.
+    if (s.rollStart == null) s.roll += (dt * TAU * s.spin) / rollDuration
+    else s.roll = rollAngle(clamp((s.time - s.rollStart) / rollDuration)) * s.spin
     s.rollReady = 1.15
     if (Math.abs(s.roll) >= TAU) s.roll = s.spin = 0
   }
@@ -520,7 +537,7 @@ export function freeFlight(s, field = -1) {
   return next
 }
 export function flybyRun(s) {
-  return { ...launch(-1, s.plane), x: 0, y: 1440, z: 1100, heading: 0, run: true }
+  return { ...launch(-1, s.plane), x: 0, y: 1440, z: 1100, heading: 0, run: true, flybys: [] }
 }
 export function flyby(s, visited) {
   // A delivery can place a pilot on an unvisited runway. Require a

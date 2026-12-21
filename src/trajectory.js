@@ -1,4 +1,5 @@
 import { clamp, height, turn } from './world.js'
+import { inboundSpeed } from './flyby.js'
 
 // Fly from the tag point toward a slot in the V, with limited turn rate and
 // acceleration so a sharp player turn cannot swing an escort sideways.
@@ -76,10 +77,14 @@ export function flybyApproach(plane, lane, index, time) {
   const width = (index % 2 ? -1 : 1) * duration * 6
   const drop = index ? duration * 4 : 0
   const vx = width * velocity
-  plane.position.set(lane[0] + width * offset, 1440 + lane[1] + drop * offset, 600 - 740 * index + time * 49)
+  plane.position.set(
+    lane[0] + width * offset,
+    1440 + lane[1] + drop * offset,
+    600 - 740 * index + time * inboundSpeed,
+  )
   plane.rotation.set(
-    Math.atan2(drop * velocity, Math.hypot(vx, 49)),
-    Math.PI + Math.atan2(vx, 49),
+    Math.atan2(drop * velocity, Math.hypot(vx, inboundSpeed)),
+    Math.PI + Math.atan2(vx, inboundSpeed),
     Math.atan((width * acceleration) / 12),
     'YXZ',
   )

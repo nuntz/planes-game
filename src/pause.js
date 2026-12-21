@@ -71,16 +71,18 @@ function flight(s, save, sky, camera) {
         ? instructions(job)
         : s.run
           ? tr(
-              'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.',
+              'Pass within 10 m to refill half your boost. Chain close passes for up to ×5. Five near misses unlock Sundog.',
             )
           : mission
-            ? tr(mission.description)
+            ? tr(mission.description) + (ringCourse(mission) ? ' ' + tr('Aim inside the arcs to recharge boost.') : '')
             : s.field >= 0
               ? tr('Fly over a runway below 110 m to earn a plane')
               : tr('Follow the turquoise diamonds to collect postcards.')
   const flybyProgress =
     save.nearMisses >= flybyGoal
-      ? tr('{count} near misses', { count: save.nearMisses })
+      ? save.flybyBest
+        ? tr('Best') + ' · ' + save.flybyBest + ' pts'
+        : tr('{count} near misses', { count: save.nearMisses })
       : tr('{progress} for Sundog', { progress: save.nearMisses + '/' + flybyGoal })
   const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : ''
   const retry = s.lesson

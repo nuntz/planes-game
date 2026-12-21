@@ -15,7 +15,10 @@ export default async function (page, shot) {
     sessionStorage.setItem('seededRun', '1')
     const save = JSON.parse(localStorage.getItem(k))
     save.nearMisses = 4
-    save.flight.z = 730
+    // Skip three seconds of level flight. Moving only the pilot forward
+    // would intercept the first challenger before it reaches its lane.
+    save.flight.time = 3
+    save.flight.z -= 3 * save.flight.speed
     localStorage.setItem(k, JSON.stringify(save))
   }, key)
   await page.reload()
@@ -55,7 +58,7 @@ export default async function (page, shot) {
   await page.click('[data-select="' + flybyPrize + '"]')
   await page.click('[data-plane="' + flybyPrize + '"]')
   await page.keyboard.press('p')
-  await page.waitForSelector('h2:text("Sundog")')
+  await page.waitForSelector('.currentFlight h2 small:text-is("Sundog")')
   await page.click('[data-retry]')
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.press('p')

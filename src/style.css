@@ -163,6 +163,13 @@ label,
 #segments i.gold {
   background: var(--gold);
 }
+#segments i.perfect {
+  background: #66ffdb;
+  box-shadow: 0 0 7px #66ffdb70;
+}
+#segments i.missed {
+  background: #ff947a;
+}
 #segments:has(i:nth-child(40)) {
   gap: 0;
 }
@@ -295,6 +302,19 @@ label svg {
   background: var(--gold);
   height: 100%;
   transform-origin: left;
+}
+#release {
+  color: #ffb297;
+  font-size: 14px;
+}
+#refill {
+  color: #66ffdb;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+#refill svg {
+  width: 16px;
 }
 #controls {
   position: absolute;
@@ -768,8 +788,73 @@ p {
   object-fit: contain;
   touch-action: none;
 }
-.complete {
+.complete,
+.runResult {
   max-width: 495px;
+}
+.runPoints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: radial-gradient(ellipse closest-side, #47bcff36, transparent);
+  font: italic 900 clamp(54px, 13vw, 80px)/1.1 var(--display);
+}
+.runPoints svg {
+  width: 32px;
+  height: 32px;
+  transform: rotate(60deg);
+  color: var(--gold);
+}
+.runPoints svg:last-child {
+  transform: rotate(-60deg);
+}
+.runPoints small {
+  font-size: 0.44em;
+}
+.runResult h2 {
+  color: var(--gold);
+  font-size: 23px;
+}
+.runPasses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.runPasses div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 8px;
+  font-size: clamp(12px, 3.2vw, 15px);
+  font-variant-numeric: tabular-nums;
+  border-radius: 7px;
+  color: #a1b7ca;
+  background: #ffffff0d;
+}
+.runPasses .scored {
+  background: #4df0cb19;
+  color: #66ffdb;
+}
+.runPasses small {
+  color: #d1eaff;
+  margin-right: auto;
+}
+.runPasses svg {
+  color: var(--gold);
+  width: 1em;
+  height: 1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .runPasses .scored {
+    animation: award 240ms ease-out calc(50ms * var(--i)) both;
+  }
+}
+@keyframes award {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 .repo {
   display: flex;
@@ -1220,6 +1305,20 @@ button.postcard:hover {
 #marker.armed b {
   color: #81ffdd;
 }
+#marker[data-approach='danger'] b {
+  background: #bb2135;
+  box-shadow: 0 0 0 2px white;
+}
+#marker[data-approach='danger'] i {
+  background: #ff5b5b;
+}
+#marker[data-approach='close'] b {
+  color: #66ffdb;
+  box-shadow: 0 0 0 2px currentColor;
+}
+#marker[data-approach='close'] i {
+  background: #66ffdb;
+}
 #launch,
 #split,
 #recover {
@@ -1286,6 +1385,16 @@ button.postcard:hover {
     font-size: 21px;
   }
   #split b {
+    font-size: 12px;
+  }
+  #split {
+    gap: 5px;
+    padding: 0 10px;
+  }
+  #split b {
+    padding-left: 5px;
+  }
+  #refill {
     font-size: 12px;
   }
   #notice {

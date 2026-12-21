@@ -57,6 +57,7 @@ import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes
 import { unlocked } from '../src/menus.js'
 import { conditions, tickWeather, weatherLength, forecast, dayLength } from '../src/weather.js'
 import { control } from './pilot.js'
+import { flybyScore, resolveFlyby } from '../src/flyby.js'
 import { flightKeys } from '../src/keyboard.js'
 import { lakeLevel } from '../src/relief.js'
 import { basaltFalls } from '../src/falls.js'
@@ -407,6 +408,46 @@ test('all nine Flyby Run passes are possible with climb and dive alone', () => {
   }
   assert.equal(s.crashes, 0)
   assert.equal(s.nearMisses, 9)
+  assert.equal(flybyScore(s.flybys).longest, 9)
+  assert.ok(s.flybys.every((p) => p.gap > 0 && p.gap < 10 && !p.boost))
+})
+
+test('Flyby Run awards each challenger once and caps the multiplier before a missed lane', () => {
+  const s = flybyRun(launch(0))
+  const course = createTraffic(139).course
+  const hit = (i, gap = 4.5, boost = false) => resolveFlyby(s, course, { plane: course[i], gap, boost })
+  hit(0)
+  hit(0)
+  hit(2)
+  assert.equal(s.flybys.length, 1)
+  assert.equal(flybyScore(s.flybys).points, 155)
+  for (let i = 1; i < 6; i++) hit(i, 1, true)
+  assert.equal(flybyScore(s.flybys).award, 240 * 5)
+  resolveFlyby(s, course, null, course[6])
+  assert.equal(flybyScore(s.flybys).streak, 0)
+  hit(7, 0.12)
+  course[8].position.z = s.z + 71
+  resolveFlyby(s, course)
+  hit(8)
+  assert.deepEqual(flybyScore(JSON.parse(JSON.stringify(s.flybys))), {
+    points: 155 + 240 * (2 + 3 + 4 + 5 + 5) + 199,
+    count: 7, streak: 0, longest: 6, closest: 0.12, award: 0,
+  })
+})
+
+test('predicted close passes and head-on warnings agree with the live hulls without scoring early', () => {
+  const s = flybyRun(launch(0))
+  const traffic = createTraffic(139)
+  while (s.time < 3) advance(s, {}, 1 / 60, traffic)
+  assert.equal(traffic.predict(s, {}, traffic.course[0]), 'close')
+  assert.deepEqual(s.flybys, [])
+  while (s.time < 9) advance(s, {}, 1 / 60, traffic)
+  assert.equal(s.flybys.length, 1)
+  assert.equal(traffic.predict(s, {}, traffic.course[1]), 'danger')
+  while (s.time < 12) advance(s, {}, 1 / 60, traffic)
+  assert.equal(s.crashes, 1)
+  assert.equal(s.flybys[1], null)
+  assert.equal(flybyScore(s.flybys).count, 1)
 })
 
 test('landing in an active flight preserves the checkpoint and supports retry', () => {

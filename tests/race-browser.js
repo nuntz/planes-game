@@ -15,7 +15,7 @@ export default async function race(page, shot) {
   // Resume a recorded flight on the final approach. Keep the browser clock
   // still between input steps so split feedback can be inspected on slow GPUs.
   while (!s.done && s.time < 80) {
-    const before = { ...s }
+    const before = { ...s, centers: s.centers.slice(), splits: s.splits.slice() }
     advance(s, control(s), 1 / 60)
     if (s.done) {
       await page.addInitScript(
@@ -69,7 +69,7 @@ export default async function race(page, shot) {
   await page.keyboard.press('Escape')
   assert.equal(await page.textContent('.complete h1'), 'Perfect flight')
   assert.deepEqual(await read(), reward)
-  await page.click('.complete [data-launch]')
+  await page.keyboard.press('r')
   await page.keyboard.press('Escape')
   await page.click('[data-section="settings"]')
   await page.waitForSelector('[data-pace="best"][aria-pressed="true"]')
@@ -82,6 +82,8 @@ export default async function race(page, shot) {
   await step(17)
   await page.keyboard.up('Shift')
   await page.waitForSelector('#split strong:text("Perfect")')
+  assert.equal(await page.textContent('#refill'), '+10%')
+  assert.equal(await page.locator('#segments .perfect').count(), 1)
   assert.match(await page.textContent('#split'), /Best/)
   assert.match(await page.textContent('#clock'), /Best/)
   await shot('perfect')

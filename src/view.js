@@ -7,7 +7,7 @@ import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
 import { floatWake } from './marine.js'
 import { createTraffic, services } from './traffic.js'
-import { gateSparks, ring, trail, touchdownMist } from './flightEffects.js'
+import { gateSparks, precisionTarget, ring, trail, touchdownMist } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { contactShadows } from './contactShadows.js'
@@ -20,7 +20,7 @@ import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
 import { zone } from './contracts.js'
 import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
-import { target, runway, touchdownAge } from './flight.js'
+import { target, runway, touchdownAge, topSpeed } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
 const v = new T.Vector3()
@@ -72,7 +72,11 @@ export function createView(canvas, quality = 'auto') {
   const airTraffic = new T.Group()
   const effects = new T.Group()
   scene.add(airTraffic, effects)
-  airTraffic.add(...traffic.all)
+  airTraffic.add(...traffic.all.filter((plane) => !traffic.course.includes(plane)))
+  // The nine challengers have deterministic paths, even during a replay seek.
+  const challengers = new T.Group()
+  challengers.add(...traffic.course)
+  scene.add(challengers)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -96,9 +100,12 @@ export function createView(canvas, quality = 'auto') {
   })
   const contrails = traffic.planes.map(() => trail(airTraffic, 0.85, 0.62))
   const badge = ringBadges()
+  const targetZone = precisionTarget()
+  scene.add(targetZone.mesh)
   const rings = Array.from({ length: 5 }, (_, i) =>
     ['', 'roll', 'boost'].map((action) => {
       const gate = ring(action, !i)
+      if (i) gate.children[0].material.opacity = 0.88 - i * 0.12
       gate.userData.badge = badge(action)
       gate.add(gate.userData.badge)
       return gate
@@ -232,6 +239,8 @@ export function createView(canvas, quality = 'auto') {
     if (livePlane) livePlane.visible = !replay
     if (playbackPlane) playbackPlane.visible = !!replay
     airTraffic.visible = !replay
+    challengers.visible = !!s.run
+    if (replay && s.run) traffic.placeCourse(s)
     effects.visible = !lens?.hidePlane && !replay
     if (player?.userData.id !== s.plane || player.userData.livery !== finish) {
       if (player) scene.remove(player)
@@ -292,10 +301,14 @@ export function createView(canvas, quality = 'auto') {
       const span = player.userData.span
       const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
       for (const ribbon of ribbons) ribbon(player, rainbow)
-      const length = s.parked || rainbow ? 0 : s.boost ? 47 : 12 * T.MathUtils.smoothstep(s.speed, 31, 48)
-      trails.forEach((fn, i) => fn(player, i ? span : -span, length, s.boost ? 1 : 0))
+      const speed = T.MathUtils.smoothstep(s.speed, 82, topSpeed)
+      const power = s.boost ? 1 : speed * 0.58
+      const load = Math.max(Math.abs(s.bank) * 0.55, Math.abs(Math.sin(s.roll / 2)))
+      const wake = Math.max(power, load * 0.76)
+      const length = s.parked || rainbow ? 0 : (12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
+      trails.forEach((fn, i) => fn(player, i ? span : -span, length, wake))
       bank = mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
-      angle = mix(angle, s.boost ? 7 : 0, 1 - Math.exp(-4 * dt))
+      angle = reducedMotion.matches ? 0 : mix(angle, power * 7, 1 - Math.exp(-4 * dt))
     }
     camera.near = inside ? 0.16 : 0.32
     camera.fov = inside ? 72 : 56 + angle
@@ -319,16 +332,6 @@ export function createView(canvas, quality = 'auto') {
       for (const fade of crossings) fade(s)
       for (const update of arrivals) update(trafficTime, s)
       if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime)
-      propellers.forEach((spin, i) => {
-        const other = traffic.all[i]
-        if (!spin || !other.visible) return
-        const { phase } = other.userData
-        spin(
-          dt,
-          phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
-          other.position.distanceToSquared(s) < 850 ** 2,
-        )
-      })
       beacons()
       contrails.forEach((fn, i) => {
         const plane = traffic.planes[i]
@@ -336,6 +339,17 @@ export function createView(canvas, quality = 'auto') {
         fn(plane, 0, 120 * clamp((plane.position.y - 220) / 280))
       })
     }
+    if (!replay || s.run) propellers.forEach((spin, i) => {
+      const other = traffic.all[i]
+      if (!spin || !other.visible || (replay && other.parent !== challengers)) return
+      const { phase } = other.userData
+      spin(
+        dt,
+        phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
+        other.position.distanceToSquared(s) < 850 ** 2,
+        replay ? s.at : undefined,
+      )
+    })
     const gap = pace ? dist(s, pace) : 0
     rival.visible = gap > 12 && gap < 2600
     if (rival.visible) {
@@ -383,12 +397,12 @@ export function createView(canvas, quality = 'auto') {
     })
     let active
     if (!studio && !m) {
-      const g = s.run
-        ? traffic.course.find((p) => p.position.z < s.z)?.position
-        : guide(s) || runway(s, visited)
+      const inbound = s.run && traffic.course.find((p) => p.position.z < s.z)
+      const g = s.run ? inbound?.position : guide(s) || runway(s, visited)
       if (g) {
         const point = discoveryPosition(g, s.time)
         active = { pos: project(point), radius: 6, g: point, d: dist(s, point) }
+        if (inbound && !crash && !ready) active.approach = traffic.predict(s, sky, inbound)
       }
     }
     rings.forEach((row, j) => {
@@ -401,7 +415,8 @@ export function createView(canvas, quality = 'auto') {
       if (!g) return
       let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : 0]
       r.visible = !chase
-      r.userData.badge.visible = !tag
+      r.userData.badge.visible = !tag && (!j || !!g.action)
+      if (!j) r.userData.finish.value = !tag && s.progress === m.goal - 1
       r.position.copy(g)
       // Roundup uses proximity. Its marker must stay readable even when the
       // circling aircraft is flying across the pilot's view.
@@ -415,9 +430,12 @@ export function createView(canvas, quality = 'auto') {
         active = { pos, radius, g, d: dist(s, g) }
       }
     })
+    targetZone.mesh.visible = false
     if (active && m) {
       const sight = ringCourse(m) && aimAtGate(s, active.g, sky, m.radius)
       active.centered = sight?.centered
+      if (ringCourse(m) && !ready && !crash && !s.parked && !s.takeoff)
+        targetZone.place(active.g, m.radius, active.d, !!active.centered)
       active.aim = project(
         sight?.point || {
           x: s.x + 300 * Math.sin(s.heading) * Math.cos(s.pitch),

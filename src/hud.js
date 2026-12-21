@@ -21,6 +21,7 @@ import { chartColor } from './land.js'
 import { network } from './routes.js'
 import { ringGlyph } from './ringSymbols.js'
 import { split, raceTime, ringCourse } from './racing.js'
+import { flybyScore, lanes, maxMultiplier } from './flyby.js'
 
 export const $ = (id) => document.getElementById(id)
 const glyphs = {
@@ -117,14 +118,14 @@ export function setupHUD() {
  <div><label data-i18n>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
  <div><label data-i18n>${icon('altitude')} Altitude</label><strong id="alt">280</strong><small>m</small></div>
  </div>
- <div class="power">${icon('boost')}<div><div id="fuel"></div></div></div>
+ <div class="power">${icon('boost')}<div><div id="fuel"></div></div><span id="release" hidden data-i18n>Release boost</span></div>
  </div>
  <div id="controls" class="glass"></div>
  <div id="mouseStick" hidden><i></i></div>
  <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-i18n data-key="Space" class="glass">${icon('brake')}Brake</button><button data-i18n data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-i18n data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
  <div id="marker"><b><span id="ringSymbol"></span><span id="markerText"></span></b><i></i></div>
  <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
- <div id="split" hidden><strong></strong><b></b></div>
+ <div id="split" hidden><strong></strong><span id="refill" hidden>${icon('boost')}<span></span></span><b></b></div>
  <button data-i18n id="recover" class="glass" hidden><span></span>Retry leg · +4 s</button>
  <div id="coach" class="glass" role="status" aria-live="polite" aria-atomic="true" hidden>
    <div class="steps"><b></b><i></i><i></i><i></i><i></i></div>
@@ -364,10 +365,30 @@ export function showSplit(s, record) {
   result.firstChild.textContent = tr(verdict) + (s.streak > 1 ? ' ×' + s.streak : '')
   result.lastChild.textContent = (delta < 0 ? '−' : '+') + decimal(Math.abs(delta), 2) + ' s · ' + tr(label)
   result.lastChild.classList.toggle('ahead', delta < 0)
+  showFeedback(s, color, s.refill)
+}
+
+export function showFlyby(s, score) {
+  const pass = s.flybys.at(-1)
+  const result = $('split')
+  result.firstChild.textContent = pass ? '+' + score.award + ' pts' : tr('Missed')
+  result.lastChild.textContent = pass
+    ? decimal(pass.gap, 2) + ' m' + (pass.boost ? ' · ' + tr('Boost') : '')
+    : tr('Pass within 10 m')
+  result.lastChild.classList.toggle('ahead', !!pass)
+  showFeedback(s, pass ? gold : '#ffab93')
+}
+
+function showFeedback(s, color, refill = 0) {
+  const result = $('split')
+  const percent = Math.round(refill * 100)
+  $('refill').hidden = !percent
+  if (percent) $('refill').lastChild.textContent = '+' + percent + '%'
   result.style.setProperty('--accent', color)
   result.hidden = false
   splitUntil = s.time + 1.65
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (percent) $('fuel').animate([{ background: '#66ffdb' }, { background: gold }], { duration: 720 })
   $('ping').style.setProperty('--accent', color)
   $('ping').animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' })
   $('count').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320 })
@@ -427,7 +448,7 @@ function flightHint(s, m, g, climb, mode) {
     })
   }
   if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
-  if (s.run) return tr('Near misses · Pass within 10 m')
+  if (s.run) return tr('Skim past within 10 m · Boost for more')
   if (g?.action === 'boost')
     return tr('Hold {key} through the blue ring', {
       key: tr({ keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode]),
@@ -526,6 +547,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     climb,
     s.id,
     s.run,
+    s.flybys?.length,
     !!s.lesson,
     s.delivery?.to,
     s.delivery?.gate,
@@ -549,13 +571,14 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     if (s.delivery) title = s.parked && !s.lesson ? regions[s.delivery.to].name : 'Delivery'
     if (flaring) title = 'Landing'
     if (s.unloading) title = 'Delivered'
+    const run = s.run && flybyScore(s.flybys)
     $('title').textContent = tr(title)
     $('count').textContent =
       s.delivery || s.unloading
         ? '✈'
         : s.run
           ? save.nearMisses >= flybyGoal
-            ? '× ' + s.nearMisses
+            ? run.count + ' / ' + lanes.length
             : save.nearMisses + ' / ' + flybyGoal
           : m
             ? Math.floor(s.progress) + ' / ' + m.goal
@@ -565,23 +588,33 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       : flaring
         ? tr('Flare')
         : flightHint(s, m, g, climb, mode)
-    $('segments').innerHTML =
-      m || s.run
-        ? Array.from(
-            { length: s.run ? flybyGoal : m.goal },
-            (_, j) => '<i class="' + ((s.run ? save.nearMisses : s.progress) > j ? 'gold' : '') + '"></i>',
-          ).join('')
-        : ''
+    const segment = (_, j) => {
+      if (s.run && j < s.flybys?.length) return s.flybys[j] ? 'perfect' : 'missed'
+      if (s.centers?.includes(j)) return 'perfect'
+      return s.progress > j ? 'gold' : ''
+    }
+    $('segments').innerHTML = Array.from({ length: s.run ? lanes.length : m?.goal ?? 0 }, segment)
+      .map((style) => '<i class="' + style + '"></i>')
+      .join('')
+    if (s.run) {
+      const { points, streak } = run
+      if (save.nearMisses < flybyGoal) $('hint').textContent = tr('Pass within 10 m to unlock Sundog')
+      const clock = $('clock')
+      setText(clock.firstChild, points + ' pts' + (streak > 1 ? ' ×' + Math.min(maxMultiplier, streak) : ''))
+      setText(clock.lastChild, tr('Best') + ' ' + (save.flybyBest || '—'))
+      clock.classList.toggle('personal', points > (save.flybyBest ?? 0))
+    }
   }
   setText($('total'), fleetSize(save) + ' / ' + fleet.length)
   setText($('location'), tr(regionAt(s.x, s.z).name))
   setText($('speed'), String(Math.round(s.speed * 3.6)))
   setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
+  $('release').hidden = !s.failed || ready || s.parked || s.takeoff || !!crash
   $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
   const job = s.delivery
   $('smoothness').hidden = job?.cargo !== 'Fragile'
-  $('clock').hidden = ready || (!m && !job?.id)
+  $('clock').hidden = !s.run && (ready || (!m && !job?.id))
   $('clock').classList.toggle('late', !!job?.id && job.elapsed > job.par)
   if (job?.id) {
     const clock = $('clock')
@@ -630,7 +663,8 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       marker.dataset.symbol = symbol
       $('ringSymbol').innerHTML = symbol ? icon(symbol) : ''
     }
-    const edge = action ? 88 : g.region !== undefined || symbol ? 60 : 48
+    const danger = active.approach === 'danger'
+    const edge = action || danger ? 88 : g.region !== undefined || symbol ? 60 : 48
     const outside =
       !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
     const x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
@@ -639,11 +673,13 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     const y = outside
       ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
       : Math.max(top, pos.y - radius - 12)
-    marker.hidden = !outside && d < 130 && m?.kind !== 3 && !action
+    marker.hidden = !outside && d < (s.run ? 45 : 130) && m?.kind !== 3 && !action
     const cue = (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
+    if (marker.dataset.approach !== (active.approach || '')) marker.dataset.approach = active.approach || ''
     marker.classList.toggle('armed', !!cue)
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
     $('markerText').textContent =
+      (danger ? tr('Dodge') + ' · ' : active.approach === 'close' ? '✓ ' : '') +
       (g.region !== undefined ? '◆ ' : '') +
       (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : 'Boost').toUpperCase() + ' · ' : '') +
       Math.round(d) +

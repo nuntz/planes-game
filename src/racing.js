@@ -1,21 +1,25 @@
 import { language } from './i18n.js'
-import { dist, height, missions, mix, turn } from './world.js'
+import { dist, flightSurface, missions, mix, turn } from './world.js'
 import { windExposure, verticalWind } from './weather.js'
 import { fleet } from './planes.js'
 
 export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
 export const goldSpeed = 68
-const sweetSpot = 0.3
+export const sweetSpot = 0.3
 
-// Follow the current velocity to the plane of the gate. This is a sight,
-// never a steering correction. A crosswind can push the sight off center.
-export function aimAtGate(s, g, sky, radius) {
+// Both the gate sight and the flyby warning include wind drift.
+export function groundVelocity(s, sky) {
   const speed = s.speed * Math.cos(s.pitch)
-  const clearance = sky.speed ? s.y - Math.max(0, height(s.x, s.z)) : 0
+  const clearance = sky.speed ? s.y - flightSurface(s.x, s.z) : 0
   const exposure = windExposure(s, clearance)
   const x = speed * Math.sin(s.heading) + (exposure ? sky.windX * exposure : 0)
   const z = -speed * Math.cos(s.heading) + (exposure ? sky.windZ * exposure : 0)
   const y = s.speed * Math.sin(s.pitch) + (exposure ? verticalWind(sky, clearance) * exposure : 0)
+  return { x, y, z }
+}
+
+export function aimAtGate(s, g, sky, radius) {
+  const { x, y, z } = groundVelocity(s, sky)
   const nx = Math.sin(g.heading),
     nz = -Math.cos(g.heading)
   const sec = ((g.x - s.x) * nx + (g.z - s.z) * nz) / (x * nx + z * nz)
@@ -34,6 +38,16 @@ export function checkpoint(s, offset) {
   s.streak = perfect ? (s.streak || 0) + 1 : 0
   s.longest = Math.max(s.longest || 0, s.streak)
   s.perfect = (s.perfect || 0) + Number(perfect)
+  s.refill = 0
+  if (perfect) {
+    s.centers ??= []
+    s.centers.push(s.progress)
+    // Reward precision with time on the throttle. Never change the pilot's
+    // airspeed or fire boost for them as they line up the next turn.
+    s.refill = Math.min(1 - s.charge, (5 + 5 * Math.min(3, s.streak)) / 100)
+    s.charge += s.refill
+    s.failed = false
+  }
 }
 
 // Use the same opponent for the clock and every checkpoint. Roundup has

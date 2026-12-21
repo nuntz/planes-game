@@ -72,6 +72,7 @@ try {
   if (process.argv.includes('race')) await (await import('./tests/race-browser.js')).default(p, shot)
   if (process.argv.includes('reward')) await (await import('./tests/reward.js')).default(p, shot)
   if (process.argv.includes('collision')) await (await import('./tests/collisions.js')).default(p, shot)
+  if (process.argv.includes('flyby')) await (await import('./tests/flyby-browser.js')).default(p, shot)
   if (process.argv.includes('traffic')) await (await import('./tests/traffic-browser.js')).default(p, shot)
   if (process.argv.includes('obstacles'))
     await (await import('./tests/obstacles-browser.js')).default(p, shot)

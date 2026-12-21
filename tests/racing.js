@@ -70,6 +70,29 @@ test('perfect streaks count the actual crossing, keep the longest chain and brea
   assert.equal(score(s).splits.at(-1), score(s).time)
 })
 
+test('only centered rings grant progressive boost, capped at 20% per pass and one full tank', () => {
+  const s = launch(0)
+  for (const [offset, expected] of [[0, 10], [0, 15], [0, 20], [0, 20], [40, 0], [0, 10]]) {
+    s.charge = 0.25
+    s.failed = true
+    assert.equal(cross(s, offset, { boost: true }), 'pass')
+    assert.equal(Math.round(s.refill * 100), expected)
+    assert.equal(s.failed, !expected)
+    assert.ok(Math.abs(s.charge - (0.25 + 0.102 / 60 + expected / 100)) < 1e-9)
+  }
+  assert.deepEqual(s.centers, [0, 1, 2, 3, 5])
+  resetLeg(s)
+  s.charge = 0.96
+  cross(s)
+  assert.equal(s.charge, 1)
+  assert.equal(Math.round(s.refill * 100), 4)
+  const roundup = launch(1)
+  roundup.charge = 0.5
+  cross(roundup)
+  assert.equal(roundup.progress, 1)
+  assert.equal(roundup.refill, undefined)
+})
+
 test('roll and boost gates grant no streak or time split until their action succeeds', () => {
   for (const id of [2, 4]) {
     const s = launch(id)

@@ -101,7 +101,9 @@ test('backup round trips both checkpoints and best runs without copying unrelate
 test('backup supports free flight, races, flybys and deliveries including scenic legs', () => {
   const save = pilot()
   delete save.lesson
-  const flights = [null, freeFlight(save.flight), flybyRun(save.flight), ...missions.map((m) => launch(m.id))]
+  save.flybyBest = 3240
+  const run = { ...flybyRun(save.flight), flybys: [null, { gap: 2.32, boost: true }] }
+  const flights = [null, freeFlight(save.flight), run, ...missions.map((m) => launch(m.id))]
   for (const offer of contracts(0, save.courier))
     flights.push(startDelivery(save.flight, save.courier, 0, offer.to, offer))
   for (const flight of flights) {
@@ -122,6 +124,9 @@ test('broken files and unsafe nested fields are rejected before any storage chan
     (b) => (b.save.weatherTime = -1),
     (b) => (b.save.courier.owned = []),
     (b) => (b.save.cards = ['unknown']),
+    (b) => (b.save.flybyBest = -20),
+    (b) => (b.save.flight = { ...flybyRun(b.save.flight), flybys: [{ gap: 20, boost: true }] }),
+    (b) => (b.save.flight.centers = [3]),
     (b) => (b.save.records[0].stars = 4),
     (b) => (b.save.flight.miss = '<b>invalid</b>'),
     (b) => (b.ghosts[0] = [[0], [1]]),

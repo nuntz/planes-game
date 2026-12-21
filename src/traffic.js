@@ -4,6 +4,8 @@ import { clamp, missions } from './world.js'
 import { advanceSchedule, flightPose, timetable, yieldToPilot } from './itinerary.js'
 import { escortPath, flybyApproach } from './trajectory.js'
 import { target } from './flight.js'
+import { inboundSpeed, lanes, resolveFlyby } from './flyby.js'
+import { groundVelocity } from './racing.js'
 
 export const closePass = 10
 const range = 66
@@ -62,7 +64,8 @@ export class Encounters {
     this.nearby.clear()
     this.player = null
   }
-  check(player, traffic, protectedFlight = false) {
+  check(player, traffic, protectedFlight = false, boost = false) {
+    this.pass = undefined
     if (protectedFlight) {
       this.reset()
       return
@@ -71,8 +74,7 @@ export class Encounters {
       this.reset()
       this.player = new Trace(player)
     }
-    let sampled = false,
-      missed = false
+    let sampled = false
     for (const plane of traffic) {
       const distance = plane.position.distanceToSquared(player.position)
       if (!plane.visible || plane.userData.ghost || distance > range * range) {
@@ -97,28 +99,18 @@ export class Encounters {
       }
       // Credit a pass once, only after separating safely. Holding formation
       // or impacting the other plane on the way in earns nothing.
-      if (gap < closePass) track.close = true
+      if (gap < closePass && (!track.close || gap < track.close.gap))
+        track.close = { plane, gap, boost }
       if (track.close && !track.scored && gap > closePass + 2) {
         track.scored = true
-        missed = true
+        this.pass = track.close
       }
     }
     if (!sampled) this.player.valid = false
-    if (missed) return 'nearMiss'
+    if (this.pass) return 'nearMiss'
   }
 }
 
-const lanes = [
-  [18, 0],
-  [0, 0],
-  [-14, 8],
-  [21, -19],
-  [-7, 0],
-  [11, 7],
-  [0, 0],
-  [-20, -16],
-  [16, 17],
-]
 // Two scheduled land aircraft and one floatplane per island. The aircraft
 // keep their identity and size for every leg, including while out of sight.
 export const services = [
@@ -209,24 +201,68 @@ export function createTraffic(seed) {
         follow(s)
       } else pose(p, target(s, i))
     })
+    placeCourse(s)
+  }
+
+  function placeCourse(s) {
     course.forEach((p, i) => {
       p.visible = !!s.run
-      if (s.run) flybyApproach(p, lanes[i], i, t)
+      if (s.run) flybyApproach(p, lanes[i], i, s.time)
     })
   }
 
-  function check(s, sky) {
-    place(s, sky)
+  function alignPlayer(s) {
     if (player.userData.id !== s.plane) {
       player = airplane(s.plane, true)
       player.userData.id = s.plane
     }
     player.position.copy(s)
     player.rotation.set(s.pitch, -s.heading, -s.bank - s.roll, 'YXZ')
-    const result = encounters.check(player, all, s.shield > 0)
+  }
+
+  // Sweep a separate pair of hulls at constant velocity. The challengers
+  // are level by the intercept. Looking ahead must never score a pass.
+  let path, obstacle
+  const approach = new T.Object3D()
+  function predict(s, sky, plane) {
+    if (s.shield || s.parked || s.takeoff) return
+    const velocity = groundVelocity(s, sky)
+    const closing = inboundSpeed - velocity.z
+    const distance = s.z - plane.position.z
+    if (closing <= 0 || distance < 0 || distance > closing * 3) return
+    alignPlayer(s)
+    if (path?.hull !== player.userData.hull) path = new Trace(player)
+    path.valid = false
+    path.sample(player)
+    const time = (distance + 30) / closing
+    for (const p of path.end) {
+      p.x += time * velocity.x
+      p.y += time * velocity.y
+      p.z -= time * closing
+    }
+    const [x, y] = lanes[course.indexOf(plane)]
+    approach.position.set(x, 1440 + y, plane.position.z)
+    approach.rotation.y = Math.PI
+    approach.scale.copy(plane.scale)
+    if (obstacle?.hull !== plane.userData.hull) obstacle = new Trace(plane)
+    obstacle.valid = false
+    obstacle.sample(approach)
+    const gap = clearance(path, obstacle)
+    if (gap <= 0) return 'danger'
+    if (gap < closePass) return 'close'
+  }
+
+  function check(s, sky) {
+    place(s, sky)
+    alignPlayer(s)
+    const result = encounters.check(player, all, s.shield > 0, s.boost)
+    if (s.run) {
+      const hit = result === 'collision' ? encounters.hit : null
+      resolveFlyby(s, course, hit ? null : encounters.pass, hit)
+    }
     // Both aircraft disappear during the impact animation.
     if (result === 'collision') encounters.hit.visible = false
     return result
   }
-  return { planes, roundup, course, all, place, check, reset }
+  return { planes, roundup, course, all, place, placeCourse, predict, check, reset }
 }

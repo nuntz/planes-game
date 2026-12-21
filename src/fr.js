@@ -345,6 +345,7 @@ export const fr = {
   // Controls
   Steer: 'Piloter',
   Boost: 'Boost',
+  'Release boost': 'Relâchez le boost',
   Brake: 'Frein',
   Roll: 'Tonneau',
   Camera: 'Caméra',
@@ -423,8 +424,15 @@ export const fr = {
   'Free flight': 'Vol libre',
   'Land at {region}. Follow the gold marker and line up north or south.':
     'Destination : {region}. Suivez le repère doré et alignez-vous face au nord ou au sud pour atterrir.',
-  'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.':
-    'Frôlez les avions à moins de 10 m sans les toucher. Chaque passage recharge la moitié du boost. Cumulez cinq passages, tous vols confondus, pour débloquer Sundog.',
+  'Pass within 10 m to refill half your boost. Chain close passes for up to ×5. Five near misses unlock Sundog.':
+    'Passez à moins de 10 m pour récupérer 50 % de boost. Enchaînez les frôlements pour atteindre ×5. Cinq frôlements débloquent Sundog.',
+  'Aim inside the arcs to recharge boost.': 'Visez entre les arcs pour recharger le boost.',
+  'New best': 'Nouveau record',
+  'Near misses': 'Frôlements',
+  Closest: 'Au plus près',
+  'Fly again': 'Recommencer',
+  'Fly closer for more points. Boost adds 50 before the streak multiplier, up to ×5.':
+    'Frôlez les avions de plus près pour gagner plus de points. Le boost ajoute 50 points avant le multiplicateur de série, jusqu’à ×5.',
   'Aim for the center of each ring to build a perfect streak.':
     'Visez le centre de chaque anneau pour enchaîner les passages parfaits.',
   'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.':
@@ -592,7 +600,11 @@ export const fr = {
   'Push up': 'Poussez vers le haut',
   '{action} or boost to take off': '{action} ou activez le boost pour décoller',
   'Land at {region} · Line up N/S': 'Atterrissage · {region} · Axe N/S',
-  'Near misses · Pass within 10 m': 'Frôlez les avions à moins de 10 m',
+  'Skim past within 10 m · Boost for more': 'Frôlez à moins de 10 m · Bonus de boost',
+  Missed: 'Raté',
+  Dodge: 'Évitez',
+  'Pass within 10 m': 'Passez à moins de 10 m',
+  'Pass within 10 m to unlock Sundog': 'Frôlez à moins de 10 m pour gagner Sundog',
   'Hold {key} through the blue ring': 'Maintenez {key} dans l’anneau bleu',
   'right button': 'le bouton droit',
   'Roll through the ring · Q / E': 'Tonneau dans l’anneau · Q / E',
@@ -660,9 +672,6 @@ export const fr = {
 
   // Notifications
   'Progress could not be saved on this device': 'Impossible de sauvegarder la progression sur cet appareil',
-  'Skim past the planes · Press A to fly': 'Frôlez les avions · Appuyez sur A pour voler',
-  'Skim past the planes · Tap the sky or press Enter':
-    'Frôlez les avions · Touchez le ciel ou appuyez sur Entrée',
   'Fly near the turquoise diamonds to collect postcards':
     'Approchez des losanges turquoise pour gagner des cartes postales',
   'Fly over a runway below 110 m to earn a plane': 'Survolez une piste à moins de 110 m pour gagner un avion',
@@ -674,7 +683,6 @@ export const fr = {
   'Sundog unlocked · Open the hangar': 'Sundog débloqué · Ouvrez le hangar',
   'Near miss · +50% boost': 'Frôlement · +50 % de boost',
   'Cargo still aboard · Land at {region}': 'Fret à bord · Piste d’arrivée : {region}',
-  'Flyby Run complete · Pause to fly again': 'Défi terminé · Pause pour recommencer',
   'Album complete': 'Album complet',
   'New postcard': 'Nouvelle carte postale',
   'Boost full': 'Boost au maximum',

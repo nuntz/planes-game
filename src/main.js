@@ -8,7 +8,8 @@ import { studioControls, studioSky, savePhoto } from './studio.js'
 import { setLanguage, tr } from './i18n.js'
 import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
 import { migrateCourier, buyLivery, equipLivery, deliver, contracts } from './deliveries.js'
-import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit } from './hud.js'
+import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby } from './hud.js'
+import { cleared, flybyScore } from './flyby.js'
 import {
   launch,
   park,
@@ -207,7 +208,10 @@ function open(name, index) {
   if (panel) {
     if (returning && (device === 'keyboard' || device === 'gamepad'))
       $('overlay').querySelector(`.destinations [data-panel="${returning}"]`)?.focus()
-    else if (device === 'gamepad' || (device === 'keyboard' && (panel === 'pause' || panel === 'tuning')))
+    else if (
+      device === 'gamepad' ||
+      (device === 'keyboard' && ['pause', 'tuning', 'complete', 'runResult'].includes(panel))
+    )
       focusMenu($('overlay'))
     else if (name === 'school' && device === 'keyboard') $('overlay').querySelector('[data-lesson]').focus()
   } else focusFlight()
@@ -226,11 +230,25 @@ function startRun() {
   ready = true
   orbit = 0
   open('')
-  toast(
-    device === 'gamepad'
-      ? tr('Skim past the planes · Press A to fly')
-      : tr('Skim past the planes · Tap the sky or press Enter'),
-  )
+  $('toast').textContent = ''
+}
+
+function finishRun() {
+  const result = flybyScore(s.flybys)
+  result.flybys = s.flybys
+  result.previous = save.flybyBest ?? 0
+  result.replay = recorder.recent()?.duration
+  save.flybyBest = Math.max(result.previous, result.points)
+  s = freeFlight(s)
+  ready = true
+  if (!save.music) beep([523, 659, 784, 1047])
+  buzz(200, 0.45)
+  open('runResult', result)
+}
+
+function raceAgain() {
+  if (panel === 'runResult') startRun()
+  else if (panel === 'complete') start(s.id)
 }
 function beginLesson() {
   if (s.unloading) return
@@ -540,6 +558,7 @@ addEventListener(
       open(panel === next ? '' : next)
       return
     }
+    if (panel && k === 'KeyR') return raceAgain()
     if (panel || crash) return
     if (k === 'KeyC') changeCamera()
     if (k === 'KeyR') {
@@ -671,6 +690,7 @@ function pollController(t) {
   const pressed = pad.pressed
   if (pressed & buttons.pause) return open(panel ? '' : 'pause')
   if (panel) {
+    if (pressed & buttons.retry) return raceAgain()
     if (pressed & buttons.back) return togglePause()
     const nav = panel === 'tuning' && selection === 'gamepad' && !pad.dpad ? '' : pad.nav
     const button = focusMenu($('overlay'), nav)
@@ -749,6 +769,7 @@ function frame(t) {
       for (let left = duration; left > 0 && !panel; left -= 1 / 60) {
         const step = Math.min(left, 1 / 60)
         const previous = s.nearMisses || 0
+        const resolved = s.flybys?.length ?? 0
         const gate = s.delivery?.gate
         const controls = input(step)
         const leg = s.lesson?.leg
@@ -771,12 +792,22 @@ function frame(t) {
         }
         view.deflect(command, s, step)
         recordPose(s)
+        const passedPlane = s.flybys?.length > resolved
+        const scored = passedPlane && s.flybys.at(-1)
+        if (passedPlane && event !== 'collision') {
+          const score = flybyScore(s.flybys)
+          if (scored) {
+            if (save.audio) gateSound({ speed: s.speed, streak: score.streak })
+            buzz(90, 0.55 - scored.gap * 0.035)
+          }
+          showFlyby(s, score)
+        }
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {
             beep([523, 659, 784, 1047, 1319])
             toast(tr('Sundog unlocked · Open the hangar'))
-          } else {
+          } else if (!scored) {
             beep([784, 1047])
             toast(
               tr('Near miss · +50% boost') +
@@ -832,10 +863,9 @@ function frame(t) {
           open('complete')
           if (faster) saveGhost(s)
         }
-        if (s.run && view.traffic.course.at(-1).position.z > s.z + 70) {
-          s = freeFlight(s)
-          toast(tr('Flyby Run complete · Pause to fly again'))
-          persist()
+        if (s.run && cleared(s, view.traffic.course.at(-1))) {
+          finishRun()
+          break
         }
         if (s.lesson) continue
         const found = explore(s, save, sky)

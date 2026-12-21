@@ -3,6 +3,24 @@ import assert from 'node:assert/strict'
 import { flightKeys } from '../src/keyboard.js'
 import { launch, advance, topSpeed } from '../src/flight.js'
 
+test('rolls ease in and out and keep the same direction and duration across a save', () => {
+  for (const direction of [-1, 1]) {
+    let s = launch(-1)
+    const angles = []
+    for (let i = 0; i < 93; i++) {
+      advance(s, { roll: i === 0 ? direction : 0 }, 0.01)
+      if (i === 31) s = JSON.parse(JSON.stringify(s))
+      angles.push(s.roll * direction)
+    }
+    assert.ok(angles[0] > 0 && angles[0] < 0.01)
+    for (let i = 1; i < 92; i++) assert.ok(angles[i] > angles[i - 1])
+    assert.ok(angles[91] > 2 * Math.PI - 0.01)
+    assert.equal(s.spin, 0)
+    assert.equal(s.roll, 0)
+    assert.ok(s.rollReady > 1)
+  }
+})
+
 test('climbs cost airspeed, dives build it, and leveling out gradually restores cruise', () => {
   for (const lift of [1, -1]) {
     const s = launch(-1)

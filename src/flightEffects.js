@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sunlight } from './lighting.js'
 import { random, TAU } from './world.js'
+import { sweetSpot } from './racing.js'
 
 // The marker bands and traveling glints share one continuous surface.
 // Compute the edge softness in pixels so the pattern stays crisp at range.
@@ -22,7 +23,8 @@ export function ring(action, active) {
     )
     return group
   }
-  const uniforms = { ink: { value: new T.Color(color) }, time: sunlight.time, night: sunlight.night }
+  const finish = (group.userData.finish = { value: false })
+  const uniforms = { ink: { value: new T.Color(color) }, time: sunlight.time, night: sunlight.night, finish }
   group.add(
     new T.Mesh(
       rim,
@@ -37,6 +39,7 @@ export function ring(action, active) {
         fragmentShader: `
       uniform float time;
       uniform vec3 ink;
+      uniform bool finish;
       varying vec2 coord;
       void main(){
         float side=cos(coord.y);
@@ -48,6 +51,12 @@ export function ring(action, active) {
         vec3 paint=ink*mix(1.17,.45,smoothstep(.16,.96,side));
         paint=mix(paint,vec3(1.,.97,.78),.32*glint+.48*flash);
         paint=mix(paint,vec3(1.,1.,.91),max(white,smoothstep(.68,.89,-side)));
+        if(finish){
+          float flag=sin(32.*coord.x)*side;
+          float edge=clamp(.5*fwidth(flag),.001,.5);
+          vec3 squares=mix(vec3(.004,.021,.059),vec3(1.),smoothstep(-edge,edge,flag));
+          paint=mix(squares,paint,smoothstep(.7,.82,abs(side)));
+        }
         gl_FragColor=vec4(paint,1.);
         #include <colorspace_fragment>
       }`,
@@ -102,6 +111,56 @@ export function ring(action, active) {
   group.add(pointers)
   group.userData.pointers = pointers
   return group
+}
+
+// A broken circle in the gate plane marks the exact scoring radius. Keep
+// strokes in screen pixels so they don't grow over the view on approach.
+export function precisionTarget() {
+  const uniforms = { locked: { value: 0 }, opacity: { value: 0 } }
+  const mesh = new T.Mesh(
+    new T.RingGeometry(0.7, 1.3, 80),
+    new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      vertexShader: `
+        varying vec2 xy;
+        void main(){
+          xy=position.xy;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        uniform float locked, opacity;
+        varying vec2 xy;
+        void main(){
+          float r=length(xy);
+          float d=abs(r-1.)/max(.0001,fwidth(r));
+          float arc=min(abs(xy.x),abs(xy.y))/r;
+          float segments=smoothstep(.28-.14*locked,.31-.14*locked,arc);
+          float core=1.-smoothstep(.55,1.36,d);
+          float edge=1.-smoothstep(1.42,2.5,d);
+          vec3 light=mix(vec3(1.),vec3(.08,1.,.67),locked);
+          gl_FragColor=vec4(mix(vec3(.004,.03,.08),light,core),opacity*segments*edge*(.62+.38*core));
+          #include <colorspace_fragment>
+        }`,
+    }),
+  )
+  mesh.visible = false
+  return {
+    mesh,
+    place(gate, radius, distance, centered) {
+      mesh.visible = distance > 60 && distance < 850
+      if (!mesh.visible) return
+      mesh.position.copy(gate)
+      mesh.rotation.y = -gate.heading
+      mesh.scale.setScalar(radius * sweetSpot)
+      uniforms.locked.value = Number(centered)
+      uniforms.opacity.value =
+        T.MathUtils.smoothstep(distance, 60, 145) * (1 - T.MathUtils.smoothstep(distance, 640, 850))
+    },
+  }
 }
 // Expand the recorded path towards the camera in the shader. The trail
 // keeps its width when the plane banks and when viewed from either side.

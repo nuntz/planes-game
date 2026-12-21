@@ -5,7 +5,7 @@ import { createMixer } from './mixer.js'
 
 let enabled = true,
   track
-let ctx, output, mixer, master, prop, jet, wind, rain, noiseBuffer
+let ctx, output, mixer, master, prop, jet, wind, windPan, windTone, rain, noiseBuffer
 let unavailable = false
 export function wake() {
   if (unavailable || !enabled) return
@@ -37,8 +37,11 @@ function initialize() {
   noise.buffer = noiseBuffer
   noise.loop = true
   noise.start()
-  wind = gain(master, 0)
-  noise.connect(filter(wind, 'bandpass', 620))
+  windPan = ctx.createStereoPanner()
+  windPan.connect(master)
+  wind = gain(windPan, 0)
+  windTone = filter(wind, 'bandpass', 620)
+  noise.connect(windTone)
 
   rain = gain(master, 0)
   noise.connect(filter(rain, 'highpass', 3200))
@@ -51,8 +54,10 @@ function initialize() {
     level: propBus.gain,
     cutoff: cowling.frequency,
     pulse: tone(blades.gain, 'sine', 0.35),
-    piston: tone(cowling, 'sawtooth', 0.72),
-    exhaust: tone(cowling, 'sawtooth', 0.44),
+    // Keep a strong fundamental through the trough of the exhaust beat.
+    // Only the detuned exhaust needs the bright sawtooth harmonics.
+    piston: tone(cowling, 'triangle', 0.65),
+    exhaust: tone(cowling, 'sawtooth', 0.35),
     harmonic: tone(cowling, 'triangle', 0.28),
   }
 
@@ -98,7 +103,7 @@ function tone(output, type, level) {
 export function audioMode(on, music, panel) {
   enabled = on
   const browsing = ['map', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
-  const finished = panel === 'complete' || panel === 'delivered' || panel === 'graduate'
+  const finished = ['complete', 'delivered', 'graduate', 'runResult'].includes(panel)
   track = on && music ? (finished ? 'finish' : browsing ? 'menu' : null) : null
   if (!ctx) return
   output.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.015)
@@ -122,7 +127,12 @@ export function motor(s, audible, sky, scene, call) {
   const running = !s.parked || s.speed > 0
   master.gain.setTargetAtTime(0.05, t, 0.08)
   const rush = (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
-  wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush, t, 0.15)
+  // The airflow sweeps across the stereo field with the wings and peaks
+  // inverted. Tie the envelope to attitude so it pauses with the flight.
+  const roll = (1 - Math.cos(s.roll)) * 0.5
+  windPan.pan.setTargetAtTime(0.53 * Math.sin(s.roll) + 0.12 * s.bank, t, 0.045)
+  windTone.frequency.setTargetAtTime(620 + roll * 970 + (s.boost ? 320 : 0), t, 0.075)
+  wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush + roll * 0.85, t, 0.09)
   rain.gain.setTargetAtTime(sky.rain * 0.21, t, 0.24)
 
   // Crossfade the engine buses when changing planes. Gliders keep only the wind.

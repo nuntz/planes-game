@@ -82,7 +82,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | V | Freeze the flight and open photo mode |
 | I | Watch the last minute of flight |
 | Alt + mouse drag or swipe the sky on touchscreens | Look around |
-| R | Retry the current leg with a four-second penalty, or restart Flyby Run |
+| R | Retry the current leg with a four-second penalty, restart Flyby Run or race again from results |
 | Shift + R | Restart a mission from the first checkpoint with a fresh clock |
 | M / H | Flight map / hangar |
 | J | Open or close Postcards during missions and free flight |
@@ -112,7 +112,7 @@ Press **I** or choose **Pause → Replays → Instant replay** for up to 60 seco
 
 Drag the timeline to pause and seek. Press **Space** to play or pause and **,** or **.** to step by 1/30 second. Cycle the speed from ¼× to 4× or loop a run. **Fly-by** pans from a new vantage point every four seconds. All the photo controls work during playback, including **Save PNG**. On ring courses you can hide the rings under **Lens**.
 
-Replays show the recorded aircraft without other air traffic. Instant replays include the flight’s sky and paint. Saved ghosts contain the path, attitude and aircraft type, so the viewer estimates speed, uses the current sky and livery, and skips penalty time at respawns. Watching a flight never advances the live clock or awards progress.
+Instant replays include the flight’s sky and paint. Flyby Run also shows the nine oncoming planes so you can check a close pass in slow motion. Other traffic stays hidden. Saved ghosts contain the path, attitude and aircraft type, so the viewer estimates speed, uses the current sky and livery, and skips penalty time at respawns. Watching a flight never advances the live clock or awards progress.
 
 ## Low passes
 
@@ -244,9 +244,11 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain all three ring types together.
 
-Each ring carries a white symbol on a dark badge. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. The distance marker repeats the symbol of the next ring.
+The active ring carries a white symbol on a dark badge. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost badges appear ahead of time. Look for a chequered rim at the finish.
 
-On ring courses, the small sight turns mint when your current path and the wind line you up for a **Perfect** pass. Cross within 30% of the ring radius from center to keep the streak going. A check mark on a pink or blue ring tells you when your roll or boost is ready. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
+Aim inside the four white arcs for a **Perfect** pass. The arcs and sight turn mint when your current path and the wind line you up within 30% of the ring radius from center. A check mark on a pink or blue ring tells you when your roll or boost is ready.
+
+Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successive ring, up to a full tank. Mint segments mark perfect passes. A gold segment means you cleared the ring outside the center and broke the streak. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
 Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Older records use gold pace until you beat them.
 
@@ -268,7 +270,15 @@ In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a 
 
 **Watch for traffic.** Red dots on the radar show planes near your altitude. Cruising planes bank into turns, climb ahead of ridges and descend on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic and scenery. You still need to clear the ground and water. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
 
-**Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet. Choose **Pause → Flyby Run** to practice against nine oncoming planes. Steer just above or beside them. Starting the run replaces your current flight. After the final pass you enter free flight.
+**Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet.
+
+## Flyby Run
+
+Choose **Pause → Flyby Run** to face nine oncoming planes. Starting a run replaces your current flight. Steer just above or beside each plane. On final approach, a mint check predicts a close pass and **Dodge** warns of a collision if you hold your current course. A turn or a gust can change the prediction.
+
+Each safe pass within 10 m earns 100–200 points based on the closest gap between the two airframes. Hold boost at the closest point for 50 extra points. Consecutive passes multiply the whole award up to **×5**. A miss or collision with a challenger breaks the chain.
+
+The scorecard shows your closest gap, longest streak and each pass. A lightning bolt marks a boost bonus. Your best score stays on this device and travels with exported saves. Choose **Instant replay**, continue into **Free flight** or press **R** or controller **X / □** to try again.
 
 ## Back up and restore progress
 
@@ -311,5 +321,6 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `motion` for side views of the flare, touchdown, rotation and liftoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
+- `node check.mjs flyby` checks the approach cue, boost bonus, scorecard, instant replay, restart and saved best score.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.
 - After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, map, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.

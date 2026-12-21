@@ -297,6 +297,34 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
    </div>
    <div id="fleet">${fleet.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>${p.id === s.plane ? icon('check') : unlocked(p.id, save) ? '' : icon('lock')}</button>`).join('')}</div>
    </div>`
+  } else if (panel === 'runResult') {
+    const { points, previous, flybys, count, closest, longest, replay } = selection
+    const note = points > previous
+      ? tr('New best')
+      : tr('Best') + ' · ' + previous + ' pts'
+    const passes = flybys.map((pass, i) =>
+      `<div class="${pass ? 'scored' : ''}" style="--i:${i}">
+        <small>${i + 1}</small>${pass?.boost ? icon('boost') : ''}
+        <b>${pass ? decimal(pass.gap, 2) + ' m' : '—'}</b>
+      </div>`,
+    ).join('')
+    html = head('Flyby Run', fleet[s.plane].name) + `
+      <div class="reward">
+        <div class="runPoints">${icon('plane')}<strong>${points} <small>pts</small></strong>${icon('plane')}</div>
+        <h2>${note}</h2>
+        <div class="scorecard">
+          <div>${tr('Near misses')}<strong>${count} / ${flybys.length}</strong></div>
+          <div>${tr('Closest')}<strong>${count ? decimal(closest, 2) + ' m' : '—'}</strong></div>
+          <div>${tr('Streak')}<strong>×${longest}</strong></div>
+        </div>
+        <div class="runPasses">${passes}</div>
+        <p>${tr('Fly closer for more points. Boost adds 50 before the streak multiplier, up to ×5.')}</p>
+        <button class="primary" data-run>${icon('roll')}${tr('Fly again')}</button>
+        <div class="pair">
+          ${replay ? `<button class="secondary" data-replay="recent">${icon('film')}${tr('Instant replay')}</button>` : ''}
+          <button class="secondary" data-panel="">${tr('Free flight')}</button>
+        </div>
+      </div>`
   } else if (panel === 'complete') {
     const m = missions[s.id],
       result = score(s)
