@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { contactShadows, footprint } from '../src/contactShadows.js'
 import { lighthouse } from '../src/airfield.js'
 import { lighthouseBeam } from '../src/beacon.js'
 import {
@@ -101,13 +102,16 @@ test('the beacon fades in at dusk, loses reach in mist and turns off by day or f
 })
 
 function shadowFixture() {
-  let draws = 0
+  let draws = 0,
+    closeDraws = 0
   const renderer = {
     capabilities: { maxTextureSize: 2048 },
     initRenderTarget() {},
     setRenderTarget() {},
     render(scene, camera) {
-      if (camera.layers.isEnabled(sceneryLayer)) draws++
+      if (!camera.layers.isEnabled(sceneryLayer)) return
+      if (camera.right - camera.left > 1000) draws++
+      else closeDraws++
     },
   }
   const pass = shadowPass(renderer, new T.Scene(), new T.PerspectiveCamera())
@@ -121,9 +125,12 @@ function shadowFixture() {
     get draws() {
       return draws
     },
-    render(time, free = false) {
+    get closeDraws() {
+      return closeDraws
+    },
+    render(time, free = false, ground = 0) {
       lightDirection(daylight(time, sky), sunlight.sunDir.value, solar, lunar)
-      pass(position, free, time)
+      pass(position, free, time, ground)
     },
   }
 }
@@ -179,4 +186,95 @@ test('stationary time reuses both maps and abrupt scene or clock changes discard
     assert.equal(sunlight.hillsDepth.value, sunlight.nextDepth.value)
     assert.ok(sunlight.hillsMatrix.value.equals(sunlight.nextMatrix.value))
   }
+})
+
+test('close scenery refreshes moving casters even while the wide map is reused', () => {
+  const scene = shadowFixture()
+  scene.position.set(100, 815, 320)
+  scene.render(346, false, 740)
+  const tex = sunlight.closeDepth.value
+  assert.notEqual(tex, sunlight.hillsDepth.value)
+  assert.equal(tex.image.width, 2048)
+  assert.equal(sunlight.closeStrength.value, 1)
+  const point = new T.Vector3(100, 740, 320).applyMatrix4(sunlight.closeMatrix.value)
+  assert.ok(Math.max(Math.abs(point.x), Math.abs(point.y)) <= 1 / 2048)
+  assert.ok(Math.abs(point.z) < 0.76)
+  scene.render(346, false, 740)
+  assert.equal(scene.draws, 1)
+  assert.equal(scene.closeDraws, 2)
+  assert.equal(sunlight.closeDepth.value, tex)
+  scene.render(346, false, 560)
+  assert.ok(sunlight.closeStrength.value > 0 && sunlight.closeStrength.value < 1)
+  scene.render(346, false, 450)
+  assert.equal(scene.closeDraws, 3)
+  assert.equal(sunlight.closeStrength.value, 0)
+  assert.equal(sunlight.closeDepth.value, sunlight.hillsDepth.value)
+  scene.render(346, false, 740)
+  assert.equal(sunlight.closeDepth.value, tex)
+})
+
+test('the close map keeps world points on whole texel steps at a fixed light angle', () => {
+  const scene = shadowFixture()
+  const point = new T.Vector3(18, 7, -42)
+  const sample = (x, z) => {
+    scene.position.set(x, 60, z)
+    scene.render(350)
+    return point.clone().applyMatrix4(sunlight.closeMatrix.value).multiplyScalar(1024)
+  }
+  const origin = sample(0, 0)
+  for (let i = 1; i <= 180; i++) {
+    const delta = sample(i * 0.37, -i * 0.29).sub(origin)
+    for (const step of [delta.x, delta.y]) assert.ok(Math.abs(step - Math.round(step)) < 1e-6)
+  }
+})
+
+test('Light skips close draws and switching back to High restores the sampler', () => {
+  const scene = shadowFixture()
+  const rich = sunlight.rich.value
+  try {
+    for (const high of [false, true, false, true]) {
+      sunlight.rich.value = high
+      const previous = scene.closeDraws
+      scene.render(200)
+      assert.equal(scene.closeDraws - previous, Number(high))
+      assert.equal(sunlight.closeDepth.value === sunlight.hillsDepth.value, !high)
+    }
+  } finally {
+    sunlight.rich.value = rich
+  }
+})
+
+test('contact shadows follow visible nearby bodies and keep rolling hulls on the water', () => {
+  const scene = new T.Scene(),
+    eye = new T.Vector3()
+  const update = contactShadows(scene)
+  const [batch] = scene.children
+  const fleet = new T.Group(),
+    boat = new T.Group(),
+    car = new T.Group()
+  scene.add(fleet, car)
+  fleet.add(boat)
+  fleet.position.x = 75
+  boat.position.set(3, 1.2, 6)
+  boat.rotation.set(0.14, 1.26, 0.07)
+  footprint(boat, 6, 18, { water: true })
+  car.rotation.x = -0.2
+  footprint(car, 4, 7)
+  scene.updateMatrixWorld()
+  update(eye)
+  assert.equal(batch.count, 2)
+  const matrix = new T.Matrix4()
+  batch.getMatrixAt(0, matrix)
+  assert.equal(matrix.elements[12], 78)
+  for (const i of [1, 9]) assert.equal(matrix.elements[i], 0)
+  assert.ok(Math.abs(matrix.elements[13]) < 0.05)
+  batch.getMatrixAt(1, matrix)
+  assert.ok(matrix.elements[9] > 1)
+  fleet.visible = false
+  update(eye)
+  assert.equal(batch.count, 1)
+  car.position.x = 500
+  scene.updateMatrixWorld()
+  update(eye)
+  assert.equal(batch.visible, false)
 })

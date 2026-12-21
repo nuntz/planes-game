@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { footprint } from './contactShadows.js'
 import { model, cream, teal, blue, gold, ink, coral } from './models.js'
 import { TAU, height, mix, random, regions } from './world.js'
 import { sunlight, windowColor } from './lighting.js'
@@ -95,12 +96,14 @@ function cutter(color) {
     5.1 + 33.7 * v + 1.8 * u * (1 - v),
     (6 * u + 3.7 * Math.sin(u * Math.PI)) * (1 - v),
   ])
-  rig.finish()
-  return m.finish()
+  footprint(m.group, 60, 24, { water: true })
+  rig.finish(true)
+  return m.finish(true)
 }
 
 export function ship(root) {
   const m = model(root)
+  footprint(m.group, 185, 65, { water: true })
   hull(m, 128, 35, 13, 0x83472f, true)
   m.box(0x763a29, -43, 17, 0, 30, 10, 20)
   m.box(gold, -43, 22.5, 0, 32, 1.3, 22)

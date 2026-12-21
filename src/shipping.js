@@ -1,9 +1,11 @@
+import { footprint } from './contactShadows.js'
 import { cream, coral, gold, ink, light, model, pedestrian, teal } from './models.js'
 import { ripples } from './ripples.js'
 import { random, settlements, TAU } from './world.js'
 
 function trawler(root, paint) {
   const m = model(root)
+  footprint(m.group, 17, 37, { water: true })
   // The bow points along local +Z. Sweep the bulwarks up at the prow.
   for (const side of [-1, 1]) {
     for (const [base, top, c] of [

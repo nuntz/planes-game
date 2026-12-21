@@ -6,6 +6,7 @@ import { createTraffic, services } from './traffic.js'
 import { gateSparks, ring, trail, touchdownMist } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
+import { contactShadows } from './contactShadows.js'
 import { colorGrade } from './grade.js'
 import { airplane, attachPropellers, attachSurfaces, fleet } from './planes.js'
 import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
@@ -153,6 +154,7 @@ export function createView(canvas, quality = 'auto') {
   )
   stream.frustumCulled = false
   scene.add(stream)
+  const contacts = contactShadows(scene)
   const shadows = shadowPass(renderer, scene, land.projector)
   const reflectSea = seaReflections(renderer, scene)
   const finishes = new Map()
@@ -367,7 +369,8 @@ export function createView(canvas, quality = 'auto') {
         },
       )
     }
-    shadows(player.position, exploring(s), sky.dayTime)
+    shadows(player.position, exploring(s), sky.dayTime, sunlight.rich.value ? flightSurface(s.x, s.z) : 0)
+    contacts(camera.position)
     reflectSea(camera, t)
     land.clouds(renderer, camera, camera.position.distanceTo(player.position))
     grade(scene, camera, sunlight.rich.value)

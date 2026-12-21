@@ -20,7 +20,7 @@ Pour jouer en français, ouvrez **Pause → Language** et choisissez **Français
 
 ### Graphics
 
-Open **Pause → Graphics** to change the rendering quality. **Auto** uses **Light** on devices with a coarse primary pointer, such as a touchscreen, and **High** elsewhere. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. Both modes keep smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
+Open **Pause → Graphics** to change the rendering quality. **Auto** uses **Light** on devices with a coarse primary pointer, such as a touchscreen, and **High** elsewhere. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
 
 ### Mouse and controller
 

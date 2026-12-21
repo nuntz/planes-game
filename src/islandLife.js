@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { footprint } from './contactShadows.js'
 import { model, cream, ink, gold, light, coral } from './models.js'
 import { height, random } from './world.js'
 import { ripples } from './ripples.js'
@@ -96,7 +97,13 @@ function herd(root, kind) {
       r = 5 + 1.38 * i
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r
-    const m = model(root, x, height(x + root.position.x, z + root.position.z) - root.position.y, z)
+    const u = x + root.position.x,
+      v = z + root.position.z
+    const m = model(root, x, height(u, v) - root.position.y, z)
+    footprint(m.group, 5.4, 3.25, {
+      dx: (height(u + 1, v) - height(u - 1, v)) * 0.5,
+      dz: (height(u, v + 1) - height(u, v - 1)) * 0.5,
+    })
     m.group.rotation.y = rng() * 1.4 + (i % 4 === 0 ? Math.PI : 0)
     const coat = sheep ? cream : horse ? [0xbf6035, 0x65312e, cream][i % 3] : 0xc47439
     const head = sheep ? ink : coat

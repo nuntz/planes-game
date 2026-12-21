@@ -40,6 +40,9 @@ export const sunlight = {
   nextDepth: { value: null },
   nextMatrix: { value: new T.Matrix4() },
   shadowBlend: { value: 0 },
+  closeDepth: { value: null },
+  closeMatrix: { value: new T.Matrix4() },
+  closeStrength: { value: 0 },
   planeCenter: { value: new T.Vector3() },
   wingDepth: { value: null },
   wingMatrix: { value: new T.Matrix4() },
@@ -162,38 +165,64 @@ vec3 distantAir(vec3 ray, float amount) {
 }
 `
 
+const closeRange = 1024
+const closeWidth = 512
 export const shadeGLSL = `
 ${beamGLSL}
 uniform sampler2D cloudMask;
-uniform highp sampler2DShadow hillsDepth, nextDepth, wingDepth;
-uniform mat4 hillsMatrix, nextMatrix, wingMatrix;
-uniform float shadowBlend;
+uniform highp sampler2DShadow hillsDepth, nextDepth, closeDepth, wingDepth;
+uniform mat4 hillsMatrix, nextMatrix, closeMatrix, wingMatrix;
+uniform float shadowBlend, closeStrength;
 uniform vec3 sunDir, planeCenter;
 uniform float time, rain, visibility, lamps;
 ${skyGradientGLSL}
 uniform vec2 drift;
 ${airGLSL}
 ${landingGLSL}
-float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias) {
-  vec3 q = (projection * vec4(p,1.)).xyz;
-  vec2 edge = abs(q.xy);
-  float border = max(edge.x, edge.y);
-  if (border >= 1. || abs(q.z) >= 1.) return 0.;
+float occlusion(highp sampler2DShadow depths, vec3 q, float bias, float radius) {
   q = q * .5 + .5;
   q.z -= bias;
   float shadow=texture(depths,q);
-  if(rich) {
-    vec2 tap=vec2(1.15,.52)/vec2(textureSize(depths,0));
+  if(radius>0.) {
+    vec2 tap=vec2(1.15,.52)*radius/vec2(textureSize(depths,0));
     vec2 crossTap=vec2(-tap.y,tap.x);
     shadow=.2*(shadow+texture(depths,q+vec3(tap,0.))+texture(depths,q-vec3(tap,0.))
       +texture(depths,q+vec3(crossTap,0.))+texture(depths,q-vec3(crossTap,0.)));
   }
-  return (1.-shadow)*(1.-smoothstep(.78,1.,border));
+  return 1.-shadow;
+}
+float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias, float radius) {
+  vec3 q = (projection * vec4(p,1.)).xyz;
+  float border = max(abs(q.x), abs(q.y));
+  if (border >= 1. || abs(q.z) >= 1.) return 0.;
+  return occlusion(depths,q,bias,radius)*(1.-smoothstep(.78,1.,border));
+}
+float landscapeShadow(vec3 p,float radius) {
+  float relief=shade(hillsDepth,hillsMatrix,p,.00037,radius);
+  if(shadowBlend>0.) relief=mix(relief,shade(nextDepth,nextMatrix,p,.00037,radius),shadowBlend);
+  return relief;
+}
+float sceneryShadow(vec3 p) {
+  if(closeStrength>0.) {
+    vec3 q=(closeMatrix*vec4(p,1.)).xyz;
+    float edge=max(abs(q.x),max(abs(q.y),abs(q.z)));
+    if(edge<1.) {
+      float weight=closeStrength*(1.-smoothstep(.76,1.,edge));
+      float detail=occlusion(closeDepth,q,.055/${closeRange}.,.67);
+      // Test the wide map at the sunward face of the close volume. This
+      // retains distant ridges without also drawing a trailing coarse copy
+      // of every moving car. The inner area needs only one tap per wide map.
+      vec3 entry=p+sunDir*((q.z+1.)*${closeRange}.*.5);
+      detail=max(detail,landscapeShadow(entry,0.));
+      if(weight>=1.) return detail;
+      return mix(landscapeShadow(p,1.),detail,weight);
+    }
+  }
+  return landscapeShadow(p,rich?1.:0.);
 }
 vec3 lightFilter(vec3 p) {
-  float relief = shade(hillsDepth,hillsMatrix,p,.00037);
-  if(shadowBlend>0.) relief = mix(relief, shade(nextDepth,nextMatrix,p,.00037), shadowBlend);
-  float plane = shade(wingDepth,wingMatrix,p,.000012);
+  float relief=sceneryShadow(p);
+  float plane = shade(wingDepth,wingMatrix,p,.000012,rich?1.:0.);
   // A soft pool of occlusion directly below the airframe stays grounded
   // when the projected shadow stretches out across the runway at dusk.
   float height=planeCenter.y-p.y;
@@ -311,7 +340,7 @@ function depthMap(camera, size, depth, matrix) {
   tex.minFilter = tex.magFilter = T.LinearFilter
   const target = new T.WebGLRenderTarget(size, size, { depthTexture: tex, format: T.RedFormat })
   depth.value = tex
-  return (renderer, scene, active = true) => {
+  function draw(renderer, scene, active = true) {
     // An inactive shadow sampler still needs a valid depth texture, including
     // on the very first daytime frame and after WebGL context restoration.
     if (!active) {
@@ -323,17 +352,74 @@ function depthMap(camera, size, depth, matrix) {
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
   }
+  return { draw, dispose: () => target.dispose() }
 }
 
-function depthView(size, width, layer, depth, matrix) {
+function depthView(size, width, layer, depth, matrix, distance = 1950, range = 4999) {
   const half = width / 2
-  const camera = new T.OrthographicCamera(-half, half, half, -half, 1, 5000)
+  const camera = new T.OrthographicCamera(-half, half, half, -half, 1, 1 + range)
   camera.layers.set(layer)
-  const draw = depthMap(camera, size, depth, matrix)
-  return (renderer, scene, center, direction) => {
-    camera.position.copy(center).addScaledVector(direction, 1950)
-    camera.lookAt(center)
-    draw(renderer, scene)
+  const map = depthMap(camera, size, depth, matrix)
+  return {
+    draw(renderer, scene, center, direction) {
+      camera.position.copy(center).addScaledVector(direction, distance)
+      camera.lookAt(center)
+      map.draw(renderer, scene)
+    },
+    dispose: map.dispose,
+  }
+}
+
+// Snap lateral motion to shadow texels. Motion along the light axis does
+// not move the projected silhouettes and can follow the aircraft freely.
+function shadowTracker(texel) {
+  const right = new T.Vector3(),
+    up = new T.Vector3(),
+    shift = new T.Vector3()
+  return (center, position, light) => {
+    right.crossVectors(T.Object3D.DEFAULT_UP, light).normalize()
+    up.crossVectors(light, right)
+    shift.subVectors(position, center)
+    const x = shift.dot(right) / texel,
+      y = shift.dot(up) / texel
+    center
+      .copy(position)
+      .addScaledVector(right, (Math.round(x) - x) * texel)
+      .addScaledVector(up, (Math.round(y) - y) * texel)
+  }
+}
+
+function closeShadows(renderer, scene) {
+  const size = Math.min(renderer.capabilities.maxTextureSize, 2048)
+  const follow = shadowTracker(closeWidth / size)
+  const center = new T.Vector3(),
+    focus = new T.Vector3()
+  const depth = { value: null }
+  let view
+  return (position, ground) => {
+    const clearance = position.y - ground
+    const strength = sunlight.rich.value ? 1 - T.MathUtils.smoothstep(clearance, 175, 340) : 0
+    sunlight.closeStrength.value = strength
+    if (!strength) {
+      // Climbing out of range can be temporary. Release GPU memory only
+      // when the player actually switches to Light graphics.
+      if (view && !sunlight.rich.value) {
+        view.dispose()
+        view = undefined
+        depth.value = null
+      }
+      // Keep a valid comparison sampler even on devices that never allocate
+      // the close target.
+      sunlight.closeDepth.value = sunlight.hillsDepth.value
+      return
+    }
+    view ??= depthView(size, closeWidth, sceneryLayer, depth, sunlight.closeMatrix, 672, closeRange)
+    sunlight.closeDepth.value = depth.value
+    // Keep the footprint on the ground even at low sun angles. Draw current
+    // transforms every frame so wheels, blades and trains keep their shadows.
+    focus.set(position.x, ground, position.z)
+    follow(center, focus, sunlight.sunDir.value)
+    view.draw(renderer, scene, center, sunlight.sunDir.value)
   }
 }
 
@@ -346,34 +432,19 @@ function sceneryShadows(renderer, scene) {
   function buffer() {
     const depth = { value: null },
       matrix = { value: new T.Matrix4() }
-    const draw = depthView(size, width, sceneryLayer, depth, matrix)
+    const { draw } = depthView(size, width, sceneryLayer, depth, matrix)
     return { depth, matrix, draw }
   }
   let start = buffer(),
     end = buffer()
-  const center = new T.Vector3(),
-    shift = new T.Vector3()
-  const right = new T.Vector3(),
-    up = new T.Vector3()
+  const center = new T.Vector3()
+  const follow = shadowTracker(texel)
   const sky = {},
     solar = new T.Vector3(),
     lunar = new T.Vector3()
   const light = new T.Vector3(),
     ahead = new T.Vector3()
   const forecast = (time) => lightDirection(daylight(time, sky), ahead, solar, lunar)
-  // Move the center in whole shadow texels in the new light frame. Fractional
-  // shifts would make stationary trees shimmer as the aircraft flies past.
-  function follow(position) {
-    right.crossVectors(T.Object3D.DEFAULT_UP, light).normalize()
-    up.crossVectors(light, right)
-    shift.subVectors(position, center)
-    const x = shift.dot(right) / texel,
-      y = shift.dot(up) / texel
-    center
-      .copy(position)
-      .addScaledVector(right, (Math.round(x) - x) * texel)
-      .addScaledVector(up, (Math.round(y) - y) * texel)
-  }
   let lastTime, previousScene
   // span is the interval between maps, lead is how far ahead the second map is.
   let span = 0,
@@ -401,7 +472,7 @@ function sceneryShadows(renderer, scene) {
         lead += span
         light.copy(forecast(time + lead))
 
-        follow(position)
+        follow(center, position, light)
         const reuse = start
         start = end
         end = reuse
@@ -419,6 +490,7 @@ function sceneryShadows(renderer, scene) {
 
 export function shadowPass(renderer, scene, projector) {
   const hills = sceneryShadows(renderer, scene)
+  const close = closeShadows(renderer, scene)
   const plane = depthView(512, 23, aircraftLayer, sunlight.wingDepth, sunlight.wingMatrix)
   const beacon = depthMap(projector, 256, sunlight.beaconDepth, sunlight.beaconMatrix)
   const depth = new T.MeshDepthMaterial({
@@ -430,12 +502,17 @@ export function shadowPass(renderer, scene, projector) {
   })
   depth.defaultAttributeValues = { region: [0] }
   depth.onBeforeCompile = (shader) => vegetationShader(shader, sunlight)
-  return (position, freeFlight, time) => {
+  return (position, freeFlight, time, ground = 0) => {
     sunlight.planeCenter.value.copy(position)
     scene.overrideMaterial = depth
     hills(position, freeFlight, time)
-    beacon(renderer, scene, sunlight.beaconPower.value > 0)
-    plane(renderer, scene, position, sunlight.sunDir.value)
+    // Cover the bilinear comparison footprint on grazing slopes without
+    // adding a large constant offset to flat roads and runways.
+    depth.polygonOffsetFactor = 2.6
+    close(position, ground)
+    depth.polygonOffsetFactor = 1.3
+    beacon.draw(renderer, scene, sunlight.beaconPower.value > 0)
+    plane.draw(renderer, scene, position, sunlight.sunDir.value)
     scene.overrideMaterial = null
     renderer.setRenderTarget(null)
   }

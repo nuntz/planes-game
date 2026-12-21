@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { footprint } from './contactShadows.js'
 import { model, ink, gold, cream, coral, light } from './models.js'
 import { wheelLine } from './routes.js'
 import { windowColor } from './lighting.js'
@@ -143,6 +144,7 @@ export const vehicleLength = (truck) => (truck ? 9.4 : 4.4)
 export function automobile(root, paint, truck) {
   const m = model(root)
   const half = vehicleLength(truck) / 2
+  footprint(m.group, truck ? 4.6 : 3.7, half * 3.05)
   m.box(tire, 0, truck ? 0.53 : 0.43, 0, truck ? 2.3 : 1.74, 0.29, half * 2)
   if (truck) {
     m.box(paint, 0, 1.83, 3.32, 2.37, 2.36, 2.76)
