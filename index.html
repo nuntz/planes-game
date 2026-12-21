@@ -13,11 +13,263 @@
     <link rel="icon" href="data:," />
   </head>
   <body style="margin: 0; overflow: hidden; background: #70c7f4">
+    <style>
+      /* The first paint is independent of game styles, fonts and WebGL. */
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse at 83% 44%, #fff9b285, transparent 36%),
+          linear-gradient(130deg, transparent 55%, #ffffff14 55% 60%, transparent 60% 62%, #ffffff0f 62% 63%, transparent 63%),
+          linear-gradient(#0857ac, #13a9eb 36%, #a4f1fc 57%, #fffbdf 71%, #0664ab 72%);
+        color: white;
+        text-align: center;
+        font: bold clamp(12px, 1.65vh, 17px) Arial, sans-serif;
+        user-select: none;
+      }
+      #loading img { display: block; width: 100%; pointer-events: none }
+      #loading .wisps { position: absolute; inset: 0; width: 100%; height: min(45%, 38vw) }
+      #loading .bay {
+        position: absolute;
+        bottom: 0;
+        height: 67%;
+      }
+      #loading::after {
+        content: '';
+        position: absolute;
+        inset: 70% 0 0;
+        background: linear-gradient(transparent, #012354b0 65%, #021942ec);
+      }
+      #loading .club {
+        position: absolute;
+        top: 18%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-4deg);
+        width: min(80vw, 58vh);
+      }
+      #loading .club div {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .8em;
+        margin-top: .35em;
+        font-size: min(3.25vw, 2.25vh);
+        font-weight: 900;
+        text-shadow: 0 2px #084680;
+        letter-spacing: .24em;
+        text-transform: uppercase;
+      }
+      #loading .club div::before, #loading .club div::after {
+        content: '';
+        width: 17%;
+        height: .8em;
+        background: #ffdb35;
+        clip-path: polygon(0 0,100% 0,100% 24%,10% 24%,14% 38%,100% 38%,100% 62%,24% 62%,28% 76%,100% 76%,100% 100%,38% 100%);
+      }
+      #loading .club div::after { transform: scaleX(-1) }
+      #loading .racer {
+        position: absolute;
+        top: 51%;
+        left: 50%;
+        width: min(92vw, 84vh);
+        transform: translate(-50%, -50%);
+      }
+      #loading .racer img { position: relative }
+      /* Project a rotating disc onto the 86 × 160 propeller ellipse in firefly.svg. */
+      #loading .racer::after {
+        content: '';
+        position: absolute;
+        left: 47.32%;
+        top: 40.6%;
+        width: 40%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: repeating-conic-gradient(from -75deg, transparent, #ffffff61 68deg, transparent 70deg 180deg);
+        mask-image: radial-gradient(closest-side, transparent 28%, black 56%);
+        transform: translateY(-50%) rotate(-17deg) scaleX(.5375) rotate(0turn);
+      }
+      #loading .racer svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      #loading .departure {
+        position: absolute;
+        z-index: 1;
+        bottom: max(9%, env(safe-area-inset-bottom));
+        width: 100%;
+      }
+      #loading .route {
+        margin: 0 auto clamp(10px, 1.8vh, 22px);
+        background: #79c5fb57;
+        box-shadow: 0 1px 2px #032657;
+        border-radius: 6px;
+        height: 6px;
+        width: min(65vw, 36vh + 72px, 440px);
+        overflow: hidden;
+      }
+      #loading .route::before {
+        display: block;
+        content: '';
+        border-radius: inherit;
+        height: 100%;
+        background: linear-gradient(90deg, #ffb720, #ffe557);
+        transform: translateX(-75%);
+        transition: transform 250ms cubic-bezier(.23,1,.32,1);
+      }
+      #loading.building .route::before { transform: translateX(-36%) }
+      #loading.rendering .route::before { transform: translateX(-15%) }
+      #loading.ready .route::before { transform: none }
+      #loading [role=status] {
+        letter-spacing: .15em;
+        text-transform: uppercase;
+        text-shadow: 0 2px 3px #06193d;
+      }
+      #loading button {
+        background: #ffcf32;
+        color: #092341;
+        font: inherit;
+        padding: 0 24px;
+        min-height: 44px;
+        border: 0;
+        border-radius: 12px;
+        margin-top: 12px;
+        cursor: pointer;
+      }
+      #loading.failed .route { display: none }
+      #loading.failed [role=status] { letter-spacing: normal; text-transform: none; padding: 0 1em }
+      #loading:not(.ready) ~ :is(#world, #hud, #overlay) { visibility: hidden }
+      #loading.ready { opacity: 0; pointer-events: none; transition: opacity 250ms linear }
+      @media (max-aspect-ratio: 13/10) {
+        #loading .wisps { height: min(20%, 38vw) }
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #loading .wisps { position: absolute; inset: 0; width: 100%; height: min(45%, 38vw) }
+      #loading .bay { height: 54% }
+        #loading .club { top: clamp(18%, 31vh - 15vw, 22%) }
+        #loading .racer { top: 51% }
+        #loading { background: linear-gradient(#0857ac, #11a6eb 38%, #a4f1fc 65%, #fffbdc 77%, #106cb0 78%) }
+        #loading::after { top: 77% }
+        #loading .departure { bottom: max(7%, env(safe-area-inset-bottom)) }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #loading .racer { animation: cruise 5s ease-in-out infinite }
+        #loading .racer::after { animation: propeller 800ms linear infinite }
+        @keyframes propeller {
+          to { transform: translateY(-50%) rotate(-17deg) scaleX(.5375) rotate(1turn) }
+        }
+        #loading .route::after {
+          display: block;
+          content: '';
+          height: 100%;
+          width: 40%;
+          background: linear-gradient(90deg, transparent, #fffff6bb, transparent);
+          animation: sweep 1.6s linear infinite;
+        }
+        @keyframes sweep {
+          from { transform: translate(-100%,-100%) }
+          to { transform: translate(250%,-100%) }
+        }
+        @keyframes cruise {
+          50% { transform: translate(-49%, -53%) rotate(-2deg) }
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading .route::before, #loading.ready { transition: none }
+      }
+    </style>
+    <div id="loading">
+      <img class="bay" alt="" src="/src/bay.svg?inline" />
+      <svg class="wisps" viewBox="0 0 1600 400" preserveAspectRatio="none" aria-hidden="true" fill="white">
+        <path opacity=".3" d="M0 112Q119 134 325 127Q139 145 0 129ZM0 155 132 153 0 158ZM1600 52 1161 134 1600 65ZM1444 95 1324 120 1388 104Z"/>
+        <path opacity=".7" d="M0 308 184 313 244 311 67 317ZM112 323 316 318 213 323ZM1341 222 1600 188 1600 197Z"/>
+        <defs><path id="gull" d="M0 0Q15-4 22 4Q30-8 48-8Q32-5 23 11Q15 1 0 0Z"/></defs>
+        <use href="#gull" transform="translate(274 230) scale(.65)"/>
+        <use href="#gull" transform="translate(368 239) scale(.47)"/>
+        <use href="#gull" transform="translate(314 207) rotate(-9) scale(.9)"/>
+      </svg>
+      <div class="club">
+        <img alt="Planes!" src="/src/wordmark.svg?inline" />
+        <div id="clubName">Azure Air Club</div>
+      </div>
+      <div class="racer" aria-hidden="true">
+        <svg viewBox="0 0 800 390" fill="white">
+          <path opacity=".65" d="M40 358Q-410 493-760 343V270Q-435 477 40 358M751 23Q398 206-124 232L-148 274Q386 211 751 23"/>
+          <path opacity=".45" d="M12 350Q-301 428-560 384Q-311 441 12 350M708 33Q460 141 164 187Q429 157 708 33"/>
+        </svg>
+        <img alt="" src="/src/firefly.svg?inline" />
+      </div>
+      <div class="departure">
+        <div class="route"></div>
+        <div role="status"></div>
+        <button type="button" hidden>Try again</button>
+        <noscript>Enable JavaScript to play Planes!</noscript>
+      </div>
+    </div>
     <canvas
       id="world"
       tabindex="0"
       aria-label="Flight controls. Steer with WASD, arrow keys, mouse drag, left controller stick or touch stick."
     ></canvas>
+    <script>
+      // Runs before the module and its translations are available.
+      (() => {
+        const screen = document.getElementById('loading')
+        const status = screen.querySelector('[role=status]')
+        const retry = screen.querySelector('button')
+        const messages = {
+          en: {
+            club: 'Azure Air Club', loading: 'Loading flight…', building: 'Building islands…',
+            rendering: 'Lighting the sky…', failed: 'Couldn’t load the game.', retry: 'Try again',
+            webgl: 'Planes! needs a browser with WebGL 2 enabled.',
+          },
+          fr: {
+            club: 'Aéroclub d’Azur', loading: 'Chargement du vol…', building: 'Création des îles…',
+            rendering: 'Éclairage du ciel…', failed: 'Impossible de charger le jeu.', retry: 'Réessayer',
+            webgl: 'Planes! nécessite un navigateur avec WebGL 2 activé.',
+          },
+          es: {
+            club: 'Aeroclub Azul', loading: 'Cargando vuelo…', building: 'Creando islas…',
+            rendering: 'Iluminando el cielo…', failed: 'No se pudo cargar el juego.', retry: 'Reintentar',
+            webgl: 'Planes! necesita un navegador con WebGL 2 activado.',
+          },
+        }
+        screen.stage = (stage, lang = screen.lang) => {
+          if (!retry.hidden) throw new Error('Game assets unavailable')
+          screen.lang = Object.hasOwn(messages, lang) ? lang : 'en'
+          const labels = messages[screen.lang]
+          screen.className = stage
+          document.getElementById('clubName').textContent = labels.club
+          status.textContent = labels[stage]
+          retry.textContent = labels.retry
+        }
+        screen.stage('loading', navigator.language.split('-')[0].toLowerCase())
+        retry.onclick = () => location.reload()
+        function failed(event) {
+          if (event.target !== window && !event.target.matches?.('script, link[rel=stylesheet], #world')) return
+          if (!retry.hidden) return
+          screen.className = 'failed'
+          const labels = messages[screen.lang]
+          status.textContent = event.type === 'webglcontextcreationerror' ? labels.webgl : labels.failed
+          retry.hidden = false
+        }
+        addEventListener('error', failed, true)
+        addEventListener('webglcontextcreationerror', failed, true)
+        screen.finish = async () => {
+          removeEventListener('error', failed, true)
+          removeEventListener('webglcontextcreationerror', failed, true)
+          screen.className = 'ready'
+          screen.inert = true
+          // Also clean up if reduced motion skips or cancels the fade.
+          await Promise.allSettled(screen.getAnimations().map((animation) => animation.finished))
+          screen.remove()
+        }
+      })()
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

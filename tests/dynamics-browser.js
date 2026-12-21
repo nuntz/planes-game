@@ -11,7 +11,9 @@ export default async function dynamics(page, shot) {
       }
       let time = performance.now()
       const frames = []
-      window.requestAnimationFrame = (fn) => frames.push(fn)
+      // Allow the loading screen to paint before taking control of the simulation.
+      const request = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (fn) => document.getElementById('hud') ? frames.push(fn) : request(fn)
       window.tick = (count) => {
         for (let i = 0; i < count; i++) {
           time += 200
@@ -26,6 +28,7 @@ export default async function dynamics(page, shot) {
   const click = (selector) => page.locator(selector).evaluate((el) => el.click())
   const key = (code) => page.keyboard.press(code)
   await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
   await key('p')
   await click('[data-section=settings]')
@@ -48,6 +51,7 @@ export default async function dynamics(page, shot) {
   const save = await read()
   assert.ok(save.manual && save.flight.arc && save.flight.y > 60 && !save.flight.crashes)
   await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
   await key('Enter')
   await tick(4)

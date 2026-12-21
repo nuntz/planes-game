@@ -6,7 +6,9 @@ export default async function inputs(page, shot) {
   await page.addInitScript(() => {
     const frames = []
     let time = performance.now()
-    window.requestAnimationFrame = (fn) => frames.push(fn)
+    // Allow the loading screen to paint before taking control of the simulation.
+    const request = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (fn) => document.getElementById('hud') ? frames.push(fn) : request(fn)
     let pad = null
     Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad] })
     window.stepFlight = ({ buttons, axes, frames: count }) => {
@@ -29,6 +31,7 @@ export default async function inputs(page, shot) {
     }
   })
   await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
   const frame = (buttons, axes = [0, 0, 0, 0], frames = 1) =>
     page.evaluate((options) => window.stepFlight(options), { buttons, axes, frames })
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('planes.airclub.v1')))
@@ -129,6 +132,7 @@ export default async function inputs(page, shot) {
   assert.ok(await page.locator('#padLost').isVisible())
   assert.ok((await read()).flight.speed < s.speed)
   await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
   await frame()
   const saved = (await read()).controls
   assert.equal(saved.mouseRange, 75)

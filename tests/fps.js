@@ -24,7 +24,9 @@ export default async function benchmark(page, url) {
     const queue = []
     const pixel = new Uint8Array(4)
     let frame = 0
-    window.requestAnimationFrame = (callback) => queue.push(callback)
+    // Allow the loading screen to paint before taking control of the simulation.
+    const request = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (fn) => document.getElementById('hud') ? queue.push(fn) : request(fn)
     window.stepFlight = (capture) => {
       const canvas = document.querySelector('#world')
       const gl = canvas.getContext('webgl2')
@@ -40,6 +42,7 @@ export default async function benchmark(page, url) {
   }, { key: storageKey, flight })
   const build = process.argv.slice(process.argv.indexOf('fps') + 1).find((arg) => arg !== '--forest')
   await page.goto(build ? pathToFileURL(build).href : url)
+  await page.waitForSelector('#hud', { state: 'attached' })
   const renderer = await page.evaluate(() => {
     window.stepFlight()
     const gl = document.querySelector('#world').getContext('webgl2')

@@ -33,6 +33,9 @@ try {
     window.renderTimes = []
     window.requestAnimationFrame = (fn) => request((stamp) => {
       fn(stamp)
+      // Ignore the poster paint. Creating a WebGL context here would also
+      // override the renderer's own context options during startup.
+      if (document.querySelector('#loading:not(.ready)')) return
       const gl = document.getElementById('world')?.getContext('webgl2')
       if (gl) {
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)

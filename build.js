@@ -5,6 +5,17 @@ import { readFile, writeFile } from 'node:fs/promises'
 // One self-contained build also works when opened directly from the filesystem.
 const result = await build({
   base: './',
+  // Let the browser paint the inline loading screen before the game CSS (including
+  // its fonts) arrives. The deferred module still waits for the stylesheet.
+  plugins: [
+    {
+      name: 'loading-screen',
+      transformIndexHtml(html) {
+        const sheet = html.match(/<link rel="stylesheet"[^>]*>/)[0]
+        return html.replace(sheet, '').replace('</body>', sheet + '\n  </body>')
+      },
+    },
+  ],
   build: { assetsInlineLimit: 100000, modulePreload: false, chunkSizeWarningLimit: 800 },
 })
 const get = (ext) => result.output.find((f) => f.fileName.endsWith(ext))

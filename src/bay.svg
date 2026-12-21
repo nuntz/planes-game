@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 850" preserveAspectRatio="none">
+  <style>
+    @media (max-aspect-ratio: 6/5) { #light { transform: scale(1.35, .74) } }
+    @media (min-aspect-ratio: 14/5) { #light { transform: scale(.75, 1.07) } }
+  </style>
+  <defs>
+    <linearGradient id="cloud" x2=".18" y2="1">
+      <stop stop-color="#fffde8"/><stop offset=".23" stop-color="white"/><stop offset=".65" stop-color="#dcfaff"/><stop offset="1" stop-color="#a0d6f5"/>
+    </linearGradient>
+    <linearGradient id="tide" x2="0" y2="1">
+      <stop stop-color="#52eee7"/><stop offset=".2" stop-color="#0ba7d3"/>
+      <stop offset=".6" stop-color="#1166b0"/><stop offset="1" stop-color="#083b7b"/>
+    </linearGradient>
+    <linearGradient id="hill" x2=".32" y2=".9">
+      <stop stop-color="#dbed62"/><stop offset=".4" stop-color="#73d65b"/><stop offset="1" stop-color="#139787"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#41b786"/><stop offset=".5" stop-color="#147489"/><stop offset="1" stop-color="#185390"/>
+    </linearGradient>
+    <g id="bank">
+      <path fill="url(#cloud)" d="M0 0Q57-3 70 52Q127 45 147 92Q195 65 237 109Q280 105 294 143Q318 141 327 162Q384 144 397 193Q459 183 478 225Q502 211 523 233L599 240 413 253 50 260 0 238Z"/>
+      <path fill="#aacff4" d="M0 26Q42 15 60 57Q110 60 103 102Q136 92 155 126Q211 99 241 148Q276 146 282 179Q314 161 331 186Q350 182 362 203L427 212 314 216 160 247 0 243Z"/>
+      <path fill="#85b5e6" d="M0 55Q39 58 46 92Q93 82 95 128Q168 116 176 165Q214 150 235 177Q252 157 266 191L207 197 294 201 0 220Z"/>
+      <path fill="url(#cloud)" d="M0 137Q46 118 70 167Q141 138 159 197Q199 181 231 208Q275 196 284 220L376 230 0 250Z"/>
+      <path fill="#fff" d="M63 132 196 140 130 141ZM214 163 407 172 283 172ZM363 209 531 215 441 215Z"/>
+    </g>
+    <path id="pine" fill="#075770" d="M0 0 8-13 5-12 11-24 9-23 14-39 20-21 18-23 24-11 21-12 29 0Z"/>
+    <g id="grove">
+      <use href="#pine"/><use href="#pine" transform="translate(24 4) scale(.68)"/><use href="#pine" transform="translate(35 1) scale(1.2)"/>
+      <use href="#pine" transform="translate(60 5) scale(.75)"/><use href="#pine" transform="translate(77 5) scale(.6)"/>
+    </g>
+    <path id="glint" fill="#ffffed" d="M0-12 2-2 11 0 2 2 0 12-2 2-11 0-2-2Z"/>
+    <path id="ripples" fill="#c1ffff" d="M0 0 166 2 85 5ZM54 15 98 17 33 18ZM150 25 248 21 226 26ZM190 7 247 8 275 6ZM295 0 394 1 335 3ZM110 35 130 37 66 39Z"/>
+  </defs>
+
+  <!-- Clouds and the far shore -->
+  <use href="#bank" transform="translate(0 74) scale(1.24 1.42)"/>
+  <use href="#bank" transform="translate(1600 6) scale(-1.42 1.61)"/>
+  <use href="#bank" transform="translate(0 293) scale(1.3 .68)" opacity=".87"/>
+  <use href="#bank" transform="translate(1600 205) scale(-1.59 1.11)"/>
+  <path fill="#85d7e7" d="M0 475V374L274 392 371 373 431 421 509 391 583 423 637 416 693 446 748 432 783 451 863 433 924 411 948 415 1035 350 1058 344 1116 398 1172 382 1278 390 1433 352 1600 386V475Z"/>
+  <path fill="#59bad8" d="M843 470 949 416 996 423 1058 344 1124 397 1204 395 1215 467ZM293 470 430 409 460 421 509 391 602 455 681 463Z"/>
+  <path fill="#54aaca" d="M0 470 248 365 388 393 442 436 511 428 601 470ZM950 470 1127 413 1177 428 1240 353 1284 373 1408 300 1600 282V470Z"/>
+  <path fill="#cffdfc" d="M0 470H1600V478H0Z"/>
+
+  <!-- Sunlit water -->
+  <path fill="url(#tide)" d="M0 474H1600V850H0Z"/>
+  <path fill="#fff8cd" d="M534 473 896 472 1040 475 850 481 912 484 670 484 805 478ZM703 489 885 490 850 495 968 499 746 497 818 493ZM818 503 925 504 892 509 771 507ZM672 510 747 510 823 513 654 514ZM752 522 877 518 949 523 831 522 794 525Z"/>
+  <g opacity=".65">
+    <use href="#ripples" x="420" y="481"/><use href="#ripples" x="868" y="482"/>
+    <use href="#ripples" transform="translate(970 526) scale(-1.5 1.2)"/>
+    <use href="#ripples" transform="translate(219 541) scale(1.4)"/>
+    <use href="#ripples" transform="translate(857 580) scale(1.75 1)"/>
+    <use href="#ripples" transform="translate(33 675) scale(1.6 2.5)"/>
+    <use href="#ripples" transform="translate(1324 726) scale(-1.9 2)"/>
+  </g>
+  <use href="#glint" x="758" y="500"/><use href="#glint" x="901" y="510"/>
+  <use href="#glint" x="825" y="547"/><use href="#glint" x="740" y="585"/>
+  <use href="#glint" x="1084" y="560"/>
+
+  <!-- Islands -->
+  <path fill="#2d93ae" d="M1600 267 1499 305 1398 404 1339 422 1296 411 1225 468 1060 493 1600 500Z"/>
+  <path fill="#59c99d" d="M1600 267 1515 308 1465 389 1447 377 1412 428 1369 456 1280 474 1319 450 1296 411 1219 460 1149 478 1291 448 1323 440 1405 397 1499 300Z"/>
+  <path fill="#32e3de" d="M0 472 563 498 326 521 517 547 0 697ZM1600 479 1049 495 1427 510 1065 558 1436 608 1299 630 1600 686Z"/>
+  <path fill="#ffebaf" d="M0 498 574 496 427 506 395 506 234 526 0 512Z"/>
+  <path fill="url(#hill)" d="M0 478V311L116 254 155 271 224 355 266 349 298 362 370 445 416 429 469 472 551 496 254 503Z"/>
+  <path fill="url(#shade)" d="M0 304 116 254 97 296 166 379 185 367 219 383 278 361 312 417 333 425 381 482 404 473 478 498 169 504 0 441Z"/>
+  <path fill="#47ae77" d="M95 298 178 374 209 429 151 409 125 353ZM280 364 303 375 375 455 417 429 392 468 443 490 371 475 319 405Z"/>
+  <path fill="#fffbd7" d="M0 438 94 438 313 530 401 544 338 549 165 559 0 618ZM1251 499 1123 548 1249 568 1364 569 1451 588 1600 608V465Z"/>
+  <path fill="#1c4c70" d="M0 354 206 464 267 513 368 542 119 554 0 614ZM1600 416 1298 480 1237 511 1170 524 1141 547 1359 565 1600 604Z"/>
+  <path fill="#327487" d="M1139 547 1168 525 1225 511 1195 545ZM1207 551 1257 502 1360 486 1276 522 1266 557ZM1434 573 1487 501 1579 462 1531 587Z"/>
+  <path fill="url(#hill)" d="M0 320 93 394 160 402 223 465 272 477 365 541 204 515 133 465 0 446ZM1155 538 1241 482 1302 459 1386 466 1450 442 1542 391 1600 398 1600 480 1487 474 1385 518 1278 495 1185 526Z"/>
+  <path fill="url(#shade)" d="M0 320 105 426 181 456 223 503 308 533 0 578ZM1288 493 1420 465 1492 435 1600 402 1600 505 1463 491 1411 520Z"/>
+  <use href="#grove" x="92" y="427"/><use href="#grove" transform="translate(238 495) scale(.65)"/>
+  <use href="#grove" transform="translate(-35 381) scale(1.6)"/>
+  <use href="#grove" x="1380" y="470"/><use href="#grove" transform="translate(1460 451) scale(1.4)"/>
+  <use href="#grove" transform="translate(1235 493) scale(.55)"/>
+
+  <!-- Azure Bay light -->
+  <g transform="translate(1332 465)">
+    <g id="light">
+    <path fill="#ffefcd" d="M-24 0-13-112H13L25 0Z"/>
+    <path fill="#eb3828" d="M-21-28-18-53H19L22-28ZM-16-77-14-98H15L17-77Z"/>
+    <path fill="#162957" opacity=".4" d="M0 0-3-112H14L25 0Z"/>
+    <path fill="#192f54" d="M-24-116H24L16-106H-16ZM-15-116V-139H15V-116ZM-3-147V-160H0V-147ZM-11 0V-16H-4V0Z"/>
+    <path fill="#fffcab" d="M-12-119V-135H-4V-119ZM-1-119V-135H5V-119Z"/>
+    <path fill="#e7362a" d="M-21-138-2-153 21-138Z"/>
+    <path fill="#ef3829" d="M-80-24-63-41H-35L-24-24Z"/>
+    <path fill="#fff6dd" d="M-77-24H-27V6H-77Z"/>
+    <path fill="#295271" d="M-56-24H-27V6H-56ZM-69-3V-16H-63V-3Z"/>
+    </g>
+  </g>
+  <path fill="#a4d756" d="M1225 492 1278 464 1357 461 1398 473 1335 469Z"/>
+  <path fill="#fffee0" d="M10 615 320 549 184 590ZM283 522 423 544 362 542ZM1094 547 1231 558 1323 571 1168 559ZM1376 573 1600 591V608Z"/>
+</svg>

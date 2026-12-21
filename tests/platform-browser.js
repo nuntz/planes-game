@@ -28,8 +28,32 @@ export default async function platform(page, shot) {
           fn(time)
         })
     })
-    await page.goto(url)
+    // Hold both game resources so a render-blocking stylesheet can't hide a
+    // regression behind a fast localhost download.
+    const assets = /\/assets\/.*\.(js|css)$/
+    const { promise, resolve } = Promise.withResolvers()
+    await page.route(assets, async (route) => {
+      await promise
+      await route.continue()
+    })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(url, { waitUntil: 'commit' })
+    await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0)
+    assert.equal(await page.textContent('#loading [role=status]'), 'Loading flight…')
+    assert.equal(await page.locator('#hud').count(), 0)
+    assert.ok(
+      await page.locator('#loading img').evaluateAll((images) =>
+        images.length === 3 && images.every((image) => image.naturalWidth > 0),
+      ),
+    )
+    assert.equal(await page.locator('#loading').evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+    await shot('platform-loading')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    resolve()
+    await page.waitForLoadState()
+    await page.unroute(assets)
     await page.waitForSelector('#marker[data-symbol=ring] svg')
+    await page.waitForSelector('#loading', { state: 'detached' })
     await page.evaluate(async () => {
       for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
     })

@@ -48,6 +48,7 @@ export default async function school(page, shot) {
   }
   await page.setViewportSize({ width: 1040, height: 700 })
   await page.reload()
+  await page.waitForSelector('#school')
   if (touch) {
     await page.setViewportSize({ width: 390, height: 844 })
     await key.press('p')

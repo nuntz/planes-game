@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" fill="#fff">
+  <defs>
+    <linearGradient id="paint" x2="0.12" y2="1">
+      <stop stop-color="#ffb76c"/><stop offset=".09" stop-color="#ff623b"/>
+      <stop offset=".37" stop-color="#f42a24"/><stop offset=".68" stop-color="#bd1025"/>
+      <stop offset=".82" stop-color="#731331"/><stop offset="1" stop-color="#321636"/>
+    </linearGradient>
+    <linearGradient id="wing" x1=".6" y1="0" x2=".82" y2=".37">
+      <stop stop-color="#ff8750"/><stop offset=".55" stop-color="#ff3927"/><stop offset="1" stop-color="#cd1423"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".28" x2=".7" y2=".96">
+      <stop stop-color="#ebffff"/><stop offset=".19" stop-color="#62edff"/><stop offset=".47" stop-color="#00a3eb"/>
+      <stop offset=".73" stop-color="#0966b5"/><stop offset="1" stop-color="#11274f"/>
+    </linearGradient>
+    <radialGradient id="nose" cx=".64" cy=".25" r=".77">
+      <stop stop-color="#ffbd7c"/><stop offset=".28" stop-color="#ff5033"/><stop offset=".62" stop-color="#d20f1d"/>
+      <stop offset=".91" stop-color="#7e1731"/><stop offset="1" stop-color="#3e1735"/>
+    </radialGradient>
+    <linearGradient id="stripe" x2=".2" y2="1">
+      <stop stop-color="#fffde9"/><stop offset=".47" stop-color="#fff"/>
+      <stop offset=".72" stop-color="#bad5ed"/><stop offset="1" stop-color="#6977a8"/>
+    </linearGradient>
+    <path id="star" d="M0-18 5-6 19-6 8 2 12 15 0 7-12 15-8 2-19-6-5-6Z"/>
+  </defs>
+
+  <!-- Far wing and stabilizer -->
+  <path fill="#78142d" d="M411 162 738 23 792 21Q798 26 773 42L502 220Z"/>
+  <path fill="url(#paint)" d="M411 162 729 22Q741 16 767 17Q821 15 768 40L492 196Z"/>
+  <path d="M480 194 786 30 524 180Z" fill="#ff9961"/>
+  <path fill="url(#stripe)" d="M657 54 682 43 725 64 703 76ZM692 39 702 34 743 54 734 59Z"/>
+  <path fill="#721833" d="M573 100 595 112 718 49 714 48 595 109Z" opacity=".52"/>
+  <path fill="url(#paint)" d="M153 179 282 119Q329 114 295 132L194 194Z"/>
+  <path d="M254 132 263 128 283 139 275 144ZM269 125 274 123 293 133 289 136Z"/>
+
+  <!-- Fin, fuselage and racing stripe -->
+  <path fill="url(#paint)" d="M135 189 94 110Q91 102 110 101L132 100Q141 100 150 110L222 174Z"/>
+  <path fill="#ff5c39" d="M131 105 147 111 212 169 170 172Z"/>
+  <path d="M108 110 123 109 155 168 140 171ZM129 108 135 108 170 166 163 167Z"/>
+  <path fill="url(#paint)" d="M123 191Q119 176 164 168L312 138Q342 88 403 103L485 93C551 88 581 225 508 242Q464 259 382 244L165 208Q128 202 123 191Z"/>
+  <path fill="#ffa884" d="M138 176 315 136Q348 85 403 103L478 94 408 108 348 130Z"/>
+  <path fill="#5e1031" d="M129 195 346 208 451 242 406 247 174 208Z" opacity=".45"/>
+  <path fill="url(#stripe)" d="M129 187 318 161 318 168Z"/>
+  <path fill="url(#stripe)" d="M451 97 478 94C432 115 450 227 501 244L474 249C423 237 401 122 451 97Z"/>
+  <path d="M426 100 439 98C403 124 415 220 460 250L449 250C402 218 393 126 426 100Z" fill="url(#stripe)"/>
+  <path fill="#ffba83" d="M406 116 466 106 451 112 410 119Z"/>
+  <path fill="#751431" d="M266 152Q248 171 267 224L265 224Q246 174 266 152ZM283 149Q265 167 286 227L284 227Q264 167 283 149Z" opacity=".72"/>
+  <g transform="translate(226 186) scale(.9 1)">
+    <circle r="22"/><use href="#star" fill="#ec2426"/>
+  </g>
+  <path fill="url(#paint)" d="M124 183 178 180 76 236Q55 245 13 237Q5 232 24 224Z"/>
+  <path fill="#ffb282" d="M14 232 65 235 178 180 75 238Q41 244 14 232Z"/>
+  <path d="M49 214 66 207 115 215 97 225ZM74 204 81 201 130 207 123 211Z"/>
+
+  <!-- Canopy -->
+  <path fill="#1b2340" d="M285 145Q285 91 334 78Q384 62 410 124L397 133 309 150Z"/>
+  <path fill="url(#glass)" d="M297 139Q294 94 336 81Q379 69 401 123L377 130Z"/>
+  <path fill="#175392" d="M298 138 316 115 332 122 354 111 370 119 391 106 401 123 373 131Z" opacity=".52"/>
+  <path d="M302 111Q327 65 373 91Q333 79 302 111ZM351 85Q376 88 385 106L374 104Z"/>
+  <path fill="#122945" d="M334 79Q309 87 322 140L329 139Q316 88 341 79Z"/>
+  <path fill="#7bdef8" d="M342 79Q320 90 329 135Q325 92 342 79Z"/>
+  <path fill="#ff895b" d="M280 147 407 126 385 136Z"/>
+  <g transform="translate(333 147) skewX(8) rotate(-6)" fill-rule="evenodd">
+    <path d="M0 12Q0 0 15 0T30 12V29Q30 41 15 41T0 29ZM11 13V28Q11 33 15 33T19 28V13Q19 8 15 8T11 13ZM34 1H61V9L49 40H37L50 10H34Z"/>
+  </g>
+  <path fill="#4d1831" d="M286 158 309 155 308 159 285 162ZM285 166 308 163 308 167 285 170ZM286 174 309 171 310 175 287 178Z"/>
+
+  <!-- Near wing -->
+  <path fill="#65132c" d="M338 193 465 188Q486 194 461 208L99 377Q78 385 30 373Q13 365 20 357Z"/>
+  <path fill="url(#wing)" d="M338 187Q354 181 391 181L459 182Q490 185 450 202L99 371Q78 380 30 368Q1 362 36 348Z"/>
+  <path fill="#ff9760" d="M22 365Q30 358 79 362L456 188 474 189 99 371Q78 380 22 365Z"/>
+  <path fill="#ffe7b9" d="M114 362 434 204 457 196 182 332Z"/>
+  <path d="M82 324 124 301 220 313 177 334ZM141 292 156 284 254 297 238 304Z"/>
+  <path fill="#7b1a2e" d="M90 320 95 319 98 325 263 241 249 236 268 240 97 329Z" opacity=".55"/>
+  <g transform="matrix(1.07 .08 -.98 .82 302 242)">
+    <circle r="28"/><use href="#star" transform="scale(1.3)" fill="#ed2625"/>
+  </g>
+  <path d="M25 358Q39 352 62 361L22 361Z"/>
+  <path fill="#ffdd83" d="M733 22Q744 16 767 17Z"/>
+
+  <!-- Cowling, propeller disc and spinner -->
+  <g transform="translate(507 168) rotate(-17)">
+    <ellipse rx="57" ry="77" fill="url(#paint)"/>
+    <ellipse cx="6" rx="51" ry="71" fill="#65112c"/>
+    <ellipse cx="9" rx="48" ry="67" fill="#151a35"/>
+    <path d="M-49-44Q-7-119 48-42Q-3-108-49-44Z" fill="#ffd797"/>
+    <path d="M-26 54Q-9 68 19 60L9 70Q-14 71-26 54Z" fill="#455c89"/>
+    <g transform="translate(33 0)">
+      <ellipse rx="86" ry="160" opacity=".12"/>
+      <path d="M-84 13Q-82 133-16 157Q-77 126-76 19ZM-67-99Q-21-199 42-130Q-13-204-67-99ZM81-53Q100 48 56 120Q94 42 81-53Z" opacity=".9"/>
+    </g>
+    <path fill="url(#nose)" d="M34-38Q73-33 97-7Q102 3 92 12Q67 38 34 38C-1 38-1-38 34-38Z"/>
+    <path d="M25-31Q43-37 75-18Q40-30 25-31Z"/>
+  </g>
+</svg>

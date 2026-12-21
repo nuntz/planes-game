@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 528 135">
+  <defs>
+    <linearGradient id="white" x2=".1" y2="1">
+      <stop stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#c6edff"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".1" y2="1">
+      <stop stop-color="#fff28f"/><stop offset=".34" stop-color="#ffdf34"/><stop offset="1" stop-color="#ffac14"/>
+    </linearGradient>
+    <g id="type" transform="translate(23 4) skewX(-11)" fill-rule="evenodd">
+      <path d="M0 0H39Q72 0 72 32V43Q72 72 42 72H29V106H0ZM29 22V50H35Q43 50 43 41V31Q43 22 35 22Z"/>
+      <path d="M79 0H108V82H140V106H79Z"/>
+      <path d="M164 0H204L225 106H195L193 90H173L171 106H142ZM183 22 176 69H190Z"/>
+      <path d="M230 0H257L278 50 277 0H304V106H277L256 57 257 106H230Z"/>
+      <path d="M313 0H377V24H342V42H370V64H342V82H377V106H313Z"/>
+      <path d="M382 71H410V78Q410 86 418 86T426 79C426 63 383 62 383 29Q383-2 418-2Q453-2 453 29V34H425V28Q425 20 418 20T411 27C411 42 455 43 455 77Q455 108 418 108Q382 108 382 77Z"/>
+    </g>
+    <path id="bang" transform="translate(23 4) skewX(-11)" d="M460 0H492L488 70H464ZM460 92A16 16 0 1 0 492 92 16 16 0 1 0 460 92"/>
+    <g id="title"><use href="#type"/><use href="#bang"/></g>
+  </defs>
+  <g fill="#082952" stroke="#082952" stroke-width="7" stroke-linejoin="round">
+    <use href="#title" y="11"/><use href="#title" y="5"/><use href="#title"/>
+  </g>
+  <use href="#type" y="4" fill="#548bc3"/><use href="#type" fill="url(#white)"/>
+  <use href="#bang" y="4" fill="#db6912"/><use href="#bang" fill="url(#gold)"/>
+</svg>

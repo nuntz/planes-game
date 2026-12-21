@@ -61,7 +61,10 @@ try {
   migrateSky(saved)
   Object.assign(save, saved)
 } catch {}
-setLanguage(save.language ?? navigator.language)
+const language = setLanguage(save.language ?? navigator.language)
+$('loading').stage('building', language)
+// Give the poster a paint even when the entire game is cached or in one file.
+await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 setupHUD()
 const bindSettings = platform(save, () => {
   // pagehide and visibilitychange must not write the previous flight back.
@@ -76,6 +79,7 @@ const awarded = new Set(achievements(save).filter((a) => a.earned).map((a) => a.
 const notifications = []
 const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
+$('loading').stage('rendering')
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.lesson || save.flight || launch(firstUnfinished(), save.plane)
 s.manual = !s.lesson && save.manual
@@ -565,6 +569,7 @@ const flyKeys = [
 addEventListener(
   'keydown',
   (e) => {
+    if ($('loading')?.inert === false) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = keyName(e)
     if (studio) {
@@ -1021,4 +1026,7 @@ function offerChallenge() {
 addEventListener('hashchange', offerChallenge)
 if (s.lesson && !s.unloading) open('pause')
 else offerChallenge()
-requestAnimationFrame(frame)
+requestAnimationFrame((t) => {
+  frame(t)
+  $('loading').finish()
+})
