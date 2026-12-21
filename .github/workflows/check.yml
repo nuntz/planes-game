@@ -5,7 +5,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,10 +16,22 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run budget
-      - run: node check.mjs all reward
-      - run: node check.mjs platform
-      - run: node check.mjs school
-      - run: node check.mjs career
-      - run: node check.mjs delivery
-      - run: node check.mjs french
+      - run: npm run budget -- --github-runner
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ['all reward', platform, school, career, delivery, french]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node check.mjs ${{ matrix.suite }}

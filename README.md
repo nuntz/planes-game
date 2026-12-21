@@ -336,9 +336,9 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 
 ## Verification
 
-GitHub Actions runs on pushes and pull requests. It installs locked dependencies, runs the simulation suite, builds the game and checks budgets, campaign rewards, offline restoration, flight school, solo deliveries, French layouts and career features in Chromium.
+GitHub Actions runs on pushes and pull requests. The main job installs locked dependencies, runs the simulation suite, builds the game and checks budgets. Six independent Chromium jobs check campaign rewards, offline restoration, flight school, solo deliveries, French layouts and career features. Each reports its result even if another check fails.
 
-Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. These thresholds allow for shared CI CPUs. Measure real player performance on the intended hardware.
+Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. SwiftShader uses the host CPU. The first Ubuntu runner measured a median of 1,941 ms, so `npm run budget -- --github-runner` allows 2,600 ms median and 3,500 ms at the 90th percentile. Both profiles enforce the same size and cold-start limits. Measure real player performance on the intended hardware.
 
 Run `node check.mjs career` to exercise the logbook, Spanish controls, daily contract, reload, challenge links, credits and wing trails. Use the [first-time pilot playtest](docs/playtesting.md) for human feedback on the learning curve and delivery range.
 

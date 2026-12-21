@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 export default async function (p, shot) {
-  p.setDefaultTimeout(60000)
+  p.setDefaultTimeout(90000)
   await p.keyboard.press('h')
   await p.waitForSelector('#fleet')
   await shot('hangar')
@@ -21,9 +21,7 @@ export default async function (p, shot) {
   await p.click('#chart [data-map="0"]')
   await p.click('[data-launch="0"]')
   await p.keyboard.down('Shift')
-  await p.waitForFunction(() => document.getElementById('count').textContent === '1 / 8', null, {
-    timeout: 45000,
-  })
+  await p.waitForFunction(() => document.getElementById('count').textContent === '1 / 8')
   await p.keyboard.up('Shift')
   await p.keyboard.press('Escape')
   console.log(await p.evaluate(() => localStorage.getItem('planes.airclub.v1')))

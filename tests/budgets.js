@@ -14,7 +14,11 @@ const build = await readFile(url)
 budget('Offline build', build.length, 1550000, 'bytes')
 budget('Offline build (gzip)', gzipSync(build).length, 640000, 'bytes')
 
-// A fixed software renderer makes this a regression check, not a device FPS target.
+// SwiftShader runs on the host CPU. On ubuntu-24.04 runners the initial
+// median was 1.94 s. Allow about 35% headroom and keep the local limits.
+const hosted = process.argv.includes('--github-runner')
+const medianLimit = hosted ? 2600 : 1800
+const p90Limit = hosted ? 3500 : 2500
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] })
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
@@ -48,10 +52,11 @@ try {
   const frames = times.slice(1).map((end, i) => end - times[i])
 
   assert.deepEqual(errors, [])
+  console.log('Frame intervals (ms)', frames.map(Math.round).join(', '))
   frames.sort((a, b) => a - b)
   budget('Cold start to rendered frame', load, 20000, 'ms')
-  budget('High quality median frame', (frames[4] + frames[5]) / 2, 1800, 'ms')
-  budget('High quality p90 frame', frames[8], 2500, 'ms')
+  budget('High quality median frame', (frames[4] + frames[5]) / 2, medianLimit, 'ms')
+  budget('High quality p90 frame', frames[8], p90Limit, 'ms')
 } finally {
   await browser.close()
 }

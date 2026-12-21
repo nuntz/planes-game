@@ -11,6 +11,8 @@ try {
       ? devices['iPad Pro 11 landscape']
       : { locale: french ? 'fr-CA' : 'en-US', viewport: { width: 1440, height: 900 }, hasTouch: process.argv.includes('touch') },
   )
+  // Software rendering on a hosted runner can take seconds per full-size frame.
+  if (process.env.GITHUB_ACTIONS) p.setDefaultTimeout(90000)
   p.on('response', (r) => {
     if (r.status() >= 400) console.log(r.status(), r.url())
   })
