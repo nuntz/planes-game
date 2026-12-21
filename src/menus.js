@@ -1,14 +1,14 @@
-import { tr, language, decimal, coins } from './i18n.js'
+import { tr, decimal, coins } from './i18n.js'
 import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
-import { instructions, board, receipt, paintShop } from './courierMenus.js'
+import { board, receipt, paintShop } from './courierMenus.js'
 import { briefing, graduation } from './schoolUI.js'
 import { livery } from './deliveries.js'
 import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
-import { times, forecast, conditions } from './weather.js'
+import { pauseMenu } from './pause.js'
 import { score, goldTime } from './flight.js'
 import { raceTime, ringCourse } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
@@ -19,7 +19,7 @@ export function unlocked(id, save) {
 }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 let preview
-function showPlane(id, finish) {
+function showPlane(id, finish, still = false) {
   if (!preview) {
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
     renderer.setSize(800, 530, false)
@@ -56,6 +56,14 @@ function showPlane(id, finish) {
   preview.plane = plane
   plane.rotation.y = 2.4
   plane.rotation.z = -0.14
+  if (still) {
+    // A single frame of the player's own plane, including the current livery.
+    const canvas = renderer.domElement
+    canvas.onpointerdown = canvas.onpointermove = canvas.onlostpointercapture = null
+    $('aircraft').append(canvas)
+    renderer.render(scene, camera)
+    return
+  }
   $('showroom').append(renderer.domElement)
   let drag = null
   renderer.domElement.onpointerdown = (e) => {
@@ -151,92 +159,7 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
-function bindings(pairs) {
-  return (
-    '<div class="keys">' +
-    pairs.map(([key, name]) => `<span><kbd>${tr(key)}</kbd>${tr(name)}</span>`).join('') +
-    '</div>'
-  )
-}
-
-const mouseBindings = [
-  ['Left', 'Steer'],
-  ['Right', 'Boost'],
-  ['Middle', 'Brake'],
-  ['Wheel ↑ / ↓', 'Roll left / right'],
-  ['Alt + drag', 'Look around'],
-  ['Release', 'Level out'],
-]
-function tuning(settings, gamepad) {
-  const row = (key, title, choices) => `<div class="conditions pitch">
-    <span>${tr(title)}</span><div role="group" aria-label="${tr(title)}">
-    ${choices.map(([value, label]) => `<button data-setting="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${settings[key] === value}">${tr(label)}</button>`).join('')}
-    </div></div>`
-  const pitch = [
-    [false, 'Up to climb'],
-    [true, 'Down to climb'],
-  ]
-  return `
-    <div class="conditions devices"><div role="group" aria-label="${tr('Input settings')}">
-      <button data-device="mouse" aria-pressed="${!gamepad}">${tr('Mouse')}</button>
-      <button data-device="gamepad" aria-pressed="${gamepad}">${tr('Controller')}</button>
-    </div></div>
-    <div ${gamepad ? 'hidden' : ''}>
-      <p>${tr('Drag from anywhere in the sky. The farther you move, the harder you turn. Release to level out.')}</p>
-      ${row('mouseMode', 'Left button', [
-        ['drag', 'Hold'],
-        ['toggle', 'Toggle'],
-        ['look', 'Look only'],
-      ])}
-      ${row('mouseRange', 'Sensitivity', [
-        [165, 'Fine'],
-        [115, 'Balanced'],
-        [75, 'Fast'],
-      ])}
-      ${row('mouseInvert', 'Mouse pitch', pitch)}
-      <p>${tr('Toggle lets you click once to set the stick center, then click again to release it. Look only restores drag-to-look and disables mouse flight actions.')}</p>
-      ${bindings(mouseBindings)}
-    </div>
-    <div ${gamepad ? '' : 'hidden'}>
-      <div class="padTest"><div><strong id="padStatus"></strong><p>${tr('Test the left stick here. Use the D-pad to change settings.')}</p></div>
-        <div class="padScope"><i id="padPreview"></i></div>
-      </div>
-      ${row('deadZone', 'Dead zone', [
-        [0.08, '8%'],
-        [0.15, '15%'],
-        [0.25, '25%'],
-      ])}
-      ${row('padCurve', 'Response', [
-        [0.75, 'Fine'],
-        [0.45, 'Balanced'],
-        [0, 'Direct'],
-      ])}
-      ${row('padInvert', 'Stick pitch', pitch)}
-      ${row('rumble', 'Vibration', [
-        [true, 'On'],
-        [false, 'Off'],
-      ])}
-      ${bindings([
-        ['Left stick', 'Steer'],
-        ['Right stick', 'Look around'],
-        ['RT / R2', 'Boost'],
-        ['LT / L2', 'Brake'],
-        ['LB / L1', 'Roll left'],
-        ['RB / R1', 'Roll right'],
-        ['A / ×', 'Fly · Select'],
-        ['B / ○', 'Back'],
-        ['X / □', 'Retry leg'],
-        ['Y / △', 'Camera'],
-        ['← / →', 'Map · Hangar'],
-        ['↑', 'Postcards'],
-        ['Menu', 'Pause · Resume'],
-        ['D-pad', 'Move focus'],
-      ])}
-    </div>
-    <button class="primary" data-panel="pause">${tr('Back to pause')}</button>`
-}
-
-export function menu(panel, s, save, selection, earned, hasGhost) {
+export function menu(panel, s, save, selection, earned, hasGhost, fromPause) {
   const host = $('overlay')
   host.hidden = !panel
   if (!panel) {
@@ -247,10 +170,10 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
   const progress = tr('{count} near misses', {
     count: Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal,
   })
-  const head = (
-    title,
-    sub,
-  ) => `<header><div><label>${tr('Azure Air Club')}</label><h1>${tr(title)}</h1></div><b>${sub}</b>
+  const club = fromPause
+    ? `<button class="backPause" data-panel="pause">${icon('arrow')}${tr('Pause menu')}</button>`
+    : `<label>${tr('Azure Air Club')}</label>`
+  const head = (title, sub) => `<header><div>${club}<h1>${tr(title)}</h1></div><b>${sub}</b>
  <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
@@ -264,8 +187,6 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'paint') {
     html = head('Liveries', coins(wallet.coins)) + paintShop(selection, wallet, icon)
-  } else if (panel === 'tuning') {
-    html = head('Flight controls', '') + tuning(save.controls, selection === 'gamepad')
   } else if (panel === 'album') {
     const wandering = selection === 1
     const free = exploring(s)
@@ -393,135 +314,14 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
    <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
   } else {
-    const contract = s.delivery ?? s.lesson?.bill
-    const sky = conditions(save, {}, contract)
-    const locked = contract?.id ? 'disabled' : ''
+    const active = panel === 'tuning' ? panel : selection
     html =
       head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty)) +
-      `
-  <div class="pause">
-  ${
-    s.lesson
-      ? `<button class="primary" data-panel="">${tr('Resume lesson')} ${icon('arrow')}</button>
-  <div class="pair" ${s.unloading ? 'hidden' : ''}><button class="secondary" data-lesson>${tr('Restart lesson')}</button>
-  <button class="secondary" data-leave>${tr('Leave lesson')}</button></div>`
-      : !s.unloading
-        ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Flight school')} · ${tr('Takeoff & landing')}</button>`
-        : ''
-  }
-  <h2>${fleet[s.plane].name} · ${tr(s.lesson ? 'Flight school' : s.delivery ? 'Delivery' : s.run ? 'Flyby Run' : missions[s.id]?.name || 'Free flight')}</h2>
-  <p>${s.lesson ? tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.') : s.delivery ? instructions(s.delivery) : tr(s.run ? 'Pass within 10 m without touching. Each near miss restores half your boost. Earn five across any flights to unlock Sundog.' : ringCourse(missions[s.id]) ? 'Aim for the center of each ring to build a perfect streak.' : missions[s.id]?.description || 'Look for turquoise diamonds on the radar or press J for postcard clues. Fly over a runway below 110 m to earn a plane. To land, line up with the runway and hold brake as you descend. Leave room to stop.')}</p>
-  <div class="conditions pitch">
-    <span id="languageLabel">${tr('Language')}</span>
-    <div role="group" aria-labelledby="languageLabel">
-      <button lang="en" data-language="en" aria-pressed="${language === 'en'}">English</button>
-      <button lang="fr" data-language="fr" aria-pressed="${language === 'fr'}">Français</button>
-    </div>
-  </div>
-  <div class="conditions">
-    ${locked ? '<small>' + tr('Contract weather') + ' · ' + tr(contract.condition) + '</small>' : ''}
-    <div role="group" aria-label="${tr('Time of day')}">${Object.entries(times)
-      .map(
-        ([name, hour]) =>
-          `<button ${locked} data-hour="${hour}" aria-pressed="${sky.phase === name}">${tr(name)}</button>`,
-      )
-      .join('')}</div>
-    <div role="group" aria-label="${tr('Weather')}">${forecast
-      .map(({ name }, i) =>
-        forecast.findIndex((w) => w.name === name) === i
-          ? `<button ${locked} data-weather="${i}" aria-pressed="${sky.name === name}">${tr(name)}</button>`
-          : '',
-      )
-      .join('')}</div>
-  </div>
-  <div class="conditions pitch">
-    <span id="musicLabel">${tr('Music')}</span>
-    <div role="group" aria-labelledby="musicLabel">
-      <button data-music="on" aria-pressed="${save.music !== false}">${tr('On')}</button>
-      <button data-music="off" aria-pressed="${save.music === false}">${tr('Off')}</button>
-    </div>
-  </div>
-  <div class="conditions pitch">
-    <span id="qualityLabel">${tr('Graphics')}</span>
-    <div role="group" aria-labelledby="qualityLabel">
-      ${[
-        ['auto', 'Auto'],
-        ['low', 'Light'],
-        ['high', 'High'],
-      ]
-        .map(
-          ([id, label]) =>
-            `<button data-quality="${id}" aria-pressed="${save.quality === id}">${tr(label)}</button>`,
-        )
-        .join('')}
-    </div>
-  </div>
-  <div class="conditions pitch">
-    <span id="pitchLabel">${tr('Keyboard pitch')}</span>
-    <div role="group" aria-labelledby="pitchLabel">
-      <button data-climb="W" aria-pressed="${save.climbKey !== 'S'}">${tr('W or ↑ to climb')}</button>
-      <button data-climb="S" aria-pressed="${save.climbKey === 'S'}">${tr('S or ↓ to climb')}</button>
-    </div>
-  </div>
-  ${
-    ringCourse(missions[s.id])
-      ? `<div class="conditions pitch">
-    <span>${tr('Ghost plane')}</span>
-    <div role="group" aria-label="${tr('Ghost plane')}">
-      ${[['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']].map(([value, label]) => `<button data-pace="${value}" aria-pressed="${(save.pace === 'best' && !hasGhost ? 'gold' : save.pace) === value}">${tr(label)}</button>`).join('')}
-    </div>
-  </div>`
-      : ''
-  }
-  <p id="padLost" hidden>${tr('Controller disconnected. Reconnect it or resume with another input.')}</p>
-  ${
-    document.body.dataset.input === 'gamepad'
-      ? bindings([
-          ['Left stick', 'Steer'],
-          ['Right stick', 'Look around'],
-          ['RT / LT', 'Boost · Brake'],
-          ['LB / RB', 'Roll'],
-          ['A / B', 'Select · Back'],
-          ['Y', 'Camera'],
-        ])
-      : document.body.dataset.input === 'mouse' && save.controls.mouseMode !== 'look'
-        ? bindings(mouseBindings)
-        : bindings([
-            ['WASD', 'Steer'],
-            ['Shift', 'Boost'],
-            ['Space', 'Brake'],
-            ['Q / E', 'Roll'],
-            ['C', 'Camera'],
-            [
-              'R',
-              s.lesson ? 'Restart lesson' : s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s',
-            ],
-          ]) +
-          (language === 'fr'
-            ? '<p class="azerty">Sur clavier AZERTY, utilisez ZQSD pour piloter, A et E pour les tonneaux et la virgule pour la carte.</p>'
-            : '')
-  }
-  <p class="touchHelp">${tr('Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.')}</p>
-  <button class="secondary tuneButton" data-panel="tuning">${tr('Mouse & controller')} ${icon('arrow')}</button>
-  ${
-    s.lesson
-      ? ''
-      : `<button class="primary" data-panel="">${tr('Resume flight')} ${icon('arrow')}</button>
-  <button class="secondary" data-panel="deliveries">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)}</button>
-  <div class="pair"><button class="secondary" data-panel="hangar">${tr('Hangar')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div>
-  <div class="pair"><button class="secondary" data-free="-1">${tr('Free flight')}</button>
-  ${s.run ? `<button class="secondary" data-retry>${tr('Restart run')}</button>` : `<button data-panel="album" class="secondary">${icon('postcard')} ${tr('Postcards')} · ${save.cards.length}/${postcards.length}</button>`}</div>
-  ${missions[s.id] ? `<div class="pair"><button class="secondary" data-retry>${tr('Retry leg · +4 s')}</button><button class="secondary" data-launch="${s.id}">${tr('Restart flight')}<span class="restartKey">${tr('Shift + R')}</span></button></div>` : s.run ? '' : `<button class="secondary" data-retry>${tr('Recover')}</button>`}
-  ${s.run ? '' : `<button class="secondary" data-run>${tr('Flyby Run')} · ${save.nearMisses >= flybyGoal ? tr('{count} near misses', { count: save.nearMisses }) : tr('{progress} for Sundog', { progress })}</button>`}
-  `
-  }
-  <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
-    ${icon('github')} ${tr('View on GitHub')} ${icon('external')}
-  </a>
-  </div>`
+      pauseMenu(s, save, active, selection, hasGhost)
   }
   const scroll = $('fleet')?.scrollTop
   host.innerHTML = '<section class="' + panel + '">' + html + '</section>'
+  if (panel === 'pause' && selection === 'flight') showPlane(s.plane, wallet.equipped, true)
   if (panel === 'deliveries')
     drawMap(
       { start: fields[selection.from], route: [...(selection.leg?.markers ?? []), fields[selection.to]] },

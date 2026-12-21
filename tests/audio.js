@@ -74,6 +74,7 @@ export default async function audio(page) {
   assert.ok((await sample('Muted mid-theme')).rms < 0.0001)
   await page.keyboard.press('h')
   await page.keyboard.press('Escape')
+  await page.click('[data-section="settings"]')
   await page.click('[data-music="off"]')
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('planes.airclub.v1')).music), false)
   await page.keyboard.press('f')

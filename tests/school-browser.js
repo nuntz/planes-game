@@ -51,6 +51,7 @@ export default async function school(page, shot) {
   if (touch) {
     await page.setViewportSize({ width: 390, height: 844 })
     await key.press('p')
+    await page.click('[data-section="settings"]')
     await page.click('[data-language="fr"]')
     await key.press('p')
     await page.tap('#school')

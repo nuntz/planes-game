@@ -758,7 +758,6 @@ p {
   object-fit: contain;
   touch-action: none;
 }
-.pause,
 .complete {
   max-width: 495px;
 }
@@ -810,18 +809,6 @@ p {
   color: var(--gold);
   font-size: 30px;
   letter-spacing: 5px;
-}
-.touchHelp {
-  display: none;
-}
-@media (pointer: coarse) {
-  body:not(.keyboard) .pause .azerty,
-  body:not(.keyboard) .pause .keys {
-    display: none;
-  }
-  body:not(.keyboard) .touchHelp {
-    display: block;
-  }
 }
 body[data-input='gamepad'] #touch {
   display: none;
@@ -1041,24 +1028,6 @@ body[data-input='gamepad'] #touch {
 }
 .pitch + .keys {
   margin-top: 14px;
-}
-@media (min-width: 801px) and (max-height: 1010px) {
-  section.pause {
-    padding-block: 18px;
-  }
-  .pause header {
-    margin-bottom: 12px;
-  }
-  .pause p {
-    margin-block: 10px;
-  }
-  .pause .keys {
-    row-gap: 8px;
-    margin-block: 10px 14px;
-  }
-  .pause .secondary {
-    margin-top: 8px;
-  }
 }
 @media (max-width: 620px), (max-height: 500px) {
   #conditions {
@@ -1379,8 +1348,7 @@ button.postcard:hover {
   font: italic 800 30px/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
-.resultTime b,
-.restartKey {
+.resultTime b {
   color: #b6d3ea;
   font: 750 13px 'Figtree Variable';
 }
@@ -1437,11 +1405,6 @@ button.postcard:hover {
     transform: none;
   }
 }
-@media (pointer: coarse) {
-  body:not(.keyboard) .restartKey {
-    display: none;
-  }
-}
 
 /* The dial lives at the pilot's press, away from the flight-path sight. */
 #mouseStick,
@@ -1493,15 +1456,6 @@ body[data-input='gamepad'] #overlay button:focus {
 #padLost {
   color: var(--gold);
 }
-.tuneButton svg {
-  width: 17px;
-}
-section.tuning {
-  width: min(520px, calc(100vw - 32px));
-}
-.tuning header {
-  margin-bottom: 14px;
-}
 .tuning .keys {
   display: grid;
   row-gap: 10px;
@@ -1513,9 +1467,7 @@ section.tuning {
 .tuning .pitch > span {
   flex-basis: 6.6em;
 }
-.devices button {
-  font-size: 16px;
-}
+
 .padTest {
   display: flex;
   gap: 16px;

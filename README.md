@@ -20,15 +20,21 @@ Take a load of fresh peaches from Sunset Keys to Lavender Cape. The instructor h
 
 The lesson saves separately. Reload to resume, or choose **Pause → Leave lesson** to return to your previous flight. If this is your first delivery, it earns coins and counts toward Island courier. Preview a new fleet livery on the finish screen or browse solo contracts. Once you have a delivery on record, the lesson is unpaid practice. Guided flights leave solo times, stars and streaks untouched.
 
+### Pause menu
+
+Press **P** or **Esc**, tap **Pause**, or press **Menu** on a controller. **Flight** shows your current objective, progress and aircraft. Resume, retry, switch modes or open the flight map, deliveries, hangar, postcards or flight school. Use **Weather** for time and skies, **Controls** for device guides and tuning, and **Settings** for language, graphics, sound, music and the race ghost.
+
+Use the arrow keys or D-pad to move and **Enter** or **A** to select. **Esc** or **B** takes you back to Flight from another section or a screen opened from Flight. **P** or **Menu** resumes directly.
+
 ### Language / Langue
 
-PLANES! starts in French if your browser’s preferred language is French, and in English otherwise. Switch at any time under **Pause → Language**. Your choice is saved on this device, including when playing offline.
+PLANES! starts in French if your browser’s preferred language is French, and in English otherwise. Switch at any time under **Pause → Settings → Language**. Your choice is saved on this device, including when playing offline.
 
-Pour jouer en français, ouvrez **Pause → Language** et choisissez **Français**. Sur un clavier AZERTY, utilisez **ZQSD** ou les flèches pour piloter, **A** et **E** pour les tonneaux et la **virgule** pour la carte.
+Pour jouer en français, ouvrez **Pause → Settings → Language** et choisissez **Français**. Sur un clavier AZERTY, utilisez **ZQSD** ou les flèches pour piloter, **A** et **E** pour les tonneaux et la **virgule** pour la carte.
 
 ### Graphics
 
-Open **Pause → Graphics** to change the rendering quality. **Auto** uses **Light** on devices with a coarse primary pointer, such as a touchscreen, and **High** elsewhere. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
+Open **Pause → Settings → Graphics** to change the rendering quality. **Auto** uses **Light** on devices with a coarse primary pointer, such as a touchscreen, and **High** elsewhere. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
 
 ### Mouse and controller
 
@@ -45,7 +51,7 @@ For a controller with a standard browser mapping, press a button to connect. The
 | D-pad left, right, up | Flight map, hangar, postcards |
 | Menu / Start | Pause or resume |
 
-Navigate menus with the D-pad or left stick. In **Pause → Mouse & controller**, use the D-pad so you can test the stick in the live preview. Adjust the dead zone to eliminate drift, choose a response curve and toggle vibration on supported devices. Mouse and controller pitch are saved separately. The mouse tab also lets you adjust sensitivity, switch to **Toggle** (click to set the center and click again to release) or restore drag-to-look with **Look only**.
+Navigate menus with the D-pad or left stick. In **Pause → Controls → Controller**, use the D-pad so you can test the stick in the live preview. Adjust the dead zone to eliminate drift, choose a response curve and toggle vibration on supported devices. Mouse and controller pitch are saved separately. The mouse tab also lets you adjust sensitivity, switch to **Toggle** (click to set the center and click again to release) or restore drag-to-look with **Look only**.
 
 ### Keyboard and touch
 
@@ -53,7 +59,7 @@ Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up
 
 Watch the trailing edges as you fly. Bank right and the right aileron rises, the left drops and the rudder swings right. Pull up to raise the elevators, or brake to lower both flaps. On the Delta and Flying Wing, the outer wing panels combine pitch and roll as elevons.
 
-For aircraft-style pitch, open **Pause → Keyboard pitch** and select **S or ↓ to climb**. Pull back with **S** or **↓** to climb or take off, and push forward with **W** or **↑** to dive. The game remembers your choice on this device. The touch stick keeps its usual direction.
+For aircraft-style pitch, open **Pause → Controls → Keyboard → Keyboard pitch** and select **S or ↓ to climb**. Pull back with **S** or **↓** to climb or take off, and push forward with **W** or **↑** to dive. The game remembers your choice on this device. The touch stick keeps its usual direction.
 
 On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD or the arrows. Press **P** to pause or resume without an Escape key. Tap the sky again to switch back to touch controls.
 
@@ -71,13 +77,13 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | M / H | Flight map / hangar |
 | J | Open or close Postcards during missions and free flight |
 | F | Mute or restore all sound, including music |
-| Esc or P | Pause, switch to free flight, or close the current menu |
+| Esc / P | Pause or resume. Esc also goes back within Pause |
 
 ## Sound
 
 Try a low pass in the glider with headphones. Follow the surf past the gulls in Azure Bay, listen for village bells and rigging at the quays, or follow the roar up a waterfall. Train wheels slow as you reach a station. Listen for steam whistles, diesel horns and the low call of the Scarlet Gull. Passing aircraft change pitch as they approach and recede. Turn the camera to hear which side they’re on.
 
-Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Music → Off** to keep flight sounds alone. All sounds are synthesised locally and work offline.
+Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All sounds are synthesised locally and work offline.
 
 ## Time and weather
 
@@ -85,7 +91,7 @@ An in-game day takes eight minutes of flight. Watch for stars, lit windows, airc
 
 At dusk, look for the red-and-white lighthouse on the east shore of Azure Bay and its twins on two rocky islets to the northwest and northeast. Each beam sweeps the water every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
-Tap the time in the top right or press **P** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
+Tap the time in the top right or choose **Pause → Weather** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Weather changes about every 72 seconds, with 16 seconds of gradual transition.
 
 The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
 
@@ -197,7 +203,7 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 
 On ring courses, the small sight turns mint when your current path and the wind line you up for a **Perfect** pass. Cross within 30% of the ring radius from center to keep the streak going. A check mark on a pink or blue ring tells you when your roll or boost is ready. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
-Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Older records use gold pace until you beat them.
+Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Older records use gold pace until you beat them.
 
 Chain every ring in a single streak to earn a **Perfect** badge on the flight map. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
 

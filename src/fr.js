@@ -1,5 +1,13 @@
 // English display strings are the keys. Keep game and save identifiers language-independent.
 export const fr = {
+  'Pause menu': 'Menu de pause',
+  Flight: 'Vol',
+  Settings: 'Réglages',
+  Controls: 'Commandes',
+  Touch: 'Tactile',
+  Keyboard: 'Clavier',
+  'Follow the turquoise diamonds to collect postcards.': 'Suivez les losanges turquoise pour collectionner les cartes postales.',
+  'Swipe across the sky to look around. Tap the clock to change the weather.': 'Balayez le ciel pour regarder autour de vous. Touchez l’heure pour changer la météo.',
   Graphics: 'Graphismes',
   Auto: 'Auto',
   Light: 'Léger',
@@ -376,6 +384,7 @@ export const fr = {
   'Restart flight': 'Recommencer le vol',
   'Shift + R': 'Maj + R',
   Recover: 'Se rétablir',
+  'Recover · +4 s': 'Se rétablir · +4 s',
   '{count} near misses': 'Frôlements · {count}',
   '{progress} for Sundog': '{progress} pour Sundog',
   'View on GitHub (opens in a new tab)': 'Voir sur GitHub (nouvel onglet)',

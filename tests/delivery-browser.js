@@ -61,6 +61,7 @@ export default async function delivery(page, shot) {
   await step(83)
   // The forecast is fixed while a contract is underway.
   await keyboard.press('p')
+  await page.click('[data-section="weather"]')
   assert.ok(await page.locator('[data-weather="0"]').isDisabled())
   assert.ok(await page.locator('[data-hour="0"]').isDisabled())
   assert.ok((await read()).flight.delivery.elapsed > 40)

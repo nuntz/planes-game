@@ -1,4 +1,5 @@
 import './style.css'
+import './pause.css'
 import { setLanguage, tr } from './i18n.js'
 import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
 import { migrateCourier, buyLivery, equipLivery, deliver, contracts } from './deliveries.js'
@@ -60,6 +61,7 @@ let crash = null,
   ready = !s.unloading && !s.lesson,
   mode = 0,
   panel = '',
+  pauseOrigin = '',
   selection = 0,
   earned = false,
   orbit = 0,
@@ -128,6 +130,8 @@ function setSound(toggle = false) {
   if (toggle) save.audio = !save.audio
   syncAudio()
   if (toggle && save.audio) wake()
+  for (const option of document.querySelectorAll('[data-audio]'))
+    option.setAttribute('aria-pressed', String((option.dataset.audio === 'on') === save.audio))
   $('sound').innerHTML = icon(save.audio ? 'sound' : 'mute')
   $('sound').setAttribute('aria-pressed', String(save.audio))
   if (toggle) {
@@ -165,19 +169,27 @@ function open(name, index) {
   conditions(save, sky, contractSky())
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
+  // Keep the way back through nested screens such as Hangar → Liveries.
+  const returning = name === 'pause' && pauseOrigin
+  if (!name || name === 'pause' || name === 'tuning') pauseOrigin = ''
   panel = name
   syncAudio()
   selection =
     index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
-  if (name === 'tuning') selection = index ?? (device === 'gamepad' ? 'gamepad' : 'mouse')
+  if (name === 'pause') selection = index ?? 'flight'
+  if (name === 'tuning') selection = index ?? (device || 'keyboard')
   if (name === 'deliveries') {
     const from = s.delivery?.from ?? index?.from ?? regionAt(s.x, s.z).id
     selection = s.delivery ?? contracts(from, courier)[index?.slot ?? 0]
   }
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
-  menu(panel, s, save, selection, earned, !!ghost)
+  menu(panel, s, save, selection, earned, !!ghost, !!pauseOrigin)
+  if (panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel) {
-    if (device === 'gamepad') focusMenu($('overlay'))
+    if (returning && (device === 'keyboard' || device === 'gamepad'))
+      $('overlay').querySelector(`.destinations [data-panel="${returning}"]`)?.focus()
+    else if (device === 'gamepad' || (device === 'keyboard' && (panel === 'pause' || panel === 'tuning')))
+      focusMenu($('overlay'))
     else if (name === 'school' && device === 'keyboard') $('overlay').querySelector('[data-lesson]').focus()
   } else focusFlight()
   persist()
@@ -246,7 +258,7 @@ document.addEventListener('click', (e) => {
     return
   }
   const data = b.dataset
-  if (device !== 'gamepad') b.blur()
+  if (device !== 'gamepad' && e.detail) b.blur()
   if ('lesson' in data) {
     if (e.pointerType === 'mouse' && settings.mouseMode !== 'look') useDevice('mouse')
     return beginLesson()
@@ -256,8 +268,17 @@ document.addEventListener('click', (e) => {
     save.language = setLanguage(data.language)
     localizeHUD()
     painted = false
-    open('pause')
+    open('pause', 'settings')
     $('overlay').querySelector('[data-language][aria-pressed="true"]').focus()
+    return
+  }
+  if ('section' in data) {
+    if (data.section === 'tuning') open('tuning')
+    else open('pause', data.section)
+    return
+  }
+  if ('audio' in data) {
+    if (save.audio !== (data.audio === 'on')) setSound(true)
     return
   }
   if ('device' in data) {
@@ -293,7 +314,7 @@ document.addEventListener('click', (e) => {
     } else if ('pace' in data) save.pace = data.pace
     else if ('climb' in data) save.climbKey = data.climb
     else {
-      if (s.delivery?.id) return
+      if (contractSky()?.id) return
       if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
       else save.weatherTime = Number(data.weather) * weatherLength
       conditions(save, sky)
@@ -302,7 +323,10 @@ document.addEventListener('click', (e) => {
     painted = false
     persist()
   }
-  if ('panel' in data) open(panel === 'tuning' && !data.panel ? 'pause' : data.panel)
+  if ('panel' in data) {
+    if (b.closest('.destinations')) pauseOrigin = data.panel
+    open(data.panel, b.id === 'conditions' ? 'weather' : undefined)
+  }
   if ('ribbons' in data && exploring(s) && save.cards.length === postcards.length) {
     save.rainbow = !save.rainbow
     open('album', selection)
@@ -416,6 +440,12 @@ addEventListener(
       open('school')
       return
     }
+    if (panel && k.startsWith('Arrow')) {
+      e.preventDefault()
+      useDevice('keyboard')
+      focusMenu($('overlay'), k.slice(5).toLowerCase())
+      return
+    }
     const fly = flyKeys.includes(k)
     if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyJ', 'KeyC', 'KeyR'].includes(k)) return
     if (!panel || !fly) e.preventDefault()
@@ -427,7 +457,7 @@ addEventListener(
     wake()
     if (k === 'KeyF') setSound(true)
     if (k === 'Escape' || k === 'KeyP') {
-      togglePause()
+      togglePause(k === 'Escape')
       return
     }
     if (k === 'KeyJ' && !s.run && !s.done) {
@@ -511,8 +541,10 @@ function release(e) {
 addEventListener('pointerup', release)
 addEventListener('pointercancel', release)
 addEventListener('pagehide', persist)
-function togglePause() {
-  open(panel === 'tuning' ? 'pause' : panel ? '' : 'pause')
+function togglePause(back = true) {
+  if (back && (pauseOrigin || panel === 'tuning' || (panel === 'pause' && selection !== 'flight')))
+    return open('pause')
+  open(panel ? '' : 'pause')
 }
 function changeCamera() {
   mode = (mode + 1) % 3
@@ -543,13 +575,13 @@ function pollController(t) {
   if (pad.lost && device === 'gamepad') {
     useDevice('keyboard')
     if (!panel && !ready) open('pause')
-    if (panel === 'pause') $('padLost').hidden = false
+    if ($('padLost')) $('padLost').hidden = false
     return
   }
   if (!pad.stick || document.hidden || !document.hasFocus()) return
   if (pad.intent) {
     useDevice('gamepad')
-    if (panel === 'pause') $('padLost').hidden = true
+    if ($('padLost')) $('padLost').hidden = true
     wake()
   }
   if (device !== 'gamepad') return
@@ -557,7 +589,7 @@ function pollController(t) {
   if (pressed & buttons.pause) return open(panel ? '' : 'pause')
   if (panel) {
     if (pressed & buttons.back) return togglePause()
-    const nav = panel === 'tuning' && !pad.dpad ? '' : pad.nav
+    const nav = panel === 'tuning' && selection === 'gamepad' && !pad.dpad ? '' : pad.nav
     const button = focusMenu($('overlay'), nav)
     if (pressed & buttons.fly) button?.click()
     return

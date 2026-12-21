@@ -23,6 +23,18 @@ import { split, raceTime } from './racing.js'
 
 export const $ = (id) => document.getElementById(id)
 const glyphs = {
+  play: '<path d="M6 4v16l14-8Z" fill="currentColor"/>',
+  chevron: '<path d="M9 5l7 7-7 7"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><path d="M17 7l-3 7-7 3 3-7Z"/>',
+  parcel: '<path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5V13"/>',
+  school: '<path d="M2 9l10-5 10 5-10 5zM6 12v5q6 5 12 0v-5M22 9v7"/>',
+  pad: '<path d="M8 6h8q4 0 5 5l1 6q0 5-6-2H8q-6 7-6 2l1-6q1-5 5-5Z"/><path d="M6 11h4M8 9v4m7-1h.1m2.9-2h.1"/>',
+  settings: '<path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
+  breeze: '<path d="M3 8h10a3 3 0 1 0-3-3M2 12h17a2.6 2.6 0 1 0-2.5-3M4 16h9a3 3 0 1 1-3 3"/>',
+  rain: '<path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7zM8 17l-2 4m7-4-2 4m7-4-2 4"/>',
+  mist: '<path d="M2 6h13M6 10h15M3 14h14M8 18h14"/>',
+  storm: '<path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7m-5-4-4 6h6l-4 6"/>',
   plane:
     '<path fill="currentColor" stroke="none" d="M10.4 4q1.6-6 3.2 0l.45 5 8.7 5v2.3l-8.7-2.55-.48 5.35 2.6 2.3v1.45L12 21.8l-4.17 1.05V21.4l2.6-2.3-.48-5.35-8.7 2.55V14l8.7-5Z"/>',
   map: '<path d="M2 5l6-2.5 8 3 6-2.5v16l-6 2.5-8-3L2 21zM8 3v15m8-12v15"/>',

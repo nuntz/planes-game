@@ -1,0 +1,444 @@
+header .backPause {
+  display: flex;
+  gap: 6px;
+  width: auto;
+  height: 34px;
+  padding-inline: 10px;
+  margin: -6px 0 6px;
+  border-radius: 10px;
+  color: #70ffe1;
+  font-size: 13px;
+}
+.backPause svg {
+  transform: rotate(180deg);
+  width: 16px;
+}
+section.pause,
+section.tuning {
+  /* Keep the section switcher still as the content below it changes. */
+  align-self: start;
+  margin-top: max(0px, 50dvh - 344px);
+  width: min(728px, 100%);
+  padding: clamp(14px, 3vw, 24px);
+}
+:is(.pause, .tuning) header {
+  margin-bottom: 14px;
+}
+.pauseTabs,
+.flightHome,
+.destinations,
+.retryActions,
+.otherFlights {
+  display: grid;
+  gap: 8px;
+}
+.pauseTabs {
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid #c9e8ff33;
+  margin-bottom: 20px;
+}
+.pauseTabs button,
+.retryActions button,
+.otherFlights button,
+.flightArt span,
+.touchDiagram,
+.lockNote {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.pauseTabs button {
+  color: #bbd4ed;
+  padding: 12px 0;
+  border-radius: 10px 10px 0 0;
+  font-size: 15px;
+}
+.pauseTabs button[aria-pressed='true'] {
+  color: #70ffe1;
+  background: linear-gradient(transparent, #55ffe01c);
+  box-shadow: inset 0 -3px;
+}
+.flightHome {
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.flightHome.training {
+  display: block;
+  max-width: 400px;
+  margin: auto;
+}
+.currentFlight {
+  display: flex;
+  flex-direction: column;
+}
+.flightArt {
+  position: relative;
+  overflow: hidden;
+  height: 136px;
+  border-radius: 14px;
+}
+.flightArt .horizon,
+#aircraft {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+#aircraft {
+  height: 122%;
+  top: -12%;
+}
+#aircraft canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.flightArt span {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: #062141de;
+  padding: 5px 9px;
+  gap: 4px;
+  font-size: 12px;
+  border-radius: 20px;
+}
+.flightArt span svg {
+  width: 14px;
+  height: 14px;
+}
+.currentFlight h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 26px;
+}
+.currentFlight h2 small,
+.currentFlight h2 b {
+  text-transform: none;
+  font: 700 14px 'Figtree Variable';
+  color: #b6d3ea;
+}
+.currentFlight h2 b {
+  margin-left: auto;
+  color: #70ffe1;
+}
+.currentFlight p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  flex: 1;
+}
+.currentFlight .primary {
+  margin: 0;
+}
+:is(.pause, .tuning) .primary {
+  gap: 8px;
+  min-height: 46px;
+}
+.retryActions,
+.otherFlights {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-top: 8px;
+}
+.retryActions button,
+.otherFlights button,
+.destinations button {
+  font-size: 14px;
+  min-height: 42px;
+  border-radius: 11px;
+  background: #e1f3ff10;
+  padding: 6px;
+}
+.retryActions button {
+  color: #d4eaff;
+}
+.destinations {
+  grid-auto-rows: 1fr;
+}
+.destinations button {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  gap: 10px;
+  text-align: left;
+  font-size: 16px;
+}
+.destinations i {
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  color: #89eaff;
+  background: #6ad8ff1a;
+  border-radius: 10px;
+}
+.destinations [data-panel='deliveries'] i {
+  color: #ffdb75;
+  background: #ffbd371a;
+}
+.destinations [data-panel='hangar'] i {
+  color: #70ffe1;
+  background: #70ffe11a;
+}
+.destinations [data-panel='album'] i {
+  color: #ffb7c1;
+  background: #ff809a1a;
+}
+.destinations [data-panel='school'] i {
+  color: #cdc0ff;
+  background: #ad90ff1a;
+}
+.destinations button > svg {
+  width: 14px;
+  color: #9ebfd7;
+}
+.destinations small,
+.otherFlights small {
+  color: #b6d3ea;
+  font-size: 13px;
+}
+.destinations small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.otherFlights {
+  border-top: 1px solid #c9e8ff33;
+  padding-top: 14px;
+  margin-top: 18px;
+  gap: 24px;
+}
+:is(.pauseTabs, .destinations, .otherFlights, .retryActions) button:hover {
+  background-color: #fff2;
+}
+:is(.pause, .tuning) .conditions button[aria-pressed='true'] {
+  background: #86ead9;
+}
+.skyChoices h2 {
+  margin: 20px 0 10px;
+  font-size: 23px;
+}
+.skyChoices button:is([data-weather], [data-hour]) {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+}
+.skyChoices [data-hour] {
+  padding: 4px 4px 10px;
+}
+.skyChoices .horizon {
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+}
+.skyChoices button:disabled {
+  cursor: default;
+  transform: none;
+}
+.skyChoices button:disabled[aria-pressed='false'] {
+  opacity: 0.55;
+}
+.lockNote {
+  color: var(--gold);
+}
+:is(.skyChoices, .controlsPage, .preferences) .primary {
+  margin-top: 20px;
+}
+.preferences .pitch {
+  padding-block: 4px;
+  font-size: 16px;
+}
+:is(.preferences, .controlsPage) .pitch button {
+  flex: 1 1 0;
+}
+.touchDiagram {
+  border-radius: 16px;
+  background: #00163677;
+  padding: 20px;
+  gap: 10px;
+}
+.touchDiagram svg {
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  background: #fff2;
+  border-radius: 50%;
+}
+.touchDiagram i {
+  margin-right: auto;
+}
+.touchDiagram i svg {
+  width: 74px;
+  height: 74px;
+  padding: 20px;
+  color: #70ffe1;
+}
+
+@media (min-width: 701px) {
+  .tuning .keys {
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 13px;
+    gap: 8px;
+  }
+}
+@media (max-width: 700px) {
+  section.pause,
+  section.tuning {
+    margin-top: max(0px, 50dvh - 384px);
+  }
+  .flightHome {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .flightArt {
+    height: clamp(105px, 30vw, 140px);
+  }
+  .currentFlight h2 {
+    margin-top: 8px;
+    font-size: 22px;
+  }
+  .currentFlight p {
+    font-size: 13px;
+    margin: 4px 0 9px;
+  }
+  .pauseTabs {
+    gap: 2px;
+    margin-bottom: 14px;
+  }
+  .pauseTabs button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: clamp(11px, 3vw, 14px);
+    padding: 8px 0;
+  }
+  .destinations {
+    gap: 4px;
+  }
+  .destinations button {
+    padding: 4px 10px 4px 6px;
+    font-size: 14px;
+  }
+  .destinations i {
+    padding: 6px;
+  }
+  .destinations i svg {
+    width: 18px;
+    height: 18px;
+  }
+  .otherFlights {
+    margin-top: 10px;
+    padding-top: 10px;
+    gap: 6px;
+  }
+  .otherFlights small {
+    display: none;
+  }
+  .preferences .pitch {
+    font-size: 13px;
+  }
+  :is(.preferences, .controlsPage) .pitch button {
+    flex: auto;
+  }
+}
+@media (max-width: 480px) {
+  .skyChoices .conditions > div {
+    gap: 1px;
+  }
+  .skyChoices button:is([data-hour], [data-weather]) {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  .pitch,
+  .preferences .pitch {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 4px 0;
+  }
+  :is(.tuning, .pause) .pitch > span {
+    flex-basis: auto;
+  }
+}
+@media (max-height: 760px) {
+  :is(.pause, .tuning) header,
+  .pauseTabs {
+    margin-bottom: 8px;
+  }
+  .flightArt {
+    height: clamp(84px, 13vh, 96px);
+  }
+  .otherFlights {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+}
+/* One toolbar above both columns on landscape phones. */
+@media (max-height: 550px) and (min-width: 600px) {
+  #overlay:has(.pauseTabs) {
+    padding-block: 6px;
+  }
+  section.pause,
+  section.tuning {
+    display: grid;
+    padding: 12px;
+    grid-template-columns: auto 1fr auto auto;
+    column-gap: 12px;
+    align-items: center;
+  }
+  :is(.pause, .tuning) header {
+    display: contents;
+  }
+  :is(.pause, .tuning) header label {
+    display: none;
+  }
+  :is(.pause, .tuning) h1 {
+    font-size: 25px;
+    margin: 0;
+  }
+  .pauseTabs {
+    grid-area: 1 / 2;
+    gap: 2px;
+    margin-bottom: 0;
+  }
+  .pauseTabs button {
+    flex-direction: row;
+    font-size: 13px;
+    padding: 12px 0;
+  }
+  .pauseTabs svg {
+    display: none;
+  }
+  .pauseTabs ~ * {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+  .flightHome {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .flightArt {
+    height: 74px;
+  }
+  .currentFlight h2 {
+    margin-top: 6px;
+    font-size: 22px;
+  }
+  .currentFlight p {
+    margin: 4px 0 8px;
+    font-size: 13px;
+  }
+  .destinations {
+    gap: 4px;
+  }
+  .destinations button,
+  .destinations i {
+    padding-block: 3px;
+  }
+  .otherFlights {
+    border: none;
+    padding-top: 0;
+    gap: 14px;
+  }
+}

@@ -139,7 +139,13 @@ export function focusMenu(host, direction) {
   let target
   if (!buttons.includes(current)) {
     target =
-      host.querySelector('[data-device][aria-pressed="true"]') || host.querySelector('.primary') || buttons[0]
+      host.querySelector('[data-device][aria-pressed="true"]') ||
+      host.querySelector('[data-section][aria-pressed="true"]:not([data-section="flight"])') ||
+      host.querySelector('.primary') ||
+      buttons[0]
+  } else if (direction === 'up' && current.matches('.currentFlight .primary')) {
+    // The large non-interactive aircraft preview sits between Resume and the tabs.
+    target = host.querySelector('[data-section="flight"]')
   } else if (direction) {
     const vertical = direction === 'up' || direction === 'down'
     const sign = direction === 'up' || direction === 'left' ? -1 : 1

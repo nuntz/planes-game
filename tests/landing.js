@@ -23,6 +23,7 @@ export default async function landing(page, shot) {
   const [takeoff, dive] = inverted ? [down, up] : [up, down]
   if (inverted) {
     await page.keyboard.press('p')
+    await page.click('[data-section="tuning"]')
     const pitch = page.getByRole('group', { name: 'Keyboard pitch' })
     const selected = pitch.locator('[aria-pressed="true"]')
     assert.equal(await selected.getAttribute('data-climb'), 'W')
@@ -41,6 +42,7 @@ export default async function landing(page, shot) {
   await page.reload()
   await page.waitForSelector('#title:text("On runway")')
   await page.keyboard.press('p')
+  await page.click('[data-section="tuning"]')
   assert.equal(await page.locator('[data-climb][aria-pressed="true"]').getAttribute('data-climb'), climbKey)
   await page.keyboard.press('p')
   await page.waitForSelector(`#hint:text("Press ${climbKey} or boost")`)

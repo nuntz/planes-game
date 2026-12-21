@@ -63,5 +63,6 @@ export default async function keyboard(page) {
   await page.keyboard.up('Shift')
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await page.waitForSelector('.pause')
+  await page.click('[data-section="tuning"]')
   assert.ok(await page.locator('.keys').isVisible())
 }
