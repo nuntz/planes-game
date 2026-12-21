@@ -47,6 +47,19 @@ export default async function platform(page, shot) {
       ),
     )
     assert.equal(await page.locator('#loading').evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+    // Content blockers can reject an injected analytics script before the
+    // game module arrives. Reproduce the capture-phase error without a request.
+    await page.evaluate(() => {
+      const optional = document.createElement('script')
+      document.head.append(optional)
+      optional.dispatchEvent(new Event('error'))
+      optional.remove()
+    })
+    assert.equal(await page.textContent('#loading [role=status]'), 'Loading flight…')
+    await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', {
+      message: 'ResizeObserver loop completed with undelivered notifications.',
+    })))
+    assert.ok(await page.isHidden('#loading button'))
     await shot('platform-loading')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     resolve()

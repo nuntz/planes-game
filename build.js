@@ -12,7 +12,12 @@ const result = await build({
       name: 'loading-screen',
       transformIndexHtml(html) {
         const sheet = html.match(/<link rel="stylesheet"[^>]*>/)[0]
-        return html.replace(sheet, '').replace('</body>', sheet + '\n  </body>')
+        // Vite replaces the entry tag. Mark just the two required resources
+        // so an injected script or stylesheet can't trip the loading screen.
+        return html
+          .replace(sheet, '')
+          .replace('<script type="module"', '<script type="module" data-game')
+          .replace('</body>', sheet.replace('>', ' data-game>') + '\n  </body>')
       },
     },
   ],
@@ -29,7 +34,7 @@ const licenses = await Promise.all(
 const page = get('index.html')
   .source.replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
-  .replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module">' + script + '</script>')
+  .replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module" data-game>' + script + '</script>')
   .replace(
     '</body>',
     () =>

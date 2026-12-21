@@ -250,8 +250,13 @@
         screen.stage('loading', navigator.language.split('-')[0].toLowerCase())
         retry.onclick = () => location.reload()
         function failed(event) {
-          if (event.target !== window && !event.target.matches?.('script, link[rel=stylesheet], #world')) return
           if (!retry.hidden) return
+          // A blocked analytics script or a browser warning is unrelated to
+          // startup. Only report exceptions from the game module itself.
+          if (event.target === window) {
+            const game = document.querySelector('script[data-game]')
+            if (!game || event.filename !== (game.src || location.href.split('#')[0])) return
+          } else if (!event.target.matches?.('script[data-game], link[data-game], #world')) return
           screen.className = 'failed'
           const labels = messages[screen.lang]
           status.textContent = event.type === 'webglcontextcreationerror' ? labels.webgl : labels.failed
@@ -270,6 +275,6 @@
         }
       })()
     </script>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/main.js" data-game></script>
   </body>
 </html>
