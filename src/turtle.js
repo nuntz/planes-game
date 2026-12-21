@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { model, ink, cream } from './models.js'
+import { landmarkModel as model, enamel, ink, cream } from './models.js'
 import { ripples } from './ripples.js'
 import { TAU, mix } from './world.js'
 
@@ -11,20 +11,33 @@ function shell(m, juvenile) {
     10 + 35 * Math.sqrt(Math.max(0, 1 - x * x - z * z)) + h,
     z * 66 * (1 - 0.14 * x),
   ]
-  m.patch(0x114840, 32, 8, (u, v) => point(Math.cos(TAU * u) * v, Math.sin(TAU * u) * v))
+  m.panels(56, 12, (u, v) => {
+    const radius = Math.sin(v * Math.PI / 2)
+    return point(Math.cos(TAU * u) * radius, Math.sin(TAU * u) * radius)
+  }, () => 0x114840)
   const amber = juvenile ? 0xe2a640 : 0xe6bb50
   const jade = juvenile ? 0x68ac44 : 0x168a70
   function plate(outline, color, edge) {
     const mean = (axis) => outline.reduce((sum, p) => sum + p[axis], 0) / outline.length
     const cx = mean(0),
       cz = mean(1)
+    // Round each corner through the two adjoining edges. The coloured
+    // rim and centre share one gently domed surface.
+    const contour = []
     for (let i = 0; i < outline.length; i++) {
-      const a = outline[i],
-        b = outline[(i + 1) % outline.length]
-      const sample = (u, f, h) => point(mix(cx, mix(a[0], b[0], u), f), mix(cz, mix(a[1], b[1], u), f), h)
-      m.patch(edge, 2, 1, (u, v) => sample(u, 0.96 - 0.16 * v, 1 + 2 * v))
-      m.patch(color, 2, 2, (u, v) => sample(u, 0.8 - 0.8 * v, 3 + 2 * v))
+      const prev = outline[(i + outline.length - 1) % outline.length]
+      const next = outline[(i + 1) % outline.length]
+      for (const t of [0, 0.5, 1])
+        contour.push(outline[i].map((p, k) =>
+          p + 0.18 * ((prev[k] - p) * (1 - t) ** 2 + (next[k] - p) * t ** 2),
+        ))
     }
+    const profile = [[1, 0], [0.95, 1.9], [0.83, 3.2], [0.54, 4.5], [0, 5]]
+    m.panels(contour.length, 4, (u, v) => {
+      const [x, z] = contour[Math.round(u * contour.length) % contour.length]
+      const [r, h] = profile[Math.round(v * 4)]
+      return point(mix(cx, x, r), mix(cz, z, r), h)
+    }, (_, j) => j < 2 ? edge : color)
   }
   // Five vertebral plates interlock with a row on either side.
   for (let i = -2; i <= 2; i++) {
@@ -61,13 +74,11 @@ function shell(m, juvenile) {
       )
     }
   }
-  for (let j = 0; j < 28; j++) {
-    m.patch(j % 2 ? 0xffd16b : 0xe7a345, 2, 2, (u, v) => {
-      const a = (TAU * (j + 0.035 + 0.93 * u)) / 28
-      const r = 0.83 + 0.17 * v
-      return point(r * Math.cos(a), r * Math.sin(a), 1.35)
-    })
-  }
+  m.panels(112, 6, (u, v) => {
+    const a = TAU * u
+    const r = 0.83 + 0.17 * Math.sin(v * Math.PI / 2)
+    return point(r * Math.cos(a), r * Math.sin(a), 1.4 + Math.sin(28 * a) ** 2)
+  }, (i) => Math.floor(i / 4) % 2 ? 0xffd16b : 0xe7a345)
 }
 
 // The leading edge is thick near the shoulder, tapering to a swept tip.
@@ -81,14 +92,14 @@ function flipper(m, side, rear) {
       side * span * u,
     ]
   }
-  for (let i = 0; i < 8; i++)
-    m.patch(i < 4 ? 0x24ba92 : 0x9ee6a9, 10, 1, (u, v) => surface(u, (TAU * (i + v)) / 8))
+  m.panels(18, 16, (u, v) => surface(Math.sin(u * Math.PI / 2), TAU * v),
+    (_, j) => j < 8 ? 0x24ba92 : 0x9ee6a9)
   for (let i = 0; i < 5; i++) {
     const u = 0.36 + 0.106 * i
     const [x, y, z] = surface(u, 2.06)
     m.oval(0xc5e977, x, y, z, 3.7 - i * 0.35, 1.15, 3.8)
   }
-  return m.finish()
+  return m.finish(true, enamel)
 }
 
 function buildSwimmer(juvenile) {
@@ -115,8 +126,8 @@ function buildSwimmer(juvenile) {
     flipper(model(body.group, -49, 2, s * 36), s, false).name = 'Foreflipper'
     flipper(model(body.group, 48, 2, s * 32), s, true).name = 'Hindflipper'
   }
-  head.finish(true)
-  return body.finish(true)
+  head.finish(true, enamel)
+  return body.finish(true, enamel)
 }
 
 export function turtle(root) {

@@ -132,7 +132,8 @@ export function postcard(id) {
   })
   for (const part of site) part.removeFromParent()
   copy.traverse((child) => {
-    if (child.isMesh && child.material.isMeshLambertMaterial) child.material = mat
+    if (child.isMesh && (child.material.isMeshLambertMaterial || child.material.isMeshPhongMaterial))
+      child.material = mat
   })
   scene.add(copy)
   const bounds = new T.Box3().setFromObject(copy)

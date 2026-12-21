@@ -1,6 +1,6 @@
 import { Color } from 'three'
 import { vapor } from './vapor.js'
-import { model, cream, ink, coral, gold, light } from './models.js'
+import { landmarkModel as model, enamel, cream, ink, coral, gold, light } from './models.js'
 import { site } from './terrainSites.js'
 import { TAU, clamp, random } from './world.js'
 
@@ -84,9 +84,11 @@ export function rocket(root) {
     arms.push(arm.group)
   }
   // A flared bell, ribbed interstage and tapered crew capsule.
-  r.drum(ink, 0, 21, 0, 7, 12, 11, 16)
+  r.turn(ink, 0, 0, 0, [[21, 6], [15.5, 11], [15.5, 12], [17, 12], [21, 9], [26, 7]], 40)
   r.drum(steel, 0, 27, 0, 17, 10, 9, 24)
-  r.drum(white, 0, 67, 0, 16, 17, 76, 24)
+  // Match the shoulder and nose rings exactly to avoid overlapping paint.
+  const sections = 48
+  r.turn(white, 0, 0, 0, [[29, 17], [104, 16]], sections)
   for (const y of [32, 63, 99]) r.drum(y === 63 ? steel : coral, 0, y, 0, 17.2, 17.2, 4, 24)
   for (let i = 0; i < 12; i++) {
     const a = (TAU * i) / 12
@@ -96,26 +98,36 @@ export function rocket(root) {
     // Paired strap-on boosters with a swept stabiliser on the outer edge.
     const x = s * 23
     r.drum(ink, x, 20, 0, 3.8, 6, 9)
-    r.drum(white, x, 43, 0, 7, 7, 39)
-    r.drum(coral, x, 70, 0, 0.9, 7, 16)
+    r.drum(white, x, 42.75, 0, 7, 7, 38.5, 32)
+    r.turn(coral, x, 0, 0, [[62, 7], [65, 6.8], [69, 5.9], [73, 4.4], [76, 2.7], [78, 1.1], [78.4, 0]])
     for (const y of [26, 53]) r.drum(coral, x, y, 0, 7.25, 7.25, 4)
-    r.patch(coral, 1, 1, (u, v) => [x + s * (5 + 11 * u), 19 + (26 - 21 * u) * v, 0])
+    // A thick root blends into the booster and narrows to a rounded tip.
+    r.panels(16, 12, (u, v) => {
+      const a = TAU * u
+      const chord = (3.5 + 11 * (1 - v) ** 1.6) * Math.sqrt(1 - v ** 12)
+      return [x + s * (5 + 11 * v), 18 + chord * (1 + Math.cos(a)), (2.2 - v) * Math.sin(a) * Math.sqrt(1 - v)]
+    }, (_, j) => j === 9 ? white : coral)
     r.drum(ink, 0, 81, s * 15, 10, 10, 5, 24, 0, Math.PI / 2)
     r.ring(gold, 0, 81, s * 18, 8.1, 1)
     r.oval(0x126a98, 0, 81, s * 18, 7.3, 7.3, 2.3)
     r.oval('*9fefff', -2, 83, s * 20, 3, 2, 0.45, -0.4)
   }
-  r.drum(coral, 0, 108, 0, 15, 16, 8, 24)
-  r.drum(white, 0, 114, 0, 14, 15, 4, 24)
-  r.drum(coral, 0, 122, 0, 10, 14, 12, 24)
-  r.drum(coral, 0, 135, 0, 1, 10, 14, 24)
+  // Keep the racing stripe flush with the ogive, including in silhouette.
+  const nose = [[104, 16], [108, 15.9], [112, 15.5], [116, 14.8], [121, 13.4],
+    [126, 11.5], [131, 9.1], [135, 6.6], [139, 3.6], [141, 1.6], [141.5, 0]]
+  r.panels(sections, nose.length - 1, (u, v) => {
+    const [y, radius] = nose[Math.round(v * (nose.length - 1))]
+    return [radius * Math.sin(TAU * u), y, radius * Math.cos(TAU * u)]
+  }, (_, j) => j === 2 ? white : coral)
   r.drum(steel, 0, 145, 0, 0.5, 1.1, 9, 8)
   const flame = model(r.group, 0, 16, 0)
   for (const x of [-23, 0, 23]) {
     const size = x === 0 ? 1 : 0.52
-    flame.drum('*ff7621', x, -29 * size, 0, 11 * size, 0, 58 * size)
-    flame.drum(light, x, -14 * size, 0, 12 * size, 1, 28 * size)
-    flame.drum('*72edff', x, -5 * size, 0, 12.4 * size, 9 * size, 10 * size)
+    const jet = (color, points) =>
+      flame.turn(color, x, 0, 0, points.map(([y, r]) => [y * size, r * size]))
+    jet('*ff7621', [[-58, 0], [-40, 3], [-25, 7], [-14, 9], [0, 10]])
+    jet(light, [[-32, 0], [-22, 8.4], [-14, 10.5], [-6, 11], [0, 10]])
+    jet('*72edff', [[-14, 0], [-9, 11.3], [-4, 12], [0, 11]])
   }
   flame.finish().name = 'Exhaust'
   flame.group.userData.effect = true
@@ -139,7 +151,7 @@ export function rocket(root) {
     smoke.push(cloud)
   }
   base.finish(true)
-  r.finish(true).name = 'Rocket'
+  r.finish(true, enamel).name = 'Rocket'
   return (t, sky) => {
     const release = clamp((t - 6) / 3.5)
     for (const arm of arms) arm.rotation.y = -1.35 * release * release * (3 - 2 * release)

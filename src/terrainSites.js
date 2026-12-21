@@ -1,4 +1,4 @@
-import { model, patchGeometry, cream, ink, gold, coral } from './models.js'
+import { landmarkModel as model, enamel, patchGeometry, cream, ink, gold, coral } from './models.js'
 import { height, mix, random, regions, TAU } from './world.js'
 import * as T from 'three'
 import { paintGeometry } from './planes.js'
@@ -16,17 +16,18 @@ export function site(root, id) {
   // Continue the ridge and snow line up to the flat terrace.
   // The last ring is buried past the error of the triangular terrain mesh.
   function terrace(x, y, z, r, cap) {
-    const rng = random(830 + p.region)
+    const phase = TAU * random(830 + p.region)()
     const points = []
     const peak = id === 'castle' && x === 0
     const summit = peak || id === 'rocket' || id === 'temple'
-    const sections = peak ? 37 : 25
+    const sections = peak ? 112 : 80
     for (let i = 0; i < sections; i++) {
       const a = (TAU * i) / sections,
         dx = Math.sin(a),
         dz = Math.cos(a)
       const sample = (d, h) => [x + dx * d, h, z + dz * d]
-      const lip = r * (1 + rng() * 0.1)
+      const ripple = Math.sin(5 * a + phase) * Math.cos(3 * a - phase)
+      const lip = r * (1.05 + 0.045 * ripple)
       // A fan of short gullies and long ridges breaks up the cliff face.
       // Use a wide, snowy apron on the much steeper alpine summit.
       const ridge = 0.5 + 0.5 * Math.sin(7 * a + 0.9 * Math.cos(4 * a))
@@ -34,12 +35,12 @@ export function site(root, id) {
       const low = Math.min(y - 18, ground(x + dx * foot, z + dz * foot))
       const ledge = mix(lip, foot, 0.15 + 0.17 * ridge)
       const slope = mix(lip, foot, 0.51 + 0.18 * ridge)
-      const h1 = mix(y, low, 0.16 + 0.2 * rng())
-      const h2 = mix(y, low, 0.52 + 0.24 * rng())
+      const h1 = mix(y, low, 0.26 + 0.085 * ripple)
+      const h2 = mix(y, low, 0.64 + 0.105 * Math.sin(7 * a + phase))
       points.push([
         [x, y, z],
         sample(lip, y),
-        sample(lip + 4, y - 3 - rng() * 7),
+        sample(lip + 4, y - 6 - 3 * ripple),
         sample(ledge, h1),
         sample(slope, h2),
         sample(foot, low - 38 - r * 0.38),
@@ -128,9 +129,9 @@ export function site(root, id) {
     }
   }
   function lodge(x, y, z, c) {
-    m.box(cream, x, y + 6, z, 32, 12, 22)
+    m.rounded(cream, x, y + 6, z, 32, 12, 22, 1.5)
     for (const h of [2, 5.7, 9.4]) m.box(windowColor, x, y + h, z, 32.4, 1.9, 22.3)
-    m.box(c, x, y + 12, z, 36, 1.14, 26)
+    m.rounded(c, x, y + 12, z, 36, 1.14, 26, 0.56)
     for (let j = -4; j <= 4; j++) m.box(cream, x + j * 3.6, y + 6, z, 0.39, 11, 22.6)
     m.box(ink, x, y + 1.29, z + 11.5, 2.6, 2.6, 0.6)
     m.box(c, x, y + 3.12, z + 12, 4.4, 0.27, 2.4)
@@ -176,11 +177,11 @@ export function tramway(root) {
     // The hanger still spans the full distance from cable to boarding deck.
     cab.box(ink, 0, 0, 0, 3.5, 0.48, 0.55)
     for (const side of [-1, 1]) cab.beam(ink, [side * 1.5, 0, 0], [0, -11.6, side * 1.35], 0.16)
-    cab.box(coral, 0, -13.35, 0, 6, 3.3, 3.5)
-    cab.box(windowColor, 0, -13, 0, 6.1, 1.65, 3.56)
-    cab.box(cream, 0, -11.65, 0, 6.32, 0.46, 3.9)
+    cab.rounded(coral, 0, -13.35, 0, 6, 3.3, 3.5, 0.76)
+    cab.rounded(windowColor, 0, -13, 0, 6.1, 1.65, 3.56, 0.45)
+    cab.rounded(cream, 0, -11.65, 0, 6.32, 0.46, 3.9, 0.23)
     for (const x of [-2.9, 0, 2.9]) cab.box(coral, x, -13, 0, 0.24, 1.9, 3.67)
-    cars.push(cab.finish())
+    cars.push(cab.finish(true, enamel))
   }
   m.finish(true)
   return (t) =>

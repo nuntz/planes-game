@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { footprint } from './contactShadows.js'
-import { model, cream, teal, blue, gold, ink, coral } from './models.js'
+import { model, landmarkModel, enamel, cream, teal, blue, gold, ink, coral } from './models.js'
 import { TAU, height, mix, random, regions } from './world.js'
 import { sunlight, windowColor } from './lighting.js'
 import { lights } from './atmosphere.js'
@@ -20,8 +20,13 @@ function hull(m, length, beam, freeboard, paint, timber) {
     : [0x8e3225, ink, cream, paint, cream, 0xefe5c4]
   const levels = [0, 0.4, 0.49, 0.55, 0.83, 0.93, 1]
   for (const s of sides) {
-    for (let j = 0; j < bands.length; j++)
-      m.patch(bands[j], 20, 1, (u, v) => edge(u, mix(levels[j], levels[j + 1], v), s))
+    if (timber) {
+      m.panels(48, bands.length, (u, v) => edge(u, levels[Math.round(v * bands.length)], s),
+        (_, j) => bands[j])
+    } else {
+      for (let j = 0; j < bands.length; j++)
+        m.patch(bands[j], 20, 1, (u, v) => edge(u, mix(levels[j], levels[j + 1], v), s))
+    }
     for (let j = 0; j < 16; j++) {
       const rail = (i, h) => {
         const [x, y, z] = edge(i / 16, 1, s)
@@ -48,8 +53,9 @@ function hull(m, length, beam, freeboard, paint, timber) {
     }
   }
   const across = (u, v, s) => edge(u, v, 2 * s - 1)
-  m.patch(paint, 1, 6, (u, v) => across(0, v, u))
-  for (let j = 0; j < 8; j++) m.patch(j % 2 ? 0xd59657 : 0xe8ad6a, 20, 1, (u, v) => across(u, 1, (j + v) / 8))
+  m.patch(paint, 1, 6, (u, v) => across(0, timber ? levels[Math.round(v * 6)] : v, u))
+  for (let j = 0; j < 8; j++)
+    m.patch(j % 2 ? 0xd59657 : 0xe8ad6a, timber ? 48 : 20, 1, (u, v) => across(u, 1, (j + v) / 8))
 }
 
 // Reinforced head and foot, batten seams and a full belly on each sail.
@@ -102,11 +108,11 @@ function cutter(color) {
 }
 
 export function ship(root) {
-  const m = model(root)
+  const m = landmarkModel(root)
   footprint(m.group, 185, 65, { water: true })
   hull(m, 128, 35, 13, 0x83472f, true)
-  m.box(0x763a29, -43, 17, 0, 30, 10, 20)
-  m.box(gold, -43, 22.5, 0, 32, 1.3, 22)
+  m.rounded(0x763a29, -43, 17, 0, 30, 10, 20, 1.5)
+  m.rounded(gold, -43, 22.5, 0, 32, 1.3, 22, 0.61)
   for (let j = 0; j < 6; j++)
     for (const s of [-1, 1]) {
       m.box(windowColor, -55 + j * 5, 18, s * 10.1, 3.6, 4, 0.3)
@@ -165,18 +171,22 @@ export function ship(root) {
         y = top - 9 - 22 * j
       const h = j ? (x === -38 ? 20 : x === 35 ? 26 : 34) : 17
       m.beam(ink, [x + 8, y, -width - 2], [x - 8, y, width + 2], 0.58)
-      for (let k = 0; k < 9; k++) {
-        m.patch(k === 1 || k === 7 ? cream : k % 2 ? 0xe53932 : 0xc21e36, 2, 6, (u, v) => {
-          const f = (2 * (k + u)) / 9 - 1
-          return [
-            x - 7.3 * f + 9 * Math.sin(v * Math.PI) * (1 - 0.49 * f * f),
-            y - v * (h + 3 * f * f),
-            f * width * (1 + 0.07 * v),
-          ]
-        })
-      }
+      // Continuous camber across the broad stripes. A smaller billow
+      // between the stitched seams pulls the foot of each panel forward.
+      m.panels(36, 14, (u, v) => {
+        const f = 2 * u - 1
+        const puff = Math.sin(Math.PI * v) * (9 - 4.41 * f * f + 0.44 * Math.sin(9 * Math.PI * u) ** 2)
+        return [
+          x - 7.3 * f + puff,
+          y - v * (h + 3 * f * f),
+          f * width * (1 + 0.07 * v),
+        ]
+      }, (i) => {
+        const k = Math.floor(i / 4)
+        return k === 1 || k === 7 ? cream : k % 2 ? 0xe53932 : 0xc21e36
+      })
     }
-    m.patch(x === 0 ? ink : coral, 7, 1, (u, v) => [
+    m.patch(x === 0 ? ink : coral, 18, 2, (u, v) => [
       x - 20 * u,
       top - (x === 0 ? 10 : 5) * v - 2 * u,
       2 * Math.sin(7 * u),
@@ -184,7 +194,7 @@ export function ship(root) {
     if (x === 0) {
       // Apply the emblem to the curved flag so it reads from both sides.
       for (const s of [-1, 1]) {
-        m.patch(cream, 8, 2, (u, v) => {
+        m.patch(cream, 24, 4, (u, v) => {
           const a = TAU * u,
             x = 10 + 3 * v * Math.cos(a)
           return [-x, top - 5.8 + 3 * v * Math.sin(a), 2 * Math.sin(0.35 * x) + s * 0.4]
@@ -197,7 +207,7 @@ export function ship(root) {
   for (let j = 0; j < 2; j++) {
     const x = 68 + j * 21
     m.beam(ink, [35, 82, 0], [x, 29, 0], 0.24)
-    m.patch(j ? cream : coral, 7, 6, (u, v) => [
+    m.patch(j ? cream : coral, 16, 12, (u, v) => [
       mix(x - 19 * u, 36, v),
       29 + 51 * v + 3 * u * (1 - v),
       (3 * Math.sin(Math.PI * u) + 7 * u) * (1 - v),
@@ -208,7 +218,7 @@ export function ship(root) {
     [0, 35, 84],
   ])
     m.beam(ink, [a, h, 0], [b, h, 0], 0.19)
-  m.finish(true)
+  m.finish(true, enamel)
   // Scale the hull and the origin of its wake together.
   m.group.scale.setScalar(0.62)
   const trail = wake(root)

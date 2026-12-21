@@ -2,7 +2,7 @@ import { waterfall } from './falls.js'
 import { ice } from './passage.js'
 import { rocket } from './launchpad.js'
 import * as T from 'three'
-import { model, cream, ink, gold, coral, blue, light } from './models.js'
+import { landmarkModel as model, enamel, cream, ink, gold, coral, blue, light } from './models.js'
 import { TAU } from './world.js'
 import { turtle } from './turtle.js'
 import { pier } from './pier.js'
@@ -48,53 +48,37 @@ function temple(root) {
         [s * 19, k * 80],
         [s * 80, k * 19],
       ]) {
-        rock.box(shade, x, 14, z, 12, 6, 12)
-        rock.box(stone, x, 22, z, 9, 13, 9)
-        rock.box(jade, x, 27, z, 11, 6, 11)
-        rock.box(gold, x, 31, z, 13, 2, 13)
-        rock.drum(0xee9234, x, 35, z, 0, 6, 8, 4)
+        rock.rounded(shade, x, 14, z, 12, 6, 12, 1)
+        rock.drum(stone, x, 21, z, 4.5, 5.5, 10)
+        rock.turn(jade, x, 25, z, [[-2, 4], [0, 6], [2, 6.3], [4, 5.8], [5, 4]])
+        rock.drum(gold, x, 30, z, 6.5, 6.5, 1.6)
+        rock.turn(0xee9234, x, 30, z, [[0, 5], [2, 5.4], [4, 4.4], [6, 2], [9, 0]])
       }
     }
     for (const k of [-1, 1]) {
       const x = s * 59,
         z = k * 59
-      rock.box(shade, x, 13, z, 13, 4, 13)
-      rock.box(stone, x, 21, z, 9, 14, 9)
-      rock.box(jade, x, 27, z, 11, 4, 11)
-      rock.drum(gold, x, 34, z, 0, 7, 10, 4)
+      rock.rounded(shade, x, 13, z, 13, 4, 13, 1)
+      rock.drum(stone, x, 21, z, 4.5, 6.2, 14)
+      rock.drum(jade, x, 27, z, 6.4, 5.5, 4)
+      rock.turn(gold, x, 29, z, [[0, 6.5], [1, 6.7], [3, 5.8], [6, 2.5], [10, 0]])
       for (let i = 0; i < 6; i++) {
         const a = i * 1.9
-        rock.drum(
-          [0x547b32, 0x2c6649, 0x77a044][i % 3],
-          x + 11 * Math.cos(a),
-          14,
-          z + 10 * Math.sin(a),
-          3,
-          7,
-          6 + (i % 3) * 2,
-          7,
-        )
+        rock.oval([0x547b32, 0x2c6649, 0x77a044][i % 3], x + 11 * Math.cos(a), 12, z + 10 * Math.sin(a),
+          6, 5 + (i % 3), 6)
       }
     }
   }
   rock.finish(true)
   const m = model(root, 0, 11)
   m.group.scale.setScalar(0.72)
-  // Battered masonry faces with recessed turquoise friezes and projecting cornices.
+  // Stepped masonry faces with recessed turquoise friezes and projecting cornices.
   for (let k = 0; k < 8; k++) {
     const r = 92 - 8.5 * k,
       y = 12 * k
-    m.put(
-      new T.CylinderGeometry((r - 3) * Math.SQRT2, r * Math.SQRT2, 10, 4),
-      k % 2 ? stone : 0xc37c45,
-      0,
-      y + 5,
-      0,
-      0,
-      Math.PI / 4,
-    )
-    m.box(shade, 0, y + 9, 0, r * 2, 2, r * 2)
-    m.box(limestone, 0, y + 11.3, 0, r * 2 + 2, 2.6, r * 2 + 2)
+    m.rounded(k % 2 ? stone : 0xc37c45, 0, y + 5, 0, r * 2 - 3, 10, r * 2 - 3, 2)
+    m.rounded(shade, 0, y + 9, 0, r * 2, 2, r * 2, 0.85)
+    m.rounded(limestone, 0, y + 11.3, 0, r * 2 + 2, 2.6, r * 2 + 2, 1.2)
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2
       const block = (color, u, v, b, w, h, d, tilt = 0) =>
@@ -141,29 +125,36 @@ function temple(root) {
       }
       const x = side * 23,
         z = k * 23
-      m.box(shade, x, 109, z, 13, 27, 13)
-      m.box(jade, x, 109, z, 14, 16, 14)
-      for (const y of [100, 118]) m.box(gold, x, y, z, 16, 3, 16)
+      m.drum(shade, x, 109, z, 7.4, 8.3, 27)
+      m.drum(jade, x, 109, z, 8, 8.4, 16)
+      for (const y of [100, 118]) m.drum(gold, x, y, z, 9.5, 9.5, 3)
     }
   }
-  m.box(shade, 0, 124, 0, 70, 6, 70)
-  m.box(jade, 0, 128, 0, 74, 4, 74)
-  m.box(gold, 0, 132, 0, 78, 4, 78)
+  m.rounded(shade, 0, 124, 0, 70, 6, 70, 1.8)
+  m.rounded(jade, 0, 128, 0, 74, 4, 74, 1.8)
+  m.rounded(gold, 0, 132, 0, 78, 4, 78, 1.8)
   for (let i = 0; i < 3; i++)
-    m.box(i === 1 ? stone : limestone, 0, 136 + i * 4, 0, 60 - i * 11, 4, 60 - i * 11)
+    m.drum(i === 1 ? stone : limestone, 0, 136 + i * 4, 0, 29 - i * 5, 31 - i * 5, 4)
   // The sun turns slowly about its pedestal while the crystal spins.
   const dial = model(m.group, 0, 168)
   dial.ring(gold, 0, 0, 0, 24, 3.2)
   dial.ring(shade, 0, 0, 0, 20, 1.2)
   for (let i = 0; i < 16; i++) {
     const a = (TAU * i) / 16
-    dial.drum(i % 2 ? 0xf18c22 : gold, -29 * Math.sin(a), 29 * Math.cos(a), 0, 0, 5, i % 2 ? 11 : 19, 4, a)
+    const length = i % 2 ? 12 : 19
+    dial.turn(i % 2 ? 0xf18c22 : gold, -24 * Math.sin(a), 24 * Math.cos(a), 0,
+      [[0, 3], [3, 4.7], [6, 4.2], [length * 0.75, 1.8], [length, 0]], 16, a)
+    for (const side of [-1, 1])
+      dial.oval(cream, -24 * Math.sin(a), 24 * Math.cos(a), 3 * side, 1.2, 1.2, 0.7)
   }
-  dial.finish(true)
+  dial.finish(true, enamel)
   const gem = model(dial.group)
-  gem.put(new T.OctahedronGeometry(17), 0x08cda5, 0, 0, 0)
-  gem.ring('*abfff3', 0, 0, 0, 13, 1.4, Math.PI / 2)
-  gem.finish()
+  gem.turn(0x08cda5, 0, 0, 0, [
+    [-16, 0], [-15, 3], [-10, 8], [-5, 12], [0, 13], [5, 12], [10, 8], [15, 3], [16, 0],
+  ], 40)
+  gem.ring('*abfff3', 0, 0, 0, 13, 1.1, Math.PI / 2)
+  gem.ring(gold, 0, 0, 0, 13, 0.75, Math.PI / 2 - 0.55)
+  gem.finish(false, enamel)
   m.finish(true)
   return (t) => {
     gem.group.rotation.y = t * 0.9
@@ -202,10 +193,14 @@ function mill(root) {
   const m = model(root, 16, 14, -7),
     blades = model(m.group, 0, 60, 30)
   m.group.scale.setScalar(0.43)
-  m.drum(cream, 0, 34, 0, 15, 22, 68, 16)
-  m.drum(0x66352e, 0, 67, 0, 23, 22, 5, 16)
-  for (let j = 0; j < 3; j++)
-    m.drum(j === 1 ? 0xc2422a : 0xab3026, 0, 73 + j * 7, 0, 16 - j * 7, 25 - j * 7, 8, 16)
+  m.turn(cream, 0, 0, 0, [[0, 22], [8, 21.2], [24, 19.6], [44, 17.5], [60, 15.8], [68, 15]], 48)
+  m.turn(0x66352e, 0, 0, 0, [[64, 15], [66, 19], [67, 23], [69, 24], [70, 23]], 48)
+  // Curved tile skirts overlap at the drip edges.
+  for (let j = 0; j < 3; j++) {
+    const r = 25 - 7 * j
+    m.turn(j === 1 ? 0xdc5031 : 0xb83628, 0, 69 + 7 * j, 0,
+      [[-1, r - 4], [0, r], [1, r], [2, r - 2], [4, r - 5], [8, r - 9], [9, j === 2 ? 0 : r - 10]], 48)
+  }
   m.drum(gold, 0, 91, 0, 0.6, 1.25, 7, 8)
   m.oval(gold, 0, 95, 0, 2, 2, 2)
   for (const y of [5, 24, 53, 64]) {
@@ -245,7 +240,9 @@ function mill(root) {
     // Slightly bellied canvas bends between the two edges of each sail.
     for (let j = 0; j < 8; j++) {
       const color = j === 6 ? coral : j === 7 ? 0x1f9386 : cream
-      blades.patch(color, 1, 5, (u, v) => sail(14 + 5 * (j + u), 1 + 11 * v, 1.7 * Math.sin(Math.PI * v) - v))
+      blades.patch(color, 4, 10, (u, v) =>
+        sail(14 + 5 * (j + u), 1 + 11 * v, (1.7 + 0.56 * Math.sin(Math.PI * u)) * Math.sin(Math.PI * v) - v),
+      )
     }
     for (const u of [0, 6, 12])
       blades.box(0x713c27, ...sail(34, u, u === 6 ? 1.25 : -u / 12), 41, 0.77, 0.8, a)
@@ -277,11 +274,15 @@ function mill(root) {
     [3, -24],
   ]) {
     hill.drum(0x764026, x, 20, z, 1.5, 2, 12, 6)
-    for (let j = 0; j < 3; j++) hill.drum(j ? 0x1f925a : 0x13605a, x, 28 + 7 * j, z, 0, 10 - 1.6 * j, 22, 7)
+    for (let j = 0; j < 3; j++) {
+      const r = 10 - 1.6 * j
+      hill.turn(j ? 0x1f925a : 0x13605a, x, 20 + 7 * j, z,
+        [[-1, 0], [0, r * 0.9], [2, r], [6, r * 0.74], [15, r * 0.35], [19, 0]], 18)
+    }
   }
   hill.finish(true)
   m.finish(true)
-  blades.finish(true)
+  blades.finish(true, enamel)
   return (t, sky) => {
     blades.group.rotation.z = -t * 0.12 - (sky?.windTravel ?? 0) * 0.068 + 0.02 * Math.sin(t * 1.4)
   }
@@ -294,7 +295,7 @@ function castle(root) {
   m.group.scale.setScalar(0.75)
   const slate = 0x233d83,
     brick = 0xbb795f
-  m.box(0xdba98d, 0, 19, 0, 101, 38, 79)
+  m.rounded(0xdba98d, 0, 19, 0, 101, 38, 79, 2)
   m.box(cream, 0, 37, 0, 104, 5, 82)
   m.box(brick, 0, 4, 0, 103, 8, 81)
   // Gatehouse with a recessed portcullis, radial voussoirs and a timber bridge.
@@ -313,7 +314,7 @@ function castle(root) {
   for (let i = -6; i <= 6; i++) {
     for (const s of [-1, 1]) {
       m.box(cream, i * 8, 42, 39 * s, 5, 7, 5)
-      m.box(0xf4fbff, i * 8, 46, 39 * s, 6, 1.3, 6)
+      m.rounded(0xf4fbff, i * 8, 46, 39 * s, 6, 1.7, 6, 0.83)
     }
   }
   for (const s of [-1, 1]) {
@@ -343,8 +344,12 @@ function castle(root) {
         h = 17 + 4 * (j % 2)
       m.drum(0x65392b, x, 4, z, 1.6, 2, 10)
       for (let k = 0; k < 3; k++) {
-        m.drum(0x155b64, x, h * (0.45 + k * 0.25), z, 0, 8 - k, h * 0.68, 7)
-        m.drum(0xe6faff, x, h * (0.53 + k * 0.25), z, 0, 6.8 - k, h * 0.57, 7)
+        const radius = 8 - k
+        const y = h * (0.11 + k * 0.25)
+        m.turn(0x155b64, x, y, z, [[0, 0], [0.6, radius], [2, radius], [h * 0.64, 0]], 18)
+        m.turn(0xe6faff, x, y, z, [
+          [1.6, radius * 0.89], [2, radius + 0.2], [3, radius], [h * 0.46, radius * 0.46], [h * 0.72, 0],
+        ], 18)
       }
     }
   }
@@ -358,23 +363,32 @@ function castle(root) {
     m.drum(0xffe0bf, x, h / 2, z, r, r + 2, h, 14)
     m.drum(brick, x, 5, z, r + 2, r + 5, 10, 14)
     for (const y of [10, h - 26, h - 7]) m.drum(brick, x, y, z, r + 2, r + 2.5, 2.2, 14)
-    m.drum(cream, x, h - 2, z, r + 4, r + 1, 8, 14)
-    m.drum(slate, x, h + 3, z, r + 7, r + 7, 4, 14)
+    m.turn(cream, x, h, z, [[-7, r], [-5, r + 1.5], [-3, r + 3.8], [0, r + 4.5], [2, r + 4.5]], 40)
+    m.turn(slate, x, h, z, [[1, r], [1.5, r + 6], [2.5, r + 7.5], [5, r + 7.5]], 48)
+    // Bell-shaped slate roofs with a rolled gold eave and overlapping courses.
+    const radius = (v) => 1.4 + (r + 5.6) * (1 - v) ** 1.55
     for (let j = 0; j < 4; j++) {
-      const radius = 1 + (r + 6) * (1 - j / 4)
-      m.drum(j % 2 ? 0x2952bc : blue, x, h + 9 + j * 9, z, radius - (r + 6) / 4, radius + 1, 10, 14)
+      const base = radius(j / 4)
+      m.turn(j % 2 ? 0x2952bc : blue, x, h + 5 + j * 9, z, [
+        [-0.4, base - 1], [0, base + 0.65], [0.85, base + 0.68],
+        [3, radius((j + 1 / 3) / 4)], [6, radius((j + 2 / 3) / 4)], [9.5, radius((j + 1) / 4)],
+      ], 48)
     }
-    m.drum(gold, x, h + 5, z, r + 7.5, r + 7.5, 1.4, 14)
+    m.drum(gold, x, h + 5, z, r + 7.9, r + 7.9, 1.4)
+    m.turn(gold, x, h + 41, z, [[-1, 2.4], [0, 2.6], [1.5, 2], [4, 0.8]], 18)
     for (let i = 0; i < 7; i++) {
       const a = (TAU * i) / 7
       const front = (d, y) => [x + d * Math.sin(a), y, z + d * Math.cos(a)]
       m.box(cream, ...front(r + 1, h - 7), 4, 8, 4, 0, a)
       for (const y of [h - 17, h - 35]) {
         if (!x && !i) continue
-        m.box(brick, ...front(r + 0.4, y), 6, 12, 2, 0, a)
-        m.box(windowColor, ...front(r + 1.2, y), 4, 10, 1, 0, a)
+        for (const [paint, width, offset] of [[brick, 3.2, 0.4], [windowColor, 2.2, 1.15]]) {
+          m.put(new T.CylinderGeometry(width, width, 1.8, 20), paint,
+            ...front(r + offset, y + 3), 0, a, Math.PI / 2)
+          m.box(paint, ...front(r + offset, y - 1), width * 2, 8, 1.8, 0, a)
+        }
         m.box(cream, ...front(r + 1, y - 5), 7, 1.5, 3, 0, a)
-        m.box(cream, ...front(r + 1, y + 6), 4.4, 4.4, 2, Math.PI / 4, a)
+        m.box(cream, ...front(r + 2.15, y + 2.8), 4.6, 0.5, 0.6, 0, a)
       }
     }
     m.drum(gold, x, h + 44, z, 0.65, 1.1, 17, 7)
@@ -394,6 +408,8 @@ function castle(root) {
     const a = (TAU * j) / 12
     m.box(cream, 9.8 * Math.sin(a), 88 + 9.8 * Math.cos(a), 19, 1.2, 2.1, 1, -a)
   }
+  m.ring(cream, 0, 88, 18.7, 10.9, 0.35)
+  m.oval(gold, 0, 88, 21.5, 1.45, 1.45, 0.72)
   const hands = [6, 9].map((length, i) => {
     const hand = model(m.group, 0, 88, 20 + i)
     hand.box(light, 0, length / 2, 0, 1.25, length, 1)
@@ -414,6 +430,7 @@ function castle(root) {
         p.setZ(i, 0.17 * x * Math.sin(0.39 * x - phase))
       }
       p.needsUpdate = true
+      flag.children[0].geometry.computeVertexNormals()
     }
   }
 }
@@ -436,7 +453,7 @@ function stars(root) {
   )
   for (const x of [192, 225]) {
     hill.drum(ink, x, -19, 44, 1, 4, 20)
-    hill.patch(cream, 16, 5, (u, v) => [
+    hill.patch(cream, 40, 10, (u, v) => [
       x + 14 * v * Math.sin(TAU * u),
       -9 + 7 * v * v + 4 * v * Math.sin(TAU * u),
       44 + 14 * v * Math.cos(TAU * u),
@@ -511,10 +528,10 @@ function stars(root) {
         s * (11 + 0.8 * r * Math.cos(latitude) * Math.sin(longitude)),
       ]
     }
+    dome.panels(72, 24, (u, v) => skin(u, v, 57), (i) => Math.floor(i / 6) % 2 ? 0x9469dc : 0x8156c8)
     for (let j = 0; j < 12; j++) {
-      dome.patch(j % 2 ? 0x9469dc : 0x8156c8, 3, 12, (u, v) => skin((j + u) / 12, v, 57))
-      dome.patch(navy, 1, 12, (u, v) => skin((j + u * 0.1) / 12, v, 57.55))
-      dome.patch(gold, 1, 9, (u, v) => skin((j + 0.025 + u * 0.04) / 12, v, 57.8))
+      dome.patch(navy, 1, 24, (u, v) => skin((j + u * 0.14) / 12, v, 57.55))
+      dome.patch(gold, 1, 24, (u, v) => skin((j + 0.025 + u * 0.085) / 12, v, 57.8))
     }
     dome.ring(gold, 0, 0, 11 * s, 57, 1.5, 0, Math.PI)
   }
@@ -525,14 +542,14 @@ function stars(root) {
   sleeve(navy, 63, 68, 8.7)
   sleeve(blue, 76, 19, 9.2)
   for (const x of [58, 67, 85]) sleeve(brass, x, 3, 10)
-  sleeve(navy, 99, 16, 13, 10)
-  sleeve(gold, 108, 4, 14)
+  scope.turn(navy, 0, 0, 0, [[90, 8], [92, 10], [99, 10.8], [104, 12.8], [107, 13]], 40, -Math.PI / 2)
+  scope.turn(gold, 0, 0, 0, [[105, 12], [106, 13.6], [107, 14], [109, 14], [110, 13], [110, 11]], 40, -Math.PI / 2)
   sleeve(ink, 110.2, 1, 11.7)
   sleeve(0x108cbb, 111, 0.8, 10)
   scope.oval('*65f5ff', 111.5, 0, 0, 0.85, 7.8, 7.8)
   scope.oval('*ffffff', 112.2, 3, 3, 0.5, 1.7, 2.5)
-  scope.finish(true)
-  dome.finish(true)
+  scope.finish(true, enamel)
+  dome.finish(true, enamel)
   m.finish(true)
   return (t) => {
     dome.group.rotation.y = 0.6 * Math.sin(t * 0.24) - 0.87

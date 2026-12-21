@@ -1,4 +1,3 @@
-import { roundedRock } from './models.js'
 import { puffGLSL } from './vapor.js'
 import * as T from 'three'
 import { sunlight, waterGLSL } from './lighting.js'
@@ -206,7 +205,7 @@ export function waterfall(root, { m, ground }) {
   const rng = random(4398)
   const { reach, drop, finish } = waterCourse(root)
   function rock(x, y, z, w, h, d, c) {
-    const g = roundedRock()
+    const g = new T.SphereGeometry(1, 12, 8)
       .rotateY(6 * rng())
       .rotateX(0.45 * rng())
       .scale(w, h, d)
@@ -235,11 +234,15 @@ export function waterfall(root, { m, ground }) {
   // coordinates. Bury the outside skirt in the island's existing slope.
   function fir(x, y, z, h) {
     m.drum(0x834f2e, x, y, z, h * 0.049, h * 0.084, h * 0.58, 6)
-    m.drum(0x136754, x, y + h * 0.4, z, 0, h * 0.33, h * 0.83, 6)
-    m.drum(0x269769, x, y + h * 0.68, z, 0, h * 0.23, h * 0.66, 6)
+    for (const [bottom, radius, color] of [[0, 0.33, 0x136754], [0.35, 0.23, 0x269769]]) {
+      const r = h * radius
+      m.turn(color, x, y + bottom * h, z, [
+        [0, 0], [0.03 * h, r], [0.13 * h, r * 0.93], [0.49 * h, r * 0.42], [0.72 * h, 0],
+      ], 12)
+    }
   }
   function banks(path, west = false) {
-    let last
+    const rows = [], paints = [[], []]
     for (const [i, [x, y, z, w]] of path.entries()) {
       const row = []
       for (const s of [-1, 1]) {
@@ -286,8 +289,8 @@ export function waterfall(root, { m, ground }) {
             m.patch(0x80ae69, 1, 1, (u, v) => (v ? base : rim)[j + u])
           }
         }
-        if (last) {
-          const prev = last[row.length - 1]
+        if (i) {
+          const prev = rows[i - 1][row.length - 1]
           const cliff = Math.abs(prev[3][1] - profile[3][1]) > 18
           const colors = [
             0x34535a,
@@ -296,7 +299,7 @@ export function waterfall(root, { m, ground }) {
             tall ? slate[Math.floor(rng() * 4)] : 0x679768,
             rng() < 0.5 ? 0x729c70 : 0x78a97b,
           ]
-          for (let j = 0; j < 5; j++) m.patch(colors[j], 1, 1, (u, v) => (v ? profile : prev)[j + u])
+          paints[row.length - 1].push(colors)
         }
         if (mouth || (west && x > -120)) continue
         if (!west || rng() < 0.43) {
@@ -313,8 +316,13 @@ export function waterfall(root, { m, ground }) {
           if (rng() < 0.65) fir(rx + s * 4, ry - 1, rz + 3, 7 + 9 * rng())
         }
       }
-      last = row
+      rows.push(row)
     }
+    for (const side of [0, 1])
+      m.panels(5, rows.length - 1,
+        (u, v) => rows[Math.round(v * (rows.length - 1))][side][Math.round(u * 5)],
+        (i, j) => paints[side][j][i],
+      )
   }
   banks([...upper, ...shelf, ...lower])
   banks(outlet, true)

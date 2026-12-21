@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { roundedRock, model, cream, ink, gold } from './models.js'
+import { landmarkModel as model, enamel, cream, ink, gold } from './models.js'
 import { ripples } from './ripples.js'
 import { TAU, random } from './world.js'
 
@@ -78,9 +78,9 @@ export function ice(root) {
   for (let i = 0; i <= 22; i++) {
     const a = (Math.PI * i) / 22
     const arch = (radius, z) => [radius * Math.cos(a), radius * Math.sin(a) * 0.85 - 7, z]
-    const inner = 95 + 19 * rng(),
-      outer = 159 + 29 * rng() + 14 * Math.cos(a * 5),
-      depth = 34 + 23 * rng()
+    const inner = 99 + 11 * rng(),
+      outer = 166 + 15 * rng() + 13 * Math.cos(a * 5),
+      depth = 39 + 13 * rng()
     // Bands of compressed blue ice follow the opening. Adjacent
     // sections share all points so the crevasses never open a gap.
     const ridge = inner + (outer - inner) * (0.29 + 0.11 * Math.sin(a * 9))
@@ -108,42 +108,45 @@ export function ice(root) {
       for (const s of [-1, 1]) {
         const [x, y, z] = arch(inner + 3, s * (depth - 5))
         const h = Math.abs(x) < 33 ? Math.min(length, y - 51) : length
-        m.drum(0xc1fdff, x, y + 3 - h / 2, z, width, 0.1, h + 3, 6)
-        m.drum(0x70d5e7, x + 4, y - h * 0.2, z - s * 4, width * 0.72, 0.1, h * 0.62, 5)
+        m.turn(0xc1fdff, x, y, z, [
+          [-h, 0], [-h * 0.84, width * 0.2], [-h * 0.34, width * 0.48], [0, width], [4, width * 1.4],
+        ], 16)
+        m.turn(0x70d5e7, x + 4, y, z - s * 4, [
+          [-h * 0.51, 0], [-h * 0.16, width * 0.34], [4, width],
+        ], 14)
       }
     }
     if (i > 0 && i < 22 && i % 4 === 2) {
       const [x, y, z] = arch(outer + 1, 0)
-      m.put(
-        roundedRock().scale(12, 9 + detail() * 12, 27),
-        0xebfcff,
-        x,
-        y,
-        z,
-        0.38 * Math.cos(i),
-      )
+      m.oval(0xebfcff, x, y, z, 16, 8 + detail() * 9, 27, 0.38 * Math.cos(i))
     }
   }
+  // Interpolate along the arch and around each closed cross section.
+  // Use the same surface for the strata and the fine cracks in the lip.
   const layers = [
-    0x3577b3, 0x479aca, 0x72e3ef, 0x2fb6cf, 0x92f5fb, 0x78c6ec, 0xaee9ff, 0xe9fcff, 0xffffff, 0xe7ffff,
+    0x3577b3, 0x479aca, 0x72e3ef, 0x39b9d6, 0x92f5fb, 0x78c6ec, 0xaee9ff, 0xe9fcff, 0xffffff, 0xe7ffff,
     0xd4f5ff, 0x98e2ff, 0x67b9ec, 0x35bacd, 0x8af6ff,
   ]
-  for (let i = 0; i < 22; i++) {
-    layers.forEach((color, j) => {
-      const tint = new T.Color(color).multiplyScalar(0.86 + 0.22 * detail())
-      m.patch(tint, 1, 1, (u, v) => rings[i + u][(j + v) % layers.length])
-    })
-    if (i % 3 === 1) {
-      // Tapered fissures run down from the snow shelf on both faces.
-      for (const side of [1, -1]) {
-        const lip = rings[i][side === 1 ? 7 : 11],
-          mid = rings[i][side === 1 ? 6 : 12],
-          end = rings[i][side === 1 ? 4 : 13]
-        m.patch(0x3587ab, 1, 2, (u, v) => {
-          const [x, y, z] = v === 0 ? lip : v === 1 ? end : mid
-          return [x + (u - 0.5) * (1 - v) * 6, y, z + side * 1.2]
-        })
-      }
+  const curves = layers.map((_, j) => new T.CatmullRomCurve3(rings.map((row) => new T.Vector3(...row[j]))))
+  const columns = (rings.length - 1) * 5
+  const sections = Array.from({ length: columns + 1 }, (_, i) =>
+    new T.CatmullRomCurve3(curves.map((curve) => curve.getPoint(i / columns)), true),
+  )
+  m.panels(columns, layers.length * 3,
+    (u, v) => sections[Math.round(u * columns)].getPoint(v).toArray(),
+    (_, j) => layers[Math.floor(j / 3)],
+  )
+  for (let i = 1; i < rings.length - 1; i += 3) {
+    for (const side of [1, -1]) {
+      // Meander across adjacent sections as each fracture tapers out.
+      const length = 0.78 + 0.21 * Math.sin(4 * i + side)
+      m.patch(0x3587ab, 1, 12, (u, v) => {
+        const offset = 5 * i + 1.4 * v * Math.sin(i) + 0.38 * Math.sin(14 * v + i)
+        const j = Math.floor(offset)
+        const t = (side === 1 ? 7 - 3 * v * length : 11 + 2 * v * length) / layers.length
+        const point = sections[j].getPoint(t).lerp(sections[j + 1].getPoint(t), offset - j)
+        return [point.x + (u - 0.5) * (1 - v) * 2.5, point.y, point.z + side * 0.85]
+      })
     }
   }
   const wash = []
@@ -152,8 +155,14 @@ export function ice(root) {
       const x = s * (i < 3 ? 140 : 124 + rng() * 103),
         z = i < 3 ? (i - 1) * 69 : (rng() - 0.5) * 329
       const r = i < 3 ? 52 : 8 + 21 * rng()
-      m.drum(0x73cee3, x, 0, z, r, r * 1.14, 12, 7)
-      m.drum(0xf4ffff, x, 7, z, r * 0.91, r, 2.5, 7)
+      // A scalloped, rolled snow edge surrounds a level perch for the birds.
+      const rim = [[-6, 1.09], [3, 1.03], [5, 1], [7, 0.98], [snow, 0.89], [snow, 0]]
+      m.panels(i < 3 ? 48 : 24, rim.length - 1, (u, v) => {
+        const a = TAU * u
+        const [y, scale] = rim[Math.round(v * (rim.length - 1))]
+        const d = scale * r * (1 + 0.047 * Math.sin(4 * a + i) + 0.04 * Math.cos(3 * a - i))
+        return [x + d * Math.cos(a), y, z + d * Math.sin(a)]
+      }, (_, j) => [0x59b6d7, 0x73cee3, 0xb1eafa, 0xe4fbff, 0xf4ffff][j])
       wash.push([x, z, r * 1.62])
     }
     // Leave open snow between families on both approaches. Only the
@@ -166,7 +175,7 @@ export function ice(root) {
         const adult = model(m.group, x, snow, z)
         adult.group.rotation.y = yaw
         penguin(adult, 0, 0, 0, 4.6, 0, false, true)
-        adult.finish(true).name = 'Penguin'
+        adult.finish(true, enamel).name = 'Penguin'
         colony.push(adult.group)
         m.oval(0x90c8e3, x, snow, z, 1.85, 0.06, 1.36)
         for (const [dx, dz, h] of companions) {
@@ -179,7 +188,7 @@ export function ice(root) {
     }
   }
   ripples(root, wash)
-  m.finish(true)
+  m.finish(true, enamel)
   return (t) =>
     colony.forEach((bird, i) => {
       const waddle = Math.sin(t * 4 + i * 1.9)

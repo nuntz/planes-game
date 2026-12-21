@@ -1,5 +1,5 @@
 import { ripples } from './ripples.js'
-import { model, pedestrian, cream, ink, gold, coral, teal, blue, light } from './models.js'
+import { landmarkModel as model, enamel, pedestrian, cream, ink, gold, coral, teal, blue, light } from './models.js'
 import { TAU, random } from './world.js'
 import { windowColor } from './lighting.js'
 
@@ -14,7 +14,8 @@ function kiosk(m, x, y, z, c) {
     m.box(windowColor, x, y + 1.8, z + s * 2.27, 4.5, 1.5, 0.1)
     m.box(c, x, y + 1, z + s * 2.45, 5.5, 0.3, 0.7)
   }
-  m.drum(c, x, y + 3.7, z, 0, 3.9, 1.5, 4)
+  for (const side of [-1, 1])
+    m.patch(cream, 1, 1, (u, v) => [x + side * 3.24, y + 3 + 1.3 * v, z + (u - 0.5) * 4.5 * (1 - v)])
   for (let i = -4; i <= 4; i++)
     m.box(i % 2 ? cream : c, x + i * 0.7, y + 2.5, z + 2.9, 0.7, 0.23, 1.7, 0, 0, 0.31)
 }
@@ -103,11 +104,11 @@ function mount(turntable, angle, coat, mane, saddle) {
   horse.oval(coat, 3.15, 2.13, 0, 1.45, 3.18, 1.3, -0.4)
   horse.oval(coat, 4.87, 4.28, 0, 2.33, 1.29, 1.18, -0.31)
   horse.oval(saddle, 6, 3.92, 0, 0.38, 1.22, 1.11, -0.31)
-  horse.box(gold, -0.51, 0.56, 0, 3.8, 3.2, 3.55)
-  horse.box(saddle, -0.51, 0.95, 0, 3.55, 3.18, 3.68)
+  horse.rounded(gold, -0.51, 0.56, 0, 3.8, 3.2, 3.55, 0.84)
+  horse.rounded(saddle, -0.51, 0.95, 0, 3.55, 3.18, 3.68, 0.79)
   for (const k of [-1, 1]) {
     horse.oval(ink, 4.45, 4.64, k, 0.35, 0.35, 0.32)
-    horse.drum(coat, 3.79, 5.45, 0.56 * k, 0, 0.52, 2, 5)
+    horse.oval(coat, 3.79, 5.45, 0.56 * k, 0.44, 0.98, 0.34, 0.22)
     horse.oval(gold, -0.51, 0.64, 1.84 * k, 0.72, 0.72, 0.17)
     // Stagger the hooves and bend the leading knee in a rising gallop.
     const side = k * 0.89
@@ -119,7 +120,7 @@ function mount(turntable, angle, coat, mane, saddle) {
     horse.beam(coat, [-2.61, 0, side], back, 0.59)
     for (const hoof of [front, back]) horse.drum(mane, ...hoof, 0.58, 0.72, 0.98, 6)
   }
-  return horse.finish(true)
+  return horse.finish(true, enamel)
 }
 
 // The fixed canopy shelters a revolving platform. Alternate mounts rise
@@ -149,10 +150,6 @@ function carousel(root, pier) {
     const a = (i * TAU) / 16,
       c = Math.cos(a),
       s = Math.sin(a)
-    ride.patch(i % 2 ? coral : cream, 3, 3, (u, v) => {
-      const theta = ((i + u) * TAU) / 16
-      return [23 * v * Math.sin(theta), 41 - 13 * v - 2 * Math.sin(Math.PI * v), 23 * v * Math.cos(theta)]
-    })
     ride.oval(light, 22 * c, 27, 22 * s, 1, 1, 1)
     ride.drum(gold, 7 * s, 14.5, 7 * c, 0.56, 0.56, 22, 6)
     if (i % 2) continue
@@ -160,10 +157,16 @@ function carousel(root, pier) {
     horse.name = 'Horse'
     horses.push(horse)
   }
+  ride.panels(96, 12, (u, v) => {
+    const a = TAU * u
+    const pleat = 0.5 - 0.5 * Math.cos(a * 16)
+    const y = 41 - 13 * v - 2 * Math.sin(Math.PI * v) - pleat * v ** 6
+    return [23 * v * Math.sin(a), y, 23 * v * Math.cos(a)]
+  }, (i) => Math.floor(i / 6) % 2 ? coral : cream)
   ride.drum(gold, 0, 41, 0, 0.5, 3, 5)
   ride.drum(gold, 0, 46, 0, 0.32, 0.32, 10)
   ride.patch(teal, 5, 1, (u, v) => [11 * u, 50 - 6 * v - u, 1.2 * Math.sin(6 * u)])
-  ride.finish(true)
+  ride.finish(true, enamel)
   const fence = 16
   for (let i = 0; i < 8; i++)
     pier.box(i % 2 ? cream : coral, 98.35 - 0.38 * i, deck + 0.11 * (8 - i), 0, 0.74, 0.22 * (8 - i), 4)
@@ -240,18 +243,29 @@ export function pier(root) {
       wheel.oval(light, ...point(55, s * 6), 0.9, 0.9, 0.9)
     }
     for (const s of [-1, 1]) {
-      wheel.patch(i % 2 ? gold : coral, 1, 1, (u, v) => point(7 + 10 * v, s * 9.6, (u - 0.5) * 0.3 * (1 - v)))
+      wheel.patch(i % 2 ? gold : coral, 4, 6, (u, v) => {
+        const width = (1 + 0.48 * Math.sin(Math.PI * v)) * Math.sqrt(1 - v)
+        return point(7 + 10 * v, s * (9.6 + Math.sin(Math.PI * u)), (u - 0.5) * 0.29 * width)
+      })
     }
-    wheel.beam(ink, point(55, -5), point(55, 5), 0.6)
-    const cab = model(wheel.group, ...point(55, 0)),
+    // Hang the pods inside the rim. At the bottom of the wheel this
+    // leaves 7.6 m between the suspension bar and the boarding deck.
+    wheel.beam(ink, point(51, -5), point(51, 5), 0.6)
+    const cab = model(wheel.group, ...point(51, 0)),
       color = [gold, blue, coral, teal, 0xf56b98][i % 5]
-    cab.group.scale.setScalar(0.56)
-    cab.drum(color, 0, -5, 0, 4.1, 3, 2, 10)
-    cab.drum(windowColor, 0, -2.8, 0, 3.7, 3.9, 2.5, 10)
-    cab.drum(color, 0, -1, 0, 2.4, 4.4, 1.3, 10)
+    cab.group.scale.setScalar(0.94)
+    cab.drum(ink, 0, -0.65, 0, 0.55, 1.1, 1.4)
+    cab.turn(color, 0, -1.15, 0, [
+      [-6, 0], [-6, 2.4], [-5.7, 3.3], [-5, 3.9], [-4.2, 4.15], [-3.9, 4],
+    ], 24)
+    cab.turn(windowColor, 0, -1.15, 0, [[-4, 3.87], [-3, 3.95], [-2, 3.85], [-1.5, 3.68]], 24)
+    cab.turn(color, 0, -1.15, 0, [
+      [-1.7, 3.6], [-1.55, 4.37], [-1.22, 4.41], [-0.65, 3.8], [-0.25, 2.4], [0, 0],
+    ], 24)
     for (let j = 0; j < 6; j++)
-      cab.drum(cream, 3.85 * Math.cos((TAU * j) / 6), -2.75, 3.85 * Math.sin((TAU * j) / 6), 0.17, 0.17, 3, 5)
-    cabins.push(cab.finish())
+      cab.drum(cream, 3.94 * Math.cos((TAU * j) / 6), -3.9, 3.94 * Math.sin((TAU * j) / 6), 0.17, 0.17, 3, 5)
+    cab.finish(true, enamel).name = 'Gondola'
+    cabins.push(cab.group)
   }
   const rng = random(819)
   for (const s of [-1, 1])
@@ -260,12 +274,11 @@ export function pier(root) {
         z = k * 20
       m.drum(ink, x, 15.49, z, 0.09, 0.09, 3)
       m.drum(cream, x, 14.76, z, 0.92, 0.92, 0.18)
-      for (let j = 0; j < 10; j++)
-        m.patch(j % 2 ? cream : s > 0 ? coral : teal, 1, 1, (u, v) => [
-          x + v * 2 * Math.sin(((j + u) * TAU) / 10),
-          17 - 0.72 * v,
-          z + v * 2 * Math.cos(((j + u) * TAU) / 10),
-        ])
+      m.panels(40, 5, (u, v) => [
+        x + v * 2 * Math.sin(TAU * u),
+        17 - 0.72 * v * v - 0.14 * v ** 5 * Math.sin(5 * TAU * u) ** 2,
+        z + v * 2 * Math.cos(TAU * u),
+      ], (i) => Math.floor(i / 4) % 2 ? cream : s > 0 ? coral : teal)
     }
   for (let i = 0; i < 68; i++) {
     const x = i < 20 ? -190 + rng() * 135 : (rng() - 0.5) * 110,
@@ -283,7 +296,7 @@ export function pier(root) {
     )
   }
   m.finish(true)
-  wheel.finish(true)
+  wheel.finish(true, enamel)
   return (t) => {
     spin(t)
     wheel.group.rotation.z = t * 0.035

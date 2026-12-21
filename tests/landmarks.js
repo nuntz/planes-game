@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { landmarkModel } from '../src/models.js'
 import { landmarksArt } from '../src/landmarks.js'
 import { daylight, dayLength } from '../src/weather.js'
 
@@ -82,4 +83,54 @@ test('Highwind clock follows the selected time even when the flight is paused', 
   assert.ok(tip('Minute').y < -0.99 && tip('Hour').x > 0.96)
   update(5, daylight(0))
   assert.ok(tip('Minute').y > 0.99 && tip('Hour').y > 0.99)
+})
+
+test('painted panels keep crisp colours and smooth normals around a closed surface', () => {
+  const m = landmarkModel(new T.Group())
+  m.panels(24, 2, (u, v) => [Math.cos(2 * Math.PI * u), v, Math.sin(2 * Math.PI * u)],
+    (i) => i < 12 ? 0xff0000 : 0x0000ff)
+  const { geometry } = m.finish().children[0]
+  const { position, normal, color } = geometry.attributes
+  const joins = new Map()
+  for (let i = 0; i < position.count; i++) {
+    if (Math.abs(position.getZ(i)) > 1e-6) continue
+    const key = [position.getX(i), position.getY(i)].join()
+    if (!joins.has(key)) joins.set(key, [])
+    joins.get(key).push(i)
+  }
+  assert.equal(joins.size, 6)
+  const at = (attr, i) => new T.Vector3().fromBufferAttribute(attr, i)
+  for (const pair of joins.values()) {
+    assert.equal(pair.length, 2)
+    const [a, b] = pair
+    assert.deepEqual(at(normal, a), at(normal, b))
+    assert.ok(Math.abs(normal.getX(a)) > 0.99)
+    assert.deepEqual(at(color, a).add(at(color, b)).toArray(), [1, 0, 1])
+  }
+})
+
+test('the pier gondolas stay upright and clear the boarding deck through a revolution', () => {
+  const root = new T.Group()
+  const update = landmarksArt.pier(root)
+  const cars = root.getObjectsByProperty('name', 'Gondola')
+  assert.equal(cars.length, 20)
+  const point = new T.Vector3()
+  const up = new T.Vector3(0, 1, 0)
+  for (let i = 0; i < 120; i++) {
+    update((2 * Math.PI * i) / (120 * 0.035))
+    root.updateMatrixWorld()
+    for (const car of cars) {
+      assert.ok(point.copy(up).transformDirection(car.matrixWorld).dot(up) > 0.999)
+      const body = car.children[0]
+      if (point.setFromMatrixPosition(body.matrixWorld).y > 26) continue
+      const { position } = body.geometry.attributes
+      for (let k = 0; k < position.count; k++) {
+        point.fromBufferAttribute(position, k).applyMatrix4(body.matrixWorld)
+        // The corner posts rise another two metres above the platform.
+        const x = Math.abs(point.x)
+        const post = x > 11.5 && x < 12.5 && Math.abs(point.z) > 2.8
+        assert.ok(point.y > (post ? 18 : 16))
+      }
+    }
+  }
 })
