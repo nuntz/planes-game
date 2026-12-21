@@ -1,3 +1,5 @@
+import { chaseView, pilotView, flightViews } from './camera.js'
+import { cockpit } from './cockpit.js'
 import { sunlight, shadowPass, aircraftLayer, sunlit, updateLandingLights } from './lighting.js'
 import { exploring, guide, discoveryPosition } from './explore.js'
 import { createSights, rainbowRibbon } from './sights.js'
@@ -35,7 +37,9 @@ export function createView(canvas, quality = 'auto') {
     quality = value
     resize()
   }
+  let exporting = false
   function resize() {
+    exporting = false
     sunlight.rich.value = quality === 'high' || (quality === 'auto' && !mobile.matches)
     camera.aspect = innerWidth / innerHeight
     const limit = sunlight.rich.value ? 2300000 : 1050000
@@ -56,13 +60,16 @@ export function createView(canvas, quality = 'auto') {
     burst = createBurst(scene)
   const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
   for (const plane of traffic.all) plane.children[0].material = trafficPaint
-  scene.add(...traffic.all)
-  const sparks = gateSparks(scene)
-  const mist = touchdownMist(scene)
+  const airTraffic = new T.Group()
+  const effects = new T.Group()
+  scene.add(airTraffic, effects)
+  airTraffic.add(...traffic.all)
+  const sparks = gateSparks(effects)
+  const mist = touchdownMist(effects)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sights = createSights(scene)
   const rain = rainCurtain(scene)
-  const beacons = trafficLights(scene, traffic.all)
+  const beacons = trafficLights(airTraffic, traffic.all)
   // Fade traffic into the haze without changing the route.
   const crossings = traffic.planes.map((plane) => {
     const mesh = plane.children[0],
@@ -78,7 +85,7 @@ export function createView(canvas, quality = 'auto') {
       mesh.visible = fade > 0
     }
   })
-  const contrails = traffic.planes.map(() => trail(scene, 0.85, 0.62))
+  const contrails = traffic.planes.map(() => trail(airTraffic, 0.85, 0.62))
   const rings = Array.from({ length: 5 }, (_, i) => ['', 'roll', 'boost'].map((a) => ring(a, !i)))
   for (const g of rings.flat()) scene.add(g)
   const lowGates = [ring('', true), ring('', false)]
@@ -93,15 +100,15 @@ export function createView(canvas, quality = 'auto') {
     markings.add(bar)
   }
   scene.add(markings)
-  const ribbons = [rainbowRibbon(scene, -1), rainbowRibbon(scene, 1)]
-  const trails = [trail(scene, 0.134, 0.68), trail(scene, 0.134, 0.68)]
+  const ribbons = [rainbowRibbon(effects, -1), rainbowRibbon(effects, 1)]
+  const trails = [trail(effects, 0.134, 0.68), trail(effects, 0.134, 0.68)]
   const propellers = traffic.all.map(attachPropellers)
-  const playerWash = floatWake(scene)
+  const playerWash = floatWake(effects)
   const arrivals = traffic.planes.map((plane, i) => {
     const spec = fleet[services[i].id]
     const gear = attachGear(plane, spec)
-    const lamps = arrivalLights(scene, plane)
-    const wash = services[i].water ? floatWake(scene) : null
+    const lamps = arrivalLights(airTraffic, plane)
+    const wash = services[i].water ? floatWake(airTraffic) : null
     const shadow = new T.Mesh(
       plane.children[0].geometry,
       new T.MeshBasicMaterial({
@@ -111,7 +118,7 @@ export function createView(canvas, quality = 'auto') {
         side: T.DoubleSide,
       }),
     )
-    scene.add(shadow)
+    airTraffic.add(shadow)
     return (time, pilot) => {
       const { speed, water } = plane.userData
       const { x, y, z } = plane.position
@@ -158,7 +165,9 @@ export function createView(canvas, quality = 'auto') {
   const shadows = shadowPass(renderer, scene, land.projector)
   const reflectSea = seaReflections(renderer, scene)
   const finishes = new Map()
-  let player,
+  let cabin,
+    livePlane,
+    playbackPlane,
     bank = 0,
     angle = 0,
     pose = 1
@@ -172,21 +181,47 @@ export function createView(canvas, quality = 'auto') {
     s,
     t,
     dt,
-    ready,
-    mode,
-    orbit = 0,
-    visited = [],
-    crash = null,
     sky,
-    alwaysRainbow,
-    pace,
-    lookHeight = 0,
-    finish = 'factory',
+    finish,
+    {
+      ready = false,
+      mode = 0,
+      orbit = 0,
+      visited = [],
+      crash = null,
+      alwaysRainbow,
+      pace,
+      lookHeight = 0,
+      studio,
+    },
   ) {
+    // Render stills at print resolution without paying the cost in flight.
+    // Leave the result on screen until the next draw to avoid a blank frame.
+    if (studio?.save && !exporting) {
+      const pixels = sunlight.rich.value ? 3686400 : 2073600
+      const ratio = Math.min(
+        4096 / Math.max(innerWidth, innerHeight),
+        Math.sqrt(pixels / (innerWidth * innerHeight)),
+      )
+      if (ratio > renderer.getPixelRatio()) {
+        renderer.setPixelRatio(ratio)
+        exporting = true
+      }
+    } else if (exporting && !studio?.save) resize()
+    const replay = studio?.clip
+    const lens = studio?.lens
+    let player = replay ? playbackPlane : livePlane
+    if (livePlane) livePlane.visible = !replay
+    if (playbackPlane) playbackPlane.visible = !!replay
+    airTraffic.visible = !replay
+    effects.visible = !lens?.hidePlane && !replay
     if (player?.userData.id !== s.plane || player.userData.livery !== finish) {
       if (player) scene.remove(player)
       player = airplane(s.plane, false, finish)
+      if (replay) playbackPlane = player
+      else livePlane = player
       player.userData.id = s.plane
+      player.canopy = player.getObjectByName('canopy')
       scene.add(player)
       player.gear = attachGear(player, fleet[s.plane])
       player.propellers = attachPropellers(player)
@@ -201,20 +236,31 @@ export function createView(canvas, quality = 'auto') {
         part.material = finishes.get(part.material)
       })
     }
-    player.visible = !crash
-    if (ready || crash) player.surfaces()
+    const view = lens?.mode ?? flightViews[mode]
+    const inside = view === 'Cockpit' && !crash
+    player.canopy.visible = !inside
+    player.visible = !crash && !lens?.hidePlane
+    if (!studio && (ready || crash)) player.surfaces()
     burst(crash)
-    sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
-    mist(s, touchdownAge(s), fleet[s.plane].frame, !crash && !reducedMotion.matches)
-    const gear = playerGear(s)
+    if (!studio) {
+      sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
+      mist(s, touchdownAge(s), fleet[s.plane].frame, !crash && !reducedMotion.matches)
+    }
+    const gear = replay
+      ? { ...s, altitude: s.y, down: s.travel > 0, time: s.at }
+      : studio && s.gear
+        ? s.gear
+        : playerGear(s)
     const { altitude, pitch } = gear
-    pose = s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
-    const roll = mix(-gear.bank, -0.195 + Math.sin(t * 0.72) * 0.035, pose)
-    player.position.set(s.x, altitude + pose * 0.09 * Math.sin(t * 3), s.z)
-    player.rotation.set(pitch + pose * 0.1, -gear.heading + pose * 0.23, roll, 'YXZ')
+    if (!studio) pose = s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
+    const sway = replay || inside || (studio && flightViews[mode] === 'Cockpit') ? 0 : pose
+    const roll = mix(-gear.bank, -0.195 + Math.sin(t * 0.72) * 0.035, sway)
+    player.position.set(s.x, altitude + sway * 0.09 * Math.sin(t * 3), s.z)
+    player.rotation.set(pitch + sway * 0.1, -gear.heading + sway * 0.23, roll, 'YXZ')
     player.gear?.(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
     const running = !s.parked || s.speed > 0
-    player.propellers?.(dt, s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1)
+    const rpm = s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1
+    player.propellers?.(dt, rpm, true, replay ? s.at : undefined)
     player.children.forEach((c) => {
       if (c.name === 'thrust' || c.name === 'core') c.visible = running
       if (c.name === 'thrust') c.scale.setScalar((s.boost ? 2.9 : 1.42) + 0.08 * Math.sin(47 * t))
@@ -224,33 +270,23 @@ export function createView(canvas, quality = 'auto') {
       }
     })
     player.updateMatrixWorld()
-    const span = player.userData.span
-    const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
-    for (const ribbon of ribbons) ribbon(player, rainbow)
-    const length = s.parked || rainbow ? 0 : s.boost ? 47 : 12 * T.MathUtils.smoothstep(s.speed, 31, 48)
-    trails.forEach((fn, i) => fn(player, i ? span : -span, length, s.boost ? 1 : 0))
-    bank = mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
-    angle = mix(angle, s.boost ? 7 : 0, 1 - Math.exp(-4 * dt))
-    camera.fov = 56 + angle
+    if (!studio) {
+      const span = player.userData.span
+      const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
+      for (const ribbon of ribbons) ribbon(player, rainbow)
+      const length = s.parked || rainbow ? 0 : s.boost ? 47 : 12 * T.MathUtils.smoothstep(s.speed, 31, 48)
+      trails.forEach((fn, i) => fn(player, i ? span : -span, length, s.boost ? 1 : 0))
+      bank = mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
+      angle = mix(angle, s.boost ? 7 : 0, 1 - Math.exp(-4 * dt))
+    }
+    camera.near = inside ? 0.16 : 0.32
+    camera.fov = inside ? 72 : 56 + angle
+    if (lens) lens.place(camera, player, gear, s, studio.time)
+    else if (inside) pilotView(camera, player, orbit, lookHeight)
+    else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash)
+    if (inside) cabin ??= cockpit(scene)
+    cabin?.(inside && player.visible, camera, player, s)
     camera.updateProjectionMatrix()
-    const back =
-      (mode === 1 ? 27 : mode === 2 ? 15 : 17.6) *
-        Math.max(1, 1.33 / camera.aspect) *
-        Math.max(1, span / 6.5) +
-      (crash?.age || 0) * 10
-    // Keep the horizon steady enough to see the nose move against it.
-    const low = gear.down || gear.departing || s.afloat || fleet[s.plane].frame === 6
-    const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
-    const heading = gear.heading + orbit,
-      theta = 0.31 - lookHeight + (mode === 2 ? 0.38 : 0) - pitch * follow
-    camera.position.set(
-      s.x - Math.sin(heading) * back * Math.cos(theta),
-      altitude + Math.sin(theta) * back,
-      s.z + Math.cos(heading) * back * Math.cos(theta),
-    )
-    camera.position.y = Math.max(camera.position.y, flightSurface(camera.position.x, camera.position.z) + 3)
-    const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
-    camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
     land(camera, t, sky, s.time, trafficTime)
@@ -258,28 +294,30 @@ export function createView(canvas, quality = 'auto') {
     for (const part of player.children) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
     }
-    sights(s, sky)
-    if (!crash) traffic.place(s, sky)
-    for (const fade of crossings) fade(s)
-    for (const update of arrivals) update(trafficTime, s)
-    playerWash(player, s.afloat ? s.speed : 0, trafficTime)
-    rain(sky, dt)
-    propellers.forEach((spin, i) => {
-      const other = traffic.all[i]
-      if (!spin || !other.visible) return
-      const { phase } = other.userData
-      spin(
-        dt,
-        phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
-        other.position.distanceToSquared(s) < 850 ** 2,
-      )
-    })
-    beacons()
-    contrails.forEach((fn, i) => {
-      const plane = traffic.planes[i]
-      plane.updateMatrixWorld()
-      fn(plane, 0, 120 * clamp((plane.position.y - 220) / 280))
-    })
+    sights(lens?.mode === 'Free' ? { ...s, ...camera.position } : s, sky)
+    rain(sky, dt, replay ? s.at : undefined)
+    if (!replay) {
+      if (!crash && !studio) traffic.place(s, sky)
+      for (const fade of crossings) fade(s)
+      for (const update of arrivals) update(trafficTime, s)
+      if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime)
+      propellers.forEach((spin, i) => {
+        const other = traffic.all[i]
+        if (!spin || !other.visible) return
+        const { phase } = other.userData
+        spin(
+          dt,
+          phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
+          other.position.distanceToSquared(s) < 850 ** 2,
+        )
+      })
+      beacons()
+      contrails.forEach((fn, i) => {
+        const plane = traffic.planes[i]
+        plane.updateMatrixWorld()
+        fn(plane, 0, 120 * clamp((plane.position.y - 220) / 280))
+      })
+    }
     const gap = pace ? dist(s, pace) : 0
     rival.visible = gap > 12 && gap < 2600
     if (rival.visible) {
@@ -294,7 +332,7 @@ export function createView(canvas, quality = 'auto') {
       rival.position.copy(pace)
       rival.rotation.set(pace.pitch, -pace.heading, -pace.bank, 'YXZ')
     }
-    stream.visible = !crash && angle > 0.4
+    stream.visible = !studio && !crash && !inside && angle > 0.4
     if (stream.visible) {
       stream.material.opacity = angle * 0.062
       for (let i = 0; i < 60; i++) {
@@ -310,7 +348,7 @@ export function createView(canvas, quality = 'auto') {
     }
     const m = missions[s.id]
     const job = s.delivery
-    markings.visible = !!job?.id && (!job.leg || job.gate === 2)
+    markings.visible = !studio && !!job?.id && (!job.leg || job.gate === 2)
     if (markings.visible) {
       const field = fields[job.to]
       markings.position.set(field.x, 18.92, field.z)
@@ -318,7 +356,7 @@ export function createView(canvas, quality = 'auto') {
     }
     lowGates.forEach((r, i) => {
       const point = job?.leg?.markers[job.gate + i]
-      r.visible = !!point
+      r.visible = !studio && !!point
       if (point) {
         r.position.copy(point)
         r.scale.set(108, 65, 1)
@@ -326,7 +364,7 @@ export function createView(canvas, quality = 'auto') {
       }
     })
     let active
-    if (!m) {
+    if (!studio && !m) {
       const g = s.run
         ? traffic.course.find((p) => p.position.z < s.z)?.position
         : guide(s) || runway(s, visited)
@@ -337,7 +375,7 @@ export function createView(canvas, quality = 'auto') {
     }
     rings.forEach((row, j) => {
       row.forEach((r) => (r.visible = false))
-      if (!m || s.done) return
+      if ((studio && !lens.rings) || !m || s.done) return
       const chase = m.kind === 3,
         tag = m.kind === 1
       if ((chase && j) || (tag && j > 2)) return
@@ -351,7 +389,7 @@ export function createView(canvas, quality = 'auto') {
       if (tag) r.lookAt(camera.position)
       else r.rotation.set(0, -g.heading, 0)
       r.scale.setScalar(m.radius)
-      if (!j) {
+      if (!j && !studio) {
         r.userData.pointers.rotation.z = g.action === 'roll' ? s.time * 1.2 : Math.PI / 4
         let pos = project(g)
         const radius = chase ? 28 : pos ? Math.abs(project({ ...g, y: g.y + m.radius })?.y - pos.y) : 0
@@ -369,15 +407,22 @@ export function createView(canvas, quality = 'auto') {
         },
       )
     }
-    shadows(player.position, exploring(s), sky.dayTime, sunlight.rich.value ? flightSurface(s.x, s.z) : 0)
+    const focus = lens?.mode === 'Free' ? camera.position : player.position
+    shadows(
+      player.position,
+      exploring(s),
+      sky.dayTime,
+      sunlight.rich.value ? flightSurface(focus.x, focus.z) : 0,
+      focus,
+    )
     contacts(camera.position)
-    reflectSea(camera, t)
-    land.clouds(renderer, camera, camera.position.distanceTo(player.position))
-    grade(scene, camera, sunlight.rich.value)
+    reflectSea(camera, t, !!studio)
+    land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))
+    grade(scene, camera, sunlight.rich.value, lens?.exposure)
     return crash ? undefined : active
   }
   function pass(s) {
-    sparks.emit(s, player, missions[s.id].route[s.progress - 1].action)
+    sparks.emit(s, livePlane, missions[s.id].route[s.progress - 1].action)
   }
   function deflect(input, s, dt) {
     if (s.parked || s.takeoff) {
@@ -386,8 +431,8 @@ export function createView(canvas, quality = 'auto') {
         ? 0.65 * T.MathUtils.smoothstep(s.speed, 14, 30) * (1 - T.MathUtils.smoothstep(s.speed, 34, 50))
         : 0.53 * (1 - T.MathUtils.smoothstep(t, 0, 0.9))
       const brake = s.takeoff ? 0.42 : T.MathUtils.smoothstep(s.speed, 0, 16)
-      player?.surfaces({ lift, brake }, 0, dt)
-    } else player?.surfaces(input, s.spin, dt)
+      livePlane?.surfaces({ lift, brake }, 0, dt)
+    } else livePlane?.surfaces(input, s.spin, dt)
   }
   const soundScene = {
     planes: traffic.all,

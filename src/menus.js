@@ -10,7 +10,7 @@ import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { pauseMenu } from './pause.js'
 import { score, goldTime } from './flight.js'
-import { raceTime, ringCourse } from './racing.js'
+import { raceTime, ringCourse, loadGhost } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export function unlocked(id, save) {
@@ -79,8 +79,10 @@ function showPlane(id, finish, still = false) {
   renderer.domElement.onlostpointercapture = () => (drag = null)
   function draw() {
     if (plane !== preview.plane || !renderer.domElement.isConnected) return
-    if (drag === null) plane.rotation.y += 0.003
-    renderer.render(scene, camera)
+    if (!$('overlay').hidden) {
+      if (drag === null) plane.rotation.y += 0.003
+      renderer.render(scene, camera)
+    }
     requestAnimationFrame(draw)
   }
   draw()
@@ -159,7 +161,7 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
-export function menu(panel, s, save, selection, earned, hasGhost, fromPause) {
+export function menu(panel, s, save, selection, earned, hasGhost, fromPause, camera) {
   const host = $('overlay')
   host.hidden = !panel
   if (!panel) {
@@ -177,7 +179,24 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause) {
  <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
-  if (panel === 'school') {
+  if (panel === 'replays') {
+    const saved = missions.filter((m) => loadGhost(m.id, save.records[m.id]))
+    html =
+      head('Replays', tr('Azure Air Club')) +
+      `
+      ${selection ? `<button class="primary" data-replay="recent">${icon('play')}${tr('Instant replay')} · ${raceTime(selection)}</button>` : ''}
+      <p>${tr('Instant replay keeps up to a minute of your latest flight. Finish a ring course to save your best run on this device.')}</p>
+      ${
+        saved.length
+          ? `<h2>${tr('My best')}</h2><div class="routes">${saved
+              .map(
+                (m) =>
+                  `<button class="item" data-replay="${m.id}">${icon('play')} ${tr(m.name)}<small>${raceTime(save.records[m.id].time)}</small></button>`,
+              )
+              .join('')}</div>`
+          : ''
+      }`
+  } else if (panel === 'school') {
     html = head('Flight school', tr('1 min')) + briefing(wallet, icon)
   } else if (panel === 'graduate') {
     html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
@@ -256,6 +275,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause) {
    ${record ? tr('Best') + ' ' + raceTime(record.time) : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
    ${record?.longest ? '<br>' + tr('Best streak · {count} / {total} rings', { count: record.longest, total: m.goal }) : ''}</p>
    <button class="primary" data-launch="${m.id}">${tr(m.id === s.id && !s.done ? 'Restart flight' : 'Start flight')} ${icon('arrow')}</button>
+   ${loadGhost(m.id, record) ? `<button class="secondary" data-replay="${m.id}">${icon('film')}${tr('Watch best run')}</button>` : ''}
    <button class="secondary" data-origin="${r.id}">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)} ${icon('arrow')}</button>
    <button class="secondary" ${save.visited.includes(r.id) ? 'data-park' : 'data-free'}="${r.id}">${tr(save.visited.includes(r.id) ? 'Free flight · Start on runway' : 'Free flight · Track runway')}</button>
    </div></div>`
@@ -312,12 +332,13 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause) {
    ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${s.penalty} s</strong></div>`}
    </div>
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
+   ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
    <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
   } else {
     const active = panel === 'tuning' ? panel : selection
     html =
       head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty)) +
-      pauseMenu(s, save, active, selection, hasGhost)
+      pauseMenu(s, save, active, selection, hasGhost, camera)
   }
   const scroll = $('fleet')?.scrollTop
   host.innerHTML = '<section class="' + panel + '">' + html + '</section>'

@@ -150,8 +150,8 @@ export function attachPropellers(plane) {
     return rotor
   })
   let spin
-  return (dt, target, near = true) => {
-    spin = spin === undefined ? target : mix(spin, target, 1 - Math.exp(-dt * 4))
+  return (dt, target, near = true, replayTime) => {
+    spin = spin === undefined || replayTime !== undefined ? target : mix(spin, target, 1 - Math.exp(-dt * 4))
     if (spin < 0.001) spin = 0
     const speed = T.MathUtils.smoothstep(spin, 0, 0.8)
     paint.opacity = 1 - 0.75 * speed
@@ -159,7 +159,10 @@ export function attachPropellers(plane) {
     for (const rotor of rotors) {
       rotor.visible = near
       rotor.children[0].visible = speed > 0
-      rotor.rotation.z = (rotor.rotation.z + dt * 63 * spin) % TAU
+      rotor.rotation.z =
+        replayTime === undefined
+          ? (rotor.rotation.z + dt * 63 * spin) % TAU
+          : (0.42 + replayTime * 63 * spin) % TAU
     }
   }
 }

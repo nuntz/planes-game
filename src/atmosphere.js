@@ -50,11 +50,13 @@ export function rainCurtain(scene) {
   drops.frustumCulled = false
   drops.renderOrder = 3
   scene.add(drops)
-  return (sky, dt) => {
+  const liveOffset = new T.Vector3()
+  return (sky, dt, replayTime) => {
     drops.visible = sky.rain > 0.001
     if (!drops.visible) return
     slope.set(sky.windX / 28, -1, sky.windZ / 28)
-    offset.addScaledVector(slope, 28 * dt)
+    if (replayTime === undefined) offset.copy(liveOffset.addScaledVector(slope, 28 * dt))
+    else offset.copy(slope).multiplyScalar(28 * replayTime)
   }
 }
 

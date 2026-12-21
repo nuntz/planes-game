@@ -158,8 +158,15 @@ export function loadGhost(id, record, storage) {
     const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id)))
     if (
       ghost?.time === record.time &&
+      Array.isArray(ghost.frames) &&
       ghost.frames.length >= 2 &&
-      ghost.frames.every((f) => Array.isArray(f) && f.length === 9 && f.every(Number.isFinite) && fleet[f[7]])
+      ghost.frames.length <= 1600 &&
+      ghost.frames.every((f, i, frames) => {
+        if (!Array.isArray(f) || f.length !== 9 || !f.every(Number.isFinite) || !fleet[f[7]]) return false
+        const tick = f[0] - f[8] * 100
+        const prev = frames[i - 1]
+        return tick >= 0 && (!prev || (f[8] >= prev[8] && tick >= prev[0] - prev[8] * 100))
+      })
     )
       return ghost.frames
   } catch {

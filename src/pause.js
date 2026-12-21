@@ -50,7 +50,7 @@ function resume(s) {
   return `<button class="primary" data-panel="">${icon('play')}${tr(s.lesson ? 'Resume lesson' : 'Resume flight')}</button>`
 }
 
-function flight(s, save, sky) {
+function flight(s, save, sky, camera) {
   const mission = missions[s.id]
   const job = s.delivery
   const title = s.unloading
@@ -99,6 +99,10 @@ function flight(s, save, sky) {
       <h2>${tr(title)} <small>${fleet[s.plane].name}</small>${progress ? `<b>${progress}</b>` : ''}</h2>
       <p>${hint}</p>
       ${resume(s)}
+      <div class="retryActions cameraActions">
+        <button data-camera>${icon('eye')}${tr(camera)}</button>
+        <button data-photo>${icon('camera')}${tr('Photo mode')}</button>
+      </div>
       ${s.unloading || (!s.lesson && job && !job.departed) ? '' : `<div class="retryActions">${retry}</div>`}
     </div>
     ${
@@ -109,6 +113,7 @@ function flight(s, save, sky) {
       ${link('deliveries', 'parcel', job ? 'Current delivery' : 'Deliveries', coins(wallet.coins))}
       ${link('hangar', 'plane', 'Hangar', fleetSize(save) + ' / ' + fleet.length)}
       ${s.run ? '' : link('album', 'postcard', 'Postcards', save.cards.length + ' / ' + postcards.length)}
+      ${link('replays', 'film', 'Replays', tr('Watch'))}
       ${s.unloading ? '' : link('school', 'school', 'Flight school', tr('1 min'))}
     </div>`
     }
@@ -227,6 +232,8 @@ function tuning(s, save, device) {
         ['Space', 'Brake'],
         ['Q / E', 'Roll'],
         ['C', 'Camera'],
+        ['V', 'Photo mode'],
+        ['I', 'Instant replay'],
         [
           'R',
           s.lesson ? 'Restart lesson' : s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s',
@@ -301,7 +308,7 @@ function tuning(s, save, device) {
   return `<div class="controlsPage">${tabs}${content()}${resume(s)}</div>`
 }
 
-export function pauseMenu(s, save, active, device, hasGhost) {
+export function pauseMenu(s, save, active, device, hasGhost, camera = 'Chase') {
   const contract = s.delivery ?? (s.unloading ? (s.lesson?.bill ?? save.courier.last) : null)
   const sky = conditions(save, {}, contract)
   const content =
@@ -311,7 +318,7 @@ export function pauseMenu(s, save, active, device, hasGhost) {
         ? weather(s, sky, contract)
         : active === 'settings'
           ? settings(s, save, hasGhost)
-          : flight(s, save, sky)
+          : flight(s, save, sky, camera)
   return `<div class="pauseTabs" role="group" aria-label="${tr('Pause menu')}">
     ${sections.map(([name, label, glyph]) => `<button data-section="${name}" aria-pressed="${name === active}">${icon(glyph)}${tr(label)}</button>`).join('')}
   </div>

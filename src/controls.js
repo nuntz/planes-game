@@ -134,7 +134,9 @@ export function vibrate(pad, duration, strength) {
 // aircraft list as mouse and keyboard. Always focus a visible action first.
 export function focusMenu(host, direction) {
   if (!direction && host.contains(document.activeElement)) return document.activeElement
-  const buttons = Array.from(host.querySelectorAll('button:enabled')).filter((b) => b.getClientRects().length)
+  const buttons = Array.from(host.querySelectorAll('button:enabled, input[type=range]:enabled')).filter(
+    (b) => b.getClientRects().length,
+  )
   const current = document.activeElement
   let target
   if (!buttons.includes(current)) {
@@ -143,6 +145,15 @@ export function focusMenu(host, direction) {
       host.querySelector('[data-section][aria-pressed="true"]:not([data-section="flight"])') ||
       host.querySelector('.primary') ||
       buttons[0]
+  } else if (direction === 'right' && current.matches('.retryActions button:not(:last-child)')) {
+    target = current.nextElementSibling
+  } else if (direction === 'left' && current.matches('.retryActions button:not(:first-child)')) {
+    target = current.previousElementSibling
+  } else if (direction === 'down' && current.matches('.currentFlight .primary')) {
+    // Resume spans both columns. Always start at the first camera action.
+    target = host.querySelector('[data-camera]')
+  } else if (direction === 'up' && current.matches('.cameraActions button')) {
+    target = host.querySelector('.currentFlight .primary')
   } else if (direction === 'up' && current.matches('.currentFlight .primary')) {
     // The large non-interactive aircraft preview sits between Resume and the tabs.
     target = host.querySelector('[data-section="flight"]')

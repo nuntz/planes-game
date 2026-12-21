@@ -506,14 +506,14 @@ export function shadowPass(renderer, scene, projector) {
   })
   depth.defaultAttributeValues = { region: [0] }
   depth.onBeforeCompile = (shader) => vegetationShader(shader, sunlight)
-  return (position, freeFlight, time, ground = 0) => {
+  return (position, freeFlight, time, ground = 0, focus = position) => {
     sunlight.planeCenter.value.copy(position)
     scene.overrideMaterial = depth
-    hills(position, freeFlight, time)
+    hills(focus, freeFlight, time)
     // Cover the bilinear comparison footprint on grazing slopes without
     // adding a large constant offset to flat roads and runways.
     depth.polygonOffsetFactor = 2.6
-    close(position, ground)
+    close(focus, ground)
     depth.polygonOffsetFactor = 1.3
     beacon.draw(renderer, scene, sunlight.beaconPower.value > 0)
     plane.draw(renderer, scene, position, sunlight.sunDir.value)

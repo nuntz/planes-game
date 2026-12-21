@@ -35,6 +35,7 @@ const glass = new T.ShaderMaterial({
 })
 export function canopy(root, x, y, z, w, h, d) {
   const mesh = new T.Mesh(new T.SphereGeometry(1, 30, 18).scale(w, h, d), glass)
+  mesh.name = 'canopy'
   mesh.position.set(x, y, z)
   root.add(mesh)
 }

@@ -1,5 +1,9 @@
 import './style.css'
 import './pause.css'
+import './studio.css'
+import { flightViews } from './camera.js'
+import { flightRecorder, ghostClip } from './replay.js'
+import { studioControls, studioSky, savePhoto } from './studio.js'
 import { setLanguage, tr } from './i18n.js'
 import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
 import { migrateCourier, buyLivery, equipLivery, deliver, contracts } from './deliveries.js'
@@ -67,6 +71,8 @@ let crash = null,
   orbit = 0,
   drag = null,
   axis = null
+const recorder = flightRecorder()
+let studio
 const keys = flightKeys()
 const touchKeys = new Map()
 const taps = new Set()
@@ -80,7 +86,7 @@ const mouse = flightMouse(
   $('mouseStick'),
   settings,
   () => {
-    if (panel || crash) return false
+    if (studio || panel || crash) return false
     useDevice('mouse')
     focusFlight()
     go()
@@ -124,7 +130,7 @@ function persist() {
   }
 }
 function syncAudio() {
-  audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, panel)
+  audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, studio ? 'pause' : panel)
 }
 function setSound(toggle = false) {
   if (toggle) save.audio = !save.audio
@@ -183,7 +189,8 @@ function open(name, index) {
     selection = s.delivery ?? contracts(from, courier)[index?.slot ?? 0]
   }
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
-  menu(panel, s, save, selection, earned, !!ghost, !!pauseOrigin)
+  if (name === 'replays') selection = recorder.recent()?.duration
+  menu(panel, s, save, selection, earned, !!ghost, !!pauseOrigin, flightViews[mode])
   if (panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel) {
     if (returning && (device === 'keyboard' || device === 'gamepad'))
@@ -246,12 +253,48 @@ function retry() {
 function go() {
   if (ready) {
     ready = false
+    if (s.gear) recorder.record(s, sky, elapsed, courier.equipped)
     recordPose(s)
     $('toast').textContent = ''
     beep([440, 660])
   }
 }
+// Keep the source panel mounted, including its scroll position and selection.
+// Closing a replay from the results screen must never start another flight.
+function enterStudio(source) {
+  const recent = source === 'recent'
+  const finish = source === 'finish'
+  const id = finish ? s.id : Number(source)
+  const record = finish ? s : save.records[id]
+  const clip = recent
+    ? recorder.recent()
+    : source && ghostClip(finish ? s.trace.frames : loadGhost(id, record), id, record?.splits)
+  if (source && !clip) {
+    if (panel) return open('replays')
+    return toast(tr('Fly a little longer to record a replay'))
+  }
+  const title = clip ? tr(recent ? 'Instant replay' : missions[id].name) : tr(regionAt(s.x, s.z).name)
+  const previous = document.activeElement
+  clear()
+  $('world').inert = true
+  $('hud').hidden = $('overlay').hidden = true
+  studio = studioControls(clip, title, () => {
+    studio = null
+    clear()
+    $('world').inert = false
+    $('hud').hidden = false
+    $('overlay').hidden = !panel
+    painted = false
+    syncAudio()
+    if (!panel) focusFlight()
+    else if (previous.tagName === 'BUTTON') previous.focus({ preventScroll: true })
+    else if (device === 'gamepad') focusMenu($('overlay'))
+  })
+  syncAudio()
+}
+
 document.addEventListener('click', (e) => {
+  if (studio) return
   const b = e.target.closest('button')
   if (!b) {
     if (e.target === $('overlay')) open('')
@@ -259,6 +302,13 @@ document.addEventListener('click', (e) => {
   }
   const data = b.dataset
   if (device !== 'gamepad' && e.detail) b.blur()
+  if ('photo' in data) return enterStudio()
+  if ('replay' in data) return enterStudio(data.replay)
+  if ('camera' in data) {
+    changeCamera()
+    b.lastChild.textContent = tr(flightViews[mode])
+    return
+  }
   if ('lesson' in data) {
     if (e.pointerType === 'mouse' && settings.mouseMode !== 'look') useDevice('mouse')
     return beginLesson()
@@ -433,6 +483,15 @@ addEventListener(
   (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = keyName(e)
+    if (studio) {
+      if (device === 'gamepad') useDevice('keyboard')
+      return studio.keydown(e, k)
+    }
+    if ((k === 'KeyV' || k === 'KeyI') && (!panel || panel === 'pause')) {
+      e.preventDefault()
+      if (!e.repeat) enterStudio(k === 'KeyI' ? 'recent' : undefined)
+      return
+    }
     if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
     if (!panel && !s.lesson && k === 'KeyL' && !$('school').hidden) {
       wake()
@@ -483,8 +542,16 @@ addEventListener(
   },
   { capture: true },
 )
-addEventListener('keyup', (e) => keys.release(keyName(e)), { capture: true })
+addEventListener(
+  'keyup',
+  (e) => {
+    if (studio) studio.keyup(keyName(e))
+    else keys.release(keyName(e))
+  },
+  { capture: true },
+)
 addEventListener('pointerdown', (e) => {
+  if (studio) return
   wake()
   if (e.pointerType === 'touch') useDevice('touch')
   else if (e.pointerType === 'mouse' && device === 'gamepad') useDevice('mouse')
@@ -509,6 +576,7 @@ addEventListener('pointerdown', (e) => {
   }
 })
 function move(e) {
+  if (studio) return
   if (e.pointerType === 'mouse' && !panel && !crash) mouse.move(e)
   if (drag?.id === e.pointerId) orbit = ((e.clientX - drag.x) * 5) / innerWidth
   if (e.pointerId === axis) {
@@ -547,8 +615,9 @@ function togglePause(back = true) {
   open(panel ? '' : 'pause')
 }
 function changeCamera() {
-  mode = (mode + 1) % 3
-  toast(tr(['Chase', 'Wide', 'Overhead'][mode]))
+  mode = (mode + 1) % flightViews.length
+  $('hud').classList.toggle('cockpit', flightViews[mode] === 'Cockpit')
+  toast(tr(flightViews[mode]))
 }
 function buzz(duration, strength) {
   if (settings.rumble && device === 'gamepad') vibrate(pad.pad, duration, strength)
@@ -574,6 +643,7 @@ function pollController(t) {
   }
   if (pad.lost && device === 'gamepad') {
     useDevice('keyboard')
+    if (studio) return studio.blur()
     if (!panel && !ready) open('pause')
     if ($('padLost')) $('padLost').hidden = false
     return
@@ -585,6 +655,7 @@ function pollController(t) {
     wake()
   }
   if (device !== 'gamepad') return
+  if (studio) return studio.controller(pad)
   const pressed = pad.pressed
   if (pressed & buttons.pause) return open(panel ? '' : 'pause')
   if (panel) {
@@ -606,6 +677,7 @@ addEventListener('visibilitychange', syncAudio)
 addEventListener('focus', syncAudio)
 addEventListener('blur', () => {
   audioMode(false)
+  if (studio) return studio.blur()
   clear()
   if (!ready && !panel) open('pause')
 })
@@ -631,7 +703,20 @@ function frame(t) {
   let dt = clamp((t - last) / 1000, 0, 0.2)
   last = t
   pollController(t)
-  if (!panel || !painted) {
+  if (studio) {
+    const shot = studio.update(dt, device === 'gamepad' && document.hasFocus() ? pad : null)
+    if (shot) {
+      const impact = shot.clip ? null : crash
+      const pose = shot.pose ?? impact?.pose ?? s
+      const light = studioSky(pose.sky ?? sky, shot.lens.hour)
+      view.render(pose, pose.clock ?? elapsed, shot.step, light, pose.finish ?? courier.equipped, {
+        studio: shot,
+        crash: impact,
+        mode,
+      })
+      if (shot.save) savePhoto(studio.downloaded)
+    }
+  } else if (!panel || !painted) {
     elapsed += dt
     const look = device === 'gamepad' ? pad.look : null
     const blend = 1 - Math.exp(-dt * 9)
@@ -772,21 +857,17 @@ function frame(t) {
         : record && ghost
           ? replayPose(ghost, s.time + s.penalty)
           : pacePlane(s)
-    const active = view.render(
-      pose,
-      elapsed,
-      dt,
+    const active = view.render(pose, elapsed, dt, sky, courier.equipped, {
       ready,
       mode,
       orbit,
-      save.visited,
+      visited: save.visited,
       crash,
-      sky,
-      save.rainbow,
+      alwaysRainbow: save.rainbow,
       pace,
       lookHeight,
-      courier.equipped,
-    )
+    })
+    if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped)
     motor(s, !ready && !panel && !crash, sky, view.soundScene)
     updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true

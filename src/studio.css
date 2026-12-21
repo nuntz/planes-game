@@ -1,0 +1,444 @@
+.cameraActions button {
+  color: #83f5df;
+  background: #3befe715;
+}
+.destinations [data-panel='replays'] i {
+  color: #ffb773;
+  background: #ffab631c;
+}
+section.replays {
+  max-width: 550px;
+}
+#studio {
+  position: fixed;
+  inset: 0;
+  outline: none;
+  cursor: grab;
+  font-size: 14px;
+  --margin: max(10px, var(--edge));
+}
+#studio:active {
+  cursor: grabbing;
+}
+#studio.clean > * {
+  display: none;
+}
+#studio .glass {
+  cursor: default;
+}
+#studio button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+#studio button:hover {
+  background-color: #ffffff21;
+}
+#studio button[aria-pressed='true'] {
+  color: #87ffe9;
+  background: #59ffde22;
+}
+#studio button:focus-visible,
+body[data-input='gamepad'] #studio :is(button, input):focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 0;
+}
+.studioTitle,
+.studioTools,
+.studioDock,
+.lensPanel,
+.movePad > * {
+  position: absolute;
+}
+.studioTitle,
+.studioTools,
+.cameraBar,
+.views,
+.timeline,
+.hours {
+  display: flex;
+  align-items: center;
+}
+.studioTitle,
+.studioTools {
+  top: var(--margin);
+}
+.studioTitle {
+  left: var(--margin);
+  max-width: calc(100% - 190px - 2 * var(--margin));
+  padding: 10px 17px;
+  gap: 12px;
+}
+.studioTitle svg {
+  color: var(--gold);
+  height: 26px;
+  width: 26px;
+}
+.studioTitle strong {
+  display: block;
+  font: italic 800 25px/1 var(--display);
+  text-transform: uppercase;
+}
+.studioTitle small {
+  display: block;
+  font-size: 13px;
+  color: #bde4fa;
+  margin-top: 3px;
+}
+.studioTools,
+.lensPanel {
+  right: var(--margin);
+}
+.studioTools,
+.studioDock > .glass {
+  padding: 6px;
+}
+.studioDock {
+  bottom: var(--margin);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--margin));
+}
+.studioHint {
+  pointer-events: none;
+  text-align: center;
+  margin: 0 auto 12px;
+  font-size: 13px;
+  text-shadow:
+    0 1px 4px #001327,
+    0 0 7px #001327,
+    0 1px 2px #001327;
+}
+.cameraBar,
+.views {
+  gap: 4px;
+  justify-content: center;
+}
+.views {
+  flex: 1;
+  border-right: 1px solid #ffffff30;
+  padding-right: 6px;
+}
+#studio .views button {
+  flex: 1 0 auto;
+  padding-inline: 16px;
+}
+#studio [data-action='capture'],
+#studio [data-action='play'] {
+  color: var(--ink);
+  background: var(--gold);
+}
+#studio [data-action='capture'] {
+  padding: 0 15px;
+}
+#studio :is([data-action='capture'], [data-action='play']):hover {
+  background: #ffdc73;
+}
+#studio [data-action='rate'] {
+  width: 58px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline {
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ffffff26;
+  margin-bottom: 6px;
+}
+.timeline time {
+  min-width: 65px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.timeline time + input {
+  flex: 1;
+  min-width: 48px;
+  width: 0;
+}
+#studio input {
+  margin: 0;
+  cursor: pointer;
+  height: 30px;
+  accent-color: #70ffe1;
+}
+.lensPanel {
+  top: calc(var(--margin) + 66px);
+  width: min(315px, 100% - 2 * var(--margin));
+  padding: 16px;
+  max-height: calc(100% - 206px - 2 * var(--margin));
+  overflow: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+.lensPanel label {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  text-transform: none;
+  font: inherit;
+}
+.lensPanel input,
+.lensPanel button[data-action] {
+  width: 100%;
+}
+.lensPanel output {
+  margin-left: auto;
+  color: #70ffe1;
+  font-variant-numeric: tabular-nums;
+}
+#studio .hours button {
+  padding: 0 4px;
+  flex: auto;
+  font-size: 13px;
+}
+.hours {
+  border-top: 1px solid #ffffff30;
+  padding: 8px 0;
+}
+.thirds,
+.thirds::after {
+  position: absolute;
+  inset: 0 33.333%;
+  pointer-events: none;
+  border-inline: 1px solid #ffffffaa;
+  filter: drop-shadow(0 1px 1px #0004);
+}
+.thirds::after {
+  content: '';
+  inset: 33.333% -100%;
+  border: none;
+  border-block: 1px solid #ffffffaa;
+}
+.movePad {
+  display: none;
+}
+.panStick,
+.elevator {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.panStick {
+  left: var(--margin);
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+.panStick i {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #70ffe1;
+}
+.elevator {
+  right: var(--margin);
+  font-size: 24px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .movePad {
+    display: block;
+  }
+}
+@media (max-width: 840px), (max-height: 540px) {
+  #studio {
+    --margin: 10px;
+    font-size: 13px;
+  }
+  #studio button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 6px;
+  }
+  #studio button svg {
+    width: 18px;
+  }
+  .studioTitle {
+    padding: 8px 10px;
+    gap: 6px;
+    max-width: calc(100% - 185px);
+  }
+  .studioTitle strong {
+    font-size: 20px;
+  }
+  .studioTitle small {
+    font-size: 11px;
+  }
+  #studio .views button {
+    padding-inline: 7px;
+  }
+  .studioHint {
+    font-size: 12px;
+    margin-bottom: 7px;
+  }
+  .lensPanel {
+    top: 68px;
+    max-height: calc(100% - 205px);
+  }
+  #studio [data-action='rate'] {
+    width: 42px;
+  }
+  .timeline {
+    gap: 0;
+  }
+  .timeline time {
+    min-width: 52px;
+    font-size: 11px;
+  }
+  .timeline input + time {
+    margin-right: auto;
+  }
+}
+@media (max-width: 670px), (max-height: 540px) {
+  #studio .cameraBar span,
+  .studioTitle > svg {
+    display: none;
+  }
+  #studio [data-action='capture'] {
+    padding: 0 10px;
+  }
+  .studioDock {
+    width: min(540px, 100% - 20px);
+  }
+  .views {
+    gap: 1px;
+    padding-right: 3px;
+  }
+  #studio .views button {
+    padding-inline: 4px;
+    font-size: clamp(11px, 2.9vw, 13px);
+    flex: auto;
+  }
+  .cameraBar {
+    gap: 2px;
+  }
+  .studioDock > .glass,
+  .studioTools {
+    padding: 4px;
+  }
+  .timeline {
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 480px) {
+  .studioDock:has(.timeline) .cameraBar {
+    flex-wrap: wrap;
+  }
+  .studioDock:has(.timeline) .views {
+    flex-basis: 100%;
+    border: 0;
+    padding: 0;
+  }
+  #studio .studioDock:has(.timeline) .cameraBar span {
+    display: inline;
+  }
+  .studioDock:has(.timeline) .cameraBar > button {
+    flex: 1;
+  }
+  .timeline time:nth-of-type(2) {
+    display: none;
+  }
+  .lensPanel {
+    max-height: calc(100% - 250px);
+  }
+  .studioHint {
+    max-width: 320px;
+  }
+}
+@media (max-height: 540px) {
+  .studioHint,
+  .studioTitle small {
+    display: none;
+  }
+  .lensPanel {
+    padding: 9px;
+    top: 60px;
+    max-height: calc(100% - 167px);
+  }
+  .lensPanel label {
+    flex-wrap: nowrap;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .lensPanel input {
+    width: 42%;
+  }
+  .lensPanel output {
+    order: 1;
+  }
+  .hours {
+    padding: 0;
+  }
+  .subjects {
+    display: flex;
+    gap: 4px;
+  }
+  #studio .subjects button {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+}
+
+#hud.cockpit #controls {
+  display: none;
+}
+#hud.cockpit :is(#launch, #recover, #split) {
+  bottom: 28%;
+}
+@media (min-width: 1150px) and (min-height: 610px) {
+  #studio.cockpit .studioDock {
+    bottom: auto;
+    top: var(--margin);
+  }
+  #studio.cockpit .studioHint {
+    display: none;
+  }
+  #studio.cockpit:has(.timeline) .lensPanel {
+    top: calc(var(--margin) + 122px);
+  }
+}
+@media (max-width: 700px) {
+  .cameraActions button {
+    min-height: 36px;
+  }
+  .pause .destinations button {
+    min-height: 36px;
+  }
+}
+@media (max-width: 700px) and (max-height: 880px) {
+  section.pause,
+  section.tuning {
+    margin-top: 0;
+  }
+  .pause .flightArt {
+    height: 86px;
+  }
+  .pause .destinations {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .pause .destinations button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1px 6px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .pause .destinations i {
+    grid-row: span 2;
+  }
+  .pause .destinations button > svg {
+    display: none;
+  }
+  .pause .destinations small {
+    margin: 0;
+    font-size: 11px;
+  }
+}

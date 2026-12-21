@@ -1,0 +1,118 @@
+import * as T from 'three'
+import { clamp, flightSurface, mix } from './world.js'
+import { fleet } from './planes.js'
+
+export const flightViews = ['Chase', 'Wide', 'Overhead', 'Cockpit']
+
+// A lens in aircraft coordinates. Look input rotates the pilot's head,
+// independently of the airframe's full pitch, roll and heading.
+export function pilotView(camera, plane, yaw, pitch) {
+  const airliner = fleet[plane.userData.id].frame === 7
+  camera.position
+    .set(0, airliner ? 1.65 : 1.49, airliner ? -4.05 : -1.74)
+    .applyQuaternion(plane.quaternion)
+    .add(plane.position)
+  camera.quaternion.copy(plane.quaternion)
+  camera.rotateY(-clamp(yaw, -1.48, 1.48))
+  camera.rotateX(pitch - 0.07)
+}
+
+function aboveGround(p, height) {
+  p.y = Math.max(p.y, flightSurface(p.x, p.z) + height)
+}
+
+export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank, crash) {
+  const { altitude, pitch } = gear
+  const back =
+    (mode === 'Wide' ? 27 : mode === 'Overhead' ? 15 : 17.6) *
+      Math.max(1, 1.33 / camera.aspect) *
+      Math.max(1, plane.userData.span / 6.5) +
+    (crash?.age || 0) * 10
+  const low = gear.down || gear.departing || s.afloat || fleet[s.plane].frame === 6
+  const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
+  const heading = gear.heading + orbit
+  const theta = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - pitch * follow
+  camera.position.set(
+    s.x - Math.sin(heading) * back * Math.cos(theta),
+    altitude + Math.sin(theta) * back,
+    s.z + Math.cos(heading) * back * Math.cos(theta),
+  )
+  aboveGround(camera.position, 3)
+  const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
+  camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
+}
+
+export class PhotoCamera {
+  position = new T.Vector3()
+  facing = new T.Euler(0, 0, 0, 'YXZ')
+  motion = new T.Vector3()
+  constructor(clip) {
+    this.clip = clip
+    this.reset()
+  }
+  reset() {
+    this.exposure = this.roll = 0
+    this.hour = null
+    this.hidePlane = false
+    this.rings = !!this.clip?.rings
+    this.select(this.clip ? 'Chase' : 'Orbit')
+  }
+  select(mode) {
+    this.mode = mode
+    this.yaw = mode === 'Orbit' ? -0.72 : 0
+    this.pitch = mode === 'Orbit' ? -0.23 : 0
+    this.distance = 1
+    if (mode === 'Free') {
+      // Detach without a jump, even from a banked cockpit.
+      this.yaw = -this.facing.y
+      this.pitch = this.facing.x
+      this.roll = T.MathUtils.radToDeg(this.facing.z)
+    } else {
+      this.fov = mode === 'Cockpit' ? 72 : mode === 'Orbit' ? 45 : mode === 'Fly-by' ? 32 : 56
+      this.roll = 0
+    }
+  }
+  look(dx, dy) {
+    this.yaw += dx
+    this.pitch = clamp(this.pitch + dy, -1.54, 1.54)
+    if (this.mode === 'Chase') this.pitch = clamp(this.pitch, -0.55, 0.55)
+    if (this.mode === 'Cockpit') this.yaw = clamp(this.yaw, -1.48, 1.48)
+  }
+  move(right, up, forward) {
+    this.motion.set(right, 0, -forward).applyEuler(this.facing)
+    this.motion.y += up
+    this.position.add(this.motion)
+  }
+  place(camera, plane, gear, s, seconds) {
+    const p = camera.position
+    if (this.mode === 'Free') {
+      aboveGround(this.position, 1.2)
+      p.copy(this.position)
+      camera.rotation.set(this.pitch, -this.yaw, 0, 'YXZ')
+    } else if (this.mode === 'Orbit') {
+      const radius =
+        19 * this.distance * Math.max(1, 1.24 / camera.aspect) * Math.max(1, plane.userData.span / 6)
+      camera.rotation.set(this.pitch, -gear.heading - this.yaw, 0, 'YXZ')
+      p.set(0, 0, radius).applyQuaternion(camera.quaternion).add(plane.position)
+      aboveGround(p, 1)
+      camera.lookAt(plane.position)
+    } else if (this.mode === 'Fly-by') {
+      // A fixed trackside vantage for each shot. Seeking to the same
+      // timestamp always gives the same pan, independent of playback speed.
+      const shot = Math.floor(seconds / 4)
+      const pass = this.clip.sample(Math.min(this.clip.duration, shot * 4 + 2))
+      const side = (shot % 2 ? -1 : 1) * 36 * Math.max(1, 0.95 / camera.aspect)
+      p.set(pass.x + side * Math.cos(pass.heading), pass.y + 6, pass.z + side * Math.sin(pass.heading))
+      aboveGround(p, 3)
+      camera.lookAt(plane.position)
+    } else if (this.mode === 'Cockpit') {
+      pilotView(camera, plane, this.yaw, this.pitch)
+    } else {
+      chaseView(camera, plane, gear, s, this.mode, this.yaw, this.pitch, 0)
+    }
+    camera.rotateZ(T.MathUtils.degToRad(this.roll))
+    this.position.copy(p)
+    this.facing.setFromQuaternion(camera.quaternion)
+    camera.fov = this.fov
+  }
+}

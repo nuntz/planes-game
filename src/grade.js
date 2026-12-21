@@ -52,6 +52,7 @@ export function colorGrade(renderer) {
     varying vec2 coord;
     uniform sampler2D frame, glow;
     uniform bool bloom;
+    uniform float exposure;
     void main(){
       vec3 c=texture2D(frame,coord).rgb;
       if(bloom){
@@ -65,15 +66,16 @@ export function colorGrade(renderer) {
       }
       // A short shoulder preserves rich midtones and rounds off hot glints.
       c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.055);
-      c=max(vec3(0.),c);
+      c=max(vec3(0.),c)*exposure;
       gl_FragColor=vec4(min(c,vec3(.74))+.26*(1.-exp(-max(c-.74,0.)/.26)),1.);
       #include <colorspace_fragment>
     }
   `,
-    { frame, glow, bloom: { value: false } },
+    { frame, glow, exposure: { value: 1 }, bloom: { value: false } },
   )
   let sceneTarget, bloomTarget
-  return (scene, view, rich) => {
+  return (scene, view, rich, stops = 0) => {
+    finish.material.uniforms.exposure.value = 2 ** stops
     renderer.getDrawingBufferSize(size)
     if (!sceneTarget || rich !== !!bloomTarget) {
       sceneTarget?.dispose()

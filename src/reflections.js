@@ -64,13 +64,19 @@ export function seaReflections(renderer, scene) {
   const last = new T.Vector3()
   const rotation = new T.Quaternion()
   let painted = -Infinity
-  return (camera, time) => {
+  return (camera, time, force = false) => {
     const strength =
       (1 - T.MathUtils.smoothstep(camera.position.y, 480, 990)) * (1 - sunlight.cloud.value * 0.8)
     seaMirror.coastStrength.value = strength
     if (!strength) return
     const moved = last.distanceToSquared(camera.position) > 4 || rotation.angleTo(camera.quaternion) > 0.009
-    if (time - painted < (moved ? 1 / 30 : 0.25) && last.distanceToSquared(camera.position) < 25 ** 2) return
+    if (
+      !force &&
+      time >= painted &&
+      time - painted < (moved ? 1 / 30 : 0.25) &&
+      last.distanceToSquared(camera.position) < 25 ** 2
+    )
+      return
     painted = time
     last.copy(camera.position)
     rotation.copy(camera.quaternion)

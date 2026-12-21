@@ -23,6 +23,14 @@ import { split, raceTime } from './racing.js'
 
 export const $ = (id) => document.getElementById(id)
 const glyphs = {
+  camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+  film: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>',
+  eye: '<path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  grid: '<path d="M8 3v18m8-18v18M3 8h18M3 16h18"/>',
+  loop: '<path d="M3 11V9q0-3 3-3h14l-4-4m5 11v2q0 3-3 3H4l4 4"/>',
+  previous: '<path d="M6 5v14m12-13L9 12l9 6Z"/>',
+  next: '<path d="M18 5v14M6 6l9 6-9 6Z"/>',
+  reset: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>',
   play: '<path d="M6 4v16l14-8Z" fill="currentColor"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
   compass: '<circle cx="12" cy="12" r="10"/><path d="M17 7l-3 7-7 3 3-7Z"/>',

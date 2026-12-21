@@ -70,7 +70,9 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Shift | Boost. Release to recharge |
 | Space | Brake and tighten turns |
 | Q / E | Roll left / right |
-| C | Change chase view |
+| C | Cycle Chase, Wide, Overhead and Cockpit |
+| V | Freeze the flight and open photo mode |
+| I | Watch the last minute of flight |
 | Alt + mouse drag or swipe the sky on touchscreens | Look around |
 | R | Retry the current leg with a four-second penalty, or restart Flyby Run |
 | Shift + R | Restart a mission from the first checkpoint with a fresh clock |
@@ -78,6 +80,31 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | J | Open or close Postcards during missions and free flight |
 | F | Mute or restore all sound, including music |
 | Esc / P | Pause or resume. Esc also goes back within Pause |
+
+## Cameras, photos and replays
+
+Press **C**, use **Y / △** on a controller or tap the eye button in **Pause → Flight** to change views. **Cockpit** follows the aircraft through a full roll. The panel shows speed, attitude, altitude and heading. Use the right stick, Alt-drag or swipe to look out a side window.
+
+Press **V** or choose **Pause → Photo mode** to freeze the world. Drag to orbit the plane. Scroll or pinch to move closer. Choose **Free** to detach at the current angle, then fly the camera down a valley or ahead of the plane.
+
+| Camera control | Keyboard and mouse | Touch | Controller |
+| --- | --- | --- | --- |
+| Look around | Drag or arrow keys | Drag | Right stick |
+| Move in Free | WASD, hold Shift for speed | Left stick | Left stick |
+| Descend / ascend | Q / E | − / + | LB / RB |
+| Zoom | Wheel or − / = | Pinch | Triggers |
+| Hide or restore controls | H or click the clear view | Eye or tap the clear view | X / □ |
+| Return to the flight or previous menu | Esc | Close | B / ○ |
+
+Open **Lens** for field of view, tilt, exposure and temporary lighting. Tap the active time of day again to restore the original sky. Turn off **Show aircraft** for an unobstructed landscape. Use **G** for a thirds grid and **R** to reset the camera. **Save PNG** captures the scene without menus, flight instruments from the HUD or grid. It keeps the screen’s aspect ratio and uses a larger render buffer on smaller screens. Lighting changes stay in the viewer.
+
+### Watch a flight
+
+Press **I** or choose **Pause → Replays → Instant replay** for up to 60 seconds of the latest flight, including free flight, takeoffs and landings. This recording stays in memory and clears on reload. After a ring course, choose **Watch replay** to see the run you just finished. Find saved personal bests under **Replays** or select **Watch best run** on the flight map.
+
+Drag the timeline to pause and seek. Press **Space** to play or pause and **,** or **.** to step by 1/30 second. Cycle the speed from ¼× to 4× or loop a run. **Fly-by** pans from a new vantage point every four seconds. All the photo controls work during playback, including **Save PNG**. On ring courses you can hide the rings under **Lens**.
+
+Replays show the recorded aircraft without other air traffic. Instant replays include the flight’s sky and paint. Saved ghosts contain the path, attitude and aircraft type, so the viewer estimates speed, uses the current sky and livery, and skips penalty time at respawns. Watching a flight never advances the live clock or awards progress.
 
 ## Sound
 
@@ -241,6 +268,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
+- `node check.mjs studio` checks cockpit and photo mode, PNG export, instant and saved replays, paused progress and responsive layouts. Add `touch` to run with touch enabled.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.
 - `node check.mjs streets` checks the new approaches to villages, hill railways, the ferry landing and landmark courtyards. Use `VIEWS=ferry,launch-rail,mill-road node check.mjs streets` for a short tour.
