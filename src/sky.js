@@ -154,7 +154,8 @@ export function skyDome() {
    float pixel=length(dFdy(v));
    float f=1.-exp(-max(0.,v.y)*4.6);
    float g=max(dot(v,solar),0.);
-   vec3 color=skyGradient(v.y,f,g);
+   vec3 base=skyGradient(v.y,f,g);
+   vec3 color=base;
    // High, windswept brushstrokes above the solid banks. Intersect a distant
    // horizontal layer so they hold their position through banks and loops.
    if (v.y>.025 && cloud<1. && night<1.) {
@@ -241,6 +242,9 @@ export function skyDome() {
      vec3 rainSky=mist*(1.-f*(.19+.74*smoothstep(.27,.78,band)));
      color=mix(color,rainSky,cloud);
    }
+   // Some packed HDR targets turn NaNs into black before post-processing.
+   // Keep the underlying sky if an atmospheric effect is undefined.
+   if(any(isnan(color)) || any(isinf(color))) color=base;
    color=mix(mist,color,smoothstep(-.015,.11,v.y));
    color=mix(color,mist,.94*immersion)+vec3(.55,.69,.91)*flash;
    gl_FragColor=vec4(color,1.);

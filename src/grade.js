@@ -117,6 +117,28 @@ export function colorGrade(renderer) {
     uniform bool bloom, smoothEdges;
     uniform float exposure, edgeBlur;
     ${refraction}
+    // A single non-finite HDR sample can turn a whole bilinear footprint
+    // black. Recover only those pixels from unfiltered neighbours.
+    bool invalidColor(vec3 c){
+      return any(isnan(c)) || any(isinf(c));
+    }
+    vec3 recover(vec2 uv){
+      const ivec2 offsets[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
+      ivec2 size=textureSize(frame,0);
+      ivec2 pixel=clamp(ivec2(uv*vec2(size)),ivec2(0),size-1);
+      vec3 center=texelFetch(frame,pixel,0).rgb;
+      if(!invalidColor(center)) return center;
+      vec3 sum=vec3(0.);
+      float count=0.;
+      for(int i=0;i<4;i++){
+        vec3 tap=texelFetch(frame,clamp(pixel+offsets[i],ivec2(0),size-1),0).rgb;
+        if(!invalidColor(tap)){
+          sum+=tap;
+          count+=1.;
+        }
+      }
+      return sum/max(count,1.);
+    }
     // Without hardware MSAA, follow the local edge instead of blurring
     // the whole frame. Off-centre bilinear samples cover a 3x3 footprint.
     float luma(vec2 uv){
@@ -152,6 +174,7 @@ export function colorGrade(renderer) {
         c=.28*c+.18*streak;
       }
       if(bloom){
+        if(invalidColor(c)) c=recover(uv);
         vec2 r=1.42/vec2(textureSize(glow,0));
         vec4 sum=vec4(0.);
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){

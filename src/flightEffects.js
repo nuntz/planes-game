@@ -267,7 +267,9 @@ export function trail(scene, width, opacity) {
       uniform bool ice;
       uniform vec3 tint;
       void main(){
-        float core=1.-abs(shape.x);
+        // MSAA can sample a ribbon edge with the pixel centre outside it.
+        // Keep the base of pow nonnegative and the edge fully transparent.
+        float core=max(0.,1.-abs(shape.x));
         float soft=core*core*(3.-2.*core);
         vec3 hue=mix(vec3(.88,.98,1.),vec3(1.,.72,.54),dusk);
         hue=mix(hue,vec3(.21,.78,1.),night*.54+power*.39);
@@ -276,7 +278,7 @@ export function trail(scene, width, opacity) {
         float filament=pow(core,6.)*power;
         hue=mix(hue,vec3(.085,.72,1.),power*.78)+vec3(1.8,1.3,.93)*filament;
         if(dot(tint,tint)>0.) hue=tint*(1.+power*.6)+vec3(.32)*filament;
-        float fade=1.-shape.y;
+        float fade=clamp(1.-shape.y,0.,1.);
         if(ice){
           hue=mix(vec3(1.15,1.23,1.3),vec3(1.,.64,.42),dusk);
           hue=mix(hue,vec3(.19,.28,.46),night);

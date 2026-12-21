@@ -11,6 +11,7 @@ export default async function effects(page, shot) {
     sessionStorage.removeItem('effect')
   })
   const views = [
+    ['mist-sky', 10, 'Clear', { x: -5110, y: 495, z: 2010, heading: -0.157, pitch: 0.24 }],
     ['shafts', 6, 'Clear', { x: -770, y: 400, z: 1500, heading: 0.21, pitch: 0.24 }],
     ['hot-strip', 12, 'Clear', { x: -440, y: 23, z: 940, pitch: 0.06 }],
     ['jet-cone', 10, 'Breeze', { plane: 3, x: 0, y: 780, z: 450, speed: 106, boost: true, condensedAt: -0.22 }],
@@ -35,7 +36,23 @@ export default async function effects(page, shot) {
     await page.evaluate((s) => sessionStorage.setItem('effect', JSON.stringify(s)), save)
     await page.reload()
     await page.waitForSelector('#title:text("Free flight")')
+    await page.waitForSelector('#loading', { state: 'detached' })
     await shot(name)
+    if (name === 'mist-sky') {
+      // Read the sky before the compositor scales the canvas and overlays the HUD.
+      const dark = await page.locator('#world').evaluate(async (canvas) => {
+        await new Promise(requestAnimationFrame)
+        const gl = canvas.getContext('webgl2')
+        const w = canvas.width, h = Math.floor(canvas.height / 3)
+        const pixels = new Uint8Array(w * h * 4)
+        gl.readPixels(0, canvas.height - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        let count = 0
+        for (let i = 0; i < pixels.length; i += 4)
+          if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 24) count++
+        return count
+      })
+      assert.equal(dark, 0, 'black pixels in the daylight sky')
+    }
     assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0, name)
   }
 }
