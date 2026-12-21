@@ -1,7 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { flightKeys } from '../src/keyboard.js'
-import { launch, advance } from '../src/flight.js'
+import { launch, advance, topSpeed } from '../src/flight.js'
+
+test('climbs cost airspeed, dives build it, and leveling out gradually restores cruise', () => {
+  for (const lift of [1, -1]) {
+    const s = launch(-1)
+    const cruise = s.speed
+    for (let i = 0; i < 120; i++) advance(s, { lift }, 1 / 60)
+    const change = (cruise - s.speed) * lift
+    assert.ok(change > 5, `lift ${lift} left speed at ${s.speed} m/s`)
+    for (let i = 0; i < 60; i++) advance(s, {}, 1 / 60)
+    const remaining = (cruise - s.speed) * lift
+    assert.ok(remaining > 1 && remaining < change)
+    for (let i = 0; i < 480; i++) advance(s, {}, 1 / 60)
+    assert.ok(Math.abs(s.speed - cruise) < 0.1)
+  }
+})
+
+test('steep flight respects the boost ceiling and braking floor', () => {
+  const dive = launch(-1)
+  dive.y = 1200
+  const climb = launch(-1)
+  for (let i = 0; i < 240; i++) {
+    advance(dive, { lift: -1, boost: true }, 1 / 60)
+    advance(climb, { lift: 1, brake: true }, 1 / 60)
+    assert.ok(dive.speed <= topSpeed && climb.speed >= 30)
+  }
+  assert.ok(dive.speed > topSpeed - 1 && climb.speed < 31)
+})
+
+test('light trigger pressure cannot slow a dive with boost or speed up a climb with brakes', () => {
+  for (const lift of [1, -1]) {
+    const s = launch(-1)
+    for (let i = 0; i < 120; i++) advance(s, { lift }, 1 / 60)
+    const assisted = { ...s }
+    const trigger = lift > 0 ? { brake: 0.05 } : { boost: 0.05 }
+    advance(s, { lift }, 1 / 60)
+    advance(assisted, { lift, ...trigger }, 1 / 60)
+    assert.ok(lift > 0 ? assisted.speed < s.speed : assisted.speed > s.speed)
+  }
+})
 
 test('inverted pitch reverses both W/S and the arrow keys with the same gradual response', () => {
   const normal = flightKeys()

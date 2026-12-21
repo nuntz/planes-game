@@ -57,6 +57,8 @@ Navigate menus with the D-pad or left stick. In **Pause → Controls → Control
 
 Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
+Climbing costs airspeed and diving builds it. The steeper the climb or dive, the faster your speed changes. After you level out, the plane gradually returns to cruise speed. You can carry speed from a dive into your next climb.
+
 Watch the trailing edges as you fly. Bank right and the right aileron rises, the left drops and the rudder swings right. Pull up to raise the elevators, or brake to lower both flaps. On the Delta and Flying Wing, the outer wing panels combine pitch and roll as elevons.
 
 For aircraft-style pitch, open **Pause → Controls → Keyboard → Keyboard pitch** and select **S or ↓ to climb**. Pull back with **S** or **↓** to climb or take off, and push forward with **W** or **↑** to dive. The game remembers your choice on this device. The touch stick keeps its usual direction.

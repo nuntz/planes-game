@@ -20,6 +20,8 @@ import { checkpoint, goldSpeed, ringCourse } from './racing.js'
 import { windExposure, verticalWind } from './weather.js'
 
 export const topSpeed = 112
+const minimumSpeed = 30
+
 export function launch(id, plane = 0) {
   const mission = missions[id] || missions[0]
   return {
@@ -236,7 +238,8 @@ export function landingStatus(s) {
     return 'water'
   }
   if (Math.abs(Math.sin(s.heading)) >= 0.38) return 'align'
-  if (s.boost || s.speed > fleet[s.plane].speed + 1) return 'brake'
+  // Allow the speed picked up on final, but still require room to stop.
+  if (s.boost || s.speed > fleet[s.plane].speed + 6) return 'brake'
   const stoppingDistance = s.speed ** 2 / (2 * rolloutDeceleration)
   if (remaining < stoppingDistance + 5) return 'short'
   return 'clear'
@@ -396,8 +399,12 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
   if (s.charge < 0.003) s.failed = true
   const cruise = m?.kind === 3 && s.near ? 51 : p.speed
-  const speed = brake ? mix(cruise, 30, +brake) : s.boost ? mix(cruise, topSpeed, +boost) : cruise
-  s.speed = mix(s.speed, speed, 1 - Math.exp(-2.2 * dt))
+  const targetSpeed = brake ? mix(cruise, minimumSpeed, +brake) : s.boost ? mix(cruise, topSpeed, +boost) : cruise
+  // Carry momentum through level-off. Only respond faster when the trigger
+  // acts in the requested direction, so a little boost can't slow a dive.
+  const powered = brake ? s.speed > targetSpeed : s.boost && s.speed < targetSpeed
+  const response = powered ? 2.2 : 0.65
+  s.speed = mix(s.speed, targetSpeed, 1 - Math.exp(-response * dt))
   const factor = p.handling * (brake ? 1 + 0.2 * brake : s.boost ? 1 - 0.15 * boost : 1)
   const clearance = sky?.speed ? s.y - flightSurface(s.x, s.z) : 0
   const exposure = attitude(s, p, steer, lift, dt, sky, clearance)
@@ -419,6 +426,9 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   s.x += v * Math.cos(s.pitch) * Math.sin(s.heading)
   s.z -= v * Math.cos(s.pitch) * Math.cos(s.heading)
   s.y = Math.min(2450, s.y + v * Math.sin(s.pitch))
+  // Trade kinetic energy for height along the flight path, before wind drift.
+  const speedSquared = s.speed ** 2 - 2 * 9.81 * (s.y - y0)
+  s.speed = Math.sqrt(clamp(speedSquared, minimumSpeed ** 2, topSpeed ** 2))
   if (exposure) {
     const drift = dt * exposure
     s.x += sky.windX * drift
