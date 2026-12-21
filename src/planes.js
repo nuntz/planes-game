@@ -218,19 +218,23 @@ export function attachSurfaces(plane) {
 export const tailDown = 0.17
 export const axleHeight = (pitch) => 1.48 * Math.cos(pitch) - 0.6 * Math.sin(pitch) + 0.39
 
-export function airplane(id = 0, simple = false, finish = 'factory') {
+// Share the actual finish, including prize and regional trim, with the cockpit.
+export function aircraftColors(id, finish) {
   const scheme = livery(finish)
-  const key = id + '-' + simple + '-' + scheme.id
+  const paint = scheme.paint ?? fleet[id].paint
+  const trim = id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : paint === '#f4faff' ? '#256bc2' : white
+  return { paint, trim: scheme.trim ?? trim, livery: scheme.id }
+}
+
+export function airplane(id = 0, simple = false, finish = 'factory') {
+  const { paint: p, trim, livery } = aircraftColors(id, finish)
+  const key = id + '-' + simple + '-' + livery
   if (cache.has(key)) return cache.get(key).clone()
   const root = new T.Group(),
     parts = []
   root.userData.propellers = []
   const { frame: f, number, propulsion } = fleet[id]
-  const p = scheme.paint ?? fleet[id].paint
-  const originalTrim =
-    id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
-  const trim = scheme.trim ?? originalTrim
-  root.userData.livery = scheme.id
+  root.userData.livery = livery
   root.userData.propulsion = propulsion
   const paint = new T.Color(p)
   const seam = paint.clone().lerp(new T.Color(ink), 0.72)

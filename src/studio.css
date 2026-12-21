@@ -461,3 +461,26 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
     font-size: 11px;
   }
 }
+
+@media (min-width: 721px), (max-height: 520px) {
+  #hud.cockpit :is(#toast, #notice) {
+    bottom: 32%;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #hud.cockpit .instruments {
+    top: max(92px, 12vh);
+    bottom: auto;
+    transform-origin: top right;
+  }
+  #hud.cockpit :is(#launch, #recover, #split) {
+    bottom: 34%;
+  }
+  #hud.cockpit #stick {
+    bottom: max(9px, env(safe-area-inset-bottom));
+    width: clamp(72px, 12vh, 116px);
+  }
+  #hud.cockpit .touchButtons {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+}

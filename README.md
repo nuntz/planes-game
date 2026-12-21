@@ -93,7 +93,9 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 
 ## Cameras, photos and replays
 
-Press **C**, use **Y / △** on a controller or tap the eye button in **Pause → Flight** to change views. **Cockpit** follows the aircraft through a full roll. The panel shows speed, attitude, altitude and heading. Use the right stick, Alt-drag or swipe to look out a side window.
+Press **C**, use **Y / △** on a controller or tap the eye button in **Pause → Flight** to change views. **Cockpit** follows the aircraft through a full roll. Use the right stick, Alt-drag or swipe to look out a side window or down at the controls.
+
+Each of the 67 aircraft has its own cockpit. The windscreen and panel follow the airframe, and the trim matches your current paint. Try Sunbeam’s brass gauges on walnut, Firefly’s carbon dash or Gull’s glass flight deck. Every panel shows speed, attitude, altitude and heading. On navigation screens, the top points along your heading, each ring adds 2 km and the small rectangles mark runways.
 
 Press **V** or choose **Pause → Photo mode** to freeze the world. Drag to orbit the plane. Scroll or pinch to move closer. Choose **Free** to detach at the current angle, then fly the camera down a valley or ahead of the plane.
 
