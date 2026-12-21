@@ -1,3 +1,5 @@
+import { ringBadges } from './ringSymbols.js'
+import { adaptiveQuality } from './quality.js'
 import { chaseView, pilotView, flightViews } from './camera.js'
 import { cockpit } from './cockpit.js'
 import { sunlight, shadowPass, aircraftLayer, sunlit, updateLandingLights } from './lighting.js'
@@ -32,15 +34,21 @@ export function createView(canvas, quality = 'auto') {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.32, 11500)
   const grade = colorGrade(renderer)
-  const mobile = matchMedia('(pointer: coarse)')
+  const auto = adaptiveQuality(matchMedia('(pointer: coarse)').matches)
+  function sampleFrame(now) {
+    if (quality !== 'auto') return
+    if (now == null) auto.reset()
+    else if (auto.sample(now)) resize()
+  }
   function setQuality(value) {
     quality = value
+    auto.reset()
     resize()
   }
   let exporting = false
   function resize() {
     exporting = false
-    sunlight.rich.value = quality === 'high' || (quality === 'auto' && !mobile.matches)
+    sunlight.rich.value = quality === 'high' || (quality === 'auto' && auto.high)
     camera.aspect = innerWidth / innerHeight
     const limit = sunlight.rich.value ? 2300000 : 1050000
     renderer.setPixelRatio(
@@ -87,7 +95,15 @@ export function createView(canvas, quality = 'auto') {
     }
   })
   const contrails = traffic.planes.map(() => trail(airTraffic, 0.85, 0.62))
-  const rings = Array.from({ length: 5 }, (_, i) => ['', 'roll', 'boost'].map((a) => ring(a, !i)))
+  const badge = ringBadges()
+  const rings = Array.from({ length: 5 }, (_, i) =>
+    ['', 'roll', 'boost'].map((action) => {
+      const gate = ring(action, !i)
+      gate.userData.badge = badge(action)
+      gate.add(gate.userData.badge)
+      return gate
+    }),
+  )
   for (const g of rings.flat()) scene.add(g)
   const lowGates = [ring('', true), ring('', false)]
   scene.add(...lowGates)
@@ -385,6 +401,7 @@ export function createView(canvas, quality = 'auto') {
       if (!g) return
       let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : 0]
       r.visible = !chase
+      r.userData.badge.visible = !tag
       r.position.copy(g)
       // Roundup uses proximity. Its marker must stay readable even when the
       // circling aircraft is flying across the pilot's view.
@@ -448,6 +465,10 @@ export function createView(canvas, quality = 'auto') {
   return {
     render,
     setQuality,
+    sampleFrame,
+    get autoHigh() {
+      return auto.high
+    },
     pass,
     deflect,
     traffic,

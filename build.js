@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { build } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
 
@@ -15,7 +16,8 @@ const licenses = await Promise.all(
   ),
 )
 const page = get('index.html')
-  .source.replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
+  .source.replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
+  .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
   .replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module">' + script + '</script>')
   .replace(
     '</body>',
@@ -25,3 +27,15 @@ const page = get('index.html')
       '</template></body>',
   )
 await writeFile('dist/Planes.html', page)
+
+// Cache exactly the hosted build. Planes.html stays independent of the site.
+const files = result.output.map((entry) => entry.fileName)
+files.push('manifest.webmanifest', 'planes-192.png', 'planes-512.png')
+const worker = await readFile('src/service-worker.js', 'utf8')
+const hash = createHash('sha256').update(worker)
+for (const file of files) hash.update(file).update(await readFile('dist/' + file))
+const assets = files.map((file) => (file === 'index.html' ? './' : file))
+await writeFile(
+  'dist/sw.js',
+  `const version = '${hash.digest('hex').slice(0, 16)}', assets = ${JSON.stringify(assets)}\n` + worker,
+)

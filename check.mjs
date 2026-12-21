@@ -49,6 +49,7 @@ try {
     await p.screenshot({ path: (localShots ? 'node_modules/.cache/planes-check/' : '/tmp/') + name + '.jpg', quality: 91 })
   }
   await shot('game')
+  if (process.argv.includes('platform')) await (await import('./tests/platform-browser.js')).default(p, shot)
   if (french) await (await import('./tests/french-browser.js')).default(p, shot)
   if (process.argv.includes('school')) await (await import('./tests/school-browser.js')).default(p, shot)
   if (delivery) await (await import('./tests/delivery-browser.js')).default(p, shot)

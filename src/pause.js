@@ -183,7 +183,22 @@ function settings(s, save, hasGhost) {
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
     ${ringCourse(missions[s.id]) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
+    <div class="conditions pitch platform" id="displayOptions" hidden>
+      <span>${tr('Display')}</span><div>
+        <button id="fullscreen" hidden></button>
+        <button id="install" hidden>${icon('download')}${tr('Install app')}</button>
+      </div>
+    </div>
+    <div class="conditions pitch platform">
+      <span>${tr('Backup')}</span><div>
+        <button id="exportSave">${icon('download')}${tr('Export save')}</button>
+        <button id="importSave">${icon('upload')}${tr('Import save')}</button>
+        <input id="backupFile" type="file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>
     ${resume(s)}
+    <div id="offline" role="status"></div>
     <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
       ${icon('github')} ${tr('View on GitHub')} ${icon('external')}
     </a>

@@ -1,3 +1,4 @@
+import './platform.js'
 import './i18n.js'
 import './deliveries.js'
 import './contracts.js'

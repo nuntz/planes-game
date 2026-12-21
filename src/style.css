@@ -82,8 +82,8 @@ button.glass:hover {
 }
 .corner {
   position: absolute;
-  left: var(--edge);
-  top: calc(var(--edge) - 6px);
+  left: max(var(--edge), env(safe-area-inset-left));
+  top: max(calc(var(--edge) - 6px), env(safe-area-inset-top));
 }
 .brand {
   display: flex;
@@ -170,14 +170,14 @@ label,
   position: absolute;
   filter: drop-shadow(0 1px 1px #092745cb);
   width: min(26vw, 350px);
-  top: var(--edge);
+  top: max(var(--edge), env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
 }
 nav {
   position: absolute;
-  right: var(--edge);
-  top: var(--edge);
+  right: max(var(--edge), env(safe-area-inset-right));
+  top: max(var(--edge), env(safe-area-inset-top));
   gap: 10px;
 }
 nav button {
@@ -206,7 +206,7 @@ nav button:nth-child(n + 3) {
 #radar {
   position: absolute;
   bottom: var(--edge);
-  left: var(--edge);
+  left: max(var(--edge), env(safe-area-inset-left));
   width: clamp(144px, 13.5vw, 208px);
   filter: drop-shadow(0 3px 6px #0325474a);
 }
@@ -235,7 +235,7 @@ nav button:nth-child(n + 3) {
 }
 .instruments {
   position: absolute;
-  right: var(--edge);
+  right: max(var(--edge), env(safe-area-inset-right));
   bottom: var(--edge);
   padding: 16px 21px 13px;
 }
@@ -333,12 +333,22 @@ kbd:last-of-type {
   filter: drop-shadow(0 2px 2px #182f493b);
 }
 #marker b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   background: #0b2644e8;
   padding: 5px 11px;
   border-radius: 20px;
   font-size: 14px;
   font-weight: 900;
   white-space: nowrap;
+}
+#ringSymbol:empty {
+  display: none;
+}
+#ringSymbol svg {
+  width: 1.2em;
+  height: 1.2em;
 }
 #marker i {
   display: block;
@@ -419,8 +429,8 @@ kbd:last-of-type {
   }
   #stick {
     position: absolute;
-    bottom: 24px;
-    left: clamp(14px, 5vw, 26px);
+    bottom: max(24px, env(safe-area-inset-bottom));
+    left: max(clamp(14px, 5vw, 26px), env(safe-area-inset-left));
     width: clamp(96px, 29vw, 116px);
     aspect-ratio: 1;
     border-radius: 50%;
@@ -449,8 +459,8 @@ kbd:last-of-type {
   }
   .touchButtons {
     position: absolute;
-    right: clamp(12px, 4vw, 25px);
-    bottom: 39px;
+    right: max(clamp(12px, 4vw, 25px), env(safe-area-inset-right));
+    bottom: max(39px, env(safe-area-inset-bottom));
     display: flex;
     align-items: center;
     gap: 7px;
@@ -969,8 +979,8 @@ body[data-input='gamepad'] #touch {
 }
 #conditions {
   position: absolute;
-  top: calc(var(--edge) + 55px);
-  right: var(--edge);
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 55px);
+  right: max(var(--edge), env(safe-area-inset-right));
   border-radius: 11px;
   padding: 7px 12px;
   font-size: 14px;
@@ -1034,7 +1044,7 @@ body[data-input='gamepad'] #touch {
     font-size: 11px;
     gap: 6px;
     padding: 4px 7px;
-    top: calc(var(--edge) + 42px);
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 42px);
   }
   #localTime {
     padding-right: 5px;
@@ -1057,8 +1067,8 @@ body[data-input='gamepad'] #touch {
   display: flex;
   align-items: center;
   position: absolute;
-  top: calc(var(--edge) + 99px);
-  right: var(--edge);
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 99px);
+  right: max(var(--edge), env(safe-area-inset-right));
   gap: 8px;
   padding: 7px 12px;
   font-size: 14px;
@@ -1176,7 +1186,7 @@ button.postcard:hover {
 }
 @media (max-width: 620px), (max-height: 500px) {
   #album {
-    top: calc(var(--edge) + 74px);
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 74px);
     font-size: 11px;
     gap: 5px;
     padding: 5px 8px;
@@ -1193,7 +1203,7 @@ button.postcard:hover {
     width: 90px;
   }
   #album {
-    top: calc(var(--edge) + 96px);
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 96px);
   }
 }
 
@@ -1293,7 +1303,7 @@ button.postcard:hover {
     transform-origin: bottom right;
   }
   .touchButtons {
-    bottom: 20px;
+    bottom: max(20px, env(safe-area-inset-bottom));
   }
   #launch,
   #split,
@@ -1305,7 +1315,7 @@ button.postcard:hover {
 }
 @media (max-width: 720px) and (max-height: 660px) and (min-height: 521px) {
   #stick {
-    bottom: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
   #hud:has(#launch:not([hidden])) .instruments {
     display: none;

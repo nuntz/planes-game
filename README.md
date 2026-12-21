@@ -12,6 +12,12 @@ To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for
 
 Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
 
+### Install, offline play and fullscreen
+
+Open the hosted game online and look for **Ready to play offline** in **Pause → Settings**. Once the game is cached, reopen the same address or launch the installed app without a connection. Updates take effect after you close all open copies of the game and reopen it. For a local install test, run `npm run build` and `npm run preview` and open the localhost address.
+
+Choose **Install app** when offered, or use your browser’s install menu. On iPhone or iPad, use **Share → Add to Home Screen**. In browsers that support fullscreen, **Pause → Settings → Fullscreen** expands the game and its controls. Return there to exit fullscreen.
+
 ### Flight school
 
 New to flying? Choose **Flight school** under First Flight, or press **L** on that starting screen. You can also open **Pause → Flight school** at any time during a flight. The optional lesson takes about a minute. To skip it, fly straight through the gold rings as usual.
@@ -34,7 +40,7 @@ Pour jouer en français, ouvrez **Pause → Settings → Language** et choisisse
 
 ### Graphics
 
-Open **Pause → Settings → Graphics** to change the rendering quality. **Auto** uses **Light** on devices with a coarse primary pointer, such as a touchscreen, and **High** elsewhere. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
+Open **Pause → Settings → Graphics** to change the rendering quality. **Auto** starts on **Light** for touchscreens and **High** for other devices. It drops to Light after four seconds below 38 fps and tries High after at least ten seconds at 55 fps or more. Repeated attempts take longer to prevent frequent switching. Menus, photo mode, replays and hidden tabs don’t count. Settings shows the current Auto level. Select **Light** or **High** to keep that level fixed. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
 
 ### Mouse and controller
 
@@ -238,6 +244,8 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain all three ring types together.
 
+Each ring carries a white symbol on a dark badge. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. The distance marker repeats the symbol of the next ring.
+
 On ring courses, the small sight turns mint when your current path and the wind line you up for a **Perfect** pass. Cross within 30% of the ring radius from center to keep the streak going. A check mark on a pink or blue ring tells you when your roll or boost is ready. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
 Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Older records use gold pace until you beat them.
@@ -262,7 +270,11 @@ In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a 
 
 **Unlock Sundog.** Pass within 10 m of another plane and clear it without touching to refill half your boost. Five near misses across any flights unlock a sport jet. Choose **Pause → Flyby Run** to practice against nine oncoming planes. Steer just above or beside them. Starting the run replaces your current flight. After the final pass you enter free flight.
 
-Progress, postcards, best times, aircraft, deliveries, coins, owned and applied liveries, sound settings and your active flight save in local browser storage. Use the same browser profile and address to resume. Clearing site data clears your hangar.
+## Back up and restore progress
+
+The game saves automatically in this browser profile at the current address. **Clearing site data removes the local save and offline cache.** Before clearing data, changing devices or switching to an installed app, choose **Pause → Settings → Export save**. Keep the downloaded JSON file outside the browser. It includes your hangar, progress, postcards, deliveries, coins, liveries, settings, active flight, lesson checkpoint and available best-run replays. Instant replay stays in memory.
+
+Choose **Import save**, select the JSON file and confirm to replace the current save and reload. Export first if you want to keep both saves. The game checks the file before asking you to replace anything. Backups are manual and stay on your device unless you transfer them.
 
 ## World scale
 
@@ -273,6 +285,7 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
+- After `npm run build`, run `node check.mjs platform` to check Auto on a simulated slow display, mobile ring symbols, fullscreen, a simulated install prompt, file export, invalid and cancelled imports, and offline restoration from the production cache in Chromium.
 - After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, open the livery preview and restore First Flight.
 - After `npm run build`, run `node check.mjs audio` to check the boat horn and tower radio, measure aircraft, waterfall, menu and finish audio and verify the music, mute and pause controls in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.

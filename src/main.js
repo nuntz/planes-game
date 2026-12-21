@@ -32,9 +32,11 @@ import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
 import { dayLength, weatherLength, times, tickWeather, conditions } from './weather.js'
+import { storageKey } from './backup.js'
+import { platform } from './platform.js'
 
-const storageKey = 'planes.airclub.v1'
-let save = {
+let restoring = false
+const save = {
   plane: 0,
   records: {},
   visited: [],
@@ -53,6 +55,11 @@ try {
 } catch {}
 setLanguage(save.language ?? navigator.language)
 setupHUD()
+const bindSettings = platform(save, () => {
+  // pagehide and visibilitychange must not write the previous flight back.
+  restoring = true
+  location.reload()
+})
 const courier = migrateCourier(save)
 const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
@@ -109,6 +116,7 @@ const beep = (notes) => {
   if (save.audio) sound(notes)
 }
 function persist() {
+  if (restoring) return
   // A lesson has its own checkpoint. Never replace a paused race or job.
   if (s.lesson) save.lesson = s
   else {
@@ -194,6 +202,7 @@ function open(name, index) {
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
   if (name === 'replays') selection = recorder.recent()?.duration
   menu(panel, s, save, selection, earned, !!ghost, !!pauseOrigin, flightViews[mode])
+  if (panel === 'pause' && selection === 'settings') bindSettings(view.autoHigh)
   if (panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel) {
     if (returning && (device === 'keyboard' || device === 'gamepad'))
@@ -676,7 +685,11 @@ function pollController(t) {
   if (pressed & buttons.camera) changeCamera()
   if (pressed & buttons.fly || pad.boost > 0.12 || Math.hypot(pad.stick.x, pad.stick.y) > 0.24) go()
 }
-addEventListener('visibilitychange', syncAudio)
+addEventListener('visibilitychange', () => {
+  view.sampleFrame(null)
+  syncAudio()
+  if (document.hidden) persist()
+})
 addEventListener('focus', syncAudio)
 addEventListener('blur', () => {
   audioMode(false)
@@ -702,10 +715,12 @@ let elapsed = 0,
   last = performance.now(),
   saveAt = 0,
   painted = false
+addEventListener('resize', () => { painted = false })
 function frame(t) {
   let dt = clamp((t - last) / 1000, 0, 0.2)
   last = t
   pollController(t)
+  view.sampleFrame(panel || studio || document.hidden ? null : t)
   if (studio) {
     const shot = studio.update(dt, device === 'gamepad' && document.hasFocus() ? pad : null)
     if (shot) {

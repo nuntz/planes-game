@@ -139,7 +139,7 @@ export function replayPose(frames, seconds) {
 
 // Keep optional recordings separate so saving progress never rewrites the
 // whole fleet of ghosts. A missing or out-of-date replay falls back to gold.
-const ghostKey = (id) => 'planes.ghost.v1.' + id
+export const ghostKey = (id) => 'planes.ghost.v1.' + id
 export function saveGhost(s, storage) {
   if (!s.trace?.frames.length) return
   try {
@@ -156,20 +156,23 @@ export function loadGhost(id, record, storage) {
   if (!ringCourse(missions[id]) || !record) return
   try {
     const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id)))
-    if (
-      ghost?.time === record.time &&
-      Array.isArray(ghost.frames) &&
-      ghost.frames.length >= 2 &&
-      ghost.frames.length <= 1600 &&
-      ghost.frames.every((f, i, frames) => {
-        if (!Array.isArray(f) || f.length !== 9 || !f.every(Number.isFinite) || !fleet[f[7]]) return false
-        const tick = f[0] - f[8] * 100
-        const prev = frames[i - 1]
-        return tick >= 0 && (!prev || (f[8] >= prev[8] && tick >= prev[0] - prev[8] * 100))
-      })
-    )
+    if (ghost?.time === record.time && validFrames(ghost.frames) && ghost.frames.length >= 2)
       return ghost.frames
   } catch {
     // Private storage may be disabled.
   }
+}
+
+export function validFrames(frames) {
+  return (
+    Array.isArray(frames) &&
+    frames.length <= 1600 &&
+    frames.every((f, i) => {
+      if (!Array.isArray(f) || f.length !== 9 || !f.every(Number.isFinite)) return false
+      if (!Number.isInteger(f[7]) || !fleet[f[7]]) return false
+      const tick = f[0] - f[8] * 100
+      const prev = frames[i - 1]
+      return tick >= 0 && (!prev || (f[8] >= prev[8] && tick >= prev[0] - prev[8] * 100))
+    })
+  )
 }

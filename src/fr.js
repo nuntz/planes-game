@@ -1,5 +1,27 @@
 // English display strings are the keys. Keep game and save identifiers language-independent.
 export const fr = {
+  Display: 'Affichage',
+  'Share → Add to Home Screen': 'Partager → Sur l’écran d’accueil',
+  Fullscreen: 'Plein écran',
+  'Exit fullscreen': 'Quitter le plein écran',
+  'Fullscreen unavailable': 'Plein écran indisponible',
+  'Install app': 'Installer le jeu',
+  'Use the browser menu to install Planes!': 'Utilisez le menu du navigateur pour installer Planes !',
+  'Preparing offline play…': 'Préparation du jeu hors ligne…',
+  'Ready to play offline': 'Jeu disponible hors ligne',
+  'Offline play unavailable': 'Jeu hors ligne indisponible',
+  Backup: 'Sauvegarde',
+  'Export save': 'Exporter',
+  'Import save': 'Importer',
+  'Export a file before clearing browser data or changing devices.':
+    'Exportez un fichier avant d’effacer les données du navigateur ou de changer d’appareil.',
+  'Keep the downloaded file somewhere safe.': 'Conservez le fichier téléchargé en lieu sûr.',
+  'Could not export progress.': 'Impossible d’exporter la progression.',
+  'Invalid backup. Your progress is unchanged.': 'Sauvegarde invalide. Votre progression reste intacte.',
+  'Replace progress, settings and replays with this backup and reload? Export first to keep your current progress.':
+    'Remplacer la progression, les réglages et les replays par cette sauvegarde et recharger le jeu ? Exportez d’abord votre progression pour la conserver.',
+  'Could not restore progress. Check browser storage space.':
+    'Restauration impossible. Vérifiez l’espace de stockage du navigateur.',
   // Cameras and playback
   Cockpit: 'Cockpit',
   'Photo mode': 'Mode photo',

@@ -1,0 +1,180 @@
+import { missions, fields } from './world.js'
+import { fleet } from './planes.js'
+import { postcards, visitors } from './explore.js'
+import { route, liveries } from './deliveries.js'
+import { cargoRules, premiums } from './contracts.js'
+import { defaults } from './controls.js'
+import { dayLength, forecast, weatherLength } from './weather.js'
+import { ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
+import { services } from './traffic.js'
+
+export const storageKey = 'planes.airclub.v1'
+export const maxBackupSize = 12 * 1024 * 1024
+
+export function exportBackup(save, storage) {
+  const ghosts = {}
+  for (const { id } of missions) {
+    const frames = loadGhost(id, save.records[id], storage)
+    if (frames) ghosts[id] = frames
+  }
+  return JSON.stringify({ format: 'planes.airclub', version: 1, save, ghosts })
+}
+
+const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const count = (v) => Number.isSafeInteger(v) && v >= 0
+const index = (v, items) => count(v) && v < items.length
+const numbers = (v, keys) => keys.every((key) => Number.isFinite(v[key]))
+const unique = (list, valid) => Array.isArray(list) && new Set(list).size === list.length && list.every(valid)
+const rating = (r) => object(r) && Number.isFinite(r.time) && r.time >= 0 && [1, 2, 3].includes(r.stars)
+function check(ok) {
+  if (!ok) throw new Error('Invalid Planes backup')
+}
+
+function checkJob(job, receipt = false) {
+  check(object(job) && route(job.from, job.to))
+  check(numbers(job, ['flown', 'recoveries', 'stops']))
+  if (!job.id) {
+    check(!job.leg)
+    return
+  }
+  check(typeof job.id === 'string' && object(job.tier) && typeof job.tier.name === 'string')
+  check(typeof job.cargo === 'string' && typeof job.condition === 'string')
+  check(Object.hasOwn(cargoRules, job.cargo) && Object.hasOwn(premiums, job.condition))
+  check(numbers(job, ['par', 'base', 'distance', 'elapsed', 'smoothness']) && object(job.wind))
+  check([0, 1, 2].includes(job.gate))
+  if (job.leg) {
+    const { markers, ceiling, name } = job.leg
+    check(typeof name === 'string' && Number.isFinite(ceiling))
+    check(Array.isArray(markers) && markers.length === 2 && markers.every((p) => numbers(p, ['x', 'y', 'z'])))
+  }
+  if (receipt) check([1, 2, 3].includes(job.stars) && Number.isFinite(job.multiplier))
+}
+
+function checkFlight(s, lesson) {
+  if (s == null) return
+  check(object(s) && !s.done && index(s.plane, fleet) && (s.id === -1 || index(s.id, missions)))
+  check(
+    numbers(s, [
+      'x',
+      'y',
+      'z',
+      'heading',
+      'pitch',
+      'bank',
+      'speed',
+      'charge',
+      'roll',
+      'spin',
+      'rollReady',
+      'progress',
+      'time',
+      'penalty',
+      'shield',
+      'fraction',
+    ]),
+  )
+  const m = missions[s.id]
+  check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
+  check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
+  if (s.guide != null) check(index(s.guide, fields))
+  if (s.field != null) check(s.field === -1 || index(s.field, fields))
+  if (s.splits != null)
+    check(Array.isArray(s.splits) && s.splits.every((n) => n === null || Number.isFinite(n)))
+  if (s.trace) check(validFrames(s.trace.frames) && count(s.trace.step) && s.trace.step > 0)
+  if (s.delivery) checkJob(s.delivery)
+  if (lesson) {
+    check(['climb', 'level', 'cruise', 'descend', 'brake'].includes(s.lesson.leg))
+    if (s.unloading) checkJob(s.lesson.bill, true)
+    else check(s.delivery?.id)
+  } else check(!s.lesson)
+  if (s.explore) {
+    const { events, recent } = s.explore
+    check(Array.isArray(events) && (!recent || Array.isArray(recent)))
+    for (const e of events) {
+      check(visitors.some((v) => v.id === e.id) && numbers(e, ['x', 'y', 'z', 'born', 'heading']))
+    }
+  }
+  if (s.gear) check(numbers(s.gear, ['time', 'travel']))
+  if (s.landing) check(numbers(s.landing, ['start', 'duration', 'speed', 'pitch', 'heading', 'bank']))
+  const clock = s.time + (s.parkedTime ?? 0)
+  check(Number.isFinite(clock) && clock >= 0 && clock < 1e8)
+  if (s.itineraries != null) {
+    check(Array.isArray(s.itineraries) && s.itineraries.length === services.length)
+    for (const trip of s.itineraries) {
+      check(
+        route(trip.from, trip.to) && numbers(trip, ['start', 'depart', 'end', 'cruise', 'altitude', 'seed']),
+      )
+      check(trip.cruise > 0 && trip.start <= trip.depart && trip.depart < trip.end && trip.end >= clock - 1)
+    }
+  }
+}
+
+export function parseBackup(text) {
+  check(text.length <= maxBackupSize)
+  const data = JSON.parse(text, (key, value) => {
+    // Saved labels can reach HTML menus. Game identifiers contain no markup.
+    check(!['__proto__', 'constructor', 'prototype'].includes(key))
+    if (typeof value === 'string') check(!/[<>&"']/.test(value))
+    if (typeof value === 'number') check(Number.isFinite(value))
+    return value
+  })
+  const { format, version, save, ghosts } = data
+  check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
+  check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
+  check(unique(save.visited, (v) => index(v, fields)))
+  check(unique(save.cards, (id) => postcards.some((card) => card.id === id)))
+  check(['low', 'auto', 'high'].includes(save.quality) && ['gold', 'best', 'off'].includes(save.pace))
+  check(['W', 'S'].includes(save.climbKey) && [undefined, 'en', 'fr'].includes(save.language))
+  check(typeof save.audio === 'boolean' && typeof save.music === 'boolean')
+  check(numbers(save, ['dayTime', 'weatherTime']) && save.dayTime >= 0 && save.dayTime < dayLength)
+  check(save.weatherTime >= 0 && save.weatherTime < weatherLength * forecast.length)
+  check(object(save.controls))
+  for (const [key, value] of Object.entries(defaults)) check(typeof save.controls[key] === typeof value)
+  check(['drag', 'toggle', 'look'].includes(save.controls.mouseMode))
+  check(save.controls.mouseRange > 0 && save.controls.deadZone >= 0 && save.controls.deadZone < 1)
+  const wallet = save.courier
+  check(object(wallet) && count(wallet.coins) && count(wallet.completed) && count(wallet.refreshes ?? 0))
+  check(
+    unique(wallet.owned, (id) => liveries.some((l) => l.id === id)) && wallet.owned.includes(wallet.equipped),
+  )
+  if (save.flight?.unloading) check(wallet.last)
+  if (wallet.bests) check(object(wallet.bests) && Object.values(wallet.bests).every(rating))
+  if (wallet.last) checkJob(wallet.last, true)
+  for (const [id, record] of Object.entries(save.records)) {
+    check(missions[id]?.id === Number(id) && rating(record))
+    if (record.splits)
+      check(Array.isArray(record.splits) && record.splits.every((v) => v === null || Number.isFinite(v)))
+  }
+  for (const [id, frames] of Object.entries(ghosts)) {
+    check(
+      Object.hasOwn(save.records, id) &&
+        ringCourse(missions[id]) &&
+        validFrames(frames) &&
+        frames.length >= 2,
+    )
+  }
+  checkFlight(save.flight, false)
+  checkFlight(save.lesson, true)
+  return data
+}
+
+// Replace only this game's keys. Free space occupied by old recordings first,
+// then commit the checkpoint last so a failed write leaves it untouched.
+export function restoreBackup({ save, ghosts }, storage) {
+  const previous = new Map()
+  for (const { id } of missions) {
+    const key = ghostKey(id)
+    const old = storage.getItem(key)
+    if (old !== null || ghosts[id]) previous.set(key, old)
+  }
+  try {
+    for (const key of previous.keys()) storage.removeItem(key)
+    for (const [id, frames] of Object.entries(ghosts))
+      storage.setItem(ghostKey(id), JSON.stringify({ time: save.records[id].time, frames }))
+    storage.setItem(storageKey, JSON.stringify(save))
+  } catch (error) {
+    for (const key of previous.keys()) storage.removeItem(key)
+    for (const [key, old] of previous) if (old !== null) storage.setItem(key, old)
+    throw error
+  }
+}

@@ -1,0 +1,153 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { adaptiveQuality } from '../src/quality.js'
+import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/backup.js'
+import { defaults } from '../src/controls.js'
+import { launch, flybyRun, freeFlight, startDelivery } from '../src/flight.js'
+import { startLesson } from '../src/school.js'
+import { contracts } from '../src/deliveries.js'
+import { loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
+import { services } from '../src/traffic.js'
+import { timetable } from '../src/itinerary.js'
+import { missions } from '../src/world.js'
+import { ringGlyph } from '../src/ringSymbols.js'
+
+test('auto responds to sustained frame rate, backs off on retries and ignores interrupted windows', () => {
+  const quality = adaptiveQuality(false)
+  let t = 0
+  const run = (duration, step) => {
+    quality.sample(t)
+    for (let i = 0; i < duration; i += step) quality.sample((t += step))
+  }
+  run(2000, 50)
+  quality.reset()
+  run(2000, 50)
+  t += 10000
+  run(2000, 50)
+  run(6000, 20)
+  assert.equal(quality.high, true)
+  run(4000, 40)
+  assert.equal(quality.high, false)
+  run(12000, 20)
+  assert.equal(quality.high, false)
+  run(10000, 16)
+  assert.equal(quality.high, true)
+  run(4000, 40)
+  run(10000, 16)
+  assert.equal(quality.high, false)
+  run(10000, 16)
+  assert.equal(quality.high, true)
+  const touch = adaptiveQuality(true)
+  assert.equal(touch.high, false)
+  for (let now = 0; now <= 10000; now += 16) touch.sample(now)
+  assert.equal(touch.high, true)
+})
+
+function memory() {
+  const map = new Map()
+  return {
+    map,
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, value),
+    removeItem: (key) => map.delete(key),
+  }
+}
+
+function pilot() {
+  return {
+    plane: 3,
+    records: { 0: { time: 60, stars: 2, longest: 3 } },
+    visited: [0, 1],
+    cards: ['pier', 'ship'],
+    nearMisses: 5,
+    audio: true,
+    music: false,
+    climbKey: 'W',
+    pace: 'best',
+    quality: 'auto',
+    dayTime: 200,
+    weatherTime: 0,
+    language: 'fr',
+    controls: { ...defaults },
+    courier: { coins: 501, completed: 8, owned: ['factory', 'lagoon'], equipped: 'lagoon' },
+    flight: launch(0, 3),
+    lesson: startLesson(),
+  }
+}
+
+test('backup round trips both checkpoints and best runs without copying unrelated storage', () => {
+  const save = pilot()
+  const storage = memory()
+  storage.setItem('unrelated', 'private')
+  const best = launch(0)
+  recordPose(best)
+  best.time = 60
+  recordPose(best)
+  saveGhost(best, storage)
+  save.flight.itineraries = timetable(services, 100)
+  recordPose(save.flight)
+  const text = exportBackup(save, storage)
+  assert.ok(!text.includes('private'))
+  const target = memory()
+  target.setItem('other', 'leave alone')
+  target.setItem(ghostKey(5), 'stale')
+  restoreBackup(parseBackup(text), target)
+  assert.deepEqual(JSON.parse(target.getItem(storageKey)), JSON.parse(JSON.stringify(save)))
+  assert.deepEqual(loadGhost(0, save.records[0], target), best.trace.frames)
+  assert.equal(target.getItem('other'), 'leave alone')
+  assert.equal(target.getItem(ghostKey(5)), null)
+})
+
+test('backup supports free flight, races, flybys and deliveries including scenic legs', () => {
+  const save = pilot()
+  delete save.lesson
+  const flights = [null, freeFlight(save.flight), flybyRun(save.flight), ...missions.map((m) => launch(m.id))]
+  for (const offer of contracts(0, save.courier))
+    flights.push(startDelivery(save.flight, save.courier, 0, offer.to, offer))
+  for (const flight of flights) {
+    save.flight = flight
+    assert.deepEqual(parseBackup(exportBackup(save, memory())).save, JSON.parse(JSON.stringify(save)))
+  }
+})
+
+test('broken files and unsafe nested fields are rejected before any storage changes', () => {
+  for (const text of ['{', 'null', '{}', '{"__proto__":{}}']) assert.throws(() => parseBackup(text))
+  for (const damage of [
+    (b) => b.version++,
+    (b) => (b.save.flight.plane = 999),
+    (b) => (b.save.flight.progress = 9),
+    (b) => (b.save.flight.x = null),
+    (b) => (b.save.flight.itineraries = []),
+    (b) => (b.save.lesson.delivery.to = -1),
+    (b) => (b.save.weatherTime = -1),
+    (b) => (b.save.courier.owned = []),
+    (b) => (b.save.cards = ['unknown']),
+    (b) => (b.save.records[0].stars = 4),
+    (b) => (b.save.flight.miss = '<b>invalid</b>'),
+    (b) => (b.ghosts[0] = [[0], [1]]),
+  ]) {
+    const backup = JSON.parse(exportBackup(pilot(), memory()))
+    damage(backup)
+    assert.throws(() => parseBackup(JSON.stringify(backup)))
+  }
+})
+
+test('storage quota failure preserves the old save and rolls back ghost changes', () => {
+  const storage = memory()
+  storage.setItem(storageKey, 'old progress')
+  storage.setItem(ghostKey(5), 'old replay')
+  const before = new Map(storage.map)
+  const write = storage.setItem
+  storage.setItem = (key, value) => {
+    if (key === storageKey) throw new Error('quota')
+    write(key, value)
+  }
+  const backup = parseBackup(exportBackup(pilot(), memory()))
+  assert.throws(() => restoreBackup(backup, storage), /quota/)
+  assert.deepEqual(storage.map, before)
+})
+
+test('ring symbols have distinct silhouettes independent of their colors', () => {
+  const paths = ['ring', 'roll', 'boost'].map((action) => ringGlyph(action).match(/d="([^"]+)"/)[1])
+  assert.equal(new Set(paths).size, 3)
+})

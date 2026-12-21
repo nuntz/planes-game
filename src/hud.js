@@ -19,10 +19,15 @@ import {
 import { exploring, landmarks, postcards, discoveryPosition } from './explore.js'
 import { chartColor } from './land.js'
 import { network } from './routes.js'
-import { split, raceTime } from './racing.js'
+import { ringGlyph } from './ringSymbols.js'
+import { split, raceTime, ringCourse } from './racing.js'
 
 export const $ = (id) => document.getElementById(id)
 const glyphs = {
+  expand: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  shrink: '<path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6"/>',
+  upload: '<path d="M12 15V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',
   camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
   film: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>',
   eye: '<path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -50,9 +55,10 @@ const glyphs = {
   sound: '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
   mute: '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/>',
   pause: '<path fill="currentColor" d="M6 5h3v14H6zM15 5h3v14h-3z"/>',
-  boost: '<path fill="currentColor" d="m14 2-11 12h8l-2 8 12-13h-9Z"/>',
+  ring: ringGlyph('ring'),
+  boost: ringGlyph('boost'),
   brake: '<path d="M5 5v14m7-14v14m7-14v14" stroke-width="3"/>',
-  roll: '<path d="M21 12a9 9 0 1 0-3 6.7M21 5v7h-7"/><path d="m6 14 12-4"/>',
+  roll: ringGlyph('roll'),
   speed:
     '<path d="M3 18a10 10 0 1 1 18 0M12 15l5-7M4 13h1m2-6 1 1m4-3v1m7 7h1"/><circle cx="12" cy="15" r="1"/>',
   altitude: '<path d="m2 19 7-12 4 7 3-5 6 10zm15-17v5m-2-3 2-2 2 2"/>',
@@ -116,7 +122,7 @@ export function setupHUD() {
  <div id="controls" class="glass"></div>
  <div id="mouseStick" hidden><i></i></div>
  <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-i18n data-key="Space" class="glass">${icon('brake')}Brake</button><button data-i18n data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-i18n data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
- <div id="marker"><b></b><i></i></div>
+ <div id="marker"><b><span id="ringSymbol"></span><span id="markerText"></span></b><i></i></div>
  <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
  <div id="split" hidden><strong></strong><b></b></div>
  <button data-i18n id="recover" class="glass" hidden><span></span>Retry leg · +4 s</button>
@@ -619,18 +625,25 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     let { pos, radius, d } = active
     let angle = turn(bearing(s, g) - s.heading)
     const action = g.action
-    const edge = action || g.region !== undefined ? 68 : 48
+    const symbol = ringCourse(m) ? action || 'ring' : ''
+    if (marker.dataset.symbol !== symbol) {
+      marker.dataset.symbol = symbol
+      $('ringSymbol').innerHTML = symbol ? icon(symbol) : ''
+    }
+    const edge = action ? 88 : g.region !== undefined || symbol ? 60 : 48
     const outside =
       !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
     const x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
+    // Leave the objective panel clear on narrow portrait screens.
+    const top = symbol && innerWidth < 620 && innerHeight > 500 ? 165 : 109
     const y = outside
-      ? clamp(pos?.y ?? innerHeight * 0.48, 120, innerHeight - 130)
-      : Math.max(109, pos.y - radius - 12)
+      ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
+      : Math.max(top, pos.y - radius - 12)
     marker.hidden = !outside && d < 130 && m?.kind !== 3 && !action
     const cue = (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
     marker.classList.toggle('armed', !!cue)
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
-    marker.firstChild.textContent =
+    $('markerText').textContent =
       (g.region !== undefined ? '◆ ' : '') +
       (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : 'Boost').toUpperCase() + ' · ' : '') +
       Math.round(d) +

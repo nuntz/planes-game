@@ -247,7 +247,7 @@ section.tuning {
   margin-top: 20px;
 }
 .preferences .pitch {
-  padding-block: 4px;
+  padding-block: 0;
   font-size: 16px;
 }
 :is(.preferences, .controlsPage) .pitch button {
@@ -441,4 +441,28 @@ section.tuning {
     padding-top: 0;
     gap: 14px;
   }
+}
+.preferences .pitch > div {
+  margin-block: 4px;
+}
+.platform button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #164061;
+}
+.platform svg {
+  width: 17px;
+  height: 17px;
+}
+#backupStatus,
+#offline {
+  color: #c2e3ff;
+  text-align: center;
+  font-size: 14px;
+}
+#offline:not(:empty) {
+  margin-top: 12px;
+  color: #81ffdd;
 }

@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { preview } from 'vite'
+import { storageKey, parseBackup } from '../src/backup.js'
+import { launch } from '../src/flight.js'
+import { missions } from '../src/world.js'
+
+export default async function platform(page, shot) {
+  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/'
+  const settings = async () => {
+    await page.keyboard.press('p')
+    await page.click('[data-section=settings]')
+  }
+  const read = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.context().setOffline(false)
+    // Simulate a slow laptop without waiting for a throttled GPU.
+    await page.addInitScript(() => {
+      const frame = window.requestAnimationFrame.bind(window)
+      let time = 0,
+        last
+      window.requestAnimationFrame = (fn) =>
+        frame((stamp) => {
+          if (last !== stamp) time += 1000
+          last = stamp
+          fn(time)
+        })
+    })
+    await page.goto(url)
+    await page.waitForSelector('#marker[data-symbol=ring] svg')
+    await page.evaluate(async () => {
+      for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+    })
+    await shot('platform-ring')
+    await settings()
+    assert.equal(await page.textContent('[data-quality=auto]'), 'Auto · Light')
+    assert.equal((await read()).quality, 'auto')
+    await page.waitForSelector('#offline:text("Ready to play offline")')
+    const manifest = await page.evaluate(async () => {
+      const link = document.querySelector('link[rel=manifest]')
+      const data = await (await fetch(link.href)).json()
+      for (const entry of data.icons) {
+        const image = new Image()
+        image.src = entry.src
+        await image.decode()
+        if (entry.sizes !== image.width + 'x' + image.height) throw new Error(entry.src)
+      }
+      return data
+    })
+    const devtools = await page.context().newCDPSession(page)
+    const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors')
+    assert.deepEqual(installabilityErrors, [])
+    await devtools.detach()
+    assert.equal(manifest.display, 'standalone')
+    assert.equal(new URL(manifest.start_url, url).href, url)
+    await page.evaluate(() => {
+      const event = new Event('beforeinstallprompt', { cancelable: true })
+      event.prompt = () => {
+        window.promptShown = true
+      }
+      window.dispatchEvent(event)
+    })
+    await shot('platform-settings')
+    assert.ok(await page.locator('#overlay').evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await page.click('#install')
+    assert.ok(await page.evaluate(() => window.promptShown))
+    await page.click('#fullscreen')
+    await page.waitForFunction(() => !!document.fullscreenElement)
+    await page.click('#fullscreen')
+    await page.waitForFunction(() => !document.fullscreenElement)
+    await page.click('[data-quality=low]')
+    const downloaded = page.waitForEvent('download')
+    await page.click('#exportSave')
+    const file = await (await downloaded).path()
+    const original = parseBackup(await readFile(file, 'utf8'))
+    assert.equal(original.save.quality, 'low')
+    await page.click('[data-quality=high]')
+    await page.setInputFiles('#backupFile', {
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{}'),
+    })
+    await page.waitForSelector('#backupStatus:text("Invalid backup")')
+    assert.equal((await read()).quality, 'high')
+    page.once('dialog', (dialog) => dialog.dismiss())
+    await page.setInputFiles('#backupFile', file)
+    assert.equal((await read()).quality, 'high')
+    await page.context().setOffline(true)
+    page.once('dialog', (dialog) => dialog.accept())
+    const reload = page.waitForEvent('response', (r) => r.request().isNavigationRequest())
+    await page.setInputFiles('#backupFile', file)
+    assert.ok((await reload).fromServiceWorker())
+    await page.waitForSelector('#marker[data-symbol=ring] svg')
+    assert.equal((await read()).quality, 'low')
+    assert.equal((await read()).flight.id, original.save.flight.id)
+    for (const action of ['roll', 'boost']) {
+      const m = missions[5]
+      const progress = m.route.findIndex((g) => g.action === action)
+      const flight = { ...launch(m.id), ...m.route[progress - 1], progress, time: 12 }
+      await page.addInitScript(
+        ({ storageKey, flight, action }) => {
+          if (location.search === '?' + action)
+            localStorage.setItem(storageKey, JSON.stringify({ flight, quality: 'low' }))
+        },
+        { storageKey, flight, action },
+      )
+      await page.goto(url + '?' + action)
+      await page.waitForSelector('#marker[data-symbol=' + action + '] svg', { state: 'attached' })
+      assert.match(await page.textContent('#marker'), new RegExp(action, 'i'))
+      await shot('platform-' + action)
+    }
+  } finally {
+    await server.close()
+  }
+}
