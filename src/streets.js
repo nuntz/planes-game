@@ -1,7 +1,8 @@
 import { model, cream, ink, gold, coral, blue, teal } from './models.js'
-import { streetEdge, wheelLine, railHead } from './routes.js'
+import { streetEdge } from './routes.js'
+import { funicular } from './funicular.js'
 import { windowColor } from './lighting.js'
-import { settlements, regionAt, clamp } from './world.js'
+import { settlements, regionAt } from './world.js'
 
 // Both edges share a station along the curve. Carry the gravel down into
 // the cut, including on the steep inside of a switchback.
@@ -20,77 +21,6 @@ function surface(m, way, width, paint) {
     strip(x + side * 0.71, x + side * 1.18, -0.12, -3.4, 0x97755b)
   }
   return strip
-}
-
-// Double-track cable incline. The cars share one cable: as one descends
-// the other climbs. The passenger cabins stay level on their wheel frames.
-function funicular(root, m, way, paint) {
-  const offset = 1.95,
-    stopInset = 6
-  const strip = surface(m, way, 3.6, 0x78695e)
-  const cars = []
-  for (const side of [-1, 1]) {
-    const center = side * offset
-    strip(center - 0.055, center + 0.055, 0.21, 0.21, ink)
-    for (const x of [center - wheelLine, center + wheelLine])
-      strip(x - railHead / 2, x + railHead / 2, 0.22, 0.22, 0xd2e6ec)
-    const car = model(root)
-    car.box(ink, 0, 0, 0, 2.46, 0.64, 5.6)
-    car.box(paint, 0, 0.72, 0, 2.58, 1.01, 5.8)
-    car.box(windowColor, 0, 1.93, 0, 2.54, 1.46, 5.72)
-    car.box(cream, 0, 2.82, 0, 2.85, 0.35, 6.27)
-    car.box(paint, 0, 3.04, 0, 2.56, 0.16, 5.74)
-    for (const x of [-1.24, 1.24]) for (const z of [-2.8, 0, 2.8]) car.box(cream, x, 1.93, z, 0.19, 1.5, 0.32)
-    for (const z of [-2.94, 2.94]) car.box(cream, 0, 0.96, z, 2.68, 0.22, 0.18)
-    const body = car.finish(true)
-    // The downhill axle is well below the cabin on the steep pitches.
-    const bogies = [-2.25, 2.25].map((z) => {
-      const frame = model(body, 0, 0, z)
-      frame.box(ink, 0, -0.5, 0, 1.43, 1, 0.78)
-      for (const x of [-wheelLine, wheelLine]) frame.box(0xcb8244, x, -0.5, 0, 0.32, 1, 0.92)
-      return frame.finish(true)
-    })
-    body.userData.obstacle = 'Hill railway'
-    cars.push({ body, bogies })
-  }
-  for (let d = 1; d < way.length; d += 1.4) {
-    const p = way.at(d)
-    m.box(0x57443c, p.x, p.y, p.z, 6.9, 0.23, 0.47, 0, p.yaw, -p.slope)
-  }
-  for (const d of [0, way.length]) {
-    const p = way.at(d)
-    m.drum(0xe4c398, p.x, p.y - 1, p.z, 12, 13, 2.35, 14)
-    if (d === way.length) {
-      // The cable wraps around the diesel winch at the top platform.
-      const exhaust = way.at(d, 1.52)
-      const grille = way.at(d - 1.32)
-      m.drum(ink, p.x, p.y + 0.54, p.z, offset, offset, 0.55, 24)
-      m.box(paint, p.x, p.y + 1.96, p.z, 3.6, 2.6, 2.55, 0, p.yaw)
-      m.box(cream, p.x, p.y + 3.32, p.z, 3.85, 0.2, 2.82, 0, p.yaw)
-      m.drum(ink, exhaust.x, p.y + 4, exhaust.z, 0.23, 0.3, 2.4, 8)
-      for (const h of [1.4, 1.9, 2.4]) m.box(ink, grille.x, p.y + h, grille.z, 3.4, 0.26, 0.16, 0, p.yaw)
-    }
-    // Align the platform with the stopped car, clear of the winch.
-    const stop = d ? d - stopInset : stopInset
-    for (const s of [-1, 1]) {
-      const q = way.at(stop, 5.24 * s)
-      m.box(paint, q.x, q.y + 0.54, q.z, 3.72, 1.08, 8, 0, q.yaw)
-      for (const dz of [-2.9, 2.9])
-        m.box(cream, q.x + dz * Math.sin(q.yaw), q.y + 2.79, q.z + dz * Math.cos(q.yaw), 0.23, 3.57, 0.23)
-      m.box(paint, q.x, q.y + 4.72, q.z, 4.16, 0.38, 10, 0, q.yaw)
-    }
-  }
-  return (time) => {
-    const phase = time % 96
-    const u = 0.5 - 0.5 * Math.cos(Math.PI * clamp(((phase < 48 ? phase : 96 - phase) - 4) / 40))
-    for (const [i, { body, bogies }] of cars.entries()) {
-      const p = way.at(stopInset + (i ? u : 1 - u) * (way.length - 2 * stopInset), i ? offset : -offset)
-      const lift = 0.78 + 2.8 * Math.tan(p.slope)
-      body.position.set(p.x, p.y + lift, p.z)
-      body.rotation.y = p.yaw
-      for (const axle of bogies) axle.scale.y = lift - axle.position.z * Math.tan(p.slope) - 0.2
-    }
-  }
 }
 
 // Strings of festival pennants and enamel bus-stop discs mark village
@@ -152,7 +82,7 @@ export function streetScene(root, way) {
   const region = regionAt(way.samples[0].x, way.samples[0].z).id
   const paint = [teal, blue, gold, coral, coral, teal, blue, coral, 0x8d58bd][region]
   let animate
-  if (way.kind === 'incline') animate = funicular(root, m, way, paint)
+  if (way.kind === 'incline') animate = funicular(root, m, way, region)
   else {
     if (way.wharf) landing(root, way.wharf, paint)
     const track = way.kind === 'track'

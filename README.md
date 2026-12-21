@@ -195,7 +195,7 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Island traffic.** Watch the yellow taxi lines on the east side of each runway. Arriving planes slow down, turn off onto the apron, stop briefly and taxi back for their next flight. Look south of Azure Bay for floatplanes on the water. Trips between islands vary each flight and resume with your save. Traffic keeps moving when you park. Pilots can wait for you to clear the runway or go around on approach.
 
-**Hill railways.** In Emerald Reach, follow the winding road from the airfield to the foot of the Temple of the Sun. A diesel winch hauls a pair of cars that pass each other halfway up the mountain. Look for the same arrangement below Canyon Launchpad and at Highwind Castle, where the upper platform meets the cable cars to the summit.
+**Hill railways.** In Emerald Reach, follow the winding road from the airfield to the foot of the Temple of the Sun. A diesel winch hauls two cars that pass halfway up the mountain. Watch the round observation cabins pivot to keep their floors level on the climb. Look for gold cars under jade roofs here, orange cars at Canyon Launchpad and red cars at Highwind Castle, where the upper platform meets the cable cars to the summit. The station clocks follow the game’s time of day.
 
 **Trains and country roads.** Follow the dashed railways and solid roads on the map or radar to explore 47.2 km of routes across all nine regions. Azure Bay’s steam passenger train and Copper Canyon’s yellow diesel freight train take the longer branch on alternate trips. Look for the steam plume above the coastal arches and the freight train on the steel trestles.
 

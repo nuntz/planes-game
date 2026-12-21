@@ -14,16 +14,27 @@ export function plan(fields) {
   }
   function street(name, points, kind = 'lane') {
     const way = path(kind, [], points, false)
-    // Catmull-Rom curves dip below a level stop when the following
-    // segment climbs steeply. Keep the station platforms horizontal.
     if (kind === 'incline') {
+      // Clamp the spline at the platforms, then round the break in grade
+      // over ten metres either side. Rails and terrain share this profile.
+      const { samples } = way
       const low = points[0][1],
         high = points.at(-1)[1]
-      for (const p of way.samples)
-        if (p.y < low || p.y > high) {
-          p.y = Math.max(low, Math.min(high, p.y))
-          p.slope = 0
+      const y = samples.map((p) => Math.max(low, Math.min(high, p.y)))
+      for (const [i, p] of samples.entries()) {
+        if (i * way.step < 12) p.y = low
+        else if ((y.length - 1 - i) * way.step < 12) p.y = high
+        else {
+          let sum = 0
+          for (let j = -5; j <= 5; j++) sum += y[i + j] * (6 - Math.abs(j))
+          p.y = sum / 36
         }
+      }
+      for (const [i, p] of samples.entries()) {
+        const a = samples[i - 1] || p,
+          b = samples[i + 1] || p
+        p.slope = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z))
+      }
     }
     way.name = name
     streets.push(way)

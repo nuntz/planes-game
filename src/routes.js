@@ -20,7 +20,8 @@ export function path(kind, bridges, points, closed = true) {
   // otherwise cause a small speed jump at the joins.
   curve.arcLengthDivisions = points.length * 128
   const length = curve.getLength()
-  const count = Math.ceil(length / 4)
+  // Resolve the short changes of grade between level platforms and steep inclines.
+  const count = Math.ceil(length / (kind === 'incline' ? 2 : 4))
   const step = length / count
   const samples = Array.from({ length: closed ? count : count + 1 }, (_, i) => {
     const p = curve.getPointAt(i / count)

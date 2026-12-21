@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { fields, settlements, height, nearStreet, dist } from '../src/world.js'
-import { network } from '../src/routes.js'
+import { network, wheelLine } from '../src/routes.js'
 import { landmarks } from '../src/explore.js'
 import { landmarksArt } from '../src/landmarks.js'
 import { streetScene } from '../src/streets.js'
@@ -130,5 +130,37 @@ test('incline cars meet halfway, exchange stations, and wait at street level', (
     cars.forEach((c, i) => assert.ok(dist(c.position, start[1 - i]) < 4))
     animate(96)
     cars.forEach((c, i) => assert.ok(c.position.equals(start[i])))
+  }
+})
+
+test('funicular wheels follow both rails while the observation cabins stay upright', () => {
+  const up = new T.Vector3(0, 1, 0)
+  const ray = new T.Raycaster()
+  for (const way of streets.filter((s) => s.kind === 'incline')) {
+    const scene = new T.Group()
+    const move = streetScene(scene, way)
+    const cars = scene.children.filter((obj) => obj.userData.obstacle === 'Hill railway')
+    const fixed = scene.children.filter((obj) => !cars.includes(obj))
+    const sample = (car, x, z) => {
+      ray.ray.origin.set(x, 0, z).applyMatrix4(car.matrixWorld)
+      ray.ray.direction.set(0, -1, 0).transformDirection(car.matrixWorld)
+      return ray.intersectObjects(fixed)[0]?.distance
+    }
+    // Include the changes of grade at both ends and the mid-line passing point.
+    for (let t = 4; t <= 44; t++) {
+      move(t)
+      scene.updateMatrixWorld()
+      for (const car of cars) {
+        const pods = car.children.filter((c) => c.isGroup)
+        assert.equal(pods.length, 2)
+        for (const pod of pods)
+          assert.ok(up.clone().transformDirection(pod.matrixWorld).distanceTo(up) < 1e-6, way.name)
+        // Wheel centres are 20 cm below the frame, with a 36 cm rolling radius.
+        for (const x of [-wheelLine, wheelLine])
+          for (const z of [-3.14, 3.14])
+            assert.ok(Math.abs(sample(car, x, z) - 0.56) < 0.03, way.name + ' at ' + t)
+        assert.ok(sample(car, 0, 0) > 0.08, way.name + ' cable clearance')
+      }
+    }
   }
 })
