@@ -56,7 +56,7 @@ import {
   score,
   runway,
 } from '../src/flight.js'
-import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt, height } from '../src/world.js'
+import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt, height, settlements } from '../src/world.js'
 import { createTraffic, Encounters } from '../src/traffic.js'
 import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes.js'
 import { unlocked } from '../src/menus.js'
@@ -780,6 +780,44 @@ test('missions stamp postcards without tracking, refilling boost or enabling rai
   const repeat = { ...s, explore: { events: [{ ...visitor, collected: false }], next: 300 } }
   assert.equal(explore(repeat, save, sky), undefined)
   assert.equal(repeat.charge, 0.12)
+})
+
+test('village displays stay near groups of homes even in strong wind and at high cruise altitude', () => {
+  const sky = { ...conditions({ dayTime: 0, weatherTime: 0 }), windX: 8, windZ: -6 }
+  const local = ['fireworks', 'kites', 'lanterns', 'balloons', 'blimp']
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+  for (const site of settlements.villages) {
+    assert.ok(height(site.x, site.z) > 0)
+    assert.ok(settlements.lots.filter((lot) => distance(lot, site) < 90).length >= 3)
+  }
+  for (const id of local) {
+    // Make this visitor the only missing postcard.
+    const cards = visitors.map((v) => v.id).filter((other) => other !== id)
+    const s = { ...freeFlight(launch(0)), y: 1950, explore: { seed: 1283, events: [], next: 0 } }
+    explore(s, { cards }, sky)
+    const [p] = s.explore.events
+    assert.equal(p.id, id)
+    assert.equal(encounterVisibility(dist(s, p)), 0)
+    const centre = p.circle
+      ? { x: p.x - p.circle.radius * Math.sin(p.heading), z: p.z + p.circle.radius * Math.cos(p.heading) }
+      : p
+    assert.ok(settlements.villages.some((site) => distance(centre, site) < 0.01))
+    if (id === 'fireworks') assert.equal(p.base, height(p.x, p.z))
+    if (id === 'kites') assert.equal(p.heading, Math.atan2(sky.windZ, sky.windX))
+    for (const t of [0, 60, 180, 900]) {
+      const point = discoveryPosition(p, t)
+      const limit = id === 'blimp' ? 410 : ['fireworks', 'kites'].includes(id) ? 0 : 180
+      assert.ok(distance(centre, point) <= limit)
+      assert.ok(point.y < 1200)
+    }
+  }
+})
+
+test('a pilot facing away from the islands gets a sky encounter even with only fireworks left to collect', () => {
+  const s = { ...freeFlight(launch(0)), x: 9200, z: 9200, heading: 2.35, explore: { seed: 1283, events: [], next: 0 } }
+  const cards = visitors.map((v) => v.id).filter((id) => id !== 'fireworks')
+  explore(s, { cards }, conditions({ dayTime: 0, weatherTime: 0 }))
+  assert.ok(['whale', 'manta', 'saucers'].includes(s.explore.events[0].id))
 })
 
 test('visitors stay clear of all mission legs, including moving targets and pursuit loops', () => {

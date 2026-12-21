@@ -215,7 +215,9 @@ On sea crossings, look for the trawlers and diving dolphins near the red and gre
 
 ## Landmarks and chance encounters
 
-Each of the nine regions has a landmark, and nine kinds of chance encounters can appear during **missions and free flight**. Fly within 300 m to earn an illustrated postcard. Open **Pause → Postcards** or press **J** to see your album and clues. Try flying after dark or in showers to find the rarer visitors.
+Each of the nine regions has a landmark, and nine kinds of chance encounters can appear during **missions and free flight**. Fly within 300 m to earn an illustrated postcard. Open **Pause → Postcards** or press **J** to see your album and clues.
+
+Look for kites, hot-air balloons and a circling airship over the villages. After dark, watch for lanterns and fireworks rising above the rooftops. Fly through daytime showers for a chance to see a double rainbow.
 
 During missions, the radar and guidance stay focused on your route. Discoveries leave your boost unchanged. On **First Flight**, look left as you approach the third gold ring. Flying the course takes you close enough to collect Carousel Pier.
 

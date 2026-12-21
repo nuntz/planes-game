@@ -6,6 +6,7 @@ import { path, routes, roads, branches, regionals, grade as mainGrade } from './
 export function plan(fields) {
   const streets = [],
     lots = [],
+    villages = [],
     farms = [],
     turbines = []
   const point = (way, d, side = 0) => {
@@ -49,6 +50,10 @@ export function plan(fields) {
     return { x, y, z, angle: yaw - (side * Math.PI) / 2, setback, way, d }
   }
   function row(way, side, first, count, spacing = 34) {
+    // Leave a meeting point on the verge between homes in each block.
+    // Isolated roadside cottages don't host village events.
+    for (let i = 1; count >= 3 && i < count; i += 3)
+      villages.push(way.at(first + (i - 0.5) * spacing, side * 9))
     for (let i = 0; i < count; i++) {
       const d = first + i * spacing
       lots.push(plot(way, d, side, (way.kind === 'road' ? 24 : 20) + ((i * 7) % 5)))
@@ -428,7 +433,7 @@ export function plan(fields) {
   ])
     row(way, side, d, 1)
   for (const road of [east, ridge, oasis, depot, lake, ...airports]) road.turnaround = true
-  return { streets, lots, farms, turbines }
+  return { streets, lots, villages, farms, turbines }
 }
 
 // Index the construction corridor once. Roads get a level cross-section

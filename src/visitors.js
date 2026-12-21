@@ -332,14 +332,23 @@ function fireworks(root) {
     burst.children[0].material = sparks
     bursts.push({ burst, rocket: rocket.finish(), sparks })
   }
-  return (t) =>
+  const up = new T.Vector3(0, 1, 0),
+    tangent = new T.Vector3()
+  return (t, event) =>
     bursts.forEach(({ burst: p, rocket, sparks }, i) => {
       const f = (t * 0.33 + i * 0.2) % 1
       const x = (i - 2) * 88,
         y = 51 * Math.sin(i * 2),
         z = 75 * Math.cos(i * 2)
       rocket.visible = f < 0.24
-      rocket.position.set(x, y - 111 * (1 - clamp(f / 0.24)) ** 2, z)
+      // Fan out from a single launch point beside the houses. The postcard
+      // and older flights don't have a surveyed launch elevation.
+      const rise = event?.base === undefined ? 205 : event.y - event.base
+      const u = clamp(f / 0.24)
+      rocket.position.set(x * u, y - (rise + y) * (1 - u) ** 2, z * u)
+      tangent.set(x, 2 * (rise + y) * (1 - u), z).normalize()
+      rocket.quaternion.setFromUnitVectors(up, tangent)
+      rocket.scale.y = clamp((rocket.position.y + rise) / 42)
       const age = clamp((f - 0.24) / 0.76)
       p.position.set(x, y - 74 * age ** 2, z)
       p.visible = age > 0

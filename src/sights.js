@@ -70,7 +70,7 @@ export function createSights(scene, hulls) {
       group.position.set(p.x, event ? p.y : p.base, p.z)
       if (event) {
         group.rotation.y = -p.heading
-        animate?.(time - p.born + (p.seed % 100))
+        animate?.(time - p.born + (p.seed % 100), p)
         if (!visit) fade(opacity)
       } else if (p.id === 'rocket') animate(log?.launch === undefined ? 0 : time - log.launch, sky)
       else animate?.(time, sky)

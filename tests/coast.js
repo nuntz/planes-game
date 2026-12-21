@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { freeFlight, launch } from '../src/flight.js'
-import { landmarks, visitors, pose, gullCourse } from '../src/explore.js'
+import { discoveryPosition, explore, landmarks, visitors, pose, gullCourse } from '../src/explore.js'
+import { conditions, weatherStart } from '../src/weather.js'
 import { sailingRoutes } from '../src/marine.js'
 
 export default async function coast(page, shot, tour = false) {
@@ -91,7 +92,15 @@ export default async function coast(page, shot, tour = false) {
   await view('outlet', { ...landmarks[5], x: -6370, z: 219 }, -210, 74, 58, -107)
   await view('pool', { ...landmarks[5], x: -6185, z: 164 }, -114, 100, 14, -64)
   for (const { id, when } of visitors) {
-    const event = { x: 0, y: 370, z: 340, id, heading: 0, born: 0, seed: 21 }
-    await view(id, event, 70, 510, 400, 370, when === 'dark' ? 0 : 210, 6, [event])
+    const s = freeFlight(launch(0))
+    s.explore = { events: [], next: 0, seed: 1283 }
+    const cards = visitors.map((v) => v.id).filter((other) => other !== id)
+    const night = when === 'dark'
+    const sky = conditions({ dayTime: night ? 0 : 400, weatherTime: when === 'wet' ? weatherStart('Showers') : 0 })
+    explore(s, { cards }, sky)
+    const [event] = s.explore.events
+    assert.equal(event.id, id)
+    const { x, y, z } = discoveryPosition(event, 6)
+    await view(id, { x, z }, -390, 280, y + 265, y - 100, night ? 0 : 210, 6, [event])
   }
 }
