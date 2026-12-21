@@ -1,7 +1,8 @@
+import { shareButton, verdict } from './challenge.js'
 import { tr, decimal, coins } from './i18n.js'
 import { regions } from './world.js'
 import { fleet } from './planes.js'
-import { liveries, livery, nextTier, rank, ranks, contracts, route, tiers } from './deliveries.js'
+import { dailyContract, dateLabel, smoke, liveries, livery, nextTier, rank, ranks, contracts, route, tiers } from './deliveries.js'
 import { cargoRules, premiums, routeBest, streakFactor } from './contracts.js'
 import { raceTime } from './racing.js'
 
@@ -32,6 +33,8 @@ function card(item, selected) {
 export function board(selection, account, current, icon) {
   const { from, to } = selection
   const offer = selection.id ? selection : route(from, to)
+  const daily = dailyContract()
+  const dailyBest = account.daily?.day === daily.day ? account.daily : null
   const next = nextTier(account)
   const progress = next
     ? tr('{tier} opens at {count} deliveries', { tier: tr(next.name), count: next.required })
@@ -42,6 +45,13 @@ export function board(selection, account, current, icon) {
   return `
     <div class="columns">
       <div class="dispatchInfo">
+        ${current ? '' : `<button class="item daily ${offer.day === daily.day ? 'selected' : ''}" data-daily aria-pressed="${offer.day === daily.day}">
+          <span>${tr('Daily contract')} · ${dateLabel(daily.day)} UTC
+          <small>${tr(regions[daily.from].name)} → ${tr(regions[daily.to].name)}</small>
+          <small>${tr(daily.cargo)} · ${tr(daily.condition)} · ${time(daily.par)}</small>
+          ${dailyBest ? '<small>✓ ' + bestLine(dailyBest) + '</small>' : ''}</span>${icon('arrow')}
+        </button>`}
+        ${!current && dailyBest ? shareButton('daily', daily.day, dailyBest.time) : ''}
         <div id="chart">
           <canvas id="atlas" width="720" height="720"></canvas>
           ${regions
@@ -58,11 +68,14 @@ export function board(selection, account, current, icon) {
         ${record ? '<br>' + tr('Route record') + ' · ' + raceTime(record.time) + ' · ' + stars(record.stars) : ''}</div>
       </div>
       <div class="info">
-        ${!current && !account.completed ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Try a guided delivery')}</button>` : ''}
-        <label>${current ? tr('Cargo aboard') : tr('Pick a departure on the map')}</label>
+        ${!current && offer.day == null && !account.completed ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Try a guided delivery')}</button>` : ''}
+        <label>${current ? tr('Cargo aboard') : offer.day != null ? tr('Daily contract') : tr('Pick a departure on the map')}</label>
         <h2>${tr('From {region}', { region: tr(regions[from].name) })}</h2>
         ${
-          current
+          offer.day != null
+            ? `<p>${current ? tr('Daily contract') + ' · ' + dateLabel(offer.day) + ' UTC<br>' : ''}${instructions(offer)}</p>
+              ${current ? '' : `<button class="secondary" data-origin="${from}">${tr('Contracts')}</button>`}`
+            : current
             ? `<p>${instructions(current)}</p>`
             : `<div class="offerHeader"><strong>${tr('Contracts')} · ${tr('Par')}</strong>
           <button data-refresh>${tr('New offers')} ↻</button></div>
@@ -75,7 +88,7 @@ export function board(selection, account, current, icon) {
           ${
             offer.id
               ? `<br>${tr(cargoRules[offer.cargo])}
-          ${!current && offer.leg ? '<br>' + instructions(offer) : ''}
+          ${!current && offer.day == null && offer.leg ? '<br>' + instructions(offer) : ''}
           <br>★★★ ${time(offer.par)}${offer.cargo === 'Perishable' ? '' : ' · ★★ ' + time(offer.par * 1.25)}
           ${best ? '<br>' + bestLine(best) : ''}
           <br>${tr('Touch down between the green bars for +25.')}`
@@ -115,7 +128,11 @@ export function receipt(account) {
       <div>${tr('Flying')}<strong>+${bill.flying}</strong></div>
       <div>${tr('Landing')}<strong>+${bill.touchdown}</strong></div>
     </div>
+    ${bill.day != null ? `<b>${tr('Daily contract')} · ${dateLabel(bill.day)} UTC</b>` : ''}
+    ${verdict(bill.targetTime, bill.elapsed)}
     ${contractScore(bill, account)}
+    ${bill.day != null ? shareButton('daily', bill.day, bill.elapsed) : ''}
+    ${bill.targetTime ? `<button class="secondary" data-retry-daily>${tr('Retry')} · ${tr('Challenge')}</button>` : ''}
     <p>${tr('{distance} km flown · {recoveries} recoveries · {stops} extra stops', { distance: decimal(bill.flown / 1000, 1), recoveries: bill.recoveries, stops: bill.stops })}</p>
     ${promotion.required === account.completed ? '<strong>' + tr(promotion.name) + '</strong>' : ''}
     <p>${tr('{count} delivered', { count: account.completed })} · ${opened ? tr('{tier} routes unlocked!', { tier: tr(opened.name) }) : next ? tr('{tier} opens at {count}', { tier: tr(next.name), count: next.required }) : tr('All routes open')}</p>
@@ -164,4 +181,19 @@ export function paintShop({ plane, id }, account, icon) {
         <button class="secondary" data-panel="deliveries">${tr('Deliveries')}</button></div>
     </div>
   </div>`
+}
+
+export function smokeShop(account, icon) {
+  return `<p>${tr('Buy a trail to equip it on every plane. Rainbow trails take priority.')}</p>
+  <div class="routes">${smoke.map(({ id, name, color, price }) => {
+    const applied = id === (account.trail ?? 'standard')
+    const owned = !price || account.smoke?.includes(id)
+    return `<button class="item ${applied ? 'selected' : ''}" data-smoke="${id}" aria-pressed="${applied}"
+      ${!owned && account.coins < price ? 'disabled' : ''}>
+      <i style="--tint:${color ?? '#ebfaff'}"></i>${tr(name)}
+      <small>${applied ? icon('check') + tr('Applied') : owned ? tr('Apply to fleet') : tr('Buy for {coins}', { coins: coins(price) })}</small></button>`
+  }).join('')}</div>
+  <button class="primary" data-panel="">${tr('Resume flight')}</button>
+  <div class="pair"><button class="secondary" data-panel="hangar">${tr('Hangar')}</button>
+  <button class="secondary" data-panel="deliveries">${tr('Deliveries')}</button></div>`
 }

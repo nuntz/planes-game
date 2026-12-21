@@ -1,3 +1,4 @@
+import './career.js'
 import './effects.js'
 import './platform.js'
 import './i18n.js'

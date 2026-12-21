@@ -9,7 +9,7 @@ const white = '#f4fcff',
   gold = '#ffcc37'
 const degrees = (v) => ((Math.round(v) % 360) + 360) % 360
 const heading = (v) => String(degrees(v)).padStart(3, '0') + '°'
-const cardinal = (v) => ['N', 'E', 'S', language === 'fr' ? 'O' : 'W'][degrees(v) / 90]
+const cardinal = (v) => ['N', 'E', 'S', language !== 'en' ? 'O' : 'W'][degrees(v) / 90]
 
 // Pack only moving faces into one texture. The housings, lettering and
 // dashboard stay resident when a needle moves or the compass turns.

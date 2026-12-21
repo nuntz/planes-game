@@ -1,4 +1,6 @@
 import './style.css'
+import { copyChallenge, parseChallenge } from './challenge.js'
+import { achievements, logDelivery, logStep, pilotLog } from './logbook.js'
 import './pause.css'
 import './studio.css'
 import { wildlife, towerRadio } from './reactions.js'
@@ -7,7 +9,7 @@ import { flightRecorder, ghostClip } from './replay.js'
 import { studioControls, studioSky, savePhoto } from './studio.js'
 import { setLanguage, tr } from './i18n.js'
 import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
-import { migrateCourier, buyLivery, equipLivery, deliver, contracts } from './deliveries.js'
+import { migrateCourier, smoke, applySmoke, buyLivery, equipLivery, deliver, contracts, dailyContract, today } from './deliveries.js'
 import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby } from './hud.js'
 import { cleared, flybyScore } from './flyby.js'
 import {
@@ -64,6 +66,11 @@ const bindSettings = platform(save, () => {
   location.reload()
 })
 const courier = migrateCourier(save)
+const currentTrail = () => smoke.find((item) => item.id === courier.trail)?.color
+let trailColor = currentTrail()
+const log = pilotLog(save)
+const awarded = new Set(achievements(save).filter((a) => a.earned).map((a) => a.name))
+const notifications = []
 const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
@@ -121,6 +128,12 @@ const beep = (notes) => {
 }
 function persist() {
   if (restoring) return
+  for (const { name, earned } of achievements(save)) {
+    if (earned && !awarded.has(name)) {
+      awarded.add(name)
+      notifications.push(name)
+    }
+  }
   // A lesson has its own checkpoint. Never replace a paused race or job.
   if (s.lesson) save.lesson = s
   else {
@@ -202,7 +215,7 @@ function open(name, index) {
   if (name === 'tuning') selection = index ?? (device || 'keyboard')
   if (name === 'deliveries') {
     const from = s.delivery?.from ?? index?.from ?? regionAt(s.x, s.z).id
-    selection = s.delivery ?? contracts(from, courier)[index?.slot ?? 0]
+    selection = s.delivery ?? (index?.day != null ? index : contracts(from, courier)[index?.slot ?? 0])
   }
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
   if (name === 'replays') selection = recorder.recent()?.duration
@@ -221,12 +234,24 @@ function open(name, index) {
   } else focusFlight()
   persist()
 }
-function start(id, plane = s.plane) {
+function start(id, plane = s.plane, target = id === s.id ? s.targetTime : undefined) {
   $('toast').textContent = ''
   s = launch(id, plane)
+  if (target) s.targetTime = target
   ghost = loadGhost(id, save.records[id])
   ready = true
   orbit = 0
+  open('')
+}
+function dispatchJob(offer, target) {
+  const flight = startDelivery(s, courier, offer.from, offer.to, offer)
+  if (!flight) return
+  if (target) flight.delivery.targetTime = target
+  s = flight
+  ghost = null
+  ready = false
+  orbit = 0
+  $('toast').textContent = ''
   open('')
 }
 function startRun() {
@@ -336,6 +361,16 @@ document.addEventListener('click', (e) => {
   }
   const data = b.dataset
   if (device !== 'gamepad' && e.detail) b.blur()
+  if ('retryDaily' in data && panel === 'delivered') {
+    const { day, targetTime } = courier.last
+    return dispatchJob(dailyContract(day), targetTime)
+  }
+  if ('share' in data) return copyChallenge(b)
+  if ('accept' in data && panel === 'challenge') {
+    const { type, id, target } = selection
+    if (type === 'flight') return start(id, s.plane, target)
+    return dispatchJob(dailyContract(id), target)
+  }
   if ('photo' in data) return enterStudio()
   if ('replay' in data) return enterStudio(data.replay)
   if ('camera' in data) {
@@ -427,6 +462,7 @@ document.addEventListener('click', (e) => {
     else s.guide = +data.guide
     open('')
   }
+  if ('daily' in data) open('deliveries', dailyContract())
   if ('origin' in data) open('deliveries', { from: +data.origin })
   if ('contract' in data) open('deliveries', { from: selection.from, slot: +data.contract })
   if ('refresh' in data && !s.delivery) {
@@ -434,14 +470,8 @@ document.addEventListener('click', (e) => {
     open('deliveries', { from: selection.from })
   }
   if ('dispatch' in data && !s.delivery) {
-    const flight = startDelivery(s, courier, selection.from, selection.to, selection)
-    if (!flight) return
-    s = flight
-    ghost = null
-    ready = false
-    orbit = 0
-    $('toast').textContent = ''
-    open('')
+    if (selection.day != null && selection.day !== today()) return open('deliveries', dailyContract())
+    dispatchJob(selection)
   }
   if ('cancelDelivery' in data) {
     delete s.delivery
@@ -451,6 +481,11 @@ document.addEventListener('click', (e) => {
   if ('preview' in data) open('paint', { plane: s.plane, id: data.preview })
   if ('paint' in data) open('paint', { plane: +data.paint, id: courier.equipped })
   if ('swatch' in data) open('paint', { ...selection, id: data.swatch })
+  if ('smoke' in data && applySmoke(courier, data.smoke)) {
+    beep([523, 784, 1047])
+    trailColor = currentTrail()
+    open('trails')
+  }
   if ('buy' in data && buyLivery(courier, data.buy)) {
     beep([659, 988])
     open('paint', selection)
@@ -804,7 +839,9 @@ function frame(t) {
         if (!command) break
         tickWeather(save, step, sky, contractSky())
         // Reserve the training corridor. Other pilots remain visible.
+        const { x, z } = s
         const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
+        logStep(log, s, event, sky, step, x, z)
         if (s.stalled && t >= stallBuzz) {
           buzz(180, 0.38)
           stallBuzz = t + 200
@@ -851,12 +888,15 @@ function frame(t) {
           beep([392, 523, 659])
           buzz(85, s.afloat ? 0.15 : 0.23)
           if (s.delivery) {
-            if (deliver(s, courier)) beep([523, 659, 784, 1047])
-            else if (s.delivery.leg && s.delivery.gate < 2) toast(tr('Complete the low pass first'))
+            const bill = deliver(s, courier)
+            if (bill) {
+              if (!s.lesson) logDelivery(log, bill)
+              beep([523, 659, 784, 1047])
+            } else if (s.delivery.leg && s.delivery.gate < 2) toast(tr('Complete the low pass first'))
             else
               toast(tr('Cargo still aboard · Land at {region}', { region: tr(regions[s.delivery.to].name) }))
-            persist()
           }
+          persist()
         }
         if (event === 'delivered') {
           if (s.lesson) endLesson()
@@ -945,12 +985,15 @@ function frame(t) {
       visited: save.visited,
       crash,
       alwaysRainbow: save.rainbow,
+      trailColor,
       blurEdges: live && save.edgeBlur,
       passes,
       pace,
       lookHeight,
     })
     if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped, passes)
+    if (live && !s.lesson && notifications.length && !$('toast').textContent)
+      toast('★ ' + tr(notifications.shift()) + ' · ' + tr('Logbook'), 3500)
     const call = live && approach(s)
     if (call && !$('toast').textContent && !s.lesson)
       toast(
@@ -966,5 +1009,13 @@ function frame(t) {
   }
   requestAnimationFrame(frame)
 }
+function offerChallenge() {
+  const challenge = parseChallenge(location.hash)
+  if (!challenge || s.lesson || s.unloading || studio) return
+  open('challenge', challenge)
+  history.replaceState(null, '', location.href.split('#')[0])
+}
+addEventListener('hashchange', offerChallenge)
 if (s.lesson && !s.unloading) open('pause')
+else offerChallenge()
 requestAnimationFrame(frame)

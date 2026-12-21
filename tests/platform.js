@@ -5,7 +5,8 @@ import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/bac
 import { defaults } from '../src/controls.js'
 import { advance, launch, flybyRun, freeFlight, startDelivery } from '../src/flight.js'
 import { startLesson } from '../src/school.js'
-import { contracts } from '../src/deliveries.js'
+import { contracts, dailyContract, applySmoke } from '../src/deliveries.js'
+import { pilotLog } from '../src/logbook.js'
 import { flightModel, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
 import { services } from '../src/traffic.js'
 import { timetable } from '../src/itinerary.js'
@@ -110,6 +111,36 @@ test('backup supports free flight, races, flybys and deliveries including scenic
   for (const flight of flights) {
     save.flight = flight
     assert.deepEqual(parseBackup(exportBackup(save, memory())).save, JSON.parse(JSON.stringify(save)))
+  }
+})
+
+test('backups retain the logbook, daily challenge, Spanish and trail purchases', () => {
+  const save = pilot()
+  const job = dailyContract(20000)
+  save.language = 'es'
+  const log = pilotLog(save)
+  Object.assign(log, { metres: 1234.5, seconds: 25, landings: 1, nights: [0], fragile: true })
+  applySmoke(save.courier, 'lime')
+  save.courier.daily = { day: job.day, stars: 2, time: 165 }
+  save.flight = startDelivery(save.flight, save.courier, job.from, job.to, job)
+  save.flight.delivery.targetTime = 16500
+  const parse = () => parseBackup(exportBackup(save, memory())).save
+  assert.deepEqual(parse(), JSON.parse(JSON.stringify(save)))
+  for (const [obj, key, invalid] of [
+    [log, 'nights', [0, 0]],
+    [log, 'regions', [9]],
+    [log, 'metres', -1],
+    [log, 'seconds', 'NaN'],
+    [save.courier, 'trail', 'rose'],
+    [save.courier, 'smoke', ['lime', 'lime']],
+    [save.courier.daily, 'day', 1.5],
+    [save.flight.delivery, 'targetTime', -1],
+    [save.flight.delivery, 'day', 'bad'],
+  ]) {
+    const value = obj[key]
+    obj[key] = invalid
+    assert.throws(parse, /Invalid Planes backup/)
+    obj[key] = value
   }
 })
 

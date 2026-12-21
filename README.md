@@ -32,11 +32,19 @@ Press **P** or **Esc**, tap **Pause**, or press **Menu** on a controller. **Flig
 
 Use the arrow keys or D-pad to move and **Enter** or **A** to select. **Esc** or **B** takes you back to Flight from another section or a screen opened from Flight. **P** or **Menu** resumes directly.
 
-### Language / Langue
+### Pilot logbook
 
-PLANES! starts in French if your browser’s preferred language is French, and in English otherwise. Switch at any time under **Pause → Settings → Language**. Your choice is saved on this device, including when playing offline.
+**Pause → Logbook** shows solo air time, distance over the ground, touchdowns and regions flown over. It counts missions, free flight, Flyby Run and solo deliveries. Taxiing, guided practice, replays and jumps back to a checkpoint add no distance. Existing saves start with the regions proven by runway unlocks. Earlier flight hours and distances are unknown.
+
+Seven achievements track long-term progress. For **Night shift**, land on all nine runways at night. Look for a moon beside each completed runway. For **Steady hands**, deliver fragile cargo in a squall without crashing or damaging it. Collect all 67 planes and 18 postcards to unlock the closing credits. Replay them from your logbook as often as you like.
+
+### Language / Langue / Idioma
+
+PLANES! follows your browser’s preferred language for English, French and Spanish. Other languages default to English. Switch at any time under **Pause → Settings → Language**. Your choice is saved on this device, including when playing offline.
 
 Pour jouer en français, ouvrez **Pause → Settings → Language** et choisissez **Français**. Sur un clavier AZERTY, utilisez **ZQSD** ou les flèches pour piloter, **A** et **E** pour les tonneaux et la **virgule** pour la carte.
+
+Para jugar en español, abre **Pause → Settings → Language** y selecciona **Español**.
 
 ### Graphics
 
@@ -142,7 +150,7 @@ Try a low pass in the glider with headphones. Follow the surf past the gulls in 
 
 Skim past a fishing boat or a group of sailboats below 100 m for a two-blast reply. On approach to any airfield, line up below 185 m to hear the tower call runway 36 from the south or runway 18 from the north. The call uses your selected language. The HUD can show it even with sound off.
 
-Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English and French radio clips generated with eSpeak NG.
+Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
 
 ## Time and weather
 
@@ -221,6 +229,14 @@ For a first trip, try the clear **Sunset Keys → Lavender Cape** contract. Hold
 
 The clock starts when you power up for takeoff and stops on wheel contact at the destination. Pausing stops the clock. Each recovery adds four seconds. Landing elsewhere costs time and leaves the cargo aboard. Tap the flight objective to review or cancel. Starting another flight replaces the attempt.
 
+### Daily contract and challenge links
+
+Choose **Daily contract** on the deliveries board for the same departure, destination, cargo, path and weather as everyone else. It changes at midnight UTC, independently of progress and **New offers**. The draw uses local routes so every pilot can join. Finish an accepted job after midnight to receive the original fare. Try again to improve your daily time and stars.
+
+Use **Copy challenge link** on a campaign result, a recorded flight on the map, a daily receipt or the completed daily card. The link carries the course number or UTC day and a time in hundredths of a second. Friends can fly an older daily route. The briefing lets them decline before replacing their flight. Beat the displayed time including penalties to win. Matching it is a tie. Everyone can choose their own plane.
+
+No account or score server is involved. Challenges use the local clock and rely on friendly competition. The offline file creates links to the hosted game. If clipboard access is blocked, copy the address from the prompt.
+
 ### Cargo and conditions
 
 | Cargo | Flying advice |
@@ -254,6 +270,8 @@ All 72 runway pairs are repeatable. Unlocks use the direct distance between runw
 | Fleet legend | 35 | Golden Wings for 4,800 coins |
 
 Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned plane. Buy a paint once and choose **Apply to fleet**. Lagoon Express costs 45 coins, Mango Tango 130, Glacier Mail 250 and Midnight Star 460. Switching between owned paints and the original factory colors is free. Paint is cosmetic. Deliveries leave the 54 campaign flights, records, ghosts and aircraft unlocks unchanged. Existing deliveries saved before contracts keep their original terms.
+
+**Hangar → Wing trails** spends coins on fleet-wide trail colors. Wild rose costs 100 coins, Lime zest 350 and Sunburst 750. Choose a color to buy and equip it. Switching back to Standard or another owned color is free. Rainbow trails still take priority in free flight.
 
 ## Earn more planes
 
@@ -308,7 +326,7 @@ The scorecard shows your closest gap, longest streak and each pass. A lightning 
 
 ## Back up and restore progress
 
-The game saves automatically in this browser profile at the current address. **Clearing site data removes the local save and offline cache.** Before clearing data, changing devices or switching to an installed app, choose **Pause → Settings → Export save**. Keep the downloaded JSON file outside the browser. It includes your hangar, progress, postcards, deliveries, coins, liveries, settings, active flight, lesson checkpoint and available best-run replays. Instant replay stays in memory.
+The game saves automatically in this browser profile at the current address. **Clearing site data removes the local save and offline cache.** Before clearing data, changing devices or switching to an installed app, choose **Pause → Settings → Export save**. Keep the downloaded JSON file outside the browser. It includes your hangar, progress, logbook, postcards, deliveries, daily record, coins, liveries, wing trails, settings, active flight, lesson checkpoint and available best-run replays. Instant replay stays in memory.
 
 Choose **Import save**, select the JSON file and confirm to replace the current save and reload. Export first if you want to keep both saves. The game checks the file before asking you to replace anything. Backups are manual and stay on your device unless you transfer them.
 
@@ -317,6 +335,12 @@ Choose **Import save**, select the JSON file and confirm to replace the current 
 One world unit equals one metre. Each aircraft keeps its wingspan on the apron, in traffic and in the air. For scale, a village storey is 2.8 m, a main road lane is 3.5 m wide and the rails are 1.435 m apart. The islands are close together for short flights. Wildlife, carousel horses and flying encounters use exaggerated proportions so their silhouettes read from the cockpit. Adult penguins stand about 4 m tall. Cars stay within their lanes and use contrasting roofs to stand out from above.
 
 ## Verification
+
+GitHub Actions runs on pushes and pull requests. It installs locked dependencies, runs the simulation suite, builds the game and checks budgets, campaign rewards, offline restoration, flight school, solo deliveries, French layouts and career features in Chromium.
+
+Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. These thresholds allow for shared CI CPUs. Measure real player performance on the intended hardware.
+
+Run `node check.mjs career` to exercise the logbook, Spanish controls, daily contract, reload, challenge links, credits and wing trails. Use the [first-time pilot playtest](docs/playtesting.md) for human feedback on the learning curve and delivery range.
 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 

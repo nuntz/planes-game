@@ -26,6 +26,8 @@ import { flybyScore, lanes, maxMultiplier } from './flyby.js'
 
 export const $ = (id) => document.getElementById(id)
 const glyphs = {
+  book: '<path d="M5 20V5q0-2 2-2h12v14H7a2 2 0 0 0 0 4h12M9 8h6m-6 4h4"/>',
+  moon: '<path d="M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12Z"/>',
   expand: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   shrink: '<path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6"/>',
@@ -296,6 +298,7 @@ function radar(s, g, traffic, cards) {
 }
 const directions = {
   en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+  es: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
   fr: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
 }
 function compass(s) {
@@ -650,7 +653,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     $('cargo').classList.toggle('damaged', !!half)
     if (job.cargo === 'Fragile') $('smoothness').value = job.smoothness
     setText(clock.firstChild, raceTime(job.elapsed).slice(0, -1))
-    setText(clock.lastChild, tr(late ? 'Late' : 'Par') + ' ' + raceTime(job.par).slice(0, -3))
+    setText(clock.lastChild, job.targetTime
+      ? tr('Target') + ' ' + raceTime(job.targetTime / 100)
+      : tr(late ? 'Late' : 'Par') + ' ' + raceTime(job.par).slice(0, -3))
     clock.classList.remove('personal')
   } else {
     $('hint').classList.remove('above')
@@ -659,7 +664,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   if (m) {
     const clock = $('clock')
     setText(clock.firstChild, raceTime(s.time + s.penalty).slice(0, -1))
-    setText(clock.lastChild, record ? tr('Best') + ' ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
+    setText(clock.lastChild, s.targetTime
+      ? tr('Target') + ' ' + raceTime(s.targetTime / 100)
+      : record ? tr('Best') + ' ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
     clock.classList.toggle('personal', !!record)
   }
   $('aim').hidden = ready || !m || !active?.aim || s.parked || s.takeoff || (active.d < 30 && m.kind !== 3)

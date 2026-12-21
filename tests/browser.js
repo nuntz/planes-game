@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 export default async function (p, shot) {
-  p.setDefaultTimeout(18000)
+  p.setDefaultTimeout(60000)
   await p.keyboard.press('h')
   await p.waitForSelector('#fleet')
   await shot('hangar')

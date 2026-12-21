@@ -221,6 +221,7 @@ export function createView(canvas, quality = 'auto') {
       visited = [],
       crash = null,
       alwaysRainbow,
+      trailColor,
       blurEdges = false,
       passes,
       pace,
@@ -317,7 +318,7 @@ export function createView(canvas, quality = 'auto') {
       const load = Math.max(Math.abs(s.bank) * 0.55, Math.abs(Math.sin(s.roll / 2)))
       const wake = Math.max(power, load * 0.76)
       const length = s.parked || rainbow ? 0 : (12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
-      trails.forEach((fn, i) => fn(player, i ? span : -span, length, wake))
+      trails.forEach((fn, i) => fn(player, i ? span : -span, length, wake, undefined, trailColor))
       bank = reducedMotion.matches ? 0 : mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
       angle = reducedMotion.matches ? 0 : mix(angle, power * 7, 1 - Math.exp(-4 * dt))
     }

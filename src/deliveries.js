@@ -20,12 +20,28 @@ export function contracts(from, account) {
   return contractBoard(offersFrom(from), account)
 }
 
+// UTC day number also identifies the route in a shared link. Only local
+// routes enter this draw, so a brand-new pilot gets the same board as a veteran.
+export const today = () => Math.floor(Date.now() / 86400000)
+export const dateLabel = (day) => new Date(day * 86400000).toISOString().slice(0, 10)
+
+export function dailyContract(day = today()) {
+  let seed = day
+  const pick = (n) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return Math.floor((seed / 4294967296) * n)
+  }
+  const from = day % fields.length
+  const offers = contracts(from, { completed: 0, refreshes: pick(4096) })
+  return { ...offers[pick(4)], day }
+}
+
 export function dispatch(account, from, to, selection) {
   const offer = route(from, to)
   if (!offer || account.completed < offer.tier.required) return
   const job = { from, to, departed: false, flown: 0, recoveries: 0, stops: 0 }
   if (!selection) return job
-  const contract = contracts(from, account)[selection.slot]
+  const contract = selection.day == null ? contracts(from, account)[selection.slot] : dailyContract(selection.day)
   if (!contract || contract.id !== selection.id || contract.to !== to) return
   return { ...job, ...contract, elapsed: 0, smoothness: 100, gate: 0, wind: {} }
 }
@@ -123,6 +139,14 @@ export function deliver(s, account) {
   if (job.id && !s.lesson) {
     account.streak = result.streak
     account.bests ??= {}
+    if (job.day != null && !(account.daily?.day > job.day)) {
+      const prior = account.daily?.day === job.day ? account.daily : null
+      account.daily = {
+        day: job.day,
+        time: Math.min(job.elapsed, prior?.time ?? Infinity),
+        stars: Math.max(result.stars, prior?.stars ?? 0),
+      }
+    }
     const best = account.bests[job.id]
     account.bests[job.id] = {
       time: Math.min(job.elapsed, best?.time ?? Infinity),
@@ -160,4 +184,24 @@ export function nextTier(account) {
 
 export function livery(id) {
   return liveries.find((option) => option.id === id) ?? liveries[0]
+}
+
+export const smoke = [
+  { id: 'standard', name: 'Standard', price: 0 },
+  { id: 'rose', name: 'Wild rose', price: 100, color: '#ff3279' },
+  { id: 'lime', name: 'Lime zest', price: 350, color: '#97ff16' },
+  { id: 'gold', name: 'Sunburst', price: 750, color: '#ffad10' },
+]
+
+export function applySmoke(account, id) {
+  const item = smoke.find((item) => item.id === id)
+  if (!item) return false
+  if (item.price && !account.smoke?.includes(id)) {
+    if (account.coins < item.price) return false
+    account.coins -= item.price
+    account.smoke ??= []
+    account.smoke.push(id)
+  }
+  account.trail = id
+  return true
 }

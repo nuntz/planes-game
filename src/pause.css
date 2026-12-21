@@ -466,3 +466,72 @@ section.tuning {
   margin-top: 12px;
   color: #81ffdd;
 }
+
+.destinations [data-panel='logbook'] i {
+  background: #ffc5731c;
+  color: #ffc573;
+}
+.destinations button {
+  padding-block: 4px;
+}
+.logbook, .credits {
+  width: min(760px, 100%);
+}
+.logbook .columns {
+  margin-top: 18px;
+}
+.logbook p, .logRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.logbook svg {
+  width: 18px;
+  height: 18px;
+}
+.logRow {
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff19;
+  font-weight: 750;
+}
+.logRow > span {
+  flex: 1;
+}
+.logRow small {
+  display: block;
+  color: #b6d3ea;
+  font-weight: 550;
+  margin-top: 3px;
+}
+.logRow b {
+  min-width: 18px;
+  text-align: center;
+  color: #70ffe1;
+  white-space: nowrap;
+}
+.logRow.earned, .logRow.earned b, .roll label {
+  color: var(--gold);
+}
+.roll {
+  display: grid;
+  gap: 6px;
+  margin-block: 20px;
+}
+.roll label, .challenge .reward label {
+  justify-content: center;
+}
+.roll strong {
+  margin-bottom: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roll > * {
+    animation: credit 0.8s both;
+  }
+  .roll > :nth-child(n+3) { animation-delay: 1.2s; }
+  .roll > :nth-child(n+5) { animation-delay: 2.4s; }
+  .roll h2:last-child { animation-delay: 3.6s; }
+  @keyframes credit {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+}

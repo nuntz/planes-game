@@ -42,7 +42,7 @@ export default async function (p, shot) {
   await p.click('[data-select="57"]')
   await p.click('[data-plane="57"]')
   await p.keyboard.press('Escape')
-  await p.waitForSelector('h2:text("Goldfinch")')
+  await p.waitForSelector('.currentFlight h2 small:text("Goldfinch")')
 
   await p.keyboard.press('m')
   await p.click('#chart [data-map="0"]')

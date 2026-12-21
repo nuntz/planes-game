@@ -1,3 +1,4 @@
+import { collected } from './logbook.js'
 import { tr, language, coins } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { regionAt, missions, regions } from './world.js'
@@ -115,6 +116,7 @@ function flight(s, save, sky, camera) {
       ${link('deliveries', 'parcel', job ? 'Current delivery' : 'Deliveries', coins(wallet.coins))}
       ${link('hangar', 'plane', 'Hangar', fleetSize(save) + ' / ' + fleet.length)}
       ${s.run ? '' : link('album', 'postcard', 'Postcards', save.cards.length + ' / ' + postcards.length)}
+      ${link('logbook', 'book', 'Logbook', collected(save) ? '★ ' + tr('Credits') : (save.logbook?.landings ?? 0) + ' ' + tr('Landings'))}
       ${link('replays', 'film', 'Replays', tr('Watch'))}
       ${s.unloading ? '' : link('school', 'school', 'Flight school', tr('1 min'))}
     </div>`
@@ -176,6 +178,7 @@ function settings(s, save, hasGhost) {
     ${row('language', 'Language', language, [
       ['en', 'English'],
       ['fr', 'Français'],
+      ['es', 'Español'],
     ])}
     ${row('quality', 'Graphics', save.quality, [
       ['auto', 'Auto'],

@@ -68,7 +68,7 @@ export default async function school(page, shot) {
   await page.setViewportSize(small)
   await step(3, 'takeoff')
   await hold('w', '#stick', -1)
-  await step(45, 'level')
+  await step(75, 'level')
   await release('w')
   await step(34, 'boost')
   await hold('Shift', '[data-key="ShiftLeft"]')

@@ -239,6 +239,7 @@ export function trail(scene, width, opacity) {
     width: { value: width },
     power: { value: 0 },
     ice: { value: false },
+    tint: { value: new T.Color(0) },
     night: sunlight.night,
     dusk: sunlight.dusk,
   }
@@ -264,6 +265,7 @@ export function trail(scene, width, opacity) {
       varying vec2 shape;
       uniform float night, dusk, power, opacity;
       uniform bool ice;
+      uniform vec3 tint;
       void main(){
         float core=1.-abs(shape.x);
         float soft=core*core*(3.-2.*core);
@@ -273,6 +275,7 @@ export function trail(scene, width, opacity) {
         // A narrow white filament in a broader blue wake under load.
         float filament=pow(core,6.)*power;
         hue=mix(hue,vec3(.085,.72,1.),power*.78)+vec3(1.8,1.3,.93)*filament;
+        if(dot(tint,tint)>0.) hue=tint*(1.+power*.6)+vec3(.32)*filament;
         float fade=1.-shape.y;
         if(ice){
           hue=mix(vec3(1.15,1.23,1.3),vec3(1.,.64,.42),dusk);
@@ -292,13 +295,14 @@ export function trail(scene, width, opacity) {
     tangent = new T.Vector3()
   const drift = new T.Vector2()
   let started = false
-  return (obj, x, len, swell = 0, sky) => {
+  return (obj, x, len, swell = 0, sky, tint) => {
     m.visible = obj.visible && len > 0
     if (!m.visible) {
       started = false
       return
     }
     uniforms.ice.value = !!sky
+    uniforms.tint.value.set(tint || 0)
     uniforms.opacity.value = opacity * (obj.userData.fade ?? 1)
     uniforms.power.value = swell
     if (x) tip.set(x, obj.userData.tip[0], obj.userData.tip[1]).applyMatrix4(obj.matrixWorld)

@@ -1,7 +1,8 @@
+import { languages } from './i18n.js'
 import { missions, fields } from './world.js'
 import { fleet } from './planes.js'
 import { postcards, visitors } from './explore.js'
-import { route, liveries } from './deliveries.js'
+import { route, smoke, liveries } from './deliveries.js'
 import { cargoRules, premiums } from './contracts.js'
 import { defaults } from './controls.js'
 import { dayLength, forecast, weatherLength } from './weather.js'
@@ -31,8 +32,15 @@ function check(ok) {
   if (!ok) throw new Error('Invalid Planes backup')
 }
 
+function checkTarget(target) {
+  if (target != null) check(count(target) && target > 0 && target < 100000000)
+}
+
 function checkJob(job, receipt = false) {
   check(object(job) && route(job.from, job.to))
+  checkTarget(job.targetTime)
+  if (job.targetTime) check(job.day != null)
+  if (job.day != null) check(count(job.day) && job.day < 100000 && job.id)
   check(numbers(job, ['flown', 'recoveries', 'stops']))
   if (!job.id) {
     check(!job.leg)
@@ -74,6 +82,7 @@ function checkFlight(s, lesson) {
       'fraction',
     ]),
   )
+  checkTarget(s.targetTime)
   const m = missions[s.id]
   check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
   check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
@@ -144,10 +153,17 @@ export function parseBackup(text) {
   check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
   check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
   if (save.flybyBest != null) check(count(save.flybyBest))
+  const log = save.logbook
+  if (log !== undefined) {
+    check(object(log) && numbers(log, ['seconds', 'metres']) && log.seconds >= 0 && log.metres >= 0)
+    check(count(log.landings) && typeof log.fragile === 'boolean')
+    check(unique(log.regions, (id) => index(id, fields)))
+    check(unique(log.nights, (id) => index(id, fields)) && log.nights.length <= log.landings)
+  }
   check(unique(save.visited, (v) => index(v, fields)))
   check(unique(save.cards, (id) => postcards.some((card) => card.id === id)))
   check(['low', 'auto', 'high'].includes(save.quality) && ['gold', 'best', 'off'].includes(save.pace))
-  check(['W', 'S'].includes(save.climbKey) && [undefined, 'en', 'fr'].includes(save.language))
+  check(['W', 'S'].includes(save.climbKey) && (save.language === undefined || languages.includes(save.language)))
   check(save.manual === undefined || typeof save.manual === 'boolean')
   check(save.edgeBlur === undefined || typeof save.edgeBlur === 'boolean')
   check(typeof save.audio === 'boolean' && typeof save.music === 'boolean')
@@ -162,7 +178,10 @@ export function parseBackup(text) {
   check(
     unique(wallet.owned, (id) => liveries.some((l) => l.id === id)) && wallet.owned.includes(wallet.equipped),
   )
+  if (wallet.smoke != null) check(unique(wallet.smoke, (id) => smoke.some((item) => item.id === id && item.price)))
+  if (wallet.trail != null) check(wallet.trail === 'standard' || wallet.smoke?.includes(wallet.trail))
   if (save.flight?.unloading) check(wallet.last)
+  if (wallet.daily != null) check(rating(wallet.daily) && count(wallet.daily.day) && wallet.daily.day < 100000)
   if (wallet.bests) check(object(wallet.bests) && Object.values(wallet.bests).every(rating))
   if (wallet.last) checkJob(wallet.last, true)
   for (const [id, record] of Object.entries(save.records)) {

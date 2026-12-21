@@ -7,7 +7,8 @@
     "build": "node build.js",
     "deploy": "npm run build && npx --yes wrangler@4.173.1 deploy",
     "test": "node tests/game.test.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "budget": "node tests/budgets.js"
   },
   "dependencies": {
     "three": "0.180.0",

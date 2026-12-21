@@ -121,7 +121,7 @@ export function raceTime(seconds) {
     Math.floor(ticks / 6000) +
     ':' +
     String(Math.floor(ticks / 100) % 60).padStart(2, '0') +
-    (language === 'fr' ? ',' : '.') +
+    (language !== 'en' ? ',' : '.') +
     String(ticks % 100).padStart(2, '0')
   )
 }
