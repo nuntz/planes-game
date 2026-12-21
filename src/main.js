@@ -48,6 +48,7 @@ const save = {
   climbKey: 'W',
   pace: 'best',
   quality: 'auto',
+  edgeBlur: true,
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
@@ -384,10 +385,13 @@ document.addEventListener('click', (e) => {
     'climb' in data ||
     'pace' in data ||
     'music' in data ||
+    'edgeblur' in data ||
     'quality' in data
   ) {
     if ('music' in data) {
       save.music = data.music === 'on'
+    } else if ('edgeblur' in data) {
+      save.edgeBlur = data.edgeblur === 'on'
     } else if ('quality' in data) {
       save.quality = data.quality
       view.setQuality(save.quality)
@@ -915,6 +919,7 @@ function frame(t) {
       visited: save.visited,
       crash,
       alwaysRainbow: save.rainbow,
+      blurEdges: live && save.edgeBlur,
       passes,
       pace,
       lookHeight,

@@ -12,6 +12,7 @@ import { gateSparks, precisionTarget, ring, slipstream, trail, touchdownMist } f
 import { createBurst } from './crash.js'
 import * as T from 'three'
 import { contactShadows } from './contactShadows.js'
+import { edgeBlur, shutterExposure } from './motionBlur.js'
 import { colorGrade } from './grade.js'
 import { airplane, attachPropellers, attachSurfaces, fleet } from './planes.js'
 import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
@@ -128,8 +129,10 @@ export function createView(canvas, quality = 'auto') {
     markings.add(bar)
   }
   scene.add(markings)
-  const ribbons = [rainbowRibbon(effects, -1), rainbowRibbon(effects, 1)]
-  const trails = [trail(effects, 0.134, 0.68), trail(effects, 0.134, 0.68)]
+  const wingTrails = new T.Group()
+  effects.add(wingTrails)
+  const ribbons = [rainbowRibbon(wingTrails, -1), rainbowRibbon(wingTrails, 1)]
+  const trails = [trail(wingTrails, 0.134, 0.68), trail(wingTrails, 0.134, 0.68)]
   const propellers = traffic.all.map(attachPropellers)
   const playerWash = floatWake(effects)
   const arrivals = traffic.planes.map((plane, i) => {
@@ -210,6 +213,7 @@ export function createView(canvas, quality = 'auto') {
       visited = [],
       crash = null,
       alwaysRainbow,
+      blurEdges = false,
       passes,
       pace,
       lookHeight = 0,
@@ -313,7 +317,7 @@ export function createView(canvas, quality = 'auto') {
     else if (inside) pilotView(camera, player, orbit, lookHeight)
     else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash)
     if (inside) cabin ??= cockpit(scene)
-    cabin?.(inside && player.visible, camera, player, s)
+    cabin?.update(inside && player.visible, camera, player, s)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
@@ -430,17 +434,18 @@ export function createView(canvas, quality = 'auto') {
       )
     }
     const focus = lens?.mode === 'Free' ? camera.position : player.position
-    shadows(
-      player.position,
-      exploring(s),
-      sky.dayTime,
-      sunlight.rich.value ? flightSurface(focus.x, focus.z) : 0,
-      focus,
-    )
+    const rich = sunlight.rich.value
+    const ground = rich ? flightSurface(focus.x, focus.z) : 0
+    shadows(player.position, exploring(s), sky.dayTime, ground, focus)
     contacts(camera.position)
     reflectSea(camera, t, !!studio)
     land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))
-    grade(scene, camera, sunlight.rich.value, lens?.exposure)
+    const motion = !reducedMotion.matches && !crash
+    const edge =
+      rich && motion && blurEdges && !studio && !inside && !ready ? edgeBlur(s, altitude - ground) : 0
+    const shutter =
+      motion && lens?.shutter ? shutterExposure(studio, s, camera, player, cabin, wingTrails) : null
+    grade(scene, camera, rich, lens?.exposure, edge, shutter)
     return crash ? undefined : active
   }
   function pass(s) {

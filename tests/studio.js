@@ -8,6 +8,9 @@ import { launch } from '../src/flight.js'
 import { playerGear } from '../src/gear.js'
 import { flightSurface, turn } from '../src/world.js'
 import { replayPose } from '../src/racing.js'
+import { airplane, attachPropellers } from '../src/planes.js'
+import { sunlight } from '../src/lighting.js'
+import { edgeBlur, shutterExposure } from '../src/motionBlur.js'
 import { studioSky } from '../src/studio.js'
 
 test('the viewer matches the race ghost, cuts penalties and seeks to the actual last frame', () => {
@@ -96,4 +99,76 @@ test('a free camera detaches from the pilot without losing roll and clears the t
   lens.place(camera, plane, { heading: 0 })
   const direction = camera.getWorldDirection(new T.Vector3())
   assert.ok(direction.dot(plane.position.clone().sub(camera.position).normalize()) > 0.999)
+})
+
+test('edge blur needs a boost or a fast low pass and stays off through touchdown', () => {
+  const flight = launch(0)
+  assert.equal(edgeBlur(flight, 10), 0)
+  flight.speed = 90
+  assert.equal(edgeBlur(flight, 300), 0)
+  assert.ok(edgeBlur(flight, 10) > edgeBlur(flight, 60))
+  flight.boost = true
+  assert.ok(edgeBlur(flight, 300) > 0)
+  assert.ok(edgeBlur(flight, 10) > edgeBlur(flight, 300))
+  assert.ok(edgeBlur(flight, 10) < edgeBlur({ ...flight, speed: 112 }, 10))
+  for (const key of ['parked', 'takeoff', 'landing', 'done'])
+    assert.equal(edgeBlur({ ...flight, [key]: true }, 0), 0)
+})
+
+test('shutter tracks the plane and samples rotating blades without changing the frozen pose', () => {
+  const flight = launch(0, 2)
+  const plane = airplane(2, true)
+  plane.position.copy(flight)
+  plane.propellers = attachPropellers(plane)
+  plane.propellers(0.1, 1)
+  const blade = plane.children[1]
+  const phase = blade.rotation.z
+  const lens = new PhotoCamera()
+  lens.shutter = 4
+  const eye = new T.PerspectiveCamera()
+  eye.position.copy(flight).addScalar(8)
+  const origin = eye.position.clone()
+  const cabin = new T.Group()
+  const projection = sunlight.wingMatrix.value.clone()
+  const shot = shutterExposure({ lens, save: true }, flight, eye, plane, cabin)
+  for (const t of [0.4, -0.2, 0.4, 0]) {
+    shot.place(t)
+    assert.equal(plane.position.z, flight.z - (flight.speed * t) / 30)
+    assert.ok(eye.position.equals(cabin.position))
+    assert.ok(
+      eye.position
+        .clone()
+        .sub(plane.position)
+        .distanceTo(new T.Vector3(8, 8, 8)) < 1e-9,
+    )
+    assert.ok(Math.abs(blade.rotation.z - phase - (63 * t) / 30) < 1e-9)
+  }
+  assert.ok(eye.position.equals(origin))
+  assert.ok(sunlight.wingMatrix.value.equals(projection))
+  plane.propellers(0, 1)
+  assert.equal(blade.rotation.z, phase)
+  lens.reset()
+  assert.equal(lens.shutter, 0)
+})
+
+test('a shutter follows the recorded track even at a clip boundary and never streaks across a cut', () => {
+  const clip = ghostClip([
+    [0, 0, 800, 0, 0, 0, 0, 1, 0],
+    [10, 40, 800, 0, 0, 0, 0, 1, 0],
+    [420, 2000, 800, 0, 0, 0, 0, 1, 4],
+    [430, 2040, 800, 0, 0, 0, 0, 1, 4],
+  ])
+  const lens = new PhotoCamera(clip)
+  lens.shutter = 5
+  const plane = new T.Group()
+  const camera = new T.PerspectiveCamera()
+  for (const time of [0, 0.05, 0.2, clip.duration]) {
+    const pose = clip.sample(time)
+    plane.position.copy(pose)
+    const exposure = shutterExposure({ lens, time, clip }, pose, camera, plane)
+    exposure.place(0.3)
+    assert.ok(Math.abs(plane.position.x - pose.x - (time === 0.2 ? 0 : 2)) < 1e-8)
+    exposure.place(0)
+    assert.deepEqual(clip.sample(time), pose)
+  }
 })

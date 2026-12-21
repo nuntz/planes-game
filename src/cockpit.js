@@ -104,7 +104,7 @@ export function cockpit(scene) {
     ctx.fillRect(21, -3, 40, 6)
     circle(6, gold)
   }
-  return (visible, camera, plane, s) => {
+  cabin.update = (visible, camera, plane, s) => {
     cabin.visible = visible
     if (!visible) return
     cabin.position.copy(camera.position)
@@ -127,4 +127,5 @@ export function cockpit(scene) {
     }
     map.needsUpdate = true
   }
+  return cabin
 }

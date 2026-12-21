@@ -137,6 +137,7 @@ export function parseBackup(text) {
   check(unique(save.cards, (id) => postcards.some((card) => card.id === id)))
   check(['low', 'auto', 'high'].includes(save.quality) && ['gold', 'best', 'off'].includes(save.pace))
   check(['W', 'S'].includes(save.climbKey) && [undefined, 'en', 'fr'].includes(save.language))
+  check(save.edgeBlur === undefined || typeof save.edgeBlur === 'boolean')
   check(typeof save.audio === 'boolean' && typeof save.music === 'boolean')
   check(numbers(save, ['dayTime', 'weatherTime']) && save.dayTime >= 0 && save.dayTime < dayLength)
   check(save.weatherTime >= 0 && save.weatherTime < weatherLength * forecast.length)

@@ -69,6 +69,7 @@ try {
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
   if (process.argv.includes('studio')) await (await import('./tests/studio-browser.js')).default(p, shot)
+  if (process.argv.includes('blur')) await (await import('./tests/blur-browser.js')).default(p, shot)
   if (process.argv.includes('race')) await (await import('./tests/race-browser.js')).default(p, shot)
   if (process.argv.includes('reward')) await (await import('./tests/reward.js')).default(p, shot)
   if (process.argv.includes('collision')) await (await import('./tests/collisions.js')).default(p, shot)

@@ -253,7 +253,7 @@ export function trail(scene, width, opacity) {
       uniform float width, power;
       void main(){
         shape=uv;
-        vec4 p=viewMatrix*vec4(position,1.);
+        vec4 p=modelViewMatrix*vec4(position,1.);
         vec3 across=cross(p.xyz,mat3(viewMatrix)*direction);
         float radius=width*(.63+uv.y*3.2+power*.61);
         p.xyz+=across*(uv.x*radius/max(length(across),.00001));

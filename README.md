@@ -42,6 +42,8 @@ Pour jouer en français, ouvrez **Pause → Settings → Language** et choisisse
 
 Open **Pause → Settings → Graphics** to change the rendering quality. **Auto** starts on **Light** for touchscreens and **High** for other devices. It drops to Light after four seconds below 38 fps and tries High after at least ten seconds at 55 fps or more. Repeated attempts take longer to prevent frequent switching. Menus, photo mode, replays and hidden tabs don’t count. Settings shows the current Auto level. Select **Light** or **High** to keep that level fixed. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. On **High**, low passes reveal detailed shadows from trees, buildings and moving vehicles. Those shadows fade into the wider landscape shadows as you climb. Both modes keep soft shadows under cars, livestock and boats, along with smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
 
+Boosts and fast low passes blur the edges of the view on **High** and **Auto · High**. The centre, HUD and cockpit view stay sharp. Switch it off under **Pause → Settings → Edge blur**. Your device’s reduced motion setting disables both edge blur and shutter blur.
+
 ### Mouse and controller
 
 Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and drag to look around.
@@ -105,6 +107,8 @@ Press **V** or choose **Pause → Photo mode** to freeze the world. Drag to orbi
 | Return to the flight or previous menu | Esc | Close | B / ○ |
 
 Open **Lens** for field of view, tilt, exposure and temporary lighting. Tap the active time of day again to restore the original sky. Turn off **Show aircraft** for an unobstructed landscape. Use **G** for a thirds grid and **R** to reset the camera. **Save PNG** captures the scene without menus, flight instruments from the HUD or grid. It keeps the screen’s aspect ratio and uses a larger render buffer on smaller screens. Lighting changes stay in the viewer.
+
+Use **Lens → Shutter** in photo mode or a replay to streak the scenery while tracking the aircraft. Start at **1/60 s** for a low pass or try **1/15 s** for longer trails. **Off** freezes the scene and is the default. The preview blends fewer frames during playback than when paused. **Save PNG** takes more samples and may take a few seconds. **R** resets the shutter along with the camera.
 
 ### Watch a flight
 
@@ -304,6 +308,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs reactions` captures low passes over sheep, flamingos and gulls, and checks the French runway call with sound off.
+- `node check.mjs blur` compares the centre and edges of a fixed low pass, checks the reduced motion preference and saves a long exposure.
 - `node check.mjs studio` checks cockpit and photo mode, PNG export, instant and saved replays, paused progress and responsive layouts. Add `touch` to run with touch enabled.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.

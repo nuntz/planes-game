@@ -30,6 +30,59 @@ export function colorGrade(renderer) {
     mesh.frustumCulled = false
     return mesh
   }
+  // Running average in linear light. The first sample replaces the old
+  // image completely, including after a seek, resize or replay loop.
+  const average = pass(
+    `
+    varying vec2 coord;
+    uniform sampler2D source, depths;
+    uniform float weight;
+    uniform vec3 stride;
+    uniform mat4 inverseProjection, toPlane;
+    uniform bool showPlane;
+    void main(){
+      vec3 color=texture2D(source,coord).rgb;
+      float depth=texture2D(depths,coord).r;
+      vec4 eye=inverseProjection*vec4(vec3(coord,depth)*2.-1.,1.);
+      eye/=eye.w;
+      // Each real sub-frame covers a short interval. Fill the spaces
+      // between them using the projected travel at this surface's depth.
+      // The tracked aircraft and instrument panel are stationary in frame.
+      vec3 local=abs((toPlane*eye).xyz);
+      bool tracked=showPlane && all(lessThan(local,vec3(8.,2.5,6.)));
+      vec2 stepUV=(stride.xy+(coord-.5)*stride.z)/max(.1,-eye.z);
+      float pixels=length(stepUV*vec2(textureSize(source,0)));
+      if(!tracked && pixels>1.){
+        float taps=min(8.,ceil(pixels*.38));
+        float count=1.;
+        for(float i=1.;i<=taps;i++){
+          vec2 delta=stepUV*(i/(2.*taps+1.));
+          for(int j=-1;j<=1;j+=2){
+            vec2 uv=coord+float(j)*delta;
+            // Reject foreground silhouettes at depth discontinuities.
+            float difference=abs(texture2D(depths,uv).r-depth);
+            if(difference<.12*(1.-depth)){
+              color+=texture2D(source,uv).rgb;
+              count+=1.;
+            }
+          }
+        }
+        color/=count;
+      }
+      gl_FragColor=vec4(color,weight);
+    }
+  `,
+    {
+      source: { value: null },
+      depths: { value: null },
+      weight: { value: 1 },
+      stride: { value: null },
+      toPlane: { value: null },
+      inverseProjection: { value: null },
+      showPlane: { value: false },
+    },
+  )
+  average.material.transparent = true
   const extract = pass(
     `
     varying vec2 coord;
@@ -52,7 +105,7 @@ export function colorGrade(renderer) {
     varying vec2 coord;
     uniform sampler2D frame, glow;
     uniform bool bloom, smoothEdges;
-    uniform float exposure;
+    uniform float exposure, edgeBlur;
     // Without hardware MSAA, follow the local edge instead of blurring
     // the whole frame. Off-centre bilinear samples cover a 3x3 footprint.
     float luma(vec2 offset){
@@ -71,6 +124,19 @@ export function colorGrade(renderer) {
     void main(){
       vec3 c=texture2D(frame,coord).rgb;
       if(smoothEdges) c=antialias(c);
+      vec2 lens=coord*2.-1.;
+      // A broad, sharp window keeps the target and wings readable. Fetch
+      // extra samples only in the outer band, along rays towards the centre.
+      float edge=max(abs(lens.x),abs(lens.y));
+      if(edgeBlur>0. && edge>.68){
+        float spacing=min(.003,2./float(max(textureSize(frame,0).x,textureSize(frame,0).y)));
+        vec2 stepUV=lens*(spacing*edgeBlur*smoothstep(.68,1.,edge));
+        vec3 streak=texture2D(frame,coord-stepUV).rgb
+                   +texture2D(frame,coord-2.*stepUV).rgb
+                   +texture2D(frame,coord-3.*stepUV).rgb
+                   +texture2D(frame,coord-4.*stepUV).rgb;
+        c=.28*c+.18*streak;
+      }
       if(bloom){
         vec2 r=1.42/vec2(textureSize(glow,0));
         vec3 sum=vec3(0.);
@@ -84,35 +150,80 @@ export function colorGrade(renderer) {
       c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.055);
       // Keep the brightest view straight ahead. Cool the edges of the
       // lens slightly without darkening the cockpit or crushing night detail.
-      vec2 lens=coord*2.-1.;
       float corner=dot(lens,lens);
       c=max(vec3(0.),c)*exposure*(1.045-vec3(.079,.067,.042)*corner*corner);
       gl_FragColor=vec4(min(c,vec3(.74))+.26*(1.-exp(-max(c-.74,0.)/.26)),1.);
       #include <colorspace_fragment>
     }
   `,
-    { frame, glow, exposure: { value: 1 }, bloom: { value: false }, smoothEdges: { value: false } },
+    {
+      frame,
+      glow,
+      edgeBlur: { value: 0 },
+      exposure: { value: 1 },
+      bloom: { value: false },
+      smoothEdges: { value: false },
+    },
   )
-  let sceneTarget, bloomTarget
-  return (scene, view, rich, stops = 0) => {
+  let sceneTarget, bloomTarget, accumulation
+  function expose(scene, view, shutter) {
+    accumulation ??= new T.WebGLRenderTarget(size.x, size.y, {
+      type: hdr ? T.HalfFloatType : T.UnsignedByteType,
+      depthBuffer: false,
+    })
+    accumulation.setSize(size.x, size.y)
+    const clear = renderer.autoClear
+    const { samples } = shutter
+    const uniforms = average.material.uniforms
+    uniforms.source.value = sceneTarget.texture
+    uniforms.depths.value = sceneTarget.depthTexture
+    uniforms.inverseProjection.value = view.projectionMatrixInverse
+    uniforms.toPlane.value = shutter.toPlane
+    uniforms.showPlane.value = shutter.visible
+    uniforms.stride.value = shutter.stride
+    try {
+      for (let i = 0; i < samples; i++) {
+        shutter.place((i + 0.5) / samples - 0.5)
+        renderer.autoClear = true
+        renderer.setRenderTarget(sceneTarget)
+        renderer.render(scene, view)
+        renderer.setRenderTarget(accumulation)
+        renderer.autoClear = i === 0
+        uniforms.weight.value = 1 / (i + 1)
+        renderer.render(average, camera)
+      }
+    } finally {
+      renderer.autoClear = clear
+      shutter.place(0)
+    }
+    frame.value = accumulation.texture
+  }
+  return (scene, view, rich, stops = 0, edge = 0, shutter) => {
+    finish.material.uniforms.edgeBlur.value = rich && !shutter ? edge : 0
     finish.material.uniforms.exposure.value = 2 ** stops
     renderer.getDrawingBufferSize(size)
-    if (!sceneTarget || rich !== !!bloomTarget) {
+    if (!sceneTarget || rich !== !!bloomTarget || !!shutter !== !!sceneTarget.depthTexture) {
       sceneTarget?.dispose()
       bloomTarget?.dispose()
       sceneTarget = new T.WebGLRenderTarget(size.x, size.y, {
         type: rich && hdr ? T.HalfFloatType : T.UnsignedByteType,
         samples: rich ? samples : 0,
+        depthTexture: shutter ? new T.DepthTexture(size.x, size.y) : null,
       })
       bloomTarget = rich ? new T.WebGLRenderTarget(1, 1, { depthBuffer: false }) : null
-      frame.value = sceneTarget.texture
       glow.value = bloomTarget?.texture ?? null
       finish.material.uniforms.bloom.value = rich
       finish.material.uniforms.smoothEdges.value = !rich || !samples
     }
     sceneTarget.setSize(size.x, size.y)
-    renderer.setRenderTarget(sceneTarget)
-    renderer.render(scene, view)
+    if (shutter) expose(scene, view, shutter)
+    else {
+      accumulation?.dispose()
+      accumulation = null
+      frame.value = sceneTarget.texture
+      renderer.setRenderTarget(sceneTarget)
+      renderer.render(scene, view)
+    }
     if (bloomTarget) {
       bloomTarget.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4))
       renderer.setRenderTarget(bloomTarget)

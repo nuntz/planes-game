@@ -1,3 +1,4 @@
+import { shutterSpeeds } from './motionBlur.js'
 import { PhotoCamera } from './camera.js'
 import { buttons, focusMenu } from './controls.js'
 import { $, icon } from './hud.js'
@@ -13,6 +14,7 @@ const scales = [
   ['fov', 'Field of view', 18, 96, 1],
   ['roll', 'Tilt', -180, 180, 1],
   ['exposure', 'Exposure', -2, 2, 0.1],
+  ['shutter', 'Shutter', 0, shutterSpeeds.length - 1, 1],
 ]
 const rates = [0.25, 0.5, 1, 2, 4]
 function timeline(duration) {
@@ -75,6 +77,7 @@ function layout(clip, title, modes) {
 
 export function studioControls(clip, title, close) {
   const lens = new PhotoCamera(clip)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const modes = clip ? ['Chase', 'Orbit', 'Fly-by', 'Cockpit', 'Free'] : ['Orbit', 'Cockpit', 'Free']
   const host = document.createElement('div')
   host.id = 'studio'
@@ -123,8 +126,16 @@ export function studioControls(clip, title, close) {
     for (const input of host.querySelectorAll('[data-scale]')) {
       const key = input.dataset.scale
       input.value = lens[key]
-      input.previousElementSibling.value =
-        key === 'exposure' ? decimal(lens[key], 1) + ' EV' : Math.round(lens[key]) + '°'
+      const output = input.previousElementSibling
+      if (key === 'shutter') {
+        input.disabled = reducedMotion.matches
+        output.value = input.disabled
+          ? tr('Reduced motion')
+          : lens.shutter
+            ? '1/' + shutterSpeeds[lens.shutter] + ' s'
+            : tr('Off')
+        input.setAttribute('aria-valuetext', output.value)
+      } else output.value = key === 'exposure' ? decimal(lens[key], 1) + ' EV' : Math.round(lens[key]) + '°'
     }
     dirty = true
   }
@@ -182,9 +193,11 @@ export function studioControls(clip, title, close) {
     dirty = true
   }
   addEventListener('resize', redraw)
+  reducedMotion.addEventListener('change', updateScales)
   function act(key) {
     if (key === 'exit') {
       removeEventListener('resize', redraw)
+      reducedMotion.removeEventListener('change', updateScales)
       clearTimeout(messageTimer)
       host.remove()
       close()

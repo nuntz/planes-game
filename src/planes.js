@@ -150,8 +150,9 @@ export function attachPropellers(plane) {
     plane.add(rotor)
     return rotor
   })
-  let spin
-  return (dt, target, near = true, replayTime) => {
+  let spin,
+    phase = 0.42
+  function update(dt, target, near = true, replayTime) {
     spin = spin === undefined || replayTime !== undefined ? target : mix(spin, target, 1 - Math.exp(-dt * 4))
     if (spin < 0.001) spin = 0
     const speed = T.MathUtils.smoothstep(spin, 0, 0.8)
@@ -160,12 +161,15 @@ export function attachPropellers(plane) {
     for (const rotor of rotors) {
       rotor.visible = near
       rotor.children[0].visible = speed > 0
-      rotor.rotation.z =
-        replayTime === undefined
-          ? (rotor.rotation.z + dt * 63 * spin) % TAU
-          : (0.42 + replayTime * 63 * spin) % TAU
     }
+    phase = (replayTime === undefined ? phase + dt * 63 * spin : 0.42 + replayTime * 63 * spin) % TAU
+    update.sample(0)
   }
+  // A shutter sample never advances the live rotor phase.
+  update.sample = (seconds) => {
+    for (const rotor of rotors) rotor.rotation.z = phase + seconds * 63 * spin
+  }
+  return update
 }
 
 // Local +Z runs aft. Negative rotation around +X raises a trailing edge.

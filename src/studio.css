@@ -368,6 +368,7 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
     white-space: nowrap;
   }
   .lensPanel input {
+    min-width: 0;
     width: 42%;
   }
   .lensPanel output {
@@ -383,6 +384,15 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
   #studio .subjects button {
     font-size: 12px;
     padding: 0 3px;
+  }
+}
+
+@media (max-height: 410px) {
+  .lensPanel {
+    padding-block: 5px;
+  }
+  .lensPanel label {
+    margin-bottom: 0;
   }
 }
 

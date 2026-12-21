@@ -182,6 +182,7 @@ function settings(s, save, hasGhost) {
       ['low', 'Light'],
       ['high', 'High'],
     ])}
+    ${row('edgeblur', 'Edge blur', save.edgeBlur === false ? 'off' : 'on', toggle)}
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
     ${ringCourse(missions[s.id]) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
