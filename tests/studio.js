@@ -130,11 +130,15 @@ test('shutter tracks the plane and samples rotating blades without changing the 
   const origin = eye.position.clone()
   const cabin = new T.Group()
   const projection = sunlight.wingMatrix.value.clone()
-  const shot = shutterExposure({ lens, save: true }, flight, eye, plane, cabin)
+  const trails = new T.Group()
+  const shot = shutterExposure({ lens, save: true }, flight, eye, plane, cabin, trails)
   for (const t of [0.4, -0.2, 0.4, 0]) {
     shot.place(t)
     assert.equal(plane.position.z, flight.z - (flight.speed * t) / 30)
     assert.ok(eye.position.equals(cabin.position))
+    assert.ok(eye.position.equals(new T.Vector3().setFromMatrixPosition(cabin.matrixWorld)))
+    const offset = new T.Vector3().setFromMatrixPosition(trails.matrixWorld)
+    assert.ok(offset.add(origin).equals(eye.position))
     assert.ok(
       eye.position
         .clone()

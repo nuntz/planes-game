@@ -32,8 +32,7 @@ export function model(parent, x = 0, y = 0, z = 0, detailed = false) {
   function put(g, c, x, y, z, rz = 0, ry = 0, rx = 0) {
     g.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z)
     g.deleteAttribute('uv')
-    if (detailed && !g.index) g = mergeVertices(g)
-    if (!detailed && g.index) g = g.toNonIndexed()
+    if (!g.index) g = mergeVertices(g)
     const emissive = typeof c === 'string' && c[0] === '*'
     const parts = emissive ? bright : lit
     parts.push(c === null ? g : paintGeometry(g, emissive ? '#' + c.slice(1) : c))

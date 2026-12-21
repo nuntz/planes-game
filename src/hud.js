@@ -301,7 +301,10 @@ const directions = {
   es: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
   fr: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
 }
+let compassHeading, compassLanguage
 function compass(s) {
+  if (touchControls.matches || innerHeight <= 520) return
+  if (s.heading === compassHeading && language === compassLanguage) return
   const c = $('compass').getContext('2d')
   c.clearRect(0, 0, 680, 118)
   c.save()
@@ -329,6 +332,8 @@ function compass(s) {
   c.lineTo(13, 99)
   c.fill()
   c.restore()
+  compassHeading = document.fonts.status === 'loaded' ? s.heading : undefined
+  compassLanguage = language
 }
 let timer = 0
 export function toast(t, duration = 2200) {
@@ -705,12 +710,14 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     if (marker.dataset.approach !== (active.approach || '')) marker.dataset.approach = active.approach || ''
     marker.classList.toggle('armed', !!cue)
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
-    $('markerText').textContent =
+    setText(
+      $('markerText'),
       (danger ? tr('Dodge') + ' · ' : active.approach === 'close' ? '✓ ' : '') +
-      (g.region !== undefined ? '◆ ' : '') +
-      (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : 'Boost').toUpperCase() + ' · ' : '') +
-      Math.round(d) +
-      ' m'
+        (g.region !== undefined ? '◆ ' : '') +
+        (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : 'Boost').toUpperCase() + ' · ' : '') +
+        Math.round(d) +
+        ' m',
+    )
     marker.style.cssText =
       'left:' +
       x +

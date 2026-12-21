@@ -10,7 +10,11 @@ export function skyDome() {
       depthWrite: false,
       vertexShader: `
   varying vec3 dir;
-  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  void main(){
+    dir=position;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_Position.z=gl_Position.w;
+  }`,
       fragmentShader: `
   varying vec3 dir;
   uniform float time, immersion, flash;
@@ -244,6 +248,7 @@ export function skyDome() {
   }`,
     }),
   )
-  sky.renderOrder = -20
+  // Shade only the samples left uncovered by opaque geometry.
+  sky.renderOrder = 20
   return sky
 }

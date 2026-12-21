@@ -190,12 +190,12 @@ ${landingGLSL}
 float occlusion(highp sampler2DShadow depths, vec3 q, float bias, float radius) {
   q = q * .5 + .5;
   q.z -= bias;
-  float shadow=texture(depths,q);
+  float shadow=textureLod(depths,q,0.);
   if(radius>0.) {
     vec2 tap=vec2(1.15,.52)*radius/vec2(textureSize(depths,0));
     vec2 crossTap=vec2(-tap.y,tap.x);
-    shadow=.2*(shadow+texture(depths,q+vec3(tap,0.))+texture(depths,q-vec3(tap,0.))
-      +texture(depths,q+vec3(crossTap,0.))+texture(depths,q-vec3(crossTap,0.)));
+    shadow=.2*(shadow+textureLod(depths,q+vec3(tap,0.),0.)+textureLod(depths,q-vec3(tap,0.),0.)
+      +textureLod(depths,q+vec3(crossTap,0.),0.)+textureLod(depths,q-vec3(crossTap,0.),0.));
   }
   return 1.-shadow;
 }
@@ -211,22 +211,22 @@ float landscapeShadow(vec3 p,float radius) {
   return relief;
 }
 float sceneryShadow(vec3 p) {
+  float weight=0., detail=0.;
   if(closeStrength>0.) {
     vec3 q=(closeMatrix*vec4(p,1.)).xyz;
     float edge=max(abs(q.x),max(abs(q.y),abs(q.z)));
     if(edge<1.) {
-      float weight=closeStrength*(1.-smoothstep(.76,1.,edge));
-      float detail=occlusion(closeDepth,q,.055/${closeRange}.,.67);
+      weight=closeStrength*(1.-smoothstep(.76,1.,edge));
+      detail=occlusion(closeDepth,q,.055/${closeRange}.,.67);
       // Test the wide map at the sunward face of the close volume. This
       // retains distant ridges without also drawing a trailing coarse copy
       // of every moving car. The inner area needs only one tap per wide map.
       vec3 entry=p+sunDir*((q.z+1.)*${closeRange}.*.5);
       detail=max(detail,landscapeShadow(entry,0.));
       if(weight>=1.) return detail;
-      return mix(landscapeShadow(p,1.),detail,weight);
     }
   }
-  return landscapeShadow(p,rich?1.:0.);
+  return mix(landscapeShadow(p,rich?1.:0.),detail,weight);
 }
 float cloudShadow(vec3 p) {
   vec2 projected = sunDir.xz/sunDir.y;
@@ -496,12 +496,14 @@ function sceneryShadows(renderer, scene) {
         end.draw(renderer, scene, center, light)
       }
     }
-    const first = span ? start : end
+    // At the end of an interval only the second map contributes. Bind it
+    // as the primary map to avoid running both shadow filters per pixel.
+    const first = lead > 0 ? start : end
     sunlight.hillsDepth.value = first.depth.value
     sunlight.hillsMatrix.value.copy(first.matrix.value)
     sunlight.nextDepth.value = end.depth.value
     sunlight.nextMatrix.value.copy(end.matrix.value)
-    sunlight.shadowBlend.value = span ? 1 - lead / span : 0
+    sunlight.shadowBlend.value = lead > 0 ? 1 - lead / span : 0
   }
 }
 

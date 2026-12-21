@@ -234,6 +234,16 @@ test('stationary time reuses both maps and abrupt scene or clock changes discard
   }
 })
 
+test('a full shadow interval uses just the new landscape map', () => {
+  const scene = shadowFixture()
+  scene.render(200)
+  const previous = sunlight.hillsDepth.value
+  scene.render(200.2)
+  assert.notEqual(sunlight.hillsDepth.value, previous)
+  assert.equal(sunlight.hillsDepth.value, sunlight.nextDepth.value)
+  assert.equal(sunlight.shadowBlend.value, 0)
+})
+
 test('close scenery refreshes moving casters even while the wide map is reused', () => {
   const scene = shadowFixture()
   scene.position.set(100, 815, 320)

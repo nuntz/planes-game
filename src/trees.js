@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintGeometry } from './planes.js'
 import { sceneryLayer, sunlight } from './lighting.js'
 import { vegetationShader } from './vegetation.js'
@@ -106,7 +106,7 @@ function tree(kind) {
     cone(0.35, 0.88, 0.25, kind === 'snow' ? 0x5492ae : crown)
     cone(0.56, 1, 0.18, kind === 'snow' ? crown : new T.Color(crown).lerp(new T.Color(0xefff89), 0.09))
   }
-  const geometry = mergeGeometries(parts)
+  const geometry = mergeVertices(mergeGeometries(parts))
   models.set(kind, geometry)
   return geometry
 }

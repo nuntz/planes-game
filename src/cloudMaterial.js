@@ -206,6 +206,8 @@ export function cloudPass(scene, clouds) {
         vec4 bank=.25*(texture2D(radiance,coord+tap)+texture2D(radiance,coord-tap)
                    +texture2D(radiance,coord+vec2(tap.x,-tap.y))
                    +texture2D(radiance,coord-vec2(tap.x,-tap.y)));
+        // Transparent texels can still carry moonlight at night.
+        if(bank.a==0. && (!rich || night<=.5)) discard;
         gl_FragDepth=texture2D(depths,coord).r;
         // The offscreen buffer holds premultiplied linear light. Reserve
         // headroom for the white and gold around backlit edges.

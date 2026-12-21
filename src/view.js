@@ -28,6 +28,10 @@ import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
+function updateTransform(object) {
+  object.updateWorldMatrix(false, false)
+}
+
 const v = new T.Vector3()
 export function createView(canvas, quality = 'auto') {
   const renderer = new T.WebGLRenderer({
@@ -38,6 +42,9 @@ export function createView(canvas, quality = 'auto') {
   })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.32, 11500)
+  // The shadow, reflection and colour cameras share one scene pose.
+  // Render passes must not recursively update the entire world again.
+  scene.matrixWorldAutoUpdate = false
   const grade = colorGrade(renderer)
   const auto = adaptiveQuality(matchMedia('(pointer: coarse)').matches)
   function sampleFrame(now) {
@@ -350,11 +357,6 @@ export function createView(canvas, quality = 'auto') {
       for (const update of arrivals) update(trafficTime, s)
       if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime)
       beacons()
-      contrails.forEach((fn, i) => {
-        const plane = traffic.planes[i]
-        plane.updateMatrixWorld()
-        if (!studio) fn(plane, sky)
-      })
     }
     if (!replay || s.run) propellers.forEach((spin, i) => {
       const other = traffic.all[i]
@@ -451,6 +453,8 @@ export function createView(canvas, quality = 'auto') {
     const focus = lens?.mode === 'Free' ? camera.position : player.position
     const rich = sunlight.rich.value
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
+    scene.traverseVisible(updateTransform)
+    if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
     shadows(player.position, exploring(s), sky.dayTime, ground, focus)
     contacts(camera.position)
     reflectSea(camera, t, !!studio)

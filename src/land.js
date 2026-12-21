@@ -228,12 +228,14 @@ const ocean = new T.ShaderMaterial({
   #include <colorspace_fragment>
  }`,
 })
-function geometry(pos, colors, zones, normals) {
+function geometry({ pos, colors, zones, normals, faces, solids }) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   g.setAttribute('region', new T.Uint8BufferAttribute(zones, 1))
+  g.setIndex(faces)
+  g.userData.solids = solids
   const mesh = new T.Mesh(g, terrainMaterial)
   mesh.layers.enable(sceneryLayer)
   mesh.layers.enable(coastLayer)
@@ -298,11 +300,13 @@ function tile(ix, iz, near) {
     m = fine ? 96 : near ? 48 : channel ? 40 : 16,
     spacing = L / m,
     rng = random(ix * 1193 + iz * 10037 + 53)
-  const pos = [],
+  const faces = [],
+    pos = [],
+    colors = [],
     normals = [],
-    col = [],
     zones = [],
-    water = [],
+    solids = []
+  const water = [],
     depth = [],
     index = [],
     grid = []
@@ -311,19 +315,31 @@ function tile(ix, iz, near) {
     ac = new T.Vector3(),
     origin = new T.Vector3()
   function tri(a, b, c, color, zone = 0) {
-    pos.push(...a, ...b, ...c)
-    zones.push(zone, zone, zone)
-    if (zone >= terrainStart || (a.normal && b.normal && c.normal)) {
-      for (const p of [a, b, c]) {
-        p.normal ??= slopeAt(p[0], p[2])
-        normals.push(p.normal.x, p.normal.y, p.normal.z)
-      }
-    } else {
+    // Share smooth hillside and rock vertices across adjacent triangles.
+    // Keep sharp edges, different paints and biome boundaries separate.
+    const smooth = zone >= terrainStart || (a.normal && b.normal && c.normal)
+    if (!smooth) {
       origin.fromArray(a)
-      const n = ab.fromArray(b).sub(origin).cross(ac.fromArray(c).sub(origin)).normalize()
-      for (let i = 0; i < 3; i++) normals.push(n.x, n.y, n.z)
+      ab.fromArray(b).sub(origin).cross(ac.fromArray(c).sub(origin)).normalize()
     }
-    for (let i = 0; i < 3; i++) col.push(color.r, color.g, color.b)
+    for (const p of [a, b, c]) {
+      if (smooth && p.zone === zone && p.paint === color) {
+        faces.push(p.vertex)
+        continue
+      }
+      if (smooth) {
+        p.normal ??= slopeAt(p[0], p[2])
+        p.zone = zone
+        p.paint = color
+        p.vertex = zones.length
+      }
+      const n = smooth ? p.normal : ab
+      faces.push(zones.length)
+      pos.push(...p)
+      zones.push(zone)
+      normals.push(n.x, n.y, n.z)
+      colors.push(color.r, color.g, color.b)
+    }
   }
   // Refine only the edges that can cross a graded shoulder. Neighbouring
   // triangles make the same midpoint decision, so the cut has no seams.
@@ -362,9 +378,8 @@ function tile(ix, iz, near) {
   }
   // Record only the solid details in the merged tile. Terrain and sea
   // already have their own altitude and landing checks.
-  const solids = []
   function rock(x, y, z, r, color, solid = true, zone = 0) {
-    const start = pos.length / 3
+    const start = faces.length
     const peak = [x + 0.17 * r, y + 0.78 * r, z],
       base = [x, y - r, z]
     const points = [
@@ -381,7 +396,7 @@ function tile(ix, iz, near) {
       tri(a, b, peak, color, zone)
       tri(b, a, base, color, zone)
     }
-    if (solid) solids.push([start, pos.length / 3, 'Rock'])
+    if (solid) solids.push([start, faces.length, 'Rock'])
   }
   // Anchor each clump to the actual triangle plane. Independent seeds
   // keep a change in grass density from moving trees or houses.
@@ -444,11 +459,11 @@ function tile(ix, iz, near) {
       depth.push(h)
       let k = grid.length - 1
       if (i && j) {
-        let faces = [
+        const cell = [
           [k - m - 2, k - 1, k - m - 1],
           [k - 1, k, k - m - 1],
         ]
-        for (let face of faces) {
+        for (const face of cell) {
           const [a, b, c] = face.map((v) => grid[v])
           if (Math.min(a[1], b[1], c[1]) < 6) index.push(...face)
           if (Math.max(a[1], b[1], c[1]) < -1) continue
@@ -529,9 +544,9 @@ function tile(ix, iz, near) {
 
   const stacks = []
   for (const lot of lots) {
-    const start = pos.length / 3
+    const start = faces.length
     house(tri, lot, height, stacks)
-    solids.push([start, pos.length / 3, 'Cabin'])
+    solids.push([start, faces.length, 'Cabin'])
   }
   if (stacks.length) root.add(chimneySmoke(stacks))
   // Skirts close cracks at changes in terrain detail.
@@ -551,11 +566,7 @@ function tile(ix, iz, near) {
         tri(c, b, d, stone)
       }
     }
-  if (pos.length) {
-    const terrain = geometry(pos, col, zones, normals)
-    terrain.geometry.userData.solids = solids
-    root.add(terrain)
-  }
+  if (faces.length) root.add(geometry({ pos, colors, normals, zones, faces, solids }))
   trees.addTo(
     root,
     (x, z) =>

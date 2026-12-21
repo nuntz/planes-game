@@ -32,9 +32,11 @@ test('the canopies reuse three smooth low-detail lobes with independent bark', (
     trees = forest(new T.MeshLambertMaterial())
   trees.plant(0, 0, 0, 22, 2, 0.4, 'canopy')
   trees.addTo(group, () => false)
-  const { lobe, normal } = group.children[0].geometry.attributes
+  const { index, attributes } = group.children[0].geometry
+  const { lobe, normal } = attributes
+  assert.ok(lobe.count < index.count)
   let leaves = 0
-  for (let i = 0; i < lobe.count; i++) {
+  for (const i of index.array) {
     const v = new T.Vector3().fromBufferAttribute(lobe, i)
     if (v.length() === 0) continue
     assert.ok(Math.abs(v.length() - 1) < 1e-5)
@@ -42,7 +44,7 @@ test('the canopies reuse three smooth low-detail lobes with independent bark', (
     leaves++
   }
   assert.equal(leaves, 3 * 20 * 3)
-  assert.ok(lobe.count > leaves)
+  assert.ok(index.count > leaves)
 })
 
 test('cloud and ground light uniforms keep their references through sunset and moonrise', () => {

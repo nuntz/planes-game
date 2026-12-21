@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 const french = process.argv.includes('french')
 const delivery = process.argv.includes('delivery')
 const ipad = process.argv.includes('ipad')
-const b = ipad ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const fps = process.argv.includes('fps')
+const hardware = fps || process.argv.includes('gpu')
+const args = hardware ? ['--enable-gpu'] : ['--enable-unsafe-swiftshader']
+if (hardware && process.platform === 'linux')
+  args.push('--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface')
+const b = ipad ? await webkit.launch() : await chromium.launch({ args })
 try {
   const errors = []
   const p = await b.newPage(
@@ -38,6 +43,15 @@ try {
       : ipad
         ? 'https://game.test/'
         : new URL('dist/Planes.html', import.meta.url).href
+  if (fps) await (await import('./tests/fps.js')).default(p, url)
+  else await checks(p, url)
+  assert.deepEqual(errors, [])
+  console.log('Browser checks passed')
+} finally {
+  await b.close()
+}
+
+async function checks(p, url) {
   const r = await p.goto(url)
   assert.ok(r.ok())
   await p.waitForSelector('#count:text("0 / 8")')
@@ -84,8 +98,4 @@ try {
     await (await import('./tests/obstacles-browser.js')).default(p, shot)
   if (process.argv.includes('gear')) await (await import('./tests/gear-browser.js')).default(p, shot)
   if (process.argv.includes('landing')) await (await import('./tests/landing.js')).default(p, shot)
-  assert.deepEqual(errors, [])
-  console.log('Browser checks passed')
-} finally {
-  await b.close()
 }

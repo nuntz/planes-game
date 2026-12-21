@@ -58,9 +58,15 @@ export function shutterExposure(studio, s, view, player, cabin, trails) {
     place(fraction) {
       const seconds = fraction * duration
       delta.copy(travel).multiplyScalar(fraction)
-      if (trails) trails.position.copy(delta)
+      if (trails) {
+        trails.position.copy(delta)
+        trails.updateMatrixWorld()
+      }
       view.position.copy(eye).add(delta)
-      if (cabin?.visible) cabin.position.copy(view.position)
+      if (cabin?.visible) {
+        cabin.position.copy(view.position)
+        cabin.updateMatrixWorld()
+      }
       player.position.copy(origin).add(delta)
       player.propellers?.sample(seconds)
       sunlight.planeCenter.value.copy(player.position)

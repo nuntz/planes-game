@@ -251,6 +251,7 @@ export function colorGrade(renderer) {
       sceneTarget = new T.WebGLRenderTarget(size.x, size.y, {
         type: rich && hdr ? T.HalfFloatType : T.UnsignedByteType,
         samples: rich ? samples : 0,
+        resolveDepthBuffer: depth,
         depthTexture: depth ? new T.DepthTexture(size.x, size.y) : null,
       })
       bloomTarget = rich ? new T.WebGLRenderTarget(1, 1, { depthBuffer: false }) : null
