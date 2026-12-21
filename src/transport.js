@@ -1,3 +1,4 @@
+import { vapor } from './vapor.js'
 import * as T from 'three'
 import { routes, nearRoute, roads, regionals, laneWidth } from './routes.js'
 import { streetScene } from './streets.js'
@@ -5,7 +6,7 @@ import { settlements, nearStreet } from './world.js'
 import { rightOfWay, station, localStop } from './ways.js'
 import { automobile, train, localTrain, vehicleLength, stackHeight } from './vehicles.js'
 import { diversion, returnTrip, shuttle, timetable } from './services.js'
-import { sunlight, sunlit } from './lighting.js'
+import { sunlight } from './lighting.js'
 import { cream, gold, coral, blue, teal } from './models.js'
 
 // Keep the pool on the pavement through grades and bends. Only the small
@@ -58,36 +59,26 @@ function steamTrail(parent, schedule) {
   const count = 22
   const interval = 0.17,
     lifetime = count * interval
-  const vapor = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
-    sunlit(
-      new T.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.62, depthWrite: false }),
-    ),
-    count,
-  )
-  parent.add(vapor)
-  vapor.frustumCulled = false
-  vapor.userData.effect = true
-  const pose = new T.Object3D(),
+  const plume = vapor(count),
     color = new T.Color()
+  parent.add(plume)
   return (time, sky) => {
     for (let i = 0; i < count; i++) {
       const age = (time + i * interval) % lifetime
       const { way, d } = schedule.trip(time - age)
       const p = way.at(d + 5.6)
       const radius = (0.74 + age * 1.28) * Math.min(1, (lifetime - age) * 0.9)
-      pose.position.set(
+      plume.setPuff(
+        i,
         p.x + age * (sky.windX + Math.cos(i * 17)),
         p.y + stackHeight + 6 * age,
         p.z + age * (sky.windZ + Math.sin(i * 27)),
+        radius * 1.6,
+        color.setScalar(Math.min(1, 0.34 + age * 0.68)),
+        0.82 * Math.min(1, lifetime - age),
       )
-      pose.scale.set(radius, radius * 1.18, radius)
-      pose.rotation.set(age, i, age * 0.4)
-      pose.updateMatrix()
-      vapor.setMatrixAt(i, pose.matrix)
-      vapor.setColorAt(i, color.setScalar(Math.min(1, 0.34 + age * 0.68)))
     }
-    vapor.instanceMatrix.needsUpdate = vapor.instanceColor.needsUpdate = true
+    plume.refresh()
   }
 }
 function place(body, p, direction = 1) {

@@ -141,7 +141,7 @@ export function trafficGear(trip, time) {
   return Math.max(inbound, outbound)
 }
 
-const material = new T.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 24 })
+const material = new T.MeshPhongMaterial({ vertexColors: true, shininess: 24 })
 const rubber = 0x1d2637,
   alloy = 0xb3c2cd,
   steel = 0x465675,

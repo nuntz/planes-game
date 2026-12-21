@@ -36,6 +36,7 @@ let save = {
   audio: true,
   climbKey: 'W',
   pace: 'best',
+  quality: 'auto',
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
@@ -46,7 +47,7 @@ setLanguage(save.language ?? navigator.language)
 setupHUD()
 const courier = migrateCourier(save)
 const settings = (save.controls = { ...defaults, ...save.controls })
-const view = createView($('world'))
+const view = createView($('world'), save.quality)
 const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
 let s = save.flight || launch(firstUnfinished(), save.plane)
 // Keep the approach sky through rollout, even on a saved touchdown.
@@ -234,8 +235,11 @@ document.addEventListener('click', (e) => {
     go()
   }
   if (b.id === 'sound') setSound(true)
-  if ('hour' in data || 'weather' in data || 'climb' in data || 'pace' in data) {
-    if ('pace' in data) save.pace = data.pace
+  if ('hour' in data || 'weather' in data || 'climb' in data || 'pace' in data || 'quality' in data) {
+    if ('quality' in data) {
+      save.quality = data.quality
+      view.setQuality(save.quality)
+    } else if ('pace' in data) save.pace = data.pace
     else if ('climb' in data) save.climbKey = data.climb
     else {
       if (s.delivery?.id) return

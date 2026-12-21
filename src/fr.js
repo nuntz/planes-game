@@ -1,5 +1,9 @@
 // English display strings are the keys. Keep game and save identifiers language-independent.
 export const fr = {
+  Graphics: 'Graphismes',
+  Auto: 'Auto',
+  Light: 'Léger',
+  High: 'Élevé',
   // Courier contracts
   'Above ceiling · Return to gate 1': 'Trop haut · Retour à la porte 1',
   'Low pass complete · Follow the runway marker': 'Passage réussi · Suivez le repère de la piste',

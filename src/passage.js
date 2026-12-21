@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { model, cream, ink, gold } from './models.js'
+import { roundedRock, model, cream, ink, gold } from './models.js'
 import { ripples } from './ripples.js'
 import { TAU, random } from './world.js'
 
@@ -115,7 +115,7 @@ export function ice(root) {
     if (i > 0 && i < 22 && i % 4 === 2) {
       const [x, y, z] = arch(outer + 1, 0)
       m.put(
-        new T.DodecahedronGeometry(1).scale(12, 9 + detail() * 12, 27),
+        roundedRock().scale(12, 9 + detail() * 12, 27),
         0xebfcff,
         x,
         y,

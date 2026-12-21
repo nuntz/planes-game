@@ -1,5 +1,6 @@
+import { puffGLSL } from './vapor.js'
 import * as T from 'three'
-import { shadeGLSL, sunlight } from './lighting.js'
+import { waterGLSL, sunlight } from './lighting.js'
 import { valleys, volcano } from './watersheds.js'
 import { random } from './world.js'
 import { model } from './models.js'
@@ -17,7 +18,7 @@ const water = new T.ShaderMaterial({
       gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
     }`,
   fragmentShader: `
-    ${shadeGLSL}
+    ${waterGLSL}
     varying vec3 p, flow;
     void main(){
       float d=distance(cameraPosition,p);
@@ -41,12 +42,12 @@ const water = new T.ShaderMaterial({
         float foam=clamp(.65*edge+line*.29+riffle*.54+tumble*(.69+.22*sparkle),0.,1.);
         c=mix(vec3(.009,.165,.38),vec3(.013,.66,.65),shelf);
         c+=.04*wash+.09*run*line;
-        c=mix(c,vec3(.86,1.,1.),foam);
+        c=waterEdge(c,p,bank,.26*bank,foam);
         float facing=abs(normalize(cameraPosition-p).y);
         c=mix(c,mist,.21*pow(1.-facing,3.));
         c*=lightFilter(p)*mix(vec3(1.),vec3(.07,.14,.26),night);
       }
-      gl_FragColor=vec4(mix(c,mist,smoothstep(.09*visibility,visibility,d)),1.);
+      gl_FragColor=vec4(mix(c,mist,aerialDepth(d,p.y)),1.);
       #include <colorspace_fragment>
     }`,
 })
@@ -157,9 +158,11 @@ function spray(scene, sources) {
         tint=vec4(color*(1.-.72*night),.34*(1.-age)*(1.-smoothstep(visibility*.32,visibility,d))*smoothstep(4.,64.,d));
       }`,
       fragmentShader: `
+      ${puffGLSL}
       varying vec4 tint;
+      uniform vec3 skyPearl;
       void main(){
-        gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.1,.5,length(gl_PointCoord-.5))));
+        gl_FragColor=vec4(tint.rgb*mix(vec3(1.),skyPearl,.42),tint.a*puff(2.*gl_PointCoord-1.));
         #include <colorspace_fragment>
       }`,
     }),

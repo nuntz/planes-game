@@ -26,7 +26,8 @@ function formation(scene, material, name, build, zone = 0) {
       for (let k = 0; k < 3; k++) colors.push(tint.r, tint.g, tint.b)
     }
   }
-  const surf = []
+  const surf = [],
+    shrubs = []
   function crown(x, y, z, radius, color) {
     const loop = (r, h) =>
       Array.from({ length: 6 }, (_, i) => [
@@ -34,16 +35,27 @@ function formation(scene, material, name, build, zone = 0) {
         h,
         z + r * Math.cos((i * TAU) / 6) * 0.83,
       ])
+    const start = points.length / 3
     const middle = loop(radius, y + radius * 0.23)
     const top = loop(radius * 0.5, y + radius * 0.78)
     strip(loop(radius * 0.6, y - radius * 0.57), middle, 0x256747)
     strip(middle, top, color)
     cap(top, color)
+    shrubs.push({ start, end: points.length / 3, x, y: y + 0.17 * radius, z })
   }
   build(strip, cap, surf, crown)
   if (surf.length) ripples(scene, surf)
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geo.computeVertexNormals()
+  // Keep the undercut cliff edges sharp while rounding the scrub above.
+  const n = new T.Vector3()
+  for (const { start, end, x, y, z } of shrubs) {
+    for (let i = start; i < end; i++) {
+      n.set(points[3 * i] - x, (points[3 * i + 1] - y) * 1.6, (points[3 * i + 2] - z) * 1.45).normalize()
+      geo.attributes.normal.setXYZ(i, n.x, n.y, n.z)
+    }
+  }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setAttribute('region', new T.BufferAttribute(new Uint8Array(points.length / 3).fill(zone), 1))
   geo.computeBoundingBox()

@@ -49,10 +49,14 @@ export function trimForest(mesh, x, z) {
 // Grow each tree about its own root. Tall crowns resolve first, with the
 // existing tint as a stable source of variation even in single-species stands.
 // The instance matrices stay at full size for collisions and frustum bounds.
-export function vegetationShader(shader) {
+export function vegetationShader(shader, lighting) {
+  if (lighting) {
+    shader.uniforms.treeWind = lighting.wind
+    shader.uniforms.treeTime = lighting.time
+  }
   shader.uniforms.forestCenter = forestCenter
   shader.vertexShader =
-    'uniform vec2 forestCenter; attribute float region;\n' +
+    'uniform vec2 forestCenter, treeWind; uniform float treeTime; attribute float region;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -62,6 +66,13 @@ export function vegetationShader(shader) {
         float variation = clamp((instanceColor.r - .78) / .38, 0., 1.);
         float reach = ${forestRange}. - 560. + 390.*smoothstep(5.,33.,height) + 170.*variation;
         float fade = smoothstep(reach - 1050., reach, range);
+        // Sway in world wind, converted back to each tree's local axes.
+        // The base stays fixed and neighbouring crowns ride the same gust.
+        float wave=dot(instanceMatrix[3].xz,vec2(.047,.031))+treeTime*1.76;
+        float bend=.0036*(.64+.28*sin(wave)+.12*sin(2.3*wave+variation*6.));
+        vec2 axis=normalize(instanceMatrix[0].xz);
+        vec2 breeze=vec2(dot(treeWind,axis),dot(treeWind,vec2(-axis.y,axis.x)));
+        transformed.xz+=breeze*bend*pow(max(0.,position.y),2.);
         transformed *= 1. - fade * fade;
       #else
         // Low plants are merged into the terrain. Ease them into the

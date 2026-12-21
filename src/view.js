@@ -6,6 +6,7 @@ import { createTraffic, services } from './traffic.js'
 import { gateSparks, ring, trail, touchdownMist } from './flightEffects.js'
 import { createBurst } from './crash.js'
 import * as T from 'three'
+import { colorGrade } from './grade.js'
 import { airplane, attachPropellers, attachSurfaces, fleet } from './planes.js'
 import { arrivalLights, rainCurtain, trafficLights } from './atmosphere.js'
 import { createObstacles } from './obstacles.js'
@@ -18,18 +19,32 @@ import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
 
 const v = new T.Vector3()
-export function createView(canvas) {
+export function createView(canvas, quality = 'auto') {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false,
     alpha: false,
     powerPreference: 'high-performance',
   })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.32, 11500)
+  const grade = colorGrade(renderer)
+  const mobile = matchMedia('(pointer: coarse)')
+  function setQuality(value) {
+    quality = value
+    resize()
+  }
   function resize() {
+    sunlight.rich.value = quality === 'high' || (quality === 'auto' && !mobile.matches)
     camera.aspect = innerWidth / innerHeight
-    renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
+    const limit = sunlight.rich.value ? 2300000 : 1050000
+    renderer.setPixelRatio(
+      Math.min(
+        sunlight.rich.value ? 1.6 : 1,
+        devicePixelRatio,
+        Math.sqrt(limit / (innerWidth * innerHeight)),
+      ),
+    )
     renderer.setSize(innerWidth, innerHeight)
     camera.updateProjectionMatrix()
   }
@@ -38,6 +53,8 @@ export function createView(canvas) {
   const land = landscape(scene),
     traffic = createTraffic(),
     burst = createBurst(scene)
+  const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
+  for (const plane of traffic.all) plane.children[0].material = trafficPaint
   scene.add(...traffic.all)
   const sparks = gateSparks(scene)
   const mist = touchdownMist(scene)
@@ -49,7 +66,7 @@ export function createView(canvas) {
   const crossings = traffic.planes.map((plane) => {
     const mesh = plane.children[0],
       solid = mesh.material,
-      faint = solid.clone()
+      faint = sunlit(solid.clone())
     faint.transparent = true
     return (pilot) => {
       const d = plane.position.distanceToSquared(pilot)
@@ -353,7 +370,7 @@ export function createView(canvas) {
     shadows(player.position, exploring(s), sky.dayTime)
     reflectSea(camera, t)
     land.clouds(renderer, camera, camera.position.distanceTo(player.position))
-    renderer.render(scene, camera)
+    grade(scene, camera, sunlight.rich.value)
     return crash ? undefined : active
   }
   function pass(s) {
@@ -369,5 +386,5 @@ export function createView(canvas) {
       player?.surfaces({ lift, brake }, 0, dt)
     } else player?.surfaces(input, s.spin, dt)
   }
-  return { render, pass, deflect, traffic, obstacles: createObstacles(land.solids, sights) }
+  return { render, setQuality, pass, deflect, traffic, obstacles: createObstacles(land.solids, sights) }
 }

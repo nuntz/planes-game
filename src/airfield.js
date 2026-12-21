@@ -7,7 +7,7 @@ import { sceneryLayer, sunlit, windowColor } from './lighting.js'
 import { lights, pavementLights } from './atmosphere.js'
 import { runwaySize, TAU, turnout } from './world.js'
 
-const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), true)
+const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true }), true)
 // Keep the runway in the airfield batch. Coordinates are local so the
 // touchdown marks and paving joints line up at every airport.
 const runway = finish.clone()

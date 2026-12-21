@@ -1,3 +1,4 @@
+import { vapor } from './vapor.js'
 import * as T from 'three'
 import { random, TAU, clamp } from './world.js'
 import { fleet } from './planes.js'
@@ -8,7 +9,8 @@ export function createBurst(scene) {
     seed = random(655)
   scene.add(group)
   const shard = new T.BoxGeometry(1, 1, 1)
-  const cloud = new T.IcosahedronGeometry(1, 1)
+  const cloud = vapor(14)
+  group.add(cloud)
   const pieces = Array.from({ length: 28 }, (_, i) => {
     const mesh = new T.Mesh(
       shard,
@@ -27,14 +29,9 @@ export function createBurst(scene) {
     return { mesh, velocity, spin: seed() * 14 + 3 }
   })
   const smoke = Array.from({ length: 14 }, (_, i) => {
-    const mesh = new T.Mesh(
-      cloud,
-      new T.MeshLambertMaterial({ transparent: true, depthWrite: false, flatShading: true }),
-    )
-    group.add(mesh)
     const angle = i * 2.4
     return {
-      mesh,
+      i,
       x: Math.sin(angle) * (0.6 + seed() * 0.4),
       z: Math.cos(angle) * seed(),
       rise: seed() * 14 - 3,
@@ -42,7 +39,8 @@ export function createBurst(scene) {
       delay: i * 0.024,
     }
   })
-  const fire = new T.Color(0xffe46b),
+  const tint = new T.Color(),
+    fire = new T.Color(0xffe46b),
     amber = new T.Color(0xff531a),
     ash = new T.Color(0x354055)
   return (crash) => {
@@ -58,18 +56,23 @@ export function createBurst(scene) {
       mesh.position.x += Math.sign(velocity.x) * 1.8
       mesh.rotation.set(spin * t, i + spin * t * 0.6, i + spin * t)
     })
-    for (const { mesh, x, z, rise, delay, size } of smoke) {
-      const a = t - delay
-      mesh.visible = a >= 0
-      if (!mesh.visible) continue
-      mesh.position.set(x * (1.1 + 6 * a), rise * a, z * (1 + 4 * a) - a * 5)
-      mesh.scale.setScalar(size * (0.8 + Math.sqrt(a) * 2.6))
-      mesh.material.color.copy(ash)
-      mesh.material.emissive
+    for (const { i, x, z, rise, delay, size } of smoke) {
+      const a = Math.max(0, t - delay)
+      tint
         .copy(fire)
         .lerp(amber, clamp(a * 4))
         .multiplyScalar(1 - clamp((a - 0.2) * 4))
-      mesh.material.opacity = clamp(1 - t * 0.76)
+        .add(ash)
+      cloud.setPuff(
+        i,
+        x * (1.1 + 6 * a),
+        rise * a,
+        z * (1 + 4 * a) - a * 5,
+        size * (1.3 + Math.sqrt(a) * 4.6),
+        tint,
+        t < delay ? 0 : clamp(1 - t * 0.76),
+      )
     }
+    cloud.refresh()
   }
 }

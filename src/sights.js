@@ -114,7 +114,7 @@ export function postcard(id) {
     studio = {
       renderer,
       scene,
-      mat: new T.MeshLambertMaterial({ flatShading: true, side: T.DoubleSide, vertexColors: true }),
+      mat: new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
     }
   }
   const { scene, renderer, mat } = studio

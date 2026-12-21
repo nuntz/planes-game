@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { sunlight } from './lighting.js'
+import { airGLSL, skyGradientGLSL, sunlight } from './lighting.js'
 import { cloudShapes, extent, turbulence } from './cloudShapes.js'
 
 export function cloudMaterial() {
@@ -35,8 +35,10 @@ export function cloudMaterial() {
     fragmentShader: `
       precision highp sampler3D;
       uniform sampler3D volume, vapor;
-      uniform vec3 bounds, sunDir, mist;
-      uniform float time, dusk, night, cloud, immersion, visibility, flash, clearRadius;
+      uniform vec3 bounds, sunDir;
+      uniform float time, immersion, visibility, flash, clearRadius;
+      ${skyGradientGLSL}
+      ${airGLSL}
       uniform mat4 projectionMatrix, wingMatrix;
       uniform highp sampler2DShadow wingDepth;
       varying vec3 eye, localRay, worldRay, light;
@@ -125,12 +127,7 @@ export function cloudMaterial() {
         float dist=range/alpha*scale;
         float lining=glow*(1.-smoothstep(.35,1.,alpha));
         float bounce=.32*high+.04*glow;
-        vec3 shade=mix(vec3(.18,.31,.59),vec3(.127,.051,.243),dusk);
-        vec3 pearl=mix(vec3(.81,.94,1.06),vec3(.91,.32,.32),dusk);
-        vec3 beam=mix(vec3(1.26,1.2,1.04),vec3(3.18,1.16,.38),dusk);
-        shade=mix(shade,vec3(.009,.018,.061),night);
-        pearl=mix(pearl,vec3(.048,.104,.24),night);
-        beam=mix(beam,vec3(.35,.58,1.1),night);
+        vec3 shade=skyShade, pearl=skyPearl, beam=skyBeam;
         vec3 color=mix(shade,pearl,clamp(bounce+direct*.97,0.,1.));
         color+=beam*(direct*(.38+.46*glow)+lining*.72);
         color=mix(color,color*vec3(.19,.25,.34),cloud)+flash*vec3(.79,.91,1.2);
@@ -140,8 +137,9 @@ export function cloudMaterial() {
         // Soft blue skylight keeps detail on crowns viewed from above.
         color*=1.-vec3(.19,.13,.06)*smoothstep(.12,.95,-edge)*(1.-.4*direct);
         if (edge<-.98 && dist<1850.) color=glory(color,normalize(worldRay),dist);
-        float haze=smoothstep(200.,visibility+1850.*cloud,dist);
-        color=mix(color,mist,haze*.72+immersion*.22);
+        vec3 direction=normalize(worldRay);
+        float amount=aerialDepth(dist,cameraPosition.y+direction.y*dist);
+        color=mix(color,distantAir(direction,amount),amount*.72+immersion*.22);
         alpha*=fade*(1.-smoothstep(5300.,6980.,dist));
         // Close streamers anchored in the air mass rush past the cockpit.
         // Even deep inside a bank, brighter vapour points toward the sun.
@@ -239,7 +237,9 @@ export function cloudPass(scene, clouds) {
     // aircraft in every camera mode, including the outer tips of its wings.
     clouds.material.uniforms.clearRadius.value = Math.max(38, playerDistance + 10)
     renderer.getDrawingBufferSize(pixels)
-    const ratio = Math.min(0.78, Math.sqrt(460000 / (pixels.x * pixels.y)))
+    const ratio = sunlight.rich.value
+      ? Math.min(0.78, Math.sqrt(460000 / (pixels.x * pixels.y)))
+      : Math.min(0.57, Math.sqrt(185000 / (pixels.x * pixels.y)))
     image.setSize(Math.max(1, Math.round(pixels.x * ratio)), Math.max(1, Math.round(pixels.y * ratio)))
     const alpha = renderer.getClearAlpha()
     renderer.setClearAlpha(0)

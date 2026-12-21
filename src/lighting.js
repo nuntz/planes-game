@@ -18,12 +18,29 @@ export function lightDirection({ angle, twilight, night }, direction, solar, lun
   direction.y = Math.max(0.22, direction.y)
   return direction.normalize()
 }
+// Linear-light swatches shared by the hemisphere, sun and cloud volumes.
+const palette = [
+  ['skyShade', [0.18, 0.31, 0.59], [0.127, 0.051, 0.243], [0.009, 0.018, 0.061]],
+  ['skyPearl', [0.81, 0.94, 1.06], [0.91, 0.32, 0.32], [0.048, 0.104, 0.24]],
+  ['skyBeam', [1.26, 1.2, 1.04], [3.18, 1.16, 0.38], [0.35, 0.58, 1.1]],
+].map(([name, ...colors]) => [name, ...colors.map((rgb) => new T.Color(...rgb))])
+
+export function lightPalette(dusk, night) {
+  for (const [name, day, evening, moon] of palette)
+    sunlight[name].value.copy(day).lerp(evening, dusk).lerp(moon, night)
+}
+
 export const sunlight = {
+  rich: { value: true },
+  skyShade: { value: new T.Color() },
+  skyPearl: { value: new T.Color() },
+  skyBeam: { value: new T.Color() },
   hillsDepth: { value: null },
   hillsMatrix: { value: new T.Matrix4() },
   nextDepth: { value: null },
   nextMatrix: { value: new T.Matrix4() },
   shadowBlend: { value: 0 },
+  planeCenter: { value: new T.Vector3() },
   wingDepth: { value: null },
   wingMatrix: { value: new T.Matrix4() },
   beaconDepth: { value: null },
@@ -106,16 +123,56 @@ float landingLight(vec3 p) {
   return landingPower*.5*(pools.x+pools.y)*smoothstep(0.,5.,reach)*(1.-smoothstep(33.,185.,reach));
 }
 `
+// Low air carries more sea haze. Use the same path through the air for
+// clouds, water and geometry, including when looking down from altitude.
+export const airGLSL = `
+uniform vec3 skyShade, skyPearl, skyBeam;
+uniform bool rich;
+float aerialDepth(float d, float altitude) {
+  float low=exp2(-max(0.,.5*(cameraPosition.y+altitude))*.00145);
+  float layer=smoothstep(180.,min(4200.,visibility),d)*.22*low;
+  float distant=smoothstep(visibility*.07,visibility,d*(.87+.18*low));
+  return mix(layer,1.,distant);
+}
+`
+
+// At the horizon the fog colour is enough, but a summit above it needs
+// to fade toward the sky at its elevation or its silhouette turns pale.
+export const skyGradientGLSL = `
+uniform vec3 mist, solar;
+uniform float dusk, night, cloud, frost, haze;
+vec3 skyGradient(float altitude, float f, float g) {
+   vec3 color=mix(vec3(.43,.88,1.),vec3(.004,.104,.56),f);
+   color+=vec3(-.048,.13,.095)*sin(f*3.14159);
+   color=mix(color,mix(vec3(.82,.93,1.),vec3(.04,.27,.69),f),frost);
+   vec3 horizon=mix(vec3(1.45,.38,.09), vec3(1.25,.52,.36),smoothstep(-.4,.4,solar.x));
+   vec3 duskSky=mix(horizon,vec3(.36,.116,.39),smoothstep(.0,.34,altitude));
+   duskSky=mix(duskSky,vec3(.023,.039,.24),smoothstep(.17,.69,altitude));
+   duskSky+=vec3(.45,.12,.03)*pow(g,9.);
+   color=mix(color,duskSky,dusk);
+   color=mix(color,vec3(.53,.76,.87),haze*.55);
+   color=mix(color,mix(vec3(.072,.115,.285),vec3(.001,.003,.028),f),night);
+   return color;
+}
+vec3 distantAir(vec3 ray, float amount) {
+  if(ray.y<=0. || amount<.55) return mist;
+  float f=1.-exp(-ray.y*4.6);
+  vec3 sky=skyGradient(ray.y,f,max(dot(ray,solar),0.));
+  return mix(mist,sky,smoothstep(.55,1.,amount)*smoothstep(-.015,.11,ray.y)*(1.-cloud));
+}
+`
+
 export const shadeGLSL = `
 ${beamGLSL}
 uniform sampler2D cloudMask;
 uniform highp sampler2DShadow hillsDepth, nextDepth, wingDepth;
 uniform mat4 hillsMatrix, nextMatrix, wingMatrix;
 uniform float shadowBlend;
-uniform vec3 sunDir;
-uniform float time, dusk, frost, haze, night, cloud, rain, visibility, lamps;
-uniform vec3 mist;
+uniform vec3 sunDir, planeCenter;
+uniform float time, rain, visibility, lamps;
+${skyGradientGLSL}
 uniform vec2 drift;
+${airGLSL}
 ${landingGLSL}
 float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias) {
   vec3 q = (projection * vec4(p,1.)).xyz;
@@ -124,12 +181,27 @@ float shade(highp sampler2DShadow depths, mat4 projection, vec3 p, float bias) {
   if (border >= 1. || abs(q.z) >= 1.) return 0.;
   q = q * .5 + .5;
   q.z -= bias;
-  return (1. - texture(depths, q)) * (1.-smoothstep(.78,1.,border));
+  float shadow=texture(depths,q);
+  if(rich) {
+    vec2 tap=vec2(1.15,.52)/vec2(textureSize(depths,0));
+    vec2 crossTap=vec2(-tap.y,tap.x);
+    shadow=.2*(shadow+texture(depths,q+vec3(tap,0.))+texture(depths,q-vec3(tap,0.))
+      +texture(depths,q+vec3(crossTap,0.))+texture(depths,q-vec3(crossTap,0.)));
+  }
+  return (1.-shadow)*(1.-smoothstep(.78,1.,border));
 }
 vec3 lightFilter(vec3 p) {
   float relief = shade(hillsDepth,hillsMatrix,p,.00037);
   if(shadowBlend>0.) relief = mix(relief, shade(nextDepth,nextMatrix,p,.00037), shadowBlend);
   float plane = shade(wingDepth,wingMatrix,p,.000012);
+  // A soft pool of occlusion directly below the airframe stays grounded
+  // when the projected shadow stretches out across the runway at dusk.
+  float height=planeCenter.y-p.y;
+  if(height>0. && height<24.){
+    vec2 offset=p.xz-planeCenter.xz;
+    float contact=exp(-dot(offset,offset)/(11.+height*1.3));
+    plane=max(plane,.65*contact*smoothstep(.55,1.8,height)*(1.-smoothstep(3.,24.,height)));
+  }
   vec2 projected = sunDir.xz/sunDir.y;
   vec2 w = (p.xz - drift - p.y * projected) / 16000.;
   float lower=texture2D(cloudMask,w+projected*(1240./16000.)).r*(1.-smoothstep(900.,1550.,p.y));
@@ -140,7 +212,28 @@ vec3 lightFilter(vec3 p) {
 }
 `
 
-// Keep Three's material lighting, fog, vertex colors and color conversion.
+// Sea, river and waterfall shaders supply their own distance to the bank,
+// estimated depth and moving crests. Blend them in the same light.
+export const waterEdgeGLSL = `
+vec3 waterEdge(vec3 water, vec3 p, float bank, float depth, float foam) {
+  float shelf=1.-smoothstep(0.,6.,depth);
+  vec3 shallows=mix(vec3(.21,.77,.69),vec3(.6,.83,.88),frost);
+  water=mix(water,shallows,.37*shelf);
+  float wash=1.-smoothstep(.3,2.6,bank);
+  if(rich && bank<14.) {
+    vec2 q=p.xz+vec2(.37,-.6)*time;
+    float lace=sin(q.x*1.5+sin(q.y))+sin(q.y*1.36+p.y);
+    float fringe=1.-smoothstep(.12,.68,abs(bank-3.5-.58*lace));
+    wash+=.55*fringe*(1.-smoothstep(160.,810.,distance(cameraPosition,p)));
+  }
+  vec3 white=mix(vec3(.89,1.,1.),skyPearl,.27);
+  return mix(water,white,clamp(max(foam,wash),0.,1.));
+}
+`
+
+export const waterGLSL = shadeGLSL + waterEdgeGLSL
+
+// Keep Three's material lighting, vertex colors and color conversion.
 export const windowColor = new T.Color(0x195077)
 export function sunlit(material, windows = false) {
   if (windows) material.defines = { ...material.defines, LIT_WINDOWS: 1 }
@@ -162,7 +255,7 @@ export function sunlit(material, windows = false) {
     shader.fragmentShader =
       'varying vec3 sunPosition; uniform vec3 windowColor;\n' +
       shadeGLSL +
-      shader.fragmentShader.replace(
+      shader.fragmentShader.replace('#include <fog_fragment>', '').replace(
         '#include <opaque_fragment>',
         `outgoingLight *= lightFilter(sunPosition);
         #if defined(LAMBERT) || defined(PHONG)
@@ -188,14 +281,6 @@ export function sunlit(material, windows = false) {
           float bright = .25+.75*smoothstep(-.45,.68,dot(n,sunDir));
           outgoingLight += rim*mix(vec3(1.),diffuseColor.rgb,.65)*bright*(.009*sky+(.028+.14*edge)*horizon+.22*edge+gloss*.58)*(1.-.57*cloud);
           outgoingLight += diffuseColor.rgb*night*(.13+.12*max(n.y,0.));
-        #else
-          // Cooler air between ridges separates the foreground from the
-          // middle distance, well before the far fog takes over.
-          float range = distance(cameraPosition,sunPosition);
-          float air = smoothstep(270.,2800.,range)*(1.-.76*cloud);
-          vec3 tint = mix(vec3(.135,.48,.82),vec3(.88,.33,.275),dusk);
-          tint = mix(tint,vec3(.044,.09,.23),night);
-          outgoingLight = mix(outgoingLight,tint,.15*air);
         #endif
         #endif
         #ifdef LIT_WINDOWS
@@ -204,6 +289,16 @@ export function sunlit(material, windows = false) {
             outgoingLight += mix(vec3(.78,.31,.07),vec3(1.,.7,.32),warmth)*lamps;
           }
         #endif
+        #ifdef TREE_CROWN
+          vec3 leafNormal=(vec4(normal,0.)*viewMatrix).xyz;
+          float crown=smoothstep(-.76,.91,leafNormal.y);
+          float wrap=smoothstep(-.84,.85,dot(leafNormal,sunDir));
+          outgoingLight*=.64+.44*crown;
+          outgoingLight+=diffuseColor.rgb*skyPearl*(.07+.28*wrap)*crown*(1.-cloud*.63);
+        #endif
+        vec3 ray=sunPosition-cameraPosition;
+        float depth=aerialDepth(length(ray),sunPosition.y);
+        outgoingLight=mix(outgoingLight,distantAir(normalize(ray),depth),depth);
         #include <opaque_fragment>`,
       )
   }
@@ -334,8 +429,9 @@ export function shadowPass(renderer, scene, projector) {
     polygonOffsetUnits: 2,
   })
   depth.defaultAttributeValues = { region: [0] }
-  depth.onBeforeCompile = vegetationShader
+  depth.onBeforeCompile = (shader) => vegetationShader(shader, sunlight)
   return (position, freeFlight, time) => {
+    sunlight.planeCenter.value.copy(position)
     scene.overrideMaterial = depth
     hills(position, freeFlight, time)
     beacon(renderer, scene, sunlight.beaconPower.value > 0)

@@ -1,6 +1,10 @@
-import { model, cream, ink, gold, coral } from './models.js'
+import { model, patchGeometry, cream, ink, gold, coral } from './models.js'
 import { height, mix, random, regions, TAU } from './world.js'
-import { windowColor } from './lighting.js'
+import * as T from 'three'
+import { paintGeometry } from './planes.js'
+import { slopeField, terrainMaterial, terrainStart } from './biomes.js'
+import { coastLayer } from './reflections.js'
+import { windowColor, sceneryLayer } from './lighting.js'
 import { landmarks } from './explore.js'
 
 export function site(root, id) {
@@ -9,7 +13,7 @@ export function site(root, id) {
   const region = regions[p.region]
   const m = model(root)
   m.group.userData.site = true
-  // Carry the mountain's facets and snow line into a hand-cut terrace.
+  // Continue the ridge and snow line up to the flat terrace.
   // The last ring is buried past the error of the triangular terrain mesh.
   function terrace(x, y, z, r, cap) {
     const rng = random(830 + p.region)
@@ -41,17 +45,40 @@ export function site(root, id) {
         sample(foot, low - 38 - r * 0.38),
       ])
     }
-    points.forEach((row, i) => {
-      const next = points[(i + 1) % points.length]
-      for (let j = 0; j < row.length - 1; j++) {
-        const snow = p.base + row[j][1] > 557
-        const stone = snow
-          ? [0xf2faff, 0xcedfe9, 0x97b3ca, 0xc4d9ec, 0xe3edff]
-          : [region.rock, region.rock, region.rock, region.grass]
-        const c = j === 0 ? cap : j === 1 && !snow ? region.grass : stone[Math.floor(rng() * stone.length)]
-        m.patch(c, 1, 1, (u, v) => (u ? next : row)[j + v])
-      }
-    })
+    // A continuous strip shares normals across the flanks. Keep a hard
+    // crease at the cut edge where the buildings meet the mountain.
+    const rowAt = (u) => points[Math.round(u * sections) % sections]
+    m.patch(cap, sections, 1, (u, v) => rowAt(u)[v])
+    const flank = patchGeometry(sections, 4, (u, v) => rowAt(u)[5 - Math.round(v * 4)])
+    // Match the normals on the two ends of the strip.
+    const normal = flank.attributes.normal,
+      n = new T.Vector3()
+    for (let i = 0; i < normal.count; i += sections + 1) {
+      n.fromBufferAttribute(normal, i)
+        .add(new T.Vector3().fromBufferAttribute(normal, i + sections))
+        .normalize()
+      for (const k of [i, i + sections]) normal.setXYZ(k, n.x, n.y, n.z)
+    }
+    // Use the height field's normals where the apron intersects the mountain.
+    const slopeAt = slopeField(p.x + x - 750, p.z + z - 750, 1500)
+    const pos = flank.attributes.position
+    for (let i = 0; i < normal.count; i++) {
+      const u = pos.getX(i),
+        v = pos.getZ(i)
+      const amount = T.MathUtils.smoothstep(pos.getY(i) - ground(u, v), 18, 105)
+      n.fromBufferAttribute(normal, i)
+        .lerp(slopeAt(p.x + u, p.z + v), 1 - amount)
+        .normalize()
+      normal.setXYZ(i, n.x, n.y, n.z)
+    }
+    flank.setAttribute(
+      'region',
+      new T.Uint8BufferAttribute(new Uint8Array(normal.count).fill(terrainStart + region.id), 1),
+    )
+    const mesh = new T.Mesh(paintGeometry(flank, region.grass), terrainMaterial)
+    mesh.layers.enable(sceneryLayer)
+    mesh.layers.enable(coastLayer)
+    m.group.add(mesh)
   }
 
   // Short mountain service road between a summit and its lower compound.

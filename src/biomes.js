@@ -1,28 +1,154 @@
 import * as T from 'three'
+import { sunlit, waterEdgeGLSL } from './lighting.js'
 import { volcano } from './watersheds.js'
-import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
-import { clamp } from './world.js'
+import { basin, dunes, farmland, lakeLevel } from './relief.js'
+import { height, regions } from './world.js'
 import { vegetationShader } from './vegetation.js'
 
-// Each face carries one zone. Keep gradients and patterns in world space
-// so a change in tessellation won't move the shoreline or crop rows.
-export function biomeMaterial(ground) {
-  const material = ground.clone()
-  // Lambert copies omit custom defines, including the night window switch.
-  material.defines = { ...ground.defines }
+// A shared 31.25 m lattice limits height evaluations on the highly subdivided
+// riverbanks. Adjacent tiles sample the same slope on both sides of a seam.
+export function slopeField(left, top, size, sample = height) {
+  const cells = 48,
+    step = size / cells
+  const values = new Float32Array((cells + 3) ** 2).fill(NaN)
+  function at(i, j) {
+    const k = (j + 1) * (cells + 3) + i + 1
+    if (Number.isNaN(values[k])) values[k] = sample(left + i * step, top + j * step)
+    return values[k]
+  }
+  const normals = []
+  function slope(i, j) {
+    const k = j * (cells + 1) + i
+    return (normals[k] ??= new T.Vector3(at(i - 1, j) - at(i + 1, j), 2 * step, at(i, j - 1) - at(i, j + 1)))
+  }
+  const row = new T.Vector3()
+  return (x, z) => {
+    const u = (x - left) / step,
+      v = (z - top) / step
+    const i = Math.min(cells - 1, Math.floor(u)),
+      j = Math.min(cells - 1, Math.floor(v))
+    row.lerpVectors(slope(i, j + 1), slope(i + 1, j + 1), u - i)
+    return new T.Vector3()
+      .lerpVectors(slope(i, j), slope(i + 1, j), u - i)
+      .lerp(row, v - j)
+      .normalize()
+  }
+}
+
+// Lower codes identify authored geometry sharing the terrain draw.
+export const terrainStart = 20
+export const rocks = regions.map((r) => new T.Color(r.rock))
+const terrainGLSL = `
+  flat varying float surfaceCode;
+  varying vec3 hillNormal;
+  uniform vec3 rocks[${regions.length}];
+  float grain(vec2 p) {
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float flecks(vec2 p) {
+    vec2 f=fract(p), i=floor(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),
+               mix(grain(i+vec2(0,1)),grain(i+1.),f.x),f.y)-.5;
+  }
+`
+function biomeMaterial() {
+  const material = sunlit(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), true)
+  const lightSurface = material.onBeforeCompile
   material.onBeforeCompile = (shader) => {
-    ground.onBeforeCompile(shader)
+    lightSurface(shader)
     vegetationShader(shader)
+    shader.uniforms.rocks = { value: rocks }
     shader.vertexShader =
-      'flat varying float zone;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nzone=region;')
+      'flat varying float surfaceCode; varying vec3 hillNormal;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nsurfaceCode=region; hillNormal=normal;',
+      )
     shader.fragmentShader =
-      'flat varying float zone;\n' +
-      shader.fragmentShader.replace(
+      terrainGLSL +
+      shader.fragmentShader.replace('#include <common>', `#include <common>\n${waterEdgeGLSL}`).replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         vec2 land = sunPosition.xz;
         float h = sunPosition.y;
+        float zone = surfaceCode;
+        float slope = normalize(hillNormal).y;
+        float cropMask=1., vineyardMask=1., lakeMask=1.;
+        if(surfaceCode>=${terrainStart}.) {
+          float id=surfaceCode-${terrainStart}.;
+          zone=0.;
+          vec3 grass=diffuseColor.rgb;
+          vec3 rock=rocks[int(id)];
+          vec2 p=land+vec2(.21,.47)*h;
+          float patchiness=.5*sin(p.x*.026+p.y*.034)+.5*cos(p.y*.055-p.x*.013);
+          float detail=0.;
+          float range=distance(cameraPosition,sunPosition);
+          if (rich && range<1800.) {
+            float size=length(fwidth(p));
+            detail=flecks(p*.095)*(1.-smoothstep(3.,12.,size));
+            if(size<2.) detail+=.65*flecks(p*.64)*(1.-smoothstep(.35,2.,size));
+            detail*=1.-smoothstep(1100.,1800.,range);
+          }
+          float up=slope+.043*patchiness+.074*detail;
+          float meadow=smoothstep(.59,.91,up)*(1.-smoothstep(290.,505.,h));
+          float beach=(1.-smoothstep(7.,id==3.?26.:20.,h+patchiness*2.+detail*3.))*smoothstep(.53,.87,up);
+          float snowLine=id==7.?485.+22.*sin(land.x/43.+land.y/56.):566.;
+          float snow=smoothstep(snowLine-45.,snowLine+33.,h+patchiness*24.+detail*38.)*smoothstep(.17,.53,up);
+          vec3 sand=id==3.?vec3(1.,.88,.52):vec3(1.,.735,.345);
+          if(id==6.) {
+            rock=vec3(.2,.48,.73);
+            snow=smoothstep(.39,.93,up);
+            beach=0.;
+          }
+          if(id==7.) rock=mix(rock,vec3(.28,.37,.49),smoothstep(260.,510.,h));
+          vec3 base=mix(rock,grass,meadow);
+          base=mix(base,sand,beach);
+          base=mix(base,vec3(.87,.97,1.),snow);
+          float crater=length(land-vec2(${volcano.x}.,${volcano.z}.));
+          if(crater<950. && h>9.) {
+            zone=11.;
+            vec3 basalt=mix(vec3(.053,.039,.082),vec3(.5,.12,.064),smoothstep(600.,780.,h));
+            base=mix(base,basalt,smoothstep(15.,255.,h)*(1.-smoothstep(810.,950.,crater)));
+          } else if(id==1.) {
+            float dunes=min(min((land.x-3250.)/500.,(5520.-land.x)/440.),(1770.-abs(land.y))/540.);
+            if(dunes>.1) {
+              zone=1.;
+              float u=(land.x-4540.)/128.;
+              float r=length(vec2(u,(land.y-70.+37.*sin(3.*u))/201.))+.06*cos(land.x/24.+land.y/40.);
+              vec3 clay=mix(vec3(.73,.164,.042),vec3(1.,.5,.088),smoothstep(.61,.94,up));
+              clay=mix(clay,vec3(1.,.79,.45),smoothstep(95.,216.,h));
+              clay=mix(clay,vec3(.25,.62,.046),1.-smoothstep(1.26,1.56,r));
+              clay=mix(clay,sand,1.-smoothstep(1.03,1.15,r));
+              base=mix(base,clay,smoothstep(.1,.42,dunes));
+            }
+          } else if(id==2.) {
+            zone=2.;
+          } else if(id==4.) {
+            base=mix(base,mix(vec3(.63,.064,.032),vec3(1.,.47,.108),smoothstep(.55,.95,up)),smoothstep(8.,24.,h));
+            zone=4.;
+          } else if(id==7. && abs(h-${lakeLevel}.)<8. && length((land-vec2(-1350.,-5810.))/vec2(309.,143.))<1.4) {
+            // Follow the scalloped rim of the glacial bowl in relief.js.
+            float u=(land.x+1350.)/309.;
+            float v=(land.y+5810.+34.*sin(4.*u))/143.;
+            float basin=length(vec2(u,v))+.06*sin(land.y*.046+land.x*.022);
+            float bank=max(0.,1.-basin)*143.;
+            lakeMask=(1.-smoothstep(.96,1.04,basin))*(1.-smoothstep(.25,8.,abs(h-${lakeLevel}.)));
+            vec3 pool=mix(vec3(.004,.106,.31),vec3(.005,.76,.68),smoothstep(.38,1.,basin));
+            base=mix(base,waterEdge(pool,sunPosition,bank,bank*.33,0.),lakeMask);
+            zone=7.;
+          } else if(id==8.) {
+            float field=max(abs(land.y+6000.)-550.,abs(land.x-6000.)-1070.);
+            cropMask=smoothstep(68.,122.,field)*smoothstep(21.,31.,h)*smoothstep(.63,.8,up);
+            if(cropMask>0.) zone=8.;
+          } else if(id==0.) zone=10.;
+          float vines=min(length((land-vec2(-752.,960.))/vec2(113.,139.)),length((land-vec2(6740.,1330.))/vec2(104.,188.)));
+          vineyardMask=(1.-smoothstep(.92,1.04,vines))*smoothstep(.65,.8,up)*smoothstep(21.,34.,h);
+          if(vineyardMask>0.) zone=12.;
+          diffuseColor.rgb=base*(1.+.053*patchiness+.18*detail);
+        }
         if(h<8.) diffuseColor.rgb*=mix(vec3(.6,.72,.77),vec3(1.),smoothstep(0.,7.,h+sin(land.x*.17+land.y*.09)));
         if(zone==12.) {
           // Vines follow the contours. Pale headlands separate the plots.
@@ -30,7 +156,7 @@ export function biomeMaterial(ground) {
           float row = h*.63+field.x*.37+.88*sin(field.y*.053);
           float hedge=smoothstep(-.4,.4,sin(row))*(1.-smoothstep(1.,3.,fwidth(row)));
           float lane=smoothstep(.975,.996,cos(field.y*.067));
-          diffuseColor.rgb=mix(mix(vec3(.43,.44,.085),vec3(.074,.25,.035),hedge),vec3(.68,.5,.19),lane);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.43,.44,.085),vec3(.074,.25,.035),hedge),vec3(.68,.5,.19),lane),vineyardMask);
         } else if(zone == 11.) {
           float seam=abs(sin(h*.062+.85*sin(land.x*.062)+.93*cos(land.y*.058)));
           diffuseColor.rgb*=.82+.28*seam;
@@ -45,9 +171,11 @@ export function biomeMaterial(ground) {
           float u = dot(land,vec2(.17,.22))+.5*sin(h*.037);
           float flute = sin(u)+.62*sin(2.7*u+land.x*.12)+.35*sin(6.2*u);
           float stain = cos(land.x*.056)*sin(land.y*.087)+.29*flute;
-          diffuseColor.rgb *= .94 + .12*flute;
+          vec3 limestone = diffuseColor.rgb;
+          diffuseColor.rgb = vec3(.27,.34,.31)*(.94 + .12*flute);
           diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.08,.37,.12),smoothstep(.56,1.32,stain)*.9);
           diffuseColor.rgb *= mix(vec3(.27,.55,.58),vec3(1.),smoothstep(0.,95.,h));
+          diffuseColor.rgb=mix(diffuseColor.rgb,limestone,smoothstep(.46,.74,slope));
         } else if (zone == 4.) {
           // Iron-rich beds, bleached caps and fine sedimentary seams.
           float bed = h + 13.*sin(land.x*.009) + 7.*cos(land.y*.013)+2.*sin(land.x*.044+land.y*.023);
@@ -64,8 +192,8 @@ export function biomeMaterial(ground) {
           vec3 view = normalize(cameraPosition - sunPosition);
           float reflectSky = pow(max(0.,1.-abs(view.y+.045*wave)),3.);
           float glint = cos(p.x*.32+time*.4+3.*sin(p.y*.31)+sin(p.x*.09-p.y*.13));
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.45,.86,1.),reflectSky*.83);
-          diffuseColor.rgb += vec3(.26,.39,.45)*smoothstep(.78,1.,wave)*smoothstep(.48,1.,glint);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.45,.86,1.),reflectSky*.83*lakeMask);
+          diffuseColor.rgb += vec3(.26,.39,.45)*lakeMask*smoothstep(.78,1.,wave)*smoothstep(.48,1.,glint);
         } else if (zone == 8.) {
           vec2 p = mat2(.8,.6,-.6,.8)*land;
           p.y += 29.*sin(p.x*.008);
@@ -81,7 +209,7 @@ export function biomeMaterial(ground) {
           vec3 leaves = crop < 4. ? bloom*.53 : vec3(.136,.129,.244);
           vec3 field = mix(bloom,leaves,rows*.75)+vec3(.08,.05,.075)*(1.-smoothstep(0.,.17,row));
           float track = smoothstep(.477,.49,max(edge.x,edge.y));
-          diffuseColor.rgb *= mix(field,vec3(.92,.69,.38),track);
+          diffuseColor.rgb = mix(diffuseColor.rgb,mix(field,vec3(.92,.69,.38),track),cropMask);
         } else if (zone == 9. && diffuseColor.r > .4) {
           float bed = h - .09*land.x + 2.*sin(land.x*.05)+cos(land.y*.19);
           float seam = smoothstep(.92,1.,sin(bed*.24));
@@ -92,17 +220,14 @@ export function biomeMaterial(ground) {
           // Drifts of gold flowers in the lower coastal meadows.
           float clump = sin(land.x*.034+sin(land.y*.031))+cos(land.y*.057+h*.061);
           float flowers = smoothstep(.72,1.8,clump+.31*sin(land.x*.33)*cos(land.y*.42));
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.99,.72,.096),flowers*.86);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.99,.72,.096),flowers*.8*smoothstep(.76,.93,slope)*smoothstep(22.,42.,h)*(1.-smoothstep(122.,162.,h)));
         }`,
       )
   }
   return material
 }
 
-const turquoise = new T.Color(0x10ead9)
-const meadow = new T.Color(0x8cca3b)
-const clay = new T.Color(0xffb94e)
-const salt = new T.Color(0xffe6a4)
+export const terrainMaterial = biomeMaterial()
 
 export function vineyard(x, z) {
   return (
@@ -111,54 +236,14 @@ export function vineyard(x, z) {
   )
 }
 
-export function surface(color, id, x, y, z, slope) {
-  if (Math.hypot(x - volcano.x, z - volcano.z) < 950 && y > 9) {
-    color.set(y > 368 ? 0x423341 : 0x413852)
-    if (y > 610) color.lerp(new T.Color(0xbe6147), clamp((y - 610) / 144))
-    else if (y < 290) color.lerp(new T.Color(0x33935f), clamp(slope * 1.5 - y / 191))
-    return 11
-  }
+// Keep scatter decisions independent of rendering quality.
+export function scatterZone(id, x, y, z, slope) {
+  if (Math.hypot(x - volcano.x, z - volcano.z) < 950 && y > 9) return 11
   if (slope > 0.72 && y > 28 && vineyard(x, z)) return 12
-  if (id === 0 && slope > 0.8 && y > 27 && y < 145) return 10
-  if (id === 1 && dunes(x, z) > 0.2) {
-    const r = oasis(x, z)
-    color
-      .set(0xd67338)
-      .lerp(clay, clamp((slope - 0.6) * 3.4))
-      .lerp(salt, clamp((y - 96) / 120))
-    if (r < 1.56) {
-      color.lerp(meadow, clamp((r - 1) * 10) * clamp((1.56 - r) * 4))
-      if (r < 1.07) color.copy(salt)
-    }
-    return 1
-  }
-  if (id === 2 && slope < 0.62) {
-    color.set(0x8d9b97)
-    return 2
-  }
-  if (id === 3 && y < 21 && slope > 0.68) color.set(0xffefbf)
-  if (id === 4 && y > 14) {
-    color.set(0xce4d32).lerp(clay, clamp((slope - 0.65) * 3))
-    return 4
-  }
-  if (id === 6) color.set(slope > 0.77 ? 0xf6ffff : 0x7fbada)
-  if (id === 7) {
-    const r = basin(x, z)
-    if (r < 1.6 && y === lakeLevel) {
-      color.set(0x085b96).lerp(turquoise, clamp((r - 0.26) * 1.37))
-      return 7
-    }
-    if (r < 2.2) {
-      const snowLine = 478 + 42 * Math.sin(x / 43 + z / 56)
-      if (y > snowLine && slope > 0.32) color.set(0xf7fcff)
-      else if (r < 1.11 && y >= lakeLevel) color.set(0xc2ded9)
-      else if (slope > 0.57 && y < 460) color.set(0x74b167)
-      else color.set(slope < 0.24 ? 0x556882 : 0x899cb2)
-    }
-  }
-  if (id === 8 && farmland(x, z) > 0.32 && y > 24 && slope > 0.66) {
-    color.set(0xffffff)
-    return 8
-  }
+  if (id === 1 && dunes(x, z) > 0.2) return 1
+  if (id === 2 && slope < 0.62) return 2
+  if (id === 4 && y > 14) return 4
+  if (id === 7 && y === lakeLevel && basin(x, z) < 1.6) return 7
+  if (id === 8 && farmland(x, z) > 0.32 && y > 24 && slope > 0.66) return 8
   return 0
 }

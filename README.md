@@ -18,6 +18,10 @@ PLANES! starts in French if your browser’s preferred language is French, and i
 
 Pour jouer en français, ouvrez **Pause → Language** et choisissez **Français**. Sur un clavier AZERTY, utilisez **ZQSD** ou les flèches pour piloter, **A** et **E** pour les tonneaux et la **virgule** pour la carte.
 
+### Graphics
+
+Open **Pause → Graphics** to change the rendering quality. **Auto** uses **Light** on devices with a coarse primary pointer, such as a touchscreen, and **High** elsewhere. **Light** lowers the resolution of the scene and clouds, simplifies terrain detail and shadows, and skips bloom. Both modes keep smooth terrain, wind in the trees and height-based haze. The game remembers your choice on this device.
+
 ### Mouse and controller
 
 Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and drag to look around.
@@ -212,7 +216,7 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
-- After `npm run build`, run `node check.mjs french` to check browser language detection, switching languages, saved preferences and French layouts in Chromium.
+- After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.

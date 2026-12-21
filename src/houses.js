@@ -1,4 +1,4 @@
-import { Color } from 'three'
+import { Color, Vector3 } from 'three'
 import { random, regionAt, settlements } from './world.js'
 import { streetEdge } from './routes.js'
 import { windowColor } from './lighting.js'
@@ -74,7 +74,12 @@ function paint(value) {
 }
 
 function builder(tri, x, base, z, c, s, vertical = 1) {
-  const point = ([u, y, v]) => [x + c * u + s * v, base + y * vertical, z - s * u + c * v]
+  const point = (p) => {
+    const [u, y, v] = p
+    const out = [x + c * u + s * v, base + y * vertical, z - s * u + c * v]
+    if (p.normal) out.normal = p.normal
+    return out
+  }
   function face(color, a, b, f, g) {
     const first = point(a),
       third = point(f)
@@ -148,7 +153,7 @@ function yard(id, grade, base, face, box, wall, lot) {
 
 // Emit directly into the terrain batch, including its collision ranges.
 // All dimensions are local metres with the entrance on the +Z wall.
-export function house(tri, lot, ground) {
+export function house(tri, lot, ground, stacks) {
   const { x, z, angle, water } = lot
   const id = regionAt(x, z).id
   const rng = random(Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663))
@@ -288,11 +293,15 @@ export function house(tri, lot, ground) {
       // Some stair towers have a glazed blue cupola.
       if (rng() < 0.52) {
         const radius = Math.min(2.35, room - 0.35)
-        const dome = (i, h) => [
-          center + radius * Math.cos((i * Math.PI) / 5) * Math.cos(h),
-          top + 0.35 + radius * Math.sin(h),
-          0.75 - d / 2 + radius * Math.sin((i * Math.PI) / 5) * Math.cos(h),
-        ]
+        const dome = (i, h) => {
+          const a = (i * Math.PI) / 5
+          const dx = Math.cos(a) * Math.cos(h),
+            dy = Math.sin(h),
+            dz = Math.sin(a) * Math.cos(h)
+          const p = [center + radius * dx, top + 0.35 + radius * dy, 0.75 - d / 2 + radius * dz]
+          p.normal = new Vector3(-c * dx - s * dz, -dy / vertical, s * dx - c * dz).normalize()
+          return p
+        }
         for (let i = 0; i < 10; i++) {
           face(accent, dome(i, 0), dome(i + 1, 0), dome(i + 1, 0.8), dome(i, 0.8))
           face(accent, dome(i, 0.8), dome(i + 1, 0.8), dome(i, Math.PI / 2))
@@ -377,6 +386,8 @@ export function house(tri, lot, ground) {
     post(stack, u, -1.45, eave, ridge + 1.22, 0.46)
     post(cream, u, -1.45, ridge + 1.22, ridge + 1.67, 0.59)
     post(slate, u, -1.45, ridge + 1.67, ridge + 1.85, 0.33)
+    if (side === hand && Math.sin(x * 3 + z) > (id === 5 || id === 6 ? -0.35 : 0.6))
+      stacks?.push([x + c * u - 1.45 * s, base + (ridge + 1.85) * vertical, z - s * u - 1.45 * c])
   }
   if (id !== 8 || rng() < 0.6) chimney(hand)
   if (id === 5 && rng() < 0.55) chimney(-hand)

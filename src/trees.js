@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintGeometry } from './planes.js'
-import { sceneryLayer } from './lighting.js'
+import { sceneryLayer, sunlight } from './lighting.js'
+import { vegetationShader } from './vegetation.js'
 import { TAU } from './world.js'
 
-// Reuse a few faceted silhouettes across the streamed tiles. The geometry
+// Reuse a few silhouettes across the streamed tiles. The geometry
 // carries the bark and leaf colors, while individual trees vary in tint.
 const models = new Map()
 function tree(kind) {
@@ -13,11 +14,35 @@ function tree(kind) {
   function part(g, c) {
     const shape = g.index ? g.toNonIndexed() : g
     shape.deleteAttribute('uv')
-    shape.deleteAttribute('normal')
+    if (!shape.attributes.lobe)
+      shape.setAttribute(
+        'lobe',
+        new T.BufferAttribute(new Float32Array(shape.attributes.position.count * 3), 3),
+      )
+    if (!shape.attributes.normal) shape.computeVertexNormals()
     parts.push(paintGeometry(shape, c))
   }
+  // Give the original low-poly shells the normal field of an ellipsoid.
+  // Three transforms those normals by the inverse scale as we shape each lobe.
+  function lobe() {
+    const g = new T.IcosahedronGeometry(1)
+    g.setAttribute('normal', g.attributes.position.clone())
+    g.setAttribute('lobe', g.attributes.position.clone())
+    return g
+  }
   function cone(bottom, top, r, c) {
-    part(new T.ConeGeometry(r, top - bottom, 5, 1, true).translate(0, (bottom + top) * 0.5, 0), c)
+    const shape = new T.ConeGeometry(r, top - bottom, 5, 1, true)
+    const { position, normal } = shape.attributes
+    // Store the normalised radial vector and the height of this tier.
+    // A vertical offset of two separates cones from unit-sphere lobes.
+    const tier = position.clone()
+    for (let i = 0; i < position.count; i++) {
+      tier.setXYZ(i, position.getX(i) / r, position.getY(i) > 0 ? 3 : 2, position.getZ(i) / r)
+      if (position.getY(i) > 0) normal.setXYZ(i, 0, 1, 0)
+      else normal.setY(i, 0.08)
+    }
+    shape.setAttribute('lobe', tier)
+    part(shape.translate(0, (bottom + top) * 0.5, 0), c)
   }
   const palm = kind === 'palm'
   const trunk = new T.CylinderGeometry(0.015, 0.029, palm ? 1.38 : 0.97, 4, 1, true)
@@ -33,16 +58,19 @@ function tree(kind) {
         left = [0.23, top, -0.1],
         right = [0.23, top, 0.1]
       const leaf = new T.BufferGeometry()
+      leaf.setAttribute('position', new T.Float32BufferAttribute([...root, ...left, ...right, ...tip], 3))
+      leaf.setIndex([0, 2, 1, 2, 3, 1])
+      // The frond rises from the trunk and turns down at its tip.
       leaf.setAttribute(
-        'position',
-        new T.Float32BufferAttribute([...root, ...left, ...right, ...right, ...tip, ...left], 3),
+        'normal',
+        new T.Float32BufferAttribute([-0.68, 0.73, 0, 0, 0.98, -0.2, 0, 0.98, 0.2, 0.72, 0.69, 0], 3),
       )
       leaf.rotateY(angle).translate(0.11, 0, 0)
       part(leaf, i % 2 ? 0x1b9166 : 0x8aca43)
     }
   } else if (kind === 'vines') {
-    part(new T.IcosahedronGeometry(1).scale(0.55, 0.38, 0.49), 0x229451)
-    part(new T.IcosahedronGeometry(1).scale(0.39, 0.24, 0.41).translate(0.1, 0.21, 0), 0x7bc536)
+    part(lobe().scale(0.55, 0.38, 0.49), 0x229451)
+    part(lobe().scale(0.39, 0.24, 0.41).translate(0.1, 0.21, 0), 0x7bc536)
     for (let i = 0; i < 3; i++) {
       const a = (i * TAU) / 3
       const strand = new T.ConeGeometry(0.13, 0.67 + i * 0.23, 4, 1, true)
@@ -65,7 +93,7 @@ function tree(kind) {
       [-0.23, 0.58, 0x169361],
       [0.22, 0.51, 0x277b48],
     ]) {
-      part(new T.IcosahedronGeometry(1).scale(0.39, 0.32, 0.38).translate(x, y, 0), c)
+      part(lobe().scale(0.39, 0.32, 0.38).translate(x, y, 0), c)
     }
   } else {
     const [base, crown] = {
@@ -123,4 +151,58 @@ export function forest(material) {
       }
     },
   }
+}
+
+export function canopyMaterial(ground) {
+  const treeMaterial = ground.clone()
+  treeMaterial.flatShading = false
+  treeMaterial.defines = { TREE_CROWN: 1 }
+  treeMaterial.onBeforeCompile = (shader) => {
+    ground.onBeforeCompile(shader)
+    vegetationShader(shader, sunlight)
+    // Project each leaf clump's unit sphere into view space. The original
+    // shell bounds the shading work and remains the collision primitive.
+    shader.vertexShader =
+      'attribute vec3 lobe; varying vec4 crownDir;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+    bool tier=lobe.y>1.5;
+    vec3 local=tier?vec3(lobe.x,0.,lobe.z):lobe;
+    mat3 yaw=mat3(normalize(instanceMatrix[0].xyz),vec3(0.,1.,0.),normalize(instanceMatrix[2].xyz));
+    crownDir=vec4(mat3(modelViewMatrix)*yaw*local,tier?lobe.y:0.);
+    if(tier) transformed.xz*=1.12;
+    else transformed+=lobe*.056;`,
+      )
+    shader.fragmentShader =
+      'varying vec4 crownDir;\n' +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+    if(crownDir.w>1.5){
+      // Curve the hem of each tier and round its lit side. Looking down
+      // into the crown, ease back to the cone's own smooth normal.
+      vec3 up=viewMatrix[1].xyz;
+      vec3 right=cross(up,normalize(vViewPosition));
+      float across=length(right);
+      right/=max(across,.001);
+      float sideView=smoothstep(.43,.95,across);
+      float h=crownDir.w-2.;
+      float x=dot(crownDir.xyz,right)/max(.001,1.-h);
+      if(abs(x)>1.-.19*sideView || h<.18*x*x*sideView) discard;
+      x=clamp(x/.81,-1.,1.);
+      vec3 roundSide=x*right+sqrt(1.-x*x)*cross(right,up);
+      vec3 bough=normalize(roundSide+up*(.05+1.45*h));
+      normal=normalize(mix(normal,bough,sideView));
+    }else if(dot(crownDir.xyz,crownDir.xyz)>.1){
+      vec3 eye=normalize(vViewPosition);
+      float facing=dot(crownDir.xyz,eye);
+      vec3 disk=(crownDir.xyz-facing*eye)/.788;
+      float r2=dot(disk,disk);
+      if(r2>=1. || facing<0.) discard;
+      normal=disk+eye*sqrt(1.-r2);
+    }`,
+      )
+  }
+  return treeMaterial
 }

@@ -83,7 +83,7 @@ const lightMaterial = new T.ShaderMaterial({
       float r=length(gl_PointCoord-.5)*2.;
       float glow=pow(max(0.,1.-r),2.);
       float intensity=max(tint.r,max(tint.g,tint.b));
-      gl_FragColor=vec4(tint+.19*glow*intensity,brightness*(glow+.64*(1.-smoothstep(.12,.31,r))));
+      gl_FragColor=vec4(tint+1.2*glow*intensity,brightness*(glow+.64*(1.-smoothstep(.12,.31,r))));
       #include <colorspace_fragment>
     }`,
 })

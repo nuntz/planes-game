@@ -420,6 +420,21 @@ export function menu(panel, s, save, selection, earned, hasGhost) {
       .join('')}</div>
   </div>
   <div class="conditions pitch">
+    <span id="qualityLabel">${tr('Graphics')}</span>
+    <div role="group" aria-labelledby="qualityLabel">
+      ${[
+        ['auto', 'Auto'],
+        ['low', 'Light'],
+        ['high', 'High'],
+      ]
+        .map(
+          ([id, label]) =>
+            `<button data-quality="${id}" aria-pressed="${save.quality === id}">${tr(label)}</button>`,
+        )
+        .join('')}
+    </div>
+  </div>
+  <div class="conditions pitch">
     <span id="pitchLabel">${tr('Keyboard pitch')}</span>
     <div role="group" aria-labelledby="pitchLabel">
       <button data-climb="W" aria-pressed="${save.climbKey !== 'S'}">${tr('W or ↑ to climb')}</button>

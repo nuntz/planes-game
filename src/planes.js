@@ -81,8 +81,8 @@ const white = '#fffbee',
 const mat = new T.MeshPhongMaterial({
   vertexColors: true,
   side: T.DoubleSide,
-  shininess: 36,
-  specular: 0x424853,
+  shininess: 48,
+  specular: 0x505865,
 })
 const paintCache = new Map()
 export function paintGeometry(g, color) {
@@ -219,7 +219,8 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   root.userData.propellers = []
   const { frame: f, number, propulsion } = fleet[id]
   const p = scheme.paint ?? fleet[id].paint
-  const originalTrim = id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
+  const originalTrim =
+    id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : p === '#f4faff' ? '#256bc2' : white
   const trim = scheme.trim ?? originalTrim
   root.userData.livery = scheme.id
   const paint = new T.Color(p)
@@ -292,10 +293,21 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     Math.sin((TAU * i) / N) * rad * r * 1.1,
     z * long,
   ]
-  function faces(coords, c) {
+  // Share the profile tangent across painted bands. The shell winds inward,
+  // so use inward normals here and let DoubleSide orient them to the viewer.
+  function shellNormal(j, i) {
+    const [z0, r0] = shell[Math.max(0, j - 1)]
+    const [z1, r1] = shell[Math.min(shell.length - 1, j + 1)]
+    const theta = (TAU * i) / N
+    return new T.Vector3(-Math.cos(theta), -Math.sin(theta) / 1.1, (rad * (r1 - r0)) / (long * (z1 - z0)))
+      .normalize()
+      .toArray()
+  }
+  function faces(coords, c, normals) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(coords.flat(), 3))
-    g.computeVertexNormals()
+    if (normals) g.setAttribute('normal', new T.Float32BufferAttribute(normals.flat(), 3))
+    else g.computeVertexNormals()
     add(g, c)
   }
   for (let j = 1; j < shell.length; j++)
@@ -307,6 +319,14 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       faces(
         [pt(a, i), pt(b, i), pt(b, k), pt(a, i), pt(b, k), pt(a, k)],
         light || j === 4 || (j === 10 && id % 3 === 2) ? trim : p,
+        [
+          shellNormal(j - 1, i),
+          shellNormal(j, i),
+          shellNormal(j, k),
+          shellNormal(j - 1, i),
+          shellNormal(j, k),
+          shellNormal(j - 1, k),
+        ],
       )
     }
   if (simple) {

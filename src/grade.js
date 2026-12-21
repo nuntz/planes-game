@@ -1,0 +1,101 @@
+import * as T from 'three'
+
+// Keep the scene in linear light until the last draw, including transparent
+// clouds and lamps. Only the high setting allocates the reduced bloom buffer.
+export function colorGrade(renderer) {
+  const hdr = renderer.extensions.has('EXT_color_buffer_float')
+  // Some drivers can draw to a floating-point texture but cannot multisample it.
+  const gl = renderer.getContext()
+  const supported = gl.getInternalformatParameter(gl.RENDERBUFFER, hdr ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES)
+  const samples = Math.max(0, ...Array.from(supported ?? []).filter((n) => n <= 4))
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const quad = new T.PlaneGeometry(2, 2)
+  const size = new T.Vector2()
+  const frame = { value: null },
+    glow = { value: null }
+  const pass = (fragmentShader, uniforms) => {
+    const mesh = new T.Mesh(
+      quad,
+      new T.ShaderMaterial({
+        uniforms,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: `
+        varying vec2 coord;
+        void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}
+      `,
+        fragmentShader,
+      }),
+    )
+    mesh.frustumCulled = false
+    return mesh
+  }
+  const extract = pass(
+    `
+    varying vec2 coord;
+    uniform sampler2D frame;
+    vec3 bright(vec2 p){
+      vec3 c=texture2D(frame,p).rgb;
+      float peak=max(c.r,max(c.g,c.b));
+      return min(c,vec3(4.))*smoothstep(.73,1.4,peak);
+    }
+    void main(){
+      vec2 d=1./vec2(textureSize(frame,0));
+      gl_FragColor=vec4(.25*(bright(coord+d)+bright(coord-d)
+        +bright(coord+vec2(d.x,-d.y))+bright(coord-vec2(d.x,-d.y))),1.);
+    }
+  `,
+    { frame },
+  )
+  const finish = pass(
+    `
+    varying vec2 coord;
+    uniform sampler2D frame, glow;
+    uniform bool bloom;
+    void main(){
+      vec3 c=texture2D(frame,coord).rgb;
+      if(bloom){
+        vec2 r=1.42/vec2(textureSize(glow,0));
+        vec3 sum=vec3(0.);
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+          vec2 offset=vec2(i,j);
+          sum+=texture2D(glow,coord+offset*r).rgb*(4.-2.*dot(offset,offset)+abs(offset.x*offset.y));
+        }
+        c+=sum*.009;
+      }
+      // A short shoulder preserves rich midtones and rounds off hot glints.
+      c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.055);
+      c=max(vec3(0.),c);
+      gl_FragColor=vec4(min(c,vec3(.74))+.26*(1.-exp(-max(c-.74,0.)/.26)),1.);
+      #include <colorspace_fragment>
+    }
+  `,
+    { frame, glow, bloom: { value: false } },
+  )
+  let sceneTarget, bloomTarget
+  return (scene, view, rich) => {
+    renderer.getDrawingBufferSize(size)
+    if (!sceneTarget || rich !== !!bloomTarget) {
+      sceneTarget?.dispose()
+      bloomTarget?.dispose()
+      sceneTarget = new T.WebGLRenderTarget(size.x, size.y, {
+        type: rich && hdr ? T.HalfFloatType : T.UnsignedByteType,
+        samples: rich ? samples : 0,
+      })
+      bloomTarget = rich ? new T.WebGLRenderTarget(1, 1, { depthBuffer: false }) : null
+      frame.value = sceneTarget.texture
+      glow.value = bloomTarget?.texture ?? null
+      finish.material.uniforms.bloom.value = rich
+    }
+    sceneTarget.setSize(size.x, size.y)
+    renderer.setRenderTarget(sceneTarget)
+    renderer.render(scene, view)
+    if (bloomTarget) {
+      bloomTarget.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4))
+      renderer.setRenderTarget(bloomTarget)
+      renderer.render(extract, camera)
+    }
+    renderer.setRenderTarget(null)
+    renderer.render(finish, camera)
+  }
+}

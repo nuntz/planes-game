@@ -1,3 +1,4 @@
+import { vapor } from './vapor.js'
 import * as T from 'three'
 import { lights } from './atmosphere.js'
 import { model, cream, ink, gold, coral, teal, blue, light } from './models.js'
@@ -59,14 +60,16 @@ function whale(root) {
       for (let k = 0; k < 4; k++)
         w.oval('*8ff7ff', 18 + 8 * k, 10 + 4 * Math.sin(k), 38 * side - k, 2.4, 2.4, 2)
     }
-    const plume = model(w.group, -19, 34, 0)
+    const plume = vapor(24)
+    w.group.add(plume)
+    plume.position.set(-19, 34, 0)
+    const water = new T.Color(0xc3faff)
     for (let k = 0; k < 16; k++) {
       const a = k * 2.4
-      plume.oval('*bcffff', Math.cos(a) * k, 36 - 0.072 * k * k, Math.sin(a) * k, 2, 3, 2)
+      plume.setPuff(k, Math.cos(a) * k, 36 - 0.072 * k * k, Math.sin(a) * k, 5, water, 0.76)
     }
-    plume.drum('*67ecff', 0, 16, 0, 3.7, 1, 32)
-    plume.group.userData.effect = true
-    pod.push({ body: w.finish(), tail: tail.finish(), plume: plume.finish() })
+    for (let k = 0; k < 8; k++) plume.setPuff(16 + k, 0, 4 * k, 0, 4 + 0.45 * k, water, 0.85)
+    pod.push({ body: w.finish(), tail: tail.finish(), plume })
   }
   return (t) =>
     pod.forEach(({ body: g, tail, plume }, i) => {

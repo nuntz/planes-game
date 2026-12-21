@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { rocks, terrainStart } from './biomes.js'
 import { aircraftLayer, sunlight } from './lighting.js'
 
 // The mirror only needs large silhouettes. Exclude the sea, forests,
@@ -30,13 +31,23 @@ export function seaReflections(renderer, scene) {
   const paint = new T.ShaderMaterial({
     side: T.DoubleSide,
     vertexColors: true,
+    uniforms: { rocks: { value: rocks } },
     vertexShader: `
+      attribute float region;
+      uniform vec3 rocks[${rocks.length}];
       varying vec3 tint;
       varying float elevation;
       void main(){
         vec4 p=modelMatrix*vec4(position,1.);
         elevation=p.y;
         tint=color;
+        // The sea mirror only needs the broad colour bands of the land.
+        if(region>=${terrainStart}.){
+          int id=int(region)-${terrainStart};
+          tint=mix(rocks[id],color,smoothstep(.59,.91,normal.y)*(1.-smoothstep(290.,505.,p.y)));
+          tint=mix(tint,vec3(1.,.78,.47),1.-smoothstep(7.,20.,p.y));
+          if(id!=4) tint=mix(tint,vec3(.87,.97,1.),id==6?1.:smoothstep(490.,570.,p.y));
+        }
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader: `
@@ -47,6 +58,7 @@ export function seaReflections(renderer, scene) {
         gl_FragColor=vec4(tint,1.);
       }`,
   })
+  paint.defaultAttributeValues = { ...paint.defaultAttributeValues, region: [0] }
   // Sample the last projection between draws. A still camera can reuse it
   // while the small ripples continue to move on every frame.
   const last = new T.Vector3()

@@ -1,3 +1,5 @@
+import { Color } from 'three'
+import { vapor } from './vapor.js'
 import { model, cream, ink, coral, gold, light } from './models.js'
 import { site } from './terrainSites.js'
 import { TAU, clamp, random } from './world.js'
@@ -119,21 +121,20 @@ export function rocket(root) {
   flame.group.userData.effect = true
   const rng = random(183)
   for (let i = 0; i < 9; i++) {
-    const puff = model(root)
+    const cloud = vapor(7)
+    root.add(cloud)
     for (let j = 0; j < 7; j++) {
       const a = (TAU * j) / 7
-      puff.oval(
-        j % 2 ? 0xffe4c7 : cream,
+      cloud.setPuff(
+        j,
         15 * Math.cos(a),
         rng() * 11,
         15 * Math.sin(a),
-        13 + rng() * 6,
-        12,
-        14,
+        23 + rng() * 8,
+        new Color(j % 2 ? 0xffe4c7 : cream),
+        0.87,
       )
     }
-    const cloud = puff.finish()
-    cloud.userData.effect = true
     cloud.userData.site = true
     smoke.push(cloud)
   }

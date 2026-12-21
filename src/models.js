@@ -4,10 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintGeometry } from './planes.js'
 import { sceneryLayer, sunlit } from './lighting.js'
 
-const surface = sunlit(
-  new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }),
-  true,
-)
+const surface = sunlit(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), true)
 const glow = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
 
 // Combine rigid parts into one draw per finish. Moving assemblies use
@@ -46,21 +43,8 @@ export function model(parent, x = 0, y = 0, z = 0) {
     shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize()))
     put(shape, c, center.x, center.y, center.z)
   }
-  // A sampled surface for cut stone, planked hulls and curved cloth.
   function patch(color, columns, rows, sample) {
-    const points = [],
-      indices = []
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i <= columns; i++) {
-        const k = points.length / 3
-        points.push(...sample(i / columns, j / rows))
-        if (i && j) indices.push(k - columns - 2, k - columns - 1, k, k, k - 1, k - columns - 2)
-      }
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-    g.setIndex(indices)
-    g.computeVertexNormals()
-    put(g, color, 0, 0, 0)
+    put(patchGeometry(columns, rows, sample), color, 0, 0, 0)
   }
   function finish(castsShadow = false) {
     for (const [parts, mat] of [
@@ -100,4 +84,27 @@ export function pedestrian(m, x, y, z, shirt, skin = 0xe3a475, size = 1) {
   m.oval(skin, x, y + 1.55 * size, z, 0.22 * size, 0.21 * size, 0.22 * size)
   m.drum(ink, x, y + 1.68 * size, z, 0.18 * size, 0.24 * size, 0.17 * size, 6)
   m.drum(shirt, x, y + 1.72 * size, z + 0.07 * size, 0.25 * size, 0.26 * size, 0.09 * size, 7)
+}
+
+// A sampled surface for cut stone, planked hulls and curved cloth.
+export function patchGeometry(columns, rows, sample) {
+  const points = [],
+    indices = []
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i <= columns; i++) {
+      const k = points.length / 3
+      points.push(...sample(i / columns, j / rows))
+      if (i && j) indices.push(k - columns - 2, k - columns - 1, k, k, k - 1, k - columns - 2)
+    }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
+export function roundedRock() {
+  const g = new T.DodecahedronGeometry(1)
+  g.setAttribute('normal', g.attributes.position.clone())
+  return g
 }

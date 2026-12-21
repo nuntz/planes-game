@@ -1,5 +1,7 @@
+import { roundedRock } from './models.js'
+import { puffGLSL } from './vapor.js'
 import * as T from 'three'
-import { sunlight, shadeGLSL } from './lighting.js'
+import { sunlight, waterGLSL } from './lighting.js'
 import { TAU, mix, random } from './world.js'
 
 // The last component of each section is the half-width. The two ledges
@@ -65,7 +67,7 @@ const water = new T.ShaderMaterial({
       gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
     }`,
   fragmentShader: `
-    ${shadeGLSL}
+    ${waterGLSL}
     varying vec4 stream;
     varying vec3 pos;
     float hash(vec2 p){
@@ -92,9 +94,10 @@ const water = new T.ShaderMaterial({
       river+=vec3(.55,.83,.85)*smoothstep(.73,.89,light)*smoothstep(.42,.96,riffle);
       vec3 curtain=mix(vec3(.025,.42,.66),vec3(.51,.91,1.),smoothstep(.26,.88,streak+.25*broken));
       float froth=smoothstep(.8,1.07,aeration+edge*.19);
-      vec3 c=mix(mix(river,curtain,drop),vec3(.91,1.,1.),froth);
+      float bank=(1.-abs(u))*22.;
+      vec3 c=waterEdge(mix(river,curtain,drop),pos,bank,bank*.34,froth);
       c*=lightFilter(pos)*mix(vec3(1.),vec3(.13,.21,.41),night)*(1.-.28*cloud);
-      c=mix(c,mist,smoothstep(.08*visibility,visibility,d));
+      c=mix(c,mist,aerialDepth(d,pos.y));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`,
@@ -203,7 +206,7 @@ export function waterfall(root, { m, ground }) {
   const rng = random(4398)
   const { reach, drop, finish } = waterCourse(root)
   function rock(x, y, z, w, h, d, c) {
-    const g = new T.DodecahedronGeometry(1)
+    const g = roundedRock()
       .rotateY(6 * rng())
       .rotateX(0.45 * rng())
       .scale(w, h, d)
@@ -390,12 +393,13 @@ function spray(root, impacts, rng) {
       }`,
     fragmentShader: `
       varying float mist,distanceToEye;
-      uniform float night,visibility;
+      ${puffGLSL}
+      uniform float visibility;
+      uniform vec3 skyPearl;
       void main(){
-        float r=length(gl_PointCoord-.5);
-        float a=(1.-smoothstep(.02,.5,r))*mix(.94,.24,mist);
+        float a=puff(2.*gl_PointCoord-1.)*mix(.94,.24,mist);
         a*=1.-smoothstep(320.,min(1550.,visibility),distanceToEye);
-        gl_FragColor=vec4(mix(vec3(.91,1.,1.),vec3(.16,.23,.47),night),a);
+        gl_FragColor=vec4(skyPearl+vec3(.08,.06,.04),a);
         #include <colorspace_fragment>
       }`,
   })

@@ -1,19 +1,29 @@
+import { chimneySmoke } from './vapor.js'
 import * as T from 'three'
 import { cloudLayer } from './clouds.js'
 import { coastLayer, seaMirror } from './reflections.js'
-import { fields, random, height, settlements, nearStreet, regionAt, clamp, TAU } from './world.js'
-import { lampIntensity, lightDirection, shadeGLSL, sceneryLayer, sunlight, sunlit } from './lighting.js'
+import { fields, regions, random, height, settlements, nearStreet, regionAt, clamp, TAU } from './world.js'
+import {
+  lampIntensity,
+  lightDirection,
+  lightPalette,
+  skyGradientGLSL,
+  waterGLSL,
+  sceneryLayer,
+  sunlight,
+  sunlit,
+} from './lighting.js'
 import { landmarks } from './explore.js'
 import { house, villageLots } from './houses.js'
 import { reach, volcano, valleys } from './watersheds.js'
 import { headwaters } from './headwaters.js'
 import { inClearing, islandLife } from './islandLife.js'
-import { forest } from './trees.js'
-import { coverZone, forestCenter, needsDetail, streamStep, trimForest, vegetationShader } from './vegetation.js'
+import { forest, canopyMaterial } from './trees.js'
+import { coverZone, forestCenter, needsDetail, streamStep, trimForest } from './vegetation.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
-import { biomeMaterial, surface, vineyard } from './biomes.js'
+import { terrainMaterial, scatterZone, slopeField, terrainStart, vineyard } from './biomes.js'
 import { basin, dunes, farmland, lakeLevel, oasis } from './relief.js'
 import { airfield, lighthouse } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
@@ -75,16 +85,12 @@ export function chartColor(y, r, x, z) {
   if (y > 540 && r.id !== 4) return snow
   return new T.Color(r.grass).lerp(new T.Color(r.rock), clamp(y / 280))
 }
+const lawns = regions.map((r) => new T.Color(r.grass))
 const ground = sunlit(
   new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
   true,
 )
-const terrainMaterial = biomeMaterial(ground)
-const treeMaterial = ground.clone()
-treeMaterial.onBeforeCompile = (shader) => {
-  ground.onBeforeCompile(shader)
-  vegetationShader(shader)
-}
+const treeMaterial = canopyMaterial(ground)
 const ocean = new T.ShaderMaterial({
   uniforms: { ...sunlight, ...seaMirror },
   vertexShader: `
@@ -99,7 +105,7 @@ const ocean = new T.ShaderMaterial({
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`,
   fragmentShader: `
- ${shadeGLSL}
+ ${waterGLSL}
 
  varying float h;
  varying vec3 pos;
@@ -180,7 +186,7 @@ const ocean = new T.ShaderMaterial({
   float wash=1.-smoothstep(1.,6.,shore+swell+lace*.73);
   float surf=wash+breaker*(1.-smoothstep(9.,38.,shore))*(.8+.02*breeze);
   surf*=smoothstep(-31.,-7.,h)*(1.-.78*max(lagoonMask,pool));
-  c=mix(c,vec3(.88,1.,.99),clamp(surf,0.,1.));
+  c=waterEdge(c,pos,shore,-h,surf);
   c*=lightFilter(pos) * mix(vec3(1.),vec3(.08,.105,.26),night);
   c=mix(c,mist*.44,cloud*.53);
   float fresnel=pow(1.-abs(view.y),4.);
@@ -204,7 +210,7 @@ const ocean = new T.ShaderMaterial({
   vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
   float shine=max(0.,dot(reflect(-view,n),sunDir));
   vec3 highlight=mix(mix(vec3(1.,.95,.75),vec3(1.,.5,.14),dusk),vec3(.34,.6,1.),night);
-  c+=highlight*(1.-.93*mirror)*(1.-.93*cloud)*(1.-.83*lagoonMask)*((.46-.31*night)*pow(shine,24.)+(.63+fleck*3.)*pow(shine,160.));
+  c+=highlight*(1.-.93*mirror)*(1.-.93*cloud)*(1.-.83*lagoonMask)*((.46-.31*night)*pow(shine,24.)+(.83+fleck*3.4)*pow(shine,160.));
   float beam=beaconLight(pos);
   c+=vec3(.14,.19,.18)*landingLight(pos)*(.6+.4*crest+fleck);
   if (beam>0.) {
@@ -212,13 +218,14 @@ const ocean = new T.ShaderMaterial({
     float glint=pow(max(0.,dot(reflect(-view,n),toLamp)),42.);
     c+=vec3(1.,.73,.34)*beam*(.075+.22*fleck+1.6*glint)*(.85+.15*chop);
   }
-  gl_FragColor=vec4(mix(c,mist,smoothstep(visibility*.1,visibility,d)),1.);
+  gl_FragColor=vec4(mix(c,mist,aerialDepth(d,0.)),1.);
   #include <colorspace_fragment>
  }`,
 })
-function geometry(pos, colors, zones) {
+function geometry(pos, colors, zones, normals) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   g.setAttribute('region', new T.Uint8BufferAttribute(zones, 1))
   const mesh = new T.Mesh(g, terrainMaterial)
@@ -281,15 +288,30 @@ function tile(ix, iz, near) {
     spacing = L / m,
     rng = random(ix * 1193 + iz * 10037 + 53)
   const pos = [],
+    normals = [],
     col = [],
     zones = [],
     water = [],
     depth = [],
     index = [],
     grid = []
+  const slopeAt = slopeField(ix * L, iz * L, L)
+  const ab = new T.Vector3(),
+    ac = new T.Vector3(),
+    origin = new T.Vector3()
   function tri(a, b, c, color, zone = 0) {
     pos.push(...a, ...b, ...c)
     zones.push(zone, zone, zone)
+    if (zone >= terrainStart || (a.normal && b.normal && c.normal)) {
+      for (const p of [a, b, c]) {
+        p.normal ??= slopeAt(p[0], p[2])
+        normals.push(p.normal.x, p.normal.y, p.normal.z)
+      }
+    } else {
+      origin.fromArray(a)
+      const n = ab.fromArray(b).sub(origin).cross(ac.fromArray(c).sub(origin)).normalize()
+      for (let i = 0; i < 3; i++) normals.push(n.x, n.y, n.z)
+    }
     for (let i = 0; i < 3; i++) col.push(color.r, color.g, color.b)
   }
   // Refine only the edges that can cross a graded shoulder. Neighbouring
@@ -337,6 +359,8 @@ function tile(ix, iz, near) {
       [x + r, y, z],
       [x, y + 0.2 * r, z - 0.81 * r],
     ]
+    for (const p of [...points, peak, base])
+      p.normal = new T.Vector3(p[0] - x, p[1] - y, p[2] - z).normalize()
     for (let i = 0; i < 4; i++) {
       const a = points[i],
         b = points[(i + 1) % 4]
@@ -419,24 +443,23 @@ function tile(ix, iz, near) {
             new T.Vector3(),
           )
           const slope = normal.y
-          let color = new T.Color(r.grass)
-          if (y < 14 && slope > 0.76) color.copy(sand)
-          else if (y > 540 + rng() * 74) color.copy(snow)
-          else if (slope < 0.78 || y > 370) color.set(r.rock).lerp(stone, clamp(0.99 - slope))
-          else color.lerp(new T.Color(r.rock), clamp(y * 0.0015 + Math.sin(x * 0.006) * 0.09))
+          const color = lawns[r.id]
           const cx = (a[0] + b[0] + c[0]) / 3,
             cz = (a[2] + b[2] + c[2]) / 3
-          const zone = surface(color, r.id, cx, y, cz, slope)
+          const zone = scatterZone(r.id, cx, y, cz, slope)
           if (near && zone === 2 && slope < 0.46 && y > 28 && y < 465) {
             const green = Math.cos(cx / 38 + y / 70) + Math.sin(cz / 22) + 0.56 * Math.sin(cx / 12)
             if (green + plants() + 1.1 * slope > 1.15)
               trees.plant(cx, y, cz, 15 + 15 * plants(), 2, plants(), 'vines')
           }
           if (near) cover(cx, y, cz, normal, r, zone)
-          color.multiplyScalar((0.86 + 0.14 * slope) * (0.94 + 0.1 * rng()))
+          // Preserve the original terrain jitter sequence for tree placement.
+          if (!(y < 14 && slope > 0.76)) rng()
+          rng()
+          const code = terrainStart + r.id
           if (near && (inClearing(cx, cz) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
-            hillside(a, b, c, color, zone)
-          else tri(a, b, c, color, zone)
+            hillside(a, b, c, color, code)
+          else tri(a, b, c, color, code)
         }
       }
       if (fine && h > 3 && h < 39) {
@@ -485,11 +508,13 @@ function tile(ix, iz, near) {
       }
     }
 
+  const stacks = []
   for (const lot of lots) {
     const start = pos.length / 3
-    house(tri, lot, height)
+    house(tri, lot, height, stacks)
     solids.push([start, pos.length / 3, 'Cabin'])
   }
+  if (stacks.length) root.add(chimneySmoke(stacks))
   // Skirts close cracks at changes in terrain detail.
   for (let i = 0; i < m; i++)
     for (let [k, step] of [
@@ -508,7 +533,7 @@ function tile(ix, iz, near) {
       }
     }
   if (pos.length) {
-    const terrain = geometry(pos, col, zones)
+    const terrain = geometry(pos, col, zones, normals)
     terrain.geometry.userData.solids = solids
     root.add(terrain)
   }
@@ -539,9 +564,6 @@ export function landscape(scene) {
   const blue = new T.Color('#b7e5f6'),
     peach = new T.Color('#ffba9b'),
     ice = new T.Color('#e3f6ff')
-  const rose = new T.Color(0xffd6e5)
-  const sunWhite = new T.Color(0xffefd5),
-    sunWarm = new T.Color(0xff9f60)
   const midnight = new T.Color(0x435888),
     rainCloud = new T.Color(0x8ea5bc)
   const moonlight = new T.Color(0x99bcff),
@@ -558,8 +580,9 @@ export function landscape(scene) {
   void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
   varying vec3 dir;
-  uniform float dusk, frost, haze, night, cloud, time, immersion, flash;
-  uniform vec3 solar, lunar, mist;
+  uniform float time, immersion, flash;
+  uniform vec3 lunar;
+  ${skyGradientGLSL}
   uniform vec2 drift;
   float hash(vec2 p) {
     vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -576,16 +599,7 @@ export function landscape(scene) {
    vec3 v=normalize(dir);
    float f=1.-exp(-max(0.,v.y)*4.6);
    float g=max(dot(v,solar),0.);
-   vec3 color=mix(vec3(.43,.88,1.),vec3(.004,.104,.56),f);
-   color+=vec3(-.048,.13,.095)*sin(f*3.14159);
-   color=mix(color,mix(vec3(.82,.93,1.),vec3(.04,.27,.69),f),frost);
-   vec3 horizon=mix(vec3(1.45,.38,.09), vec3(1.25,.52,.36),smoothstep(-.4,.4,solar.x));
-   vec3 duskSky=mix(horizon,vec3(.36,.116,.39),smoothstep(.0,.34,v.y));
-   duskSky=mix(duskSky,vec3(.023,.039,.24),smoothstep(.17,.69,v.y));
-   duskSky+=vec3(.45,.12,.03)*pow(g,9.);
-   color=mix(color,duskSky,dusk);
-   color=mix(color,vec3(.53,.76,.87),haze*.55);
-   color=mix(color,mix(vec3(.072,.115,.285),vec3(.001,.003,.028),f),night);
+   vec3 color=skyGradient(v.y,f,g);
    // High, windswept brushstrokes above the solid banks. Intersect a distant
    // horizontal layer so they hold their position through banks and loops.
    if (v.y>.025 && cloud<1.) {
@@ -703,12 +717,21 @@ export function landscape(scene) {
     sunlight.mist.value.copy(scene.fog.color)
     sunlight.visibility.value = scene.fog.far
     sweep.update(camera, t, weather)
-    skyLight.color.set(0xe2f4ff).lerp(rose, dusk).lerp(nightFill, night)
-    skyLight.groundColor.set(0xb2cde5).lerp(nightGround, night)
+    lightPalette(dusk, night)
+    skyLight.color
+      .set(0xe0f2ff)
+      .lerp(sunlight.skyPearl.value, 0.45)
+      .lerp(sunlight.skyShade.value, 0.13)
+      .lerp(nightFill, night)
+    skyLight.groundColor.set(0xabc8e2).lerp(sunlight.skyShade.value, 0.43).lerp(nightGround, night)
     skyLight.intensity = sunlight.flash.value + (2.03 - night * 1.12) * (1 - 0.22 * cloud)
     lightDirection(weather, sun.position, sunlight.solar.value, sunlight.lunar.value)
     sunlight.sunDir.value.copy(sun.position)
-    sun.color.copy(sunWhite).lerp(sunWarm, dusk).lerp(moonlight, night)
+    sun.color.copy(sunlight.skyBeam.value)
+    sun.color
+      .multiplyScalar(1 / Math.max(0.001, sun.color.r, sun.color.b))
+      .lerp(sunlight.skyPearl.value, 0.32 * dusk)
+      .lerp(moonlight, night)
     sun.intensity = (2.58 - 1.53 * night) * (1 - 0.84 * cloud)
     sky.position.copy(camera.position)
     sunlight.drift.value.set(weather.driftX, weather.driftZ)
