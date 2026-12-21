@@ -15,6 +15,8 @@ export default async function benchmark(page, url) {
     itineraries: timetable(services, 12),
     explore: { seed: 5668, next: 0, events: [] },
   }
+  // Fly low over the mixed woodland beside the Azure Bay railway.
+  if (process.argv.includes('--forest')) Object.assign(flight, { x: 605, y: 145, z: 518, heading: -0.2 })
   await page.addInitScript(({ key, flight }) => {
     localStorage.setItem(key, JSON.stringify({ flight, quality: 'high', audio: false }))
     // Step the same flight independently of the monitor and the time spent
@@ -36,7 +38,7 @@ export default async function benchmark(page, url) {
       return { duration, image: capture ? canvas.toDataURL() : null }
     }
   }, { key: storageKey, flight })
-  const build = process.argv[process.argv.indexOf('fps') + 1]
+  const build = process.argv.slice(process.argv.indexOf('fps') + 1).find((arg) => arg !== '--forest')
   await page.goto(build ? pathToFileURL(build).href : url)
   const renderer = await page.evaluate(() => {
     window.stepFlight()

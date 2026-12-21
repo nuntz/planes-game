@@ -2,7 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { forest } from '../src/trees.js'
-import { forestRange, needsDetail, streamStep, trimForest } from '../src/vegetation.js'
+import {
+  forestRange,
+  groundShade,
+  needsDetail,
+  shadeOrigin,
+  shadeUnderPlants,
+  streamStep,
+  trimForest,
+} from '../src/vegetation.js'
 
 test('trees are loaded before their first visible frame, including at tile corners', () => {
   const size = 1500
@@ -43,4 +51,56 @@ test('approaching and leaving a forest preserves the same trees, tints and colli
     for (let i = 0; i < mesh.count; i++) assert.ok(mesh.instanceMatrix.array[i * 16 + 12] - x <= limit)
     for (const tree of trees) assert.ok(mesh.boundingSphere.containsPoint(new T.Vector3(tree.x, 100, 0)))
   }
+})
+
+test('tree and rock shade stays on the same ground when the stream centre moves', () => {
+  const tile = new T.Group()
+  tile.userData.stones = [71, 9, 12]
+  const trees = forest(new T.MeshLambertMaterial())
+  trees.plant(-19, 50, -5, 22, 0, 0.5)
+  trees.plant(21, 50, -5, 22, 0, 0.5)
+  trees.addTo(tile, (x) => x > 0)
+  const { data, width } = groundShade.value.image
+  function sample(x, z) {
+    const u = Math.floor((x - shadeOrigin.value.x) / 2)
+    const v = Math.floor((z - shadeOrigin.value.y) / 2)
+    return data[u + v * width]
+  }
+  function values() {
+    return [sample(-19, -5), sample(-13, -5), sample(21, -5), sample(71, 9)]
+  }
+  shadeUnderPlants(0, 0, [tile])
+  const first = values()
+  assert.deepEqual([first[0], first[2], first[3]], [255, 0, 255])
+  assert.ok(first[1] > 0 && first[1] < 255)
+  shadeUnderPlants(-110.3, 37.8, [tile])
+  assert.deepEqual(values(), first)
+  shadeUnderPlants(0, 0, [])
+  assert.deepEqual(values(), [0, 0, 0, 0])
+})
+
+test('evergreen stands share a single low-poly mesh with a continuous wrap around each tier', () => {
+  const group = new T.Group()
+  const trees = forest(new T.MeshLambertMaterial())
+  for (let i = 0; i < 100; i++) trees.plant(i * 20, 50, 0, 20, 0, i / 100, 'pine')
+  trees.addTo(group, () => false)
+  assert.equal(group.children.length, 1)
+  const [mesh] = group.children
+  assert.equal(mesh.count, 100)
+  const {
+    index,
+    attributes: { lobe },
+  } = mesh.geometry
+  assert.equal(index.count / 3, 23)
+  let span = 0
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+    const rim = corners.filter((k) => lobe.getY(k) === 2)
+    if (!rim.length) continue
+    assert.equal(rim.length, 2)
+    const width = Math.abs(lobe.getX(rim[0]) - lobe.getX(rim[1]))
+    assert.ok(width > 0 && width < 0.25)
+    span += width
+  }
+  assert.equal(span, 3)
 })

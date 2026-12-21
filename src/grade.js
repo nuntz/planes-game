@@ -10,6 +10,12 @@ export function colorGrade(renderer) {
   const gl = renderer.getContext()
   const supported = gl.getInternalformatParameter(gl.RENDERBUFFER, hdr ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES)
   const samples = Math.max(0, ...Array.from(supported ?? []).filter((n) => n <= 4))
+  // Post-processing only reads RGB from the scene. Keep the same MSAA
+  // coverage and HDR range with half the colour bandwidth where supported.
+  const packed =
+    hdr &&
+    samples > 0 &&
+    gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES)?.includes(samples)
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const quad = new T.PlaneGeometry(2, 2)
   const size = new T.Vector2()
@@ -249,7 +255,8 @@ export function colorGrade(renderer) {
       sceneTarget?.dispose()
       bloomTarget?.dispose()
       sceneTarget = new T.WebGLRenderTarget(size.x, size.y, {
-        type: rich && hdr ? T.HalfFloatType : T.UnsignedByteType,
+        format: rich && packed ? T.RGBFormat : T.RGBAFormat,
+        type: rich && hdr ? (packed ? T.UnsignedInt101111Type : T.HalfFloatType) : T.UnsignedByteType,
         samples: rich ? samples : 0,
         resolveDepthBuffer: depth,
         depthTexture: depth ? new T.DepthTexture(size.x, size.y) : null,

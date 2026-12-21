@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { sunlit, waterEdgeGLSL } from './lighting.js'
+import { sunlit, sunlight, waterEdgeGLSL } from './lighting.js'
 import { volcano } from './watersheds.js'
 import { basin, dunes, farmland, lakeLevel } from './relief.js'
 import { height, regions } from './world.js'
-import { vegetationShader } from './vegetation.js'
+import { brushMap } from './brushes.js'
+import { bladeZone, coverZone, groundShade, shadeOrigin, vegetationShader } from './vegetation.js'
 
 // A shared 31.25 m lattice limits height evaluations on the highly subdivided
 // riverbanks. Adjacent tiles sample the same slope on both sides of a seam.
@@ -36,22 +37,28 @@ export function slopeField(left, top, size, sample = height) {
 }
 
 // Lower codes identify authored geometry sharing the terrain draw.
+export const stoneZone = 14
 export const terrainStart = 20
 export const rocks = regions.map((r) => new T.Color(r.rock))
 const terrainGLSL = `
   flat varying float surfaceCode;
   varying vec3 hillNormal;
   uniform vec3 rocks[${regions.length}];
-  float grain(vec2 p) {
-    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-  }
-  float flecks(vec2 p) {
-    vec2 f=fract(p), i=floor(p);
-    f=f*f*(3.-2.*f);
-    return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),
-               mix(grain(i+vec2(0,1)),grain(i+1.),f.x),f.y)-.5;
+  uniform sampler2D brushMap, groundShade;
+  uniform vec2 shadeOrigin, treeWind;
+  // Vertical bedding wraps around outcrops, with a separate projection
+  // on their crowns. Two scales break up the joints into chipped facets.
+  vec3 weatherStone(vec3 p, vec3 n) {
+    vec3 w=n*n;
+    vec3 q=p*vec3(.029,.043,.029);
+    q.y+=.14*q.x+.096*q.z;
+    vec4 coarse=texture2D(brushMap,q.zy)*w.x+
+                texture2D(brushMap,q.xz)*w.y+
+                texture2D(brushMap,q.xy)*w.z;
+    vec4 chips=texture2D(brushMap,(q.xz+vec2(.38,.86)*q.y)*3.17);
+    float seam=smoothstep(.88,.985,sin(q.y*43.+coarse.r*2.+chips.r*.64));
+    float face=(coarse.b-.52)*.91+(chips.b-.52)*.52+(coarse.r-.5)*.34;
+    return vec3(1.)+vec3(1.23,1.,.79)*face+vec3(.23,.17,.1)*seam;
   }
 `
 function biomeMaterial() {
@@ -59,7 +66,8 @@ function biomeMaterial() {
   const lightSurface = material.onBeforeCompile
   material.onBeforeCompile = (shader) => {
     lightSurface(shader)
-    vegetationShader(shader)
+    vegetationShader(shader, sunlight)
+    Object.assign(shader.uniforms, { brushMap, groundShade, shadeOrigin })
     shader.uniforms.rocks = { value: rocks }
     shader.vertexShader =
       'flat varying float surfaceCode; varying vec3 hillNormal;\n' +
@@ -75,7 +83,10 @@ function biomeMaterial() {
         vec2 land = sunPosition.xz;
         float h = sunPosition.y;
         float zone = surfaceCode;
-        float slope = normalize(hillNormal).y;
+        vec3 hill=normalize(hillNormal);
+        float slope = hill.y;
+        float range=distance(cameraPosition,sunPosition);
+        float petals=0.;
         float cropMask=1., vineyardMask=1., lakeMask=1.;
         if(surfaceCode>=${terrainStart}.) {
           float id=surfaceCode-${terrainStart}.;
@@ -84,22 +95,25 @@ function biomeMaterial() {
           vec3 rock=rocks[int(id)];
           vec2 p=land+vec2(.21,.47)*h;
           float patchiness=.5*sin(p.x*.026+p.y*.034)+.5*cos(p.y*.055-p.x*.013);
-          float detail=0.;
-          float range=distance(cameraPosition,sunPosition);
-          if (rich && range<1800.) {
-            float size=length(fwidth(p));
-            detail=flecks(p*.095)*(1.-smoothstep(3.,12.,size));
-            if(size<2.) detail+=.65*flecks(p*.64)*(1.-smoothstep(.35,2.,size));
-            detail*=1.-smoothstep(1100.,1800.,range);
+          // One wash per scale. Mip filtering blends the individual
+          // grass strokes into swathes of colour at cruising altitude.
+          float nearby=1.-smoothstep(550.,1550.,range);
+          float fold=texture2D(brushMap,p*.00117+patchiness*.032).r-.5;
+          vec4 swath=texture2D(brushMap,p*.0061+fold*.037);
+          float detail=swath.r-.5;
+          float tuft=swath.g-.53;
+          if (rich && range<1550.) {
+            vec4 blades=texture2D(brushMap,land*.032+vec2(.071,.023)*detail);
+            detail+=.48*(blades.r-.5)*nearby;
+            tuft+=nearby*(blades.g-.53)*1.45;
+            petals=smoothstep(.72,.96,blades.g)*nearby;
           }
-          // Broken ridgelines and alternating cool and sun-bleached grass.
-          float fold=flecks(p*.018+patchiness*.51);
           float up=slope+.051*patchiness+.091*fold+.086*detail;
           if(id==0. || id==2. || id==5. || id==7. || id==8.) {
             float lush=smoothstep(-.5,.4,fold+.21*patchiness);
-            grass*=mix(vec3(.65,.88,1.18),vec3(1.12,1.04,.91),lush);
+            grass*=mix(vec3(.39,.72,1.23),vec3(1.14,1.07,.86),lush);
             float crag=smoothstep(.55,.78,1.-up+.26*fold+.11*detail);
-            rock=mix(rock,vec3(.19,.235,.29)*(.87+.37*patchiness),crag);
+            rock=mix(rock,vec3(.22,.256,.29)*(.87+.37*patchiness),.37+.63*crag);
           }
           float meadow=smoothstep(.59,.91,up)*(1.-smoothstep(290.,505.,h));
           float beach=(1.-smoothstep(7.,id==3.?26.:20.,h+patchiness*2.+detail*3.))*smoothstep(.53,.87,up);
@@ -112,6 +126,14 @@ function biomeMaterial() {
             beach=0.;
           }
           if(id==7.) rock=mix(rock,vec3(.28,.37,.49),smoothstep(260.,510.,h));
+          if (id!=6. && id!=4. && id!=1.) {
+            float gust=sin(dot(land,vec2(.083,.14))+detail*3.+time*1.74);
+            float sheen=smoothstep(.55,1.,gust)*(.5+.49*patchiness)*min(1.,length(treeWind)*.21);
+            grass*=vec3(.92,.96,1.)+vec3(.85,.5,.29)*(tuft+.47*detail+.19*sheen);
+            grass+=vec3(.16,.16,.036)*smoothstep(.15,.68,tuft+.4*detail);
+          }
+          if (rich && meadow<1. && range<1550.)
+            rock*=mix(vec3(1.),weatherStone(sunPosition*.32,hill),nearby);
           vec3 base=mix(rock,grass,meadow);
           base*=1.+.16*fold;
           base=mix(base,sand,beach);
@@ -157,6 +179,18 @@ function biomeMaterial() {
           vineyardMask=(1.-smoothstep(.92,1.04,vines))*smoothstep(.65,.8,up)*smoothstep(21.,34.,h);
           if(vineyardMask>0.) zone=12.;
           diffuseColor.rgb=base*(1.+.053*patchiness+.18*detail);
+        }
+        if(zone==${stoneZone}. || (zone==9. && diffuseColor.r>.4) || surfaceCode==4.){
+          if(rich) diffuseColor.rgb*=weatherStone(sunPosition,hill);
+          if(zone==${stoneZone}.){
+            float shelf=smoothstep(.46,.86,slope);
+            diffuseColor.rgb*=mix(vec3(.82,.89,1.),vec3(1.14,1.09,.96),shelf);
+            float wet=1.-smoothstep(.8,2.1,h+.27*sin(land.x+land.y));
+            diffuseColor.rgb*=1.-vec3(.44,.32,.22)*wet;
+          }
+        }else if(zone==${coverZone}. || zone==9.) {
+          float leaf=texture2D(brushMap,(land+vec2(.41,.74)*h)*.075).a;
+          diffuseColor.rgb*=.52+leaf*.89+.33*slope;
         }
         if(h<8.) diffuseColor.rgb*=mix(vec3(.6,.72,.77),vec3(1.),smoothstep(0.,7.,h+sin(land.x*.17+land.y*.09)));
         if(zone==12.) {
@@ -229,9 +263,19 @@ function biomeMaterial() {
           // Drifts of gold flowers in the lower coastal meadows.
           float clump = sin(land.x*.034+sin(land.y*.031))+cos(land.y*.057+h*.061);
           float flowers = smoothstep(.72,1.8,clump+.31*sin(land.x*.33)*cos(land.y*.42));
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.99,.72,.096),flowers*.8*smoothstep(.76,.93,slope)*smoothstep(22.,42.,h)*(1.-smoothstep(122.,162.,h)));
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.61,.045)+vec3(.45,.58,.46)*petals,flowers*(.54+.45*petals)*smoothstep(.76,.93,slope)*smoothstep(22.,42.,h)*(1.-smoothstep(122.,162.,h)));
+        }
+        if(surfaceCode>=${terrainStart}. && range<395.) {
+          float contact=texture2D(groundShade,(land-shadeOrigin)/1024.).r;
+          diffuseColor.rgb*=1.-vec3(.68,.52,.37)*contact*(1.-smoothstep(240.,395.,range));
         }`,
       )
+    // Both sides of a thin blade receive the same soft skylight.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      `#include <normal_fragment_begin>
+       if(surfaceCode==${bladeZone}. || surfaceCode==${bladeZone + 1}.) normal=mat3(viewMatrix)*hill;`,
+    )
   }
   return material
 }

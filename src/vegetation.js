@@ -6,6 +6,7 @@ export const forestCenter = { value: new T.Vector2() }
 export const forestRange = 2550
 export const streamStep = 100
 export const coverZone = 13
+export const bladeZone = 15
 
 // Check the nearest point on the tile, leaving room for the next streaming
 // check and for plants scattered past the edge. Retain loaded tiles a bit
@@ -50,10 +51,8 @@ export function trimForest(mesh, x, z) {
 // existing tint as a stable source of variation even in single-species stands.
 // The instance matrices stay at full size for collisions and frustum bounds.
 export function vegetationShader(shader, lighting) {
-  if (lighting) {
-    shader.uniforms.treeWind = lighting.wind
-    shader.uniforms.treeTime = lighting.time
-  }
+  shader.uniforms.treeWind = lighting.wind
+  shader.uniforms.treeTime = lighting.time
   shader.uniforms.forestCenter = forestCenter
   shader.vertexShader =
     'uniform vec2 forestCenter, treeWind; uniform float treeTime; attribute float region;\n' +
@@ -77,10 +76,56 @@ export function vegetationShader(shader, lighting) {
       #else
         // Low plants are merged into the terrain. Ease them into the
         // hillside before they become subpixel specks in the distance.
-        if (region == ${coverZone}.) {
+        if (region == ${coverZone}. || region == ${bladeZone}. || region == ${bladeZone + 1}.) {
+          if (region == ${bladeZone + 1}.) {
+            float wave=dot(position.xz,vec2(.083,.14))+treeTime*1.74;
+            transformed.xz+=treeWind*(.03+.023*sin(wave));
+          }
           float range = distance(forestCenter, position.xz);
           transformed.y -= 6. * smoothstep(680., 1720., range);
         }
       #endif`,
     )
+}
+
+// Soft contact shade beneath the forest, independent of the long shadows
+// at sunset. Repaint only when streaming, aligned to the same two-metre
+// lattice so neither the contact points nor the overlaps swim on a turn.
+const span = 512
+const shade = new Uint8Array(span * span)
+const map = new T.DataTexture(shade, span, span, T.RedFormat)
+map.magFilter = map.minFilter = T.LinearFilter
+export const groundShade = { value: map }
+export const shadeOrigin = { value: new T.Vector2() }
+
+function footprint(x, z, radius) {
+  const u = (x - shadeOrigin.value.x) * 0.5 - 0.5
+  const v = (z - shadeOrigin.value.y) * 0.5 - 0.5
+  const r = radius * 0.5
+  if (u < -r || v < -r || u >= span + r || v >= span + r) return
+  for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(span - 1, v + r); j++) {
+    for (let i = Math.max(0, Math.ceil(u - r)); i <= Math.min(span - 1, u + r); i++) {
+      const falloff = 1 - ((i - u) ** 2 + (j - v) ** 2) / (r * r)
+      if (falloff <= 0) continue
+      const k = j * span + i
+      shade[k] = Math.max(shade[k], 255 * falloff * falloff)
+    }
+  }
+}
+
+export function shadeUnderPlants(x, z, tiles) {
+  shadeOrigin.value.set(Math.round(x / 2) * 2 - span, Math.round(z / 2) * 2 - span)
+  shade.fill(0)
+  for (const tile of tiles) {
+    const stones = tile.userData.stones
+    if (!stones) continue
+    for (let i = 0; i < stones.length; i += 3) footprint(stones[i], stones[i + 1], stones[i + 2])
+    for (const part of tile.children) {
+      if (!part.isInstancedMesh) continue
+      const poses = part.instanceMatrix.array
+      for (let i = 0; i < part.count * 16; i += 16)
+        footprint(poses[i + 12], poses[i + 14], poses[i + 5] * 0.56)
+    }
+  }
+  map.needsUpdate = true
 }

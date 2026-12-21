@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { paintGeometry } from './planes.js'
 import { sceneryLayer, sunlight } from './lighting.js'
 import { vegetationShader } from './vegetation.js'
+import { brushMap, firMap } from './brushes.js'
 import { TAU } from './world.js'
 
 // Reuse a few silhouettes across the streamed tiles. The geometry
@@ -32,15 +33,16 @@ function tree(kind) {
   }
   function cone(bottom, top, r, c) {
     const shape = new T.ConeGeometry(r, top - bottom, 5, 1, true)
-    const { position, normal } = shape.attributes
-    // Store the normalised radial vector and the height of this tier.
-    // A vertical offset of two separates cones from unit-sphere lobes.
+    const { position, normal, uv } = shape.attributes
+    // Interpolate longitude times radius so the five faces share one tip.
     const tier = position.clone()
     for (let i = 0; i < position.count; i++) {
-      tier.setXYZ(i, position.getX(i) / r, position.getY(i) > 0 ? 3 : 2, position.getZ(i) / r)
-      if (position.getY(i) > 0) normal.setXYZ(i, 0, 1, 0)
+      const apex = position.getY(i) > 0
+      tier.setXYZ(i, apex ? 0 : uv.getX(i), apex ? 3 : 2, kind === 'snow' ? 1 : 0)
+      if (apex) normal.setXYZ(i, 0, 1, 0)
       else normal.setY(i, 0.08)
     }
+    shape.rotateY(bottom * 7)
     shape.setAttribute('lobe', tier)
     part(shape.translate(0, (bottom + top) * 0.5, 0), c)
   }
@@ -50,23 +52,44 @@ function tree(kind) {
   if (palm) trunk.rotateZ(-0.13)
   if (kind !== 'cactus' && kind !== 'vines') part(trunk, 0x8f5638)
   if (palm) {
-    for (let i = 0; i < 8; i++) {
-      const angle = (i * TAU) / 8,
-        top = i % 2 ? 1 : 1.16
-      const root = [0, 0.82, 0],
-        tip = [0.56, top - 0.34, 0],
-        left = [0.23, top, -0.1],
-        right = [0.23, top, 0.1]
+    for (let i = 0; i < 9; i++) {
+      const angle = (i * TAU) / 9
+      const top = 0.97 + (i % 3) * 0.089
+      const reach = 0.58 - (i % 3) * 0.049
       const leaf = new T.BufferGeometry()
-      leaf.setAttribute('position', new T.Float32BufferAttribute([...root, ...left, ...right, ...tip], 3))
-      leaf.setIndex([0, 2, 1, 2, 3, 1])
-      // The frond rises from the trunk and turns down at its tip.
+      // Fold each frond along the midrib. The coordinates travel with
+      // the fold so the notches stay in place as the crown sways.
       leaf.setAttribute(
-        'normal',
-        new T.Float32BufferAttribute([-0.68, 0.73, 0, 0, 0.98, -0.2, 0, 0.98, 0.2, 0.72, 0.69, 0], 3),
+        'position',
+        new T.Float32BufferAttribute(
+          [
+            0,
+            0.82,
+            0,
+            0.21,
+            top - 0.07,
+            -0.115,
+            0.22,
+            top,
+            0,
+            0.21,
+            top - 0.07,
+            0.115,
+            reach,
+            top - 0.32,
+            0.05,
+          ],
+          3,
+        ),
       )
+      leaf.setAttribute(
+        'lobe',
+        new T.Float32BufferAttribute([0, -2, 0, 0.4, -2, -1, 0.4, -2, 0, 0.4, -2, 1, 1, -2, 0], 3),
+      )
+      leaf.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 4])
+      leaf.computeVertexNormals()
       leaf.rotateY(angle).translate(0.11, 0, 0)
-      part(leaf, i % 2 ? 0x1b9166 : 0x8aca43)
+      part(leaf, [0x168558, 0x46ab3d, 0x8ecb39][i % 3])
     }
   } else if (kind === 'vines') {
     part(lobe().scale(0.55, 0.38, 0.49), 0x229451)
@@ -88,23 +111,23 @@ function tree(kind) {
       part(new T.CylinderGeometry(0.05, 0.064, 0.35, 5).translate(0.24 * side, y + 0.14, 0), 0x65a149)
     }
   } else if (kind === 'canopy') {
-    for (const [x, y, c] of [
-      [0, 0.81, 0x69bf38],
-      [-0.23, 0.58, 0x169361],
-      [0.22, 0.51, 0x277b48],
+    for (const [x, y, z, c] of [
+      [0, 0.78, 0.05, 0x71bc35],
+      [-0.22, 0.56, -0.14, 0x229652],
+      [0.19, 0.52, 0.13, 0x36853e],
     ]) {
-      part(lobe().scale(0.39, 0.32, 0.38).translate(x, y, 0), c)
+      part(lobe().scale(0.39, 0.32, 0.38).translate(x, y, z), c)
     }
   } else {
     const [base, crown] = {
-      snow: [0x366682, 0xc1ebff],
+      snow: [0x326381, 0x91c9e9],
       lilac: [0x494783, 0xce86d3],
-      pine: [0x0f755e, 0x26ac67],
-      spruce: [0x135a59, 0x208778],
+      pine: [0x167651, 0x3ca746],
+      spruce: [0x14605a, 0x23895c],
     }[kind]
-    cone(0.11, 0.69, 0.31, base)
-    cone(0.35, 0.88, 0.25, kind === 'snow' ? 0x5492ae : crown)
-    cone(0.56, 1, 0.18, kind === 'snow' ? crown : new T.Color(crown).lerp(new T.Color(0xefff89), 0.09))
+    cone(0.08, 0.72, 0.32, base)
+    cone(0.31, 0.91, 0.257, kind === 'snow' ? 0x5492ae : crown)
+    cone(0.54, 1, 0.181, kind === 'snow' ? crown : new T.Color(crown).lerp(new T.Color(0xefff89), 0.09))
   }
   const geometry = mergeVertices(mergeGeometries(parts))
   models.set(kind, geometry)
@@ -141,7 +164,9 @@ export function forest(material) {
         mesh.layers.enable(sceneryLayer)
         trees.forEach(({ x, y, z, size, tint }, i) => {
           pose.position.set(x, y, z)
-          pose.scale.set(size, size * (0.9 + 0.22 * tint), size)
+          const spread =
+            kind === 'pine' ? 1.05 + 0.12 * Math.sin(z) : kind === 'spruce' ? 0.9 + 0.14 * Math.cos(x) : 1
+          pose.scale.set(size * spread, size * (0.9 + 0.22 * tint), size * spread)
           pose.rotation.y = x * 3.1
           pose.updateMatrix()
           mesh.setMatrixAt(i, pose.matrix)
@@ -160,47 +185,79 @@ export function canopyMaterial(ground) {
   treeMaterial.onBeforeCompile = (shader) => {
     ground.onBeforeCompile(shader)
     vegetationShader(shader, sunlight)
-    // Project each leaf clump's unit sphere into view space. The original
-    // shell bounds the shading work and remains the collision primitive.
+    Object.assign(shader.uniforms, { brushMap, firMap })
+    const varying = 'varying vec4 crownDir; varying vec3 leaf, lobeNormal;\n'
     shader.vertexShader =
-      'attribute vec3 lobe; varying vec4 crownDir;\n' +
+      'attribute vec3 lobe; ' +
+      varying +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
     bool tier=lobe.y>1.5;
-    vec3 local=tier?vec3(lobe.x,0.,lobe.z):lobe;
+    vec3 local=tier?vec3(normal.x,0.,normal.z):lobe;
     mat3 yaw=mat3(normalize(instanceMatrix[0].xyz),vec3(0.,1.,0.),normalize(instanceMatrix[2].xyz));
-    crownDir=vec4(mat3(modelViewMatrix)*yaw*local,tier?lobe.y:0.);
-    if(tier) transformed.xz*=1.12;
-    else transformed+=lobe*.056;`,
+    crownDir=vec4(mat3(modelViewMatrix)*yaw*local,lobe.y);
+    leaf=position+instanceColor;
+    lobeNormal=lobe;
+    if(tier){
+      leaf=vec3(lobe.x+(3.-lobe.y)*(instanceColor.r*4.+position.y),lobe.z,position.y);
+      transformed.xz*=1.16;
+    }else if(lobe.y < -1.5) leaf=lobe;
+    else transformed+=lobe*.065;`,
       )
     shader.fragmentShader =
-      'varying vec4 crownDir;\n' +
+      'uniform sampler2D brushMap, firMap; ' +
+      varying +
       shader.fragmentShader.replace(
         '#include <normal_fragment_begin>',
         `#include <normal_fragment_begin>
     if(crownDir.w>1.5){
-      // Curve the hem of each tier and round its lit side. Looking down
-      // into the crown, ease back to the cone's own smooth normal.
       vec3 up=viewMatrix[1].xyz;
       vec3 right=cross(up,normalize(vViewPosition));
       float across=length(right);
       right/=max(across,.001);
       float sideView=smoothstep(.43,.95,across);
       float h=crownDir.w-2.;
-      float x=dot(crownDir.xyz,right)/max(.001,1.-h);
-      if(abs(x)>1.-.19*sideView || h<.18*x*x*sideView) discard;
-      x=clamp(x/.81,-1.,1.);
+      float radius=max(.001,1.-h);
+      vec4 spray=texture2D(firMap,vec2(leaf.x/radius,.01+.97*h));
+      float x=dot(crownDir.xyz,right)/radius;
+      float edge=.64+.26*spray.g+.048*sin(h*15.);
+      if(abs(x)>mix(1.,edge,sideView) || spray.a<.5) discard;
+      x=clamp(x/edge,-1.,1.);
       vec3 roundSide=x*right+sqrt(1.-x*x)*cross(right,up);
-      vec3 bough=normalize(roundSide+up*(.05+1.45*h));
-      normal=normalize(mix(normal,bough,sideView));
+      vec3 bough=normalize(roundSide+up*(.54+1.4*h-.75*spray.g));
+      normal=normalize(mix(normal,bough,sideView)+right*(spray.b-.5)*.44);
+      float light=smoothstep(.19,.94,spray.r);
+      float tip=smoothstep(.72,.96,spray.r);
+      light*=.82+.28*smoothstep(.0,.38,h);
+      diffuseColor.rgb*=mix(vec3(.32,.47,.65),vec3(1.68,1.47,1.08),light);
+      diffuseColor.rgb+=vec3(.088,.13,.024)*light*light+vec3(.125,.115,.019)*tip;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.85,.99)*(.8+.22*light),leaf.y*smoothstep(.45,.73,spray.r+.13*leaf.z));
+    }else if(crownDir.w < -1.5){
+      float rib=abs(leaf.z);
+      float comb=fract(leaf.x*19.-rib*1.37);
+      float width=min(leaf.x*2.5,(1.-leaf.x)*1.667);
+      if(rib>width*(.68+1.45*comb)) discard;
+      diffuseColor.rgb*=.69+.51*comb+.45*leaf.x+.45*(1.-smoothstep(.01,.06,rib));
     }else if(dot(crownDir.xyz,crownDir.xyz)>.1){
       vec3 eye=normalize(vViewPosition);
       float facing=dot(crownDir.xyz,eye);
-      vec3 disk=(crownDir.xyz-facing*eye)/.788;
+      // Blend the three local projections to avoid stretching at the rim.
+      vec3 w=abs(normalize(lobeNormal));
+      w*=w;
+      vec4 leaves=texture2D(brushMap,leaf.zy*.86)*w.x+
+                  texture2D(brushMap,leaf.xz*.86)*w.y+
+                  texture2D(brushMap,leaf.xy*.86)*w.z;
+      vec3 disk=(crownDir.xyz-facing*eye)/(.725+.11*leaves.a);
       float r2=dot(disk,disk);
       if(r2>=1. || facing<0.) discard;
-      normal=disk+eye*sqrt(1.-r2);
+      normal=normalize(disk+eye*sqrt(1.-r2)+viewMatrix[1].xyz*(leaves.a-.5)*.68);
+      float light=smoothstep(.15,.91,leaves.a*.73+leaves.r*.27);
+      diffuseColor.rgb*=mix(vec3(.34,.52,.69),vec3(1.5,1.36,1.1),light);
+      diffuseColor.rgb+=vec3(.13,.11,.012)*light*light;
+    }else{
+      vec4 grain=texture2D(brushMap,vec2(leaf.x+leaf.z,leaf.y)*vec2(3.,.47));
+      diffuseColor.rgb*=.63+.69*grain.r+.19*grain.b;
     }`,
       )
   }

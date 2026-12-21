@@ -19,11 +19,19 @@ import { reach, volcano, valleys } from './watersheds.js'
 import { headwaters } from './headwaters.js'
 import { inClearing, islandLife } from './islandLife.js'
 import { forest, canopyMaterial } from './trees.js'
-import { coverZone, forestCenter, needsDetail, streamStep, trimForest } from './vegetation.js'
+import {
+  bladeZone,
+  coverZone,
+  forestCenter,
+  needsDetail,
+  shadeUnderPlants,
+  streamStep,
+  trimForest,
+} from './vegetation.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
-import { terrainMaterial, scatterZone, slopeField, terrainStart, vineyard } from './biomes.js'
+import { terrainMaterial, scatterZone, slopeField, stoneZone, terrainStart, vineyard } from './biomes.js'
 import { basin, dunes, farmland, lakeLevel, lighthouseIslets, oasis } from './relief.js'
 import { airfield, lighthouses } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
@@ -50,6 +58,8 @@ export function chartColor(y, r, x, z) {
   if (y > 540 && r.id !== 4) return snow
   return new T.Color(r.grass).lerp(new T.Color(r.rock), clamp(y / 280))
 }
+const bleached = new T.Color(0xffebcc)
+const straw = new T.Color(0xffec6e)
 const lawns = regions.map((r) => new T.Color(r.grass))
 const ground = sunlit(
   new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
@@ -336,9 +346,10 @@ function tile(ix, iz, near) {
       const n = smooth ? p.normal : ab
       faces.push(zones.length)
       pos.push(...p)
-      zones.push(zone)
+      zones.push(p.bends ? bladeZone + 1 : zone)
       normals.push(n.x, n.y, n.z)
-      colors.push(color.r, color.g, color.b)
+      const tint = p.tint ?? color
+      colors.push(tint.r, tint.g, tint.b)
     }
   }
   // Refine only the edges that can cross a graded shoulder. Neighbouring
@@ -376,27 +387,70 @@ function tile(ix, iz, near) {
     hillside(p, mid, r, color, zone)
     hillside(mid, q, r, color, zone)
   }
-  // Record only the solid details in the merged tile. Terrain and sea
-  // already have their own altitude and landing checks.
-  function rock(x, y, z, r, color, solid = true, zone = 0) {
+  // A chipped shoulder over a buried foot. Small scree and bushes
+  // share a single apex. Large stones have a tilted, broken cap.
+  const stones = []
+  if (near) root.userData.stones = stones
+  const chip = random(ix * 137 + iz * 8353 + 56)
+  function rock(x, y, z, r, color, solid = true, zone = stoneZone) {
     const start = faces.length
-    const peak = [x + 0.17 * r, y + 0.78 * r, z],
-      base = [x, y - r, z]
-    const points = [
-      [x - r, y, z],
-      [x, y - 0.1 * r, z + 0.67 * r],
-      [x + r, y, z],
-      [x, y + 0.2 * r, z - 0.81 * r],
-    ]
-    for (const p of [...points, peak, base])
-      p.normal = new T.Vector3(p[0] - x, p[1] - y, p[2] - z).normalize()
-    for (let i = 0; i < 4; i++) {
-      const a = points[i],
-        b = points[(i + 1) % 4]
-      tri(a, b, peak, color, zone)
-      tri(b, a, base, color, zone)
+    const count = solid ? 5 : 4
+    const angle = chip() * Math.PI * 2
+    const tilt = chip() * 0.34 - 0.17
+    const rim = [],
+      cap = [],
+      base = []
+    const width = 0.44 + angle * 0.034
+    for (let i = 0; i < count; i++) {
+      const a = angle + ((i + 0.23 * chip()) * Math.PI * 2) / count
+      const dx = Math.cos(a),
+        dz = -Math.sin(a)
+      const radius = (0.88 + 0.2 * chip()) * r
+      const p = [x + radius * dx, y + (0.29 * chip() - 0.15) * r, z + radius * dz * 0.83]
+      p.normal = new T.Vector3(dx, -0.15, dz).normalize()
+      rim.push(p)
+      if (solid) {
+        const toe = [x + dx * radius * 0.69, y - r * (0.63 + 0.16 * dx), z + dz * radius * 0.62]
+        toe.normal = new T.Vector3(dx, -0.89, dz).normalize()
+        toe.tint = color.clone().multiplyScalar(0.56)
+        base.push(toe)
+        const bevel = width + 0.27 * (chip() - 0.5)
+        const q = [
+          x + (dx * bevel + 0.09) * r,
+          y + (0.66 + tilt * dx + 0.13 * chip()) * r,
+          z + dz * bevel * r * 0.78,
+        ]
+        q.normal = new T.Vector3(dx * 0.64 - tilt, 1, dz * 0.64).normalize()
+        q.tint = color.clone().lerp(bleached, 0.08 + 0.12 * chip())
+        cap.push(q)
+      }
     }
-    if (solid) solids.push([start, faces.length, 'Rock'])
+    if (!solid) {
+      const peak = [x + 0.15 * r, y + 0.72 * r, z]
+      peak.normal = new T.Vector3(0, 1, 0)
+      peak.tint = color.clone().multiplyScalar(1.41)
+      const foot = [x, y - r, z]
+      foot.normal = new T.Vector3(0, -1, 0)
+      for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count
+        tri(rim[j], rim[i], foot, color, zone)
+        tri(rim[i], rim[j], peak, color, zone)
+      }
+      return
+    }
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count
+      tri(base[i], base[j], rim[i], color, zone)
+      tri(rim[i], base[j], rim[j], color, zone)
+      tri(rim[i], rim[j], cap[i], color, zone)
+      tri(cap[i], rim[j], cap[j], color, zone)
+    }
+    for (let i = 2; i < count; i++) {
+      tri(cap[0], cap[i - 1], cap[i], color, zone)
+      tri(base[0], base[i], base[i - 1], color, zone)
+    }
+    stones.push(x, z, 1.85 * r)
+    solids.push([start, faces.length, 'Rock'])
   }
   // Anchor each clump to the actual triangle plane. Independent seeds
   // keep a change in grass density from moving trees or houses.
@@ -422,13 +476,13 @@ function tile(ix, iz, near) {
     const dry = zone === 1 || zone === 4
     const stone = !reeds && (n.y < 0.79 || r.id === 6 || y > 442 || zone === 11 || scatter() < 0.14)
     const shrubs = !stone && !reeds && scatter() < 0.38
-    const stoneTint = zone === 4 ? 0xbb5831 : zone === 11 ? 0x624450 : r.rock
-    const foliage = reeds ? 0x90ae38 : dry ? 0xc5a047 : shrubs ? 0x387b43 : 0xb0ce52
+    const stoneTint = zone === 4 ? 0xbb5831 : zone === 11 ? 0x624450 : r.id === 6 ? 0x98bcd4 : 0x697780
+    const foliage = reeds ? 0x90ae38 : dry ? 0xc5a047 : shrubs ? 0x4b923c : 0x91c32c
     const tint = new T.Color(stone ? stoneTint : foliage)
     const count = stone ? 5 : shrubs ? 3 : 9
     const size = stone ? 3 + scatter() * 5 : shrubs ? 2.4 + scatter() * 2 : reeds ? 3.7 : 2.1
     for (let i = 0; i < count; i++) {
-      const a = i * 2.4,
+      const a = i * 2.4 + (stone ? 0 : x * 0.273),
         dx = Math.cos(a) * i * size * 0.37,
         dz = Math.sin(a) * i * size * 0.27
       const px = x + dx,
@@ -436,11 +490,25 @@ function tile(ix, iz, near) {
         py = y - (dx * n.x + dz * n.z) / n.y
       const s = (size * (0.8 + 0.5 * scatter())) / (1 + i * (stone ? 0.69 : 0.085))
       const c = tint.clone().multiplyScalar(0.76 + scatter() * 0.57)
-      if (stone || shrubs) rock(px, py + 0.16 * s, pz, s, c, stone && s > 3, shrubs ? coverZone : 0)
+      if (stone || shrubs) rock(px, py + 0.16 * s, pz, s, c, stone && s > 3, shrubs ? coverZone : stoneZone)
       else {
-        const tip = [px + s * 0.42 * Math.sin(a), py + s, pz + s * 0.34 * Math.cos(a)]
-        tri([px - 0.63, py - 0.6, pz], [px + 0.63, py - 0.6, pz], tip, c, coverZone)
-        tri([px, py - 0.6, pz + 0.63], [px, py - 0.6, pz - 0.63], tip, c, coverZone)
+        // A splayed pair of blades with one shared root. Only the
+        // upright tips catch the wind and the warm skylight.
+        const root = [px, py - 0.12, pz]
+        root.normal = n
+        root.tint = c.clone().multiplyScalar(0.42)
+        for (const side of [-1, 1]) {
+          const u = a + side * 0.85
+          const dx = Math.cos(u),
+            dz = Math.sin(u)
+          const edge = [px + 0.39 * dz, py - 0.17, pz - 0.39 * dx]
+          edge.normal = n
+          const tip = [px + s * (0.47 * dx + 0.18), py + s * (0.8 + side * 0.12), pz + s * 0.47 * dz]
+          tip.normal = new T.Vector3(0, 1, 0)
+          tip.tint = c.clone().lerp(straw, 0.62)
+          tip.bends = true
+          tri(root, edge, tip, c, bladeZone)
+        }
       }
     }
   }
@@ -698,6 +766,7 @@ export function landscape(scene, boats) {
         g.children.forEach((m) => (m.isInstancedMesh ? m.dispose() : m.geometry.dispose()))
         tiles.delete(key)
       }
+    shadeUnderPlants(x, z, tiles.values())
   }
   update.clouds = cloudCover.render
   update.trains = transport.trains
