@@ -1,3 +1,4 @@
+import { language } from './i18n.js'
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
 import { createMixer } from './mixer.js'
@@ -110,10 +111,11 @@ function quiet() {
   mixer.silence()
 }
 
-export function motor(s, audible, sky, scene) {
+export function motor(s, audible, sky, scene, call) {
   if (!ctx) return
   if (!enabled || !audible) return quiet()
   mixer.update(s, sky, scene)
+  if (call) mixer.radio(language, call.runway)
   const { propulsion, frame } = fleet[s.plane]
   const t = ctx.currentTime
   const power = s.speed / topSpeed + (s.boost ? 0.16 : 0)

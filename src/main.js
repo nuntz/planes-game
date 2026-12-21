@@ -1,6 +1,7 @@
 import './style.css'
 import './pause.css'
 import './studio.css'
+import { wildlife, towerRadio } from './reactions.js'
 import { flightViews } from './camera.js'
 import { flightRecorder, ghostClip } from './replay.js'
 import { studioControls, studioSky, savePhoto } from './studio.js'
@@ -72,6 +73,8 @@ let crash = null,
   drag = null,
   axis = null
 const recorder = flightRecorder()
+const observe = wildlife()
+const approach = towerRadio()
 let studio
 const keys = flightKeys()
 const touchKeys = new Map()
@@ -711,6 +714,7 @@ function frame(t) {
       const light = studioSky(pose.sky ?? sky, shot.lens.hour)
       view.render(pose, pose.clock ?? elapsed, shot.step, light, pose.finish ?? courier.equipped, {
         studio: shot,
+        passes: shot.clip ? pose.passes : observe(s, sky, false),
         crash: impact,
         mode,
       })
@@ -857,6 +861,8 @@ function frame(t) {
         : record && ghost
           ? replayPose(ghost, s.time + s.penalty)
           : pacePlane(s)
+    const live = !ready && !panel && !crash
+    const passes = observe(s, sky, live)
     const active = view.render(pose, elapsed, dt, sky, courier.equipped, {
       ready,
       mode,
@@ -864,11 +870,21 @@ function frame(t) {
       visited: save.visited,
       crash,
       alwaysRainbow: save.rainbow,
+      passes,
       pace,
       lookHeight,
     })
-    if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped)
-    motor(s, !ready && !panel && !crash, sky, view.soundScene)
+    if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped, passes)
+    const call = live && approach(s)
+    if (call && !$('toast').textContent && !s.lesson)
+      toast(
+        tr('{region} Tower · Runway {number} · In sight', {
+          region: tr(regions[call.index].name),
+          number: call.runway,
+        }),
+        3200,
+      )
+    motor(s, live, sky, view.soundScene, call)
     updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true
   }

@@ -1,6 +1,6 @@
 import { clamp, dist, height, settlements, TAU } from './world.js'
 import { discoveryPosition, landmarks } from './explore.js'
-import { gullColonies } from './seabirds.js'
+import { airborne, gullColonies } from './reactions.js'
 import { plungePools } from './watersheds.js'
 
 const vessel = landmarks.find((p) => p.id === 'ship')
@@ -86,7 +86,23 @@ export function soundscape() {
     for (const p of gullColonies) hear('gulls', p, 430, (1 - sky.night) * (1 - sky.rain))
     for (const p of settlements.lots) hear('town', p, 230, 1 - 0.85 * sky.night)
     for (const p of docks) hear('port', p, 330)
-    if (!s.run) hear('ship', { ...discoveryPosition(vessel, s.time), y: vessel.base + 8 }, 780)
+    // Read the posed hulls, including mirrored harbours and moving cutters.
+    // One nearby crew answers for a whole fleet.
+    if (!s.run && !s.parked && !s.takeoff && s.y < 130)
+      hear('ship', { ...discoveryPosition(vessel, s.time), y: vessel.base + 8 }, 530)
+    if (airborne(s) && s.y < 100) {
+      for (const boat of scene.boats ?? []) {
+        if (!boat.parent.visible) continue
+        const m = boat.matrixWorld.elements
+        hear('boat', { x: m[12], y: m[13] + 5, z: m[14] }, 370, 1.25)
+      }
+    }
+    for (const name of ['boat', 'ship']) {
+      const v = voices[name]
+      if (!v) continue
+      const ahead = (v.p.x - s.x) * Math.sin(s.heading) - (v.p.z - s.z) * Math.cos(s.heading)
+      v.approaching = ahead >= -8 && v.distance < (name === 'boat' ? 155 : 220)
+    }
     for (const { visible, userData, position } of scene.planes) {
       if (!visible || userData.ghost || userData.phase === 'parked' || userData.propulsion === 'glider')
         continue

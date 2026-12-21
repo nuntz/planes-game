@@ -108,11 +108,19 @@ Drag the timeline to pause and seek. Press **Space** to play or pause and **,** 
 
 Replays show the recorded aircraft without other air traffic. Instant replays include the flight’s sky and paint. Saved ghosts contain the path, attitude and aircraft type, so the viewer estimates speed, uses the current sky and livery, and skips penalty time at respawns. Watching a flight never advances the live clock or awards progress.
 
+## Low passes
+
+Try the **Overhead** camera west of the Azure Bay runway. Fly within 85 m of the meadow and watch the sheep break away from your path. Circle back to see them walk home. Look for horses in Lavender Cape and deer in Alpine Peaks.
+
+Fly through the gulls in Azure Bay on a clear day to split the flock. In Alpine Peaks, the eagles bank away as you approach. At the Sunset Keys lagoon, a low pass sends the flamingos out over the water. Instant replay captures the reactions, so you can watch from the ground with the free camera.
+
 ## Sound
 
 Try a low pass in the glider with headphones. Follow the surf past the gulls in Azure Bay, listen for village bells and rigging at the quays, or follow the roar up a waterfall. Train wheels slow as you reach a station. Listen for steam whistles, diesel horns and the low call of the Scarlet Gull. Passing aircraft change pitch as they approach and recede. Turn the camera to hear which side they’re on.
 
-Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All sounds are synthesised locally and work offline.
+Skim past a fishing boat or a group of sailboats below 100 m for a two-blast reply. On approach to any airfield, line up below 185 m to hear the tower call runway 36 from the south or runway 18 from the north. The call uses your selected language. The HUD can show it even with sound off.
+
+Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English and French radio clips generated with eSpeak NG.
 
 ## Time and weather
 
@@ -266,10 +274,11 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
 - After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, open the livery preview and restore First Flight.
-- After `npm run build`, run `node check.mjs audio` to measure aircraft, waterfall, menu and finish audio and check the music, mute and pause controls in offline Chromium.
+- After `npm run build`, run `node check.mjs audio` to check the boat horn and tower radio, measure aircraft, waterfall, menu and finish audio and verify the music, mute and pause controls in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
+- `node check.mjs reactions` captures low passes over sheep, flamingos and gulls, and checks the French runway call with sound off.
 - `node check.mjs studio` checks cockpit and photo mode, PNG export, instant and saved replays, paused progress and responsive layouts. Add `touch` to run with touch enabled.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.
 - `node check.mjs landmarks` captures all nine landmarks in free flight, including the launchpad before and during liftoff.

@@ -5,8 +5,8 @@ export function createMixer(ctx, output) {
   const bank = new Map()
   const playing = new Map()
   const cooldown = new Map()
-  const gaps = { ship: 22, whistle: 18, horn: 18, gulls: 5 }
-  let listen, music, latest
+  const gaps = { boat: 9, ship: 22, whistle: 18, horn: 18, gulls: 5 }
+  let listen, music, latest, answered
 
   // Inline the worker in the downloadable HTML as well as the web build.
   // A browser blocking workers can still run the live cockpit synth.
@@ -23,8 +23,28 @@ export function createMixer(ctx, output) {
     }
   } catch {}
 
-  function play(name, loop = false) {
-    const buffer = bank.get(name)
+  // Short eSpeak NG transmissions, band-limited and mixed with squelch.
+  // Bundle the clips in both builds and decode only the requested language.
+  const calls = import.meta.glob('./radio/*.mp3', { eager: true, query: '?inline', import: 'default' })
+  let transmission
+  async function radio(language, runway) {
+    const key = './radio/' + language + runway + '.mp3'
+    transmission = key
+    if (!bank.has(key)) {
+      try {
+        const data = atob(calls[key].split(',')[1])
+        const bytes = Uint8Array.from(data, (c) => c.charCodeAt(0))
+        bank.set(key, await ctx.decodeAudioData(bytes.buffer))
+      } catch {
+        return
+      }
+    }
+    if (transmission !== key) return
+    stop('radio')
+    play('radio', false, bank.get(key))
+  }
+
+  function play(name, loop = false, buffer = bank.get(name)) {
     if (!buffer) return
     const source = ctx.createBufferSource()
     const gain = ctx.createGain()
@@ -61,6 +81,7 @@ export function createMixer(ctx, output) {
 
   function silence() {
     if (!listen) return
+    transmission = null
     listen = null
     latest = null
     for (const name of playing.keys()) if (name !== music) stop(name)
@@ -71,6 +92,7 @@ export function createMixer(ctx, output) {
     const mix = listen(s, sky, scene)
     if (!mix) return
     latest = mix
+    if (!mix.boat && !mix.ship) answered = false
     for (const train of ['steam', 'diesel']) {
       const v = mix[train]
       if (!v) continue
@@ -81,20 +103,22 @@ export function createMixer(ctx, output) {
       v.level *= motion
     }
     for (const name of playing.keys()) {
-      if (name !== music && name !== 'thunder' && !mix[name]) stop(name)
+      if (name !== music && name !== 'thunder' && name !== 'radio' && !mix[name]) stop(name)
     }
     for (const [name, v] of Object.entries(mix)) adjust(name, v)
   }
 
-  function adjust(name, { level, pan, rate }) {
+  function adjust(name, { level, pan, rate, approaching }) {
     const t = ctx.currentTime
     const gap = gaps[name]
     let voice = playing.get(name)
     if (!voice) {
+      if (approaching !== undefined && (!approaching || answered)) return
       if (gap && (level < 0.32 || t < cooldown.get(name))) return
       if (level < 0.008) return
       voice = play(name, !gap && name !== 'thunder')
       if (!voice) return
+      if (approaching) answered = true
       if (gap) cooldown.set(name, t + gap + Math.random() * 4)
       voice.pan.value = pan
       voice.source.playbackRate.value = rate
@@ -104,5 +128,5 @@ export function createMixer(ctx, output) {
     voice.source.playbackRate.setTargetAtTime(rate, t, 0.06)
     voice.gain.setTargetAtTime(level, t, 0.09)
   }
-  return { update, silence, score }
+  return { update, silence, score, radio }
 }

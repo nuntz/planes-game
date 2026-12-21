@@ -342,7 +342,9 @@ function tile(ix, iz, near) {
     // Stop thin slivers on the boundary of a refinement band.
     const area = Math.abs((a[0] - c[0]) * (b[2] - c[2]) - (a[2] - c[2]) * (b[0] - c[0]))
     if (area < 4) return tri(a, b, c, color, zone)
-    let longest = 8 * 8,
+    // The animals follow the height field all the way to the meadow rim.
+    // Refine intersecting triangles even when their centres lie outside.
+    let longest = 4 * 4,
       edge
     for (const [p, q, r] of [
       [a, b, c],
@@ -353,11 +355,11 @@ function tile(ix, iz, near) {
       if (length2 <= longest) continue
       const x = (p[0] + q[0]) / 2,
         z = (p[2] + q[2]) / 2
+      const padding = Math.sqrt(length2) / 2
       if (
-        (islet && nearLight(x, z, Math.sqrt(length2) / 2)) ||
-        inClearing(x, z) ||
-        (channel && reach(x, z, 33 + Math.sqrt(length2) / 2)) ||
-        corridor(x, z, 10 + Math.sqrt(length2) / 2)
+        inClearing(x, z, padding) ||
+        (length2 > 8 * 8 &&
+          (nearLight(x, z, padding) || (channel && reach(x, z, 33 + padding)) || corridor(x, z, 10 + padding)))
       ) {
         longest = length2
         edge = [p, q, r, x, z]
@@ -483,7 +485,8 @@ function tile(ix, iz, near) {
           const code = terrainStart + r.id
           if (
             nearLight(cx, cz, 2 * spacing) ||
-            (near && (inClearing(cx, cz) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
+            (near &&
+              (inClearing(cx, cz, spacing * 1.5) || corridor(cx, cz, 63) || (channel && reach(cx, cz, 80))))
           )
             hillside(a, b, c, color, code)
           else tri(a, b, c, color, code)
@@ -583,7 +586,7 @@ function tile(ix, iz, near) {
   root.add(new T.Mesh(sea, ocean))
   return root
 }
-export function landscape(scene) {
+export function landscape(scene, boats) {
   scene.fog = new T.Fog('#b7e5f6', 560, 7050)
   const skyLight = new T.HemisphereLight(0xe2f5ff, 0xb2cde5, 2.03)
   scene.add(skyLight)
@@ -604,7 +607,7 @@ export function landscape(scene) {
   const coastalSolids = coasts(scene, terrainMaterial)
   const farmSolids = farmsteads(scene)
   const transport = groundTransport(scene)
-  const life = islandLife(scene)
+  const life = islandLife(scene, boats)
   const gulls = seabirds(scene, ground)
   const bases = fields.map(airfield)
   const towers = lighthouses()
@@ -627,7 +630,7 @@ export function landscape(scene) {
     }
     return tiles.get(key)
   }
-  function update(camera, t, weather, flightTime = t, trafficTime = flightTime) {
+  function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes) {
     const { twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
     const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
@@ -670,8 +673,8 @@ export function landscape(scene) {
     sunlight.drift.value.set(weather.driftX, weather.driftZ)
     sunlight.wind.value.set(weather.windX, weather.windZ)
     sunlight.time.value = t
-    gulls(camera, t, weather)
-    life.update(camera.position, trafficTime)
+    gulls(camera, t, weather, trafficTime, passes)
+    life.update(camera.position, trafficTime, passes)
     transport.update(camera.position, trafficTime, weather)
     rotors.forEach(({ spin }) => spin(flightTime, weather))
     bases.forEach((b) => {

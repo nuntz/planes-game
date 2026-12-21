@@ -97,7 +97,7 @@ export function ghostClip(frames, id, splits = []) {
 export function flightRecorder() {
   let flight,
     frames = []
-  function record(s, sky, clock, finish) {
+  function record(s, sky, clock, finish, passes) {
     if (flight !== s) {
       flight = s
       frames = []
@@ -112,6 +112,7 @@ export function flightRecorder() {
       progress: s.progress,
       at,
       clock,
+      passes,
       finish,
       sky: { ...sky },
       time: s.time,

@@ -105,15 +105,17 @@ function gulls() {
 
 function horn(kind) {
   const ship = kind === 'ship'
-  const pitches = ship ? [98, 123.5, 147] : kind === 'whistle' ? [392, 494, 587] : [247, 311, 370]
-  const { add, wash, finish } = clip(ship ? 3.5 : 2.25)
+  const pitches = {
+    ship: [98, 123.5, 147],
+    boat: [196, 246.9],
+    whistle: [392, 494, 587],
+    horn: [247, 311, 370],
+  }[kind]
+  const boat = kind === 'boat'
+  const { add, wash, finish } = clip(ship ? 3.5 : boat ? 1.7 : 2.25)
   const breath = wash(290, 1700)
-  for (const [start, length] of ship
-    ? [[0, 2.6]]
-    : [
-        [0, 0.35],
-        [0.57, 1.1],
-      ]) {
+  const blasts = ship ? [[0, 2.6]] : boat ? [[0, 0.24], [0.42, 0.68]] : [[0, 0.35], [0.57, 1.1]]
+  for (const [start, length] of blasts) {
     for (const hz of pitches) {
       add(start, length + 0.55, (t) => {
         const phase = hz * (t + 0.004 * Math.exp(-22 * t)) + 0.035 * wave(4.7 * t)
@@ -122,7 +124,7 @@ function horn(kind) {
       })
     }
   }
-  return finish(ship ? 0.026 : 0.022)
+  return finish(ship ? 0.026 : boat ? 0.03 : 0.022)
 }
 
 function engines(kind) {
@@ -253,5 +255,6 @@ export const instruments = {
   diesel: () => engines('diesel'),
   whistle: () => horn('whistle'),
   horn: () => horn('horn'),
+  boat: () => horn('boat'),
   ship: () => horn('ship'),
 }

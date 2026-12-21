@@ -41,7 +41,7 @@ function trawler(root, paint) {
   return m.group
 }
 
-function harbour(root, paint) {
+function harbour(root, paint, boats) {
   // Tie into the end of the existing passenger pier, leaving the
   // boarding shelter and ferry berth on the other side.
   const m = model(root)
@@ -88,6 +88,7 @@ function harbour(root, paint) {
   for (const side of [-1, 1]) load.beam(ink, [side * 1.4, 1.3, 0], [0, 3, 0], 0.1)
   load.finish(true)
   const boat = trawler(root, paint)
+  boats?.push(boat)
   boat.position.set(32, -4, 68)
   boat.rotation.y = -Math.PI / 2
   return (t) => {
@@ -107,7 +108,7 @@ export const fishingGrounds = [
   [3910, -3810],
   [810, 3120],
 ]
-export function shipping(site) {
+export function shipping(site, boats) {
   for (const [name, paint] of [
     ['Sunset harbour', coral],
     ['Violet Quay', teal],
@@ -117,13 +118,14 @@ export function shipping(site) {
     site(x, y, z, 110, 'Harbour', (root) => {
       root.rotation.y = yaw
       if (name === 'Violet Quay') root.scale.x = -1
-      return harbour(root, paint)
+      return harbour(root, paint, boats)
     })
   }
 
   for (const [i, [x, z]] of fishingGrounds.entries())
     site(x, 0, z, 370, 'Fishing boat', (root) => {
       const boat = trawler(root, [coral, teal, gold, 0x465297][i % 4])
+      boats?.push(boat)
       ripples(boat, [
         [0, -14, 8, 13],
         [0, -31, 11, 19],

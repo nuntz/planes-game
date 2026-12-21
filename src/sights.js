@@ -40,7 +40,7 @@ function sight(id) {
   return models.get(id)
 }
 
-export function createSights(scene) {
+export function createSights(scene, hulls) {
   const world = new T.Group()
   scene.add(world)
   const boats = sailingRoutes()
@@ -83,7 +83,7 @@ export function createSights(scene) {
         if (visit && (s.y > 70 || Math.abs(b.x - s.x) > 350 || Math.abs(b.z - s.z) > 350)) return
         const opacity = encounterVisibility(Math.hypot(b.x - s.x, b.z - s.z, s.y) + 430)
         if (!opacity) return
-        b.fleet ??= regatta(world, b, i)
+        b.fleet ??= regatta(world, b, i, hulls)
         b.fleet.animate(time, sky)
         if (visit) {
           b.fleet.group.visible = true

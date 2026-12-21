@@ -620,6 +620,7 @@ export const fr = {
   Train: 'Train',
   'Parked plane': 'Avion au sol',
   Windsock: 'Manche à air',
+  '{region} Tower · Runway {number} · In sight': '{region} · Tour · Piste {number} en visuel',
   'Control tower': 'Tour de contrôle',
   Sailboat: 'Voilier',
   Farmstead: 'Ferme',

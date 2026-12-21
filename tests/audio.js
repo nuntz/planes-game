@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { advance, freeFlight, launch } from '../src/flight.js'
+import { fields } from '../src/world.js'
+import { fishingGrounds } from '../src/shipping.js'
 import { plungePools } from '../src/watersheds.js'
 import { control } from './pilot.js'
 
@@ -13,10 +15,32 @@ export default async function audio(page) {
       sessionStorage.getItem('audioTest') || JSON.stringify({ flight, records: { 0: record, 1: record } })
     localStorage.setItem('planes.airclub.v1', save)
     // Monitor the rendered audio going to the speakers, without changing the game mix.
+    const calls = new Set()
+    window.radioStarts = 0
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.buffer?.sampleRate === 22050) window.ambient = true
+      const radio = calls.has(this.buffer)
+      const horn =
+        !this.loop && this.buffer?.sampleRate === 22050 && Math.abs(this.buffer.duration - 1.7) < 0.01
+      if (radio) window.radioStarts++
+      if (horn || radio) {
+        // Check the whole one-shot. Software WebGL can take longer than a
+        // horn blast to return control to the browser test.
+        const signal = this.buffer.getChannelData(0)
+        window.cue = {
+          radio,
+          caption: document.getElementById('toast').textContent,
+          rms: Math.sqrt(signal.reduce((sum, x) => sum + x * x, 0) / signal.length),
+        }
+      }
       return start.apply(this, args)
+    }
+    const decode = AudioContext.prototype.decodeAudioData
+    AudioContext.prototype.decodeAudioData = async function (...args) {
+      const clip = await decode.apply(this, args)
+      calls.add(clip)
+      return clip
     }
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (output, ...args) {
@@ -109,6 +133,22 @@ export default async function audio(page) {
   assert.ok((await sample('Glider over falls')).rms > wind.rms * 1.5)
   await page.keyboard.press('Escape')
   assert.ok((await sample('Paused')).rms < 0.0001)
+
+  const [east, south] = fishingGrounds[0]
+  await resume({ ...launch(-1, 4), x: east, z: south + 320, y: 42, heading: 0 })
+  await page.waitForFunction(() => window.cue && !window.cue.radio)
+  assert.ok(await page.evaluate(() => window.cue.rms > 0.02))
+
+  await resume({ ...launch(-1, 4), ...fields[0], z: fields[0].z + 1000, y: 123, heading: 0 })
+  await page.waitForFunction(() => window.radioStarts === 1)
+  const call = await page.evaluate(() => window.cue)
+  assert.match(call.caption, /Azure Bay Tower · Runway 36/)
+  assert.ok(call.rms > 0.02)
+  await page.keyboard.press('Escape')
+  assert.ok((await sample('Paused radio')).rms < 0.0001)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+  assert.equal(await page.evaluate(() => window.radioStarts), 1)
 
   const race = launch(0)
   let finalGate

@@ -1,20 +1,18 @@
 import * as T from 'three'
 import { footprint } from './contactShadows.js'
 import { model, cream, ink, gold, light, coral } from './models.js'
-import { height, random } from './world.js'
+import { height, random, turn } from './world.js'
 import { ripples } from './ripples.js'
 import { fishingGrounds, shipping } from './shipping.js'
 import { valleys } from './watersheds.js'
+import { meadows, lagoon, eyries } from './reactions.js'
+import { soar } from './seabirds.js'
 
-const meadows = [
-  [-830, 436, 'sheep'],
-  [5164, -6502, 'horse'],
-  [551, -5402, 'deer'],
-]
 const chapel = [-5712, 1490],
   ruins = [-5564, 6272]
-const clearings = [...meadows, chapel, ruins]
-export const inClearing = (x, z) => clearings.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < 34 ** 2)
+const clearings = [...meadows.map(({ x, z }) => [x, z]), chapel, ruins]
+export const inClearing = (x, z, padding = 0) =>
+  clearings.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < (34 + padding) ** 2)
 
 function sanctuary(root) {
   const m = model(root),
@@ -88,7 +86,10 @@ function spillway(root) {
   m.finish(true)
 }
 
+const ease = T.MathUtils.smoothstep
+
 function herd(root, kind) {
+  const animals = []
   const sheep = kind === 'sheep',
     horse = kind === 'horse'
   const rng = random(7896)
@@ -97,14 +98,11 @@ function herd(root, kind) {
       r = 5 + 1.38 * i
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r
-    const u = x + root.position.x,
-      v = z + root.position.z
-    const m = model(root, x, height(u, v) - root.position.y, z)
-    footprint(m.group, 5.4, 3.25, {
-      dx: (height(u + 1, v) - height(u - 1, v)) * 0.5,
-      dz: (height(u, v + 1) - height(u, v - 1)) * 0.5,
-    })
-    m.group.rotation.y = rng() * 1.4 + (i % 4 === 0 ? Math.PI : 0)
+    const body = new T.Group()
+    root.add(body)
+    footprint(body, 5.4, 3.25)
+    const m = model(body)
+    const yaw = rng() * 1.4 + (i % 4 === 0 ? Math.PI : 0)
     const coat = sheep ? cream : horse ? [0xbf6035, 0x65312e, cream][i % 3] : 0xc47439
     const head = sheep ? ink : coat
     const h = sheep ? 1.1 : 1.82
@@ -116,8 +114,6 @@ function herd(root, kind) {
     m.oval(ink, 2.39, y - 0.27, 0, 0.27, 0.23, 0.31)
     for (const s of [-1, 1]) {
       m.oval(head, 1.68, y + 0.34, s * 0.37, 0.18, sheep ? 0.17 : 0.38, 0.17)
-      for (const end of [-1, 1])
-        m.beam(sheep ? ink : coat, [end * 0.8, h, s * 0.43], [end * 1.02, -0.38, s * 0.46], 0.137)
       if (!sheep && !horse && !low) {
         m.beam(0x673729, [1.7, y + 0.3, s * 0.22], [1.37, y + 1.37, s * 0.93], 0.086)
         m.beam(0x673729, [1.57, y + 0.75, s * 0.52], [1.97, y + 1.24, s * 0.57], 0.077)
@@ -128,34 +124,106 @@ function herd(root, kind) {
       m.beam(ink, [0.79, h + 0.49, 0], [1.35, y + 0.32, 0], 0.22)
     }
     m.finish(true)
+    const legs = [-1, 1].map((end) => {
+      const pair = model(body, end * 0.8, h)
+      for (const s of [-1, 1])
+        pair.beam(sheep ? ink : coat, [0, 0, s * 0.43], [end * 0.22, -h - 0.38, s * 0.46], 0.137)
+      return pair.finish(true)
+    })
+    function place(x, z) {
+      const u = root.position.x + x,
+        v = root.position.z + z
+      body.position.set(x, height(u, v) - root.position.y, z)
+      const shadow = body.userData.footprint
+      shadow.dx = (height(u + 1, v) - height(u - 1, v)) * 0.5
+      shadow.dz = (height(u, v + 1) - height(u, v - 1)) * 0.5
+    }
+    place(x, z)
+    body.rotation.y = yaw
+    animals.push((now, pass) => {
+      const t = now - pass?.at - (i % 4) * 0.095
+      if (!(t > 0 && t < 11)) {
+        if (body.rotation.y === yaw && body.position.x === x && body.position.z === z) return
+        place(x, z)
+        body.rotation.y = yaw
+        m.group.position.y = legs[0].rotation.z = legs[1].rotation.z = 0
+        return
+      }
+      const side = Math.sign(pass.across + x * pass.cos + z * pass.sin) || 1
+      const angle = Math.atan2(pass.sin, pass.cos) + 0.38 * Math.sin(3 * i) - side * 0.32
+      const dx = side * Math.cos(angle),
+        dz = side * Math.sin(angle)
+      // Stop inside the treeless clearing, including the outermost sheep.
+      const projection = x * dx + z * dz
+      const distance = Math.min(sheep ? 17 : 24, Math.sqrt(30 ** 2 - r * r + projection ** 2) - projection)
+      const out = ease(t, 0, 2.5),
+        back = ease(t, 5, 10.5)
+      place(x + dx * distance * (out - back), z + dz * distance * (out - back))
+      const heading = Math.atan2(-dz, dx)
+      const running = ease(t, 0, 0.36) * (1 - ease(t, 2, 2.5))
+      const walking = ease(t, 5, 5.6) * (1 - ease(t, 10, 10.5))
+      const stride = running + walking * 0.42
+      const phase = (t < 5 ? 9 : 5) * t + i
+      const facing = yaw + turn(heading - yaw) * ease(t, 0, 0.36) + Math.PI * ease(t, 4.35, 5.2)
+      body.rotation.y = facing + turn(yaw - facing) * ease(t, 10.4, 11)
+      m.group.position.y = stride * (sheep ? 0.2 : 0.35) * Math.sin(phase) ** 2
+      legs[0].rotation.z = stride * 0.57 * Math.sin(phase)
+      legs[1].rotation.z = -legs[0].rotation.z
+    })
   }
+  return (now, pass) => animals.forEach((move) => move(now, pass))
 }
 
 function flamingos(root) {
-  const m = model(root),
+  const flock = [],
     pink = 0xff5683
   for (let i = 0; i < 17; i++) {
-    const x = Math.sin(i * 7) * 6 + i * 0.8,
-      z = 3 * i
+    const home = Math.sin(i * 7) * 6 + i * 0.8
+    const m = model(root, home, 0, 3 * i)
     const y = 2.22 + 0.28 * Math.sin(i)
-    for (const s of [-1, 1]) m.beam(coral, [x, y, z + s * 0.2], [x + 0.18 * s, -0.4, z + s * 0.24], 0.082)
-    m.oval(pink, x, y, z, 1.14, 0.67, 0.59)
-    m.oval(0xffacb0, x + 0.1, y + 0.16, z, 0.81, 0.42, 0.69)
+    const legs = model(m.group, 0, y, 0)
+    for (const s of [-1, 1]) legs.beam(coral, [0, 0, s * 0.2], [0.18 * s, -y - 0.4, s * 0.24], 0.082)
+    m.oval(pink, 0, y, 0, 1.14, 0.67, 0.59)
+    m.oval(0xffacb0, 0.1, y + 0.16, 0, 0.81, 0.42, 0.69)
     const neck = [
-      [x + 0.66, y, z],
-      [x + 1.1, y + 0.74, z],
-      [x + 0.63, y + 1.37, z],
-      [x + 0.83, y + 1.96, z],
+      [0.66, y, 0],
+      [1.1, y + 0.74, 0],
+      [0.63, y + 1.37, 0],
+      [0.83, y + 1.96, 0],
     ]
     for (let k = 0; k < 3; k++) m.beam(pink, neck[k], neck[k + 1], 0.16)
-    m.oval(pink, x + 0.96, y + 1.97, z, 0.36, 0.34, 0.34)
-    m.oval(ink, x + 1.41, y + 1.82, z, 0.33, 0.18, 0.18, -0.55)
+    m.oval(pink, 0.96, y + 1.97, 0, 0.36, 0.34, 0.34)
+    m.oval(ink, 1.41, y + 1.82, 0, 0.33, 0.18, 0.18, -0.55)
+    const wings = [-1, 1].map((side) => {
+      const wing = model(m.group, 0, y, 0.42 * side)
+      wing.oval(pink, 0, 0, side * 0.84, 0.74, 0.15, 1)
+      wing.oval(ink, -0.22, 0, side * 1.67, 0.48, 0.09, 0.56)
+      return wing.finish(true)
+    })
+    flock.push({ bird: m.finish(true), legs: legs.finish(true), wings, home })
   }
-  m.finish(true)
   ripples(root, [
     [4, 12, 11, 19],
     [11, 34, 9, 21],
   ])
+  // Lift off over the water east of the shallows, then bank back to roost.
+  return (now, pass) =>
+    flock.forEach(({ bird, legs, wings, home }, i) => {
+      const t = now - pass?.at - (i % 5) * 0.12
+      const u = t > 0 && t < 10 ? t / 10 : 0
+      const lift = Math.sin(Math.PI * u)
+      const side = u && (Math.sign(pass.across + home * pass.cos + 3 * i * pass.sin) || 1)
+      const spread = side * (9 + i) * lift
+      bird.position.set(home + (34 + (i % 4) * 6) * lift, (14 + (i % 5)) * lift, 3 * i + spread)
+      bird.rotation.y = -side * Math.PI * ease(u, 0.32, 0.68) * (1 - ease(u, 0.92, 1))
+      legs.rotation.z = -1.42 * ease(lift, 0, 0.43)
+      const flap = u && Math.sin(t * 12) * 0.72
+      wings.forEach((wing, j) => {
+        wing.visible = u > 0
+        wing.scale.z = Math.min(1, lift * 9)
+        wing.rotation.x = j ? flap : -flap
+      })
+    })
 }
 
 function eagles(root) {
@@ -182,14 +250,10 @@ function eagles(root) {
           s * (j - 1) * 0.12,
         )
     }
-    birds.push(m.finish())
+    const orbit = { start: i * 2, rx: 137, rz: 94, rate: 0.21, rise: 19 * i, wave: 21, facing: 1, bank: 0.39 }
+    birds.push({ bird: m.finish(), orbit })
   }
-  return (t) =>
-    birds.forEach((bird, i) => {
-      const a = t * 0.21 + i * 2
-      bird.position.set(137 * Math.sin(a), 19 * i + 21 * Math.sin(a * 2), 94 * Math.cos(a))
-      bird.rotation.set(0, Math.atan2(137 * Math.cos(a), -94 * Math.sin(a)), 0.39 + 0.17 * Math.sin(a), 'YXZ')
-    })
+  return (t, pass) => birds.forEach(({ bird, orbit }, i) => soar(bird, orbit, i, t, pass))
 }
 
 function dolphins(root) {
@@ -224,30 +288,29 @@ function dolphins(root) {
     })
 }
 
-export function islandLife(scene) {
+export function islandLife(scene, boats) {
   const sites = []
-  function site(x, y, z, radius, label, build) {
+  function site(x, y, z, radius, label, build, habitat) {
     const root = new T.Group()
     root.position.set(x, y ?? height(x, z), z)
     scene.add(root)
     const pose = build(root)
-    sites.push({ root, pose, label, radius })
+    sites.push({ root, pose, label, radius, habitat })
   }
-  shipping(site)
+  shipping(site, boats)
   site(chapel[0], null, chapel[1], 70, 'Hill chapel', sanctuary)
   site(ruins[0], null, ruins[1], 56, 'Ruins', arcade)
   const lip = valleys.find((v) => v.name === 'Mirror Tarn').sections.find((p) => p.d === 318)
   site(lip.x, lip.y, lip.z, 80, 'Dam', spillway)
-  for (const [x, z, kind] of meadows) site(x, null, z, 40, null, (root) => herd(root, kind))
-  site(4421, 0, 27, 60, null, flamingos)
-  site(-1070, 714, -5940, 180, null, eagles)
-  site(-550, 452, -7670, 180, null, eagles)
+  for (const p of meadows) site(p.x, p.y, p.z, 40, null, (root) => herd(root, p.kind), p)
+  site(lagoon.x, lagoon.y, lagoon.z, 60, null, flamingos, lagoon)
+  for (const p of eyries) site(p.x, p.y, p.z, 180, null, eagles, p)
   for (const [x, z] of fishingGrounds) site(x, 0, z, 200, null, dolphins)
   return {
-    update(camera, time) {
-      for (const { root, pose, label } of sites) {
+    update(camera, time, passes) {
+      for (const { root, pose, label, habitat } of sites) {
         root.visible = root.position.distanceToSquared(camera) < (label ? 3100 : 1350) ** 2
-        if (root.visible) pose?.(time)
+        if (root.visible) pose?.(time, passes?.get(habitat))
       }
     },
     solids(s, visit) {

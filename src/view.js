@@ -55,7 +55,8 @@ export function createView(canvas, quality = 'auto') {
   }
   resize()
   addEventListener('resize', resize)
-  const land = landscape(scene),
+  const boats = []
+  const land = landscape(scene, boats),
     traffic = createTraffic(),
     burst = createBurst(scene)
   const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
@@ -67,7 +68,7 @@ export function createView(canvas, quality = 'auto') {
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  const sights = createSights(scene)
+  const sights = createSights(scene, boats)
   const rain = rainCurtain(scene)
   const beacons = trafficLights(airTraffic, traffic.all)
   // Fade traffic into the haze without changing the route.
@@ -190,6 +191,7 @@ export function createView(canvas, quality = 'auto') {
       visited = [],
       crash = null,
       alwaysRainbow,
+      passes,
       pace,
       lookHeight = 0,
       studio,
@@ -289,7 +291,7 @@ export function createView(canvas, quality = 'auto') {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
-    land(camera, t, sky, s.time, trafficTime)
+    land(camera, t, sky, s.time, trafficTime, passes)
     updateLandingLights(player, camera, altitude)
     for (const part of player.children) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
@@ -436,6 +438,7 @@ export function createView(canvas, quality = 'auto') {
   }
   const soundScene = {
     planes: traffic.all,
+    boats,
     trains: land.trains,
     right: camera.matrixWorld.elements,
     get strike() {

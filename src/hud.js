@@ -319,10 +319,10 @@ function compass(s) {
   c.restore()
 }
 let timer = 0
-export function toast(t) {
+export function toast(t, duration = 2200) {
   clearTimeout(timer)
   $('toast').textContent = t
-  timer = setTimeout(() => ($('toast').textContent = ''), 2200)
+  timer = setTimeout(() => ($('toast').textContent = ''), duration)
 }
 const landingHints = {
   ground: '',

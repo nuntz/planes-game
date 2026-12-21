@@ -349,7 +349,7 @@ export function sailingRoutes() {
 }
 
 const cutters = []
-export function regatta(root, route, id) {
+export function regatta(root, route, id, hulls) {
   const group = new T.Group()
   root.add(group)
   group.position.set(route.x, 0, route.z)
@@ -360,6 +360,7 @@ export function regatta(root, route, id) {
       size = [0.44, 0.56, 0.36, 0.49][k]
     boat.scale.setScalar(size)
     group.add(boat)
+    hulls?.push(boat)
     const trail = wake(group)
     return (time, sky) => {
       sail(boat, trail, course, time, sky, 38 * size)

@@ -1,12 +1,49 @@
 import * as T from 'three'
 import { random, clamp, TAU } from './world.js'
+import { gullColonies } from './reactions.js'
+export { gullColonies }
 
-export const gullColonies = [
-  [202, 91, 145],
-  [156, 210, 690],
-  [-6660, 113, -278],
-  [-150, 86, 5950],
-].map(([x, y, z]) => ({ x, y, z }))
+// Bend the normal orbit outward and upwards, then ease back onto it.
+// Add the derivative to the tangent so the beak follows the escape path.
+export function soar(bird, orbit, i, time, pass, now = time) {
+  const { rx, rz, rise, wave, rate, facing } = orbit
+  const a = orbit.start + rate * time
+  let bank = orbit.bank + (facing > 0 ? 0.17 * Math.sin(a) : 0)
+  const x = rx * Math.sin(a),
+    z = rz * Math.cos(a)
+  bird.position.set(x, rise + wave * Math.sin(2 * a), z)
+  let vx = rate * rx * Math.cos(a),
+    vz = -rate * rz * Math.sin(a)
+  let vy = rate * 2 * wave * Math.cos(2 * a)
+  const age = now - pass?.at
+  const t = age - (i % 5) * 0.073
+  if (t > 0 && t < 9) {
+    const start = a - rate * age
+    const side =
+      Math.sign(pass.across + rx * Math.sin(start) * pass.cos + rz * Math.cos(start) * pass.sin) || 1
+    const spread = side * (47 + (i % 4) * 9)
+    const dx = spread * pass.cos + 18 * pass.sin
+    const dz = spread * pass.sin - 18 * pass.cos
+    const dy = 22 + (i % 3) * 10
+    const interval = t < 2.6 ? 2.6 : -6.4
+    const u = t < 2.6 ? t / interval : (t - 9) / interval
+    const amount = u * u * (3 - 2 * u),
+      speed = (6 * u * (1 - u)) / interval
+    bird.position.x += dx * amount
+    bird.position.y += dy * amount
+    bird.position.z += dz * amount
+    vx += dx * speed
+    vy += dy * speed
+    vz += dz * speed
+    bank -= side * speed
+  }
+  bird.rotation.set(
+    -facing * Math.atan2(vy, Math.hypot(vx, vz)),
+    Math.atan2(vx * facing, vz * facing),
+    bank,
+    'YXZ',
+  )
+}
 
 // The body faces -Z. The black-tipped outer wing flexes a little behind
 // the inner wing on each stroke. One instanced draw serves each flock.
@@ -57,38 +94,41 @@ export function seabirds(scene, ground) {
       )
   }
   const rng = random(298)
-  const flocks = gullColonies.map(({ x, y, z }) => {
+  const flocks = gullColonies.map((site) => {
     const birds = new T.InstancedMesh(shape, material, 13)
-    birds.position.set(x, y, z)
+    birds.position.copy(site)
     birds.userData.effect = true
-    birds.boundingSphere = new T.Sphere(new T.Vector3(), 190)
+    birds.boundingSphere = new T.Sphere(new T.Vector3(), 265)
     scene.add(birds)
-    const paths = Array.from({ length: birds.count }, () => ({
-      start: rng() * TAU,
-      radius: 68 + 99 * rng(),
-      speed: 13 + 4 * rng(),
-      rise: 47 * rng() - 21,
-    }))
-    return { birds, paths }
+    const paths = Array.from({ length: birds.count }, () => {
+      const start = rng() * TAU,
+        radius = 68 + 99 * rng(),
+        speed = 13 + 4 * rng()
+      return {
+        start,
+        rx: radius,
+        rz: radius,
+        rate: speed / radius,
+        rise: 47 * rng() - 21,
+        wave: 7,
+        facing: -1,
+        bank: Math.atan((speed * speed) / (9.81 * radius)),
+      }
+    })
+    return { birds, paths, site }
   })
   const pose = new T.Object3D()
-  return (camera, time, weather) => {
-    for (const { birds, paths } of flocks) {
+  return (camera, time, weather, now = time, passes) => {
+    for (const { birds, paths, site } of flocks) {
       const size =
         clamp((1600 - birds.position.distanceTo(camera.position)) / 660) *
         (1 - weather.night) *
         (1 - weather.rain)
       birds.visible = size > 0.02
       if (!birds.visible) continue
-      paths.forEach(({ start, radius, speed, rise }, i) => {
-        const a = start + (time * speed) / radius
-        pose.position.set(radius * Math.sin(a), rise + 7 * Math.sin(2 * a), radius * Math.cos(a))
-        pose.rotation.set(
-          Math.atan((14 * Math.cos(2 * a)) / radius),
-          a - Math.PI / 2,
-          Math.atan((speed * speed) / (9.81 * radius)),
-          'YXZ',
-        )
+      const pass = passes?.get(site)
+      paths.forEach((orbit, i) => {
+        soar(pose, orbit, i, time, pass, now)
         pose.scale.setScalar(0.52 * size)
         pose.updateMatrix()
         birds.setMatrixAt(i, pose.matrix)

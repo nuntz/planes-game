@@ -63,6 +63,7 @@ try {
     if (process.argv.includes(kind)) await (await import('./tests/landscapes.js')).default(p, shot, kind)
   }
   if (process.argv.includes('audio')) await (await import('./tests/audio.js')).default(p)
+  if (process.argv.includes('reactions')) await (await import('./tests/reactions-browser.js')).default(p, shot)
   if (process.argv.includes('inputs')) await (await import('./tests/input-browser.js')).default(p, shot)
   if (process.argv.includes('keyboard')) await (await import('./tests/keyboard.js')).default(p)
   if (process.argv.includes('all')) await (await import('./tests/browser.js')).default(p, shot)
