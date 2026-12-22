@@ -33,9 +33,61 @@ test('every class has a usable envelope, with distinct acceleration, climb and r
 test('braking into a turn tightens the line and hard banking consumes energy at cruise', () => {
   const straight = fly(high(), 2)
   const hard = fly(high(), 2, { steer: 1 })
-  const slow = fly(high(), 2, { steer: 1, brake: 1 })
+  const slow = fly(high(), 2, { steer: 1, brake: 0.25 })
+  assert.ok(!slow.stalled && slow.y === hard.y)
   assert.ok(slow.heading > hard.heading && slow.z > hard.z)
   assert.ok(straight.speed > hard.speed + 4 && hard.speed > slow.speed)
+})
+
+test('full braking in a steep turn gives a warning then stalls above the wings-level speed', () => {
+  function turnToStall(s, step) {
+    let warning
+    while (!s.stalled && s.time < 3) {
+      advance(s, { steer: 1, brake: 1 }, step)
+      if (s.buffet > 0.2 && !s.stalled) warning ??= s.time
+    }
+    assert.ok(s.stalled && s.time - warning > 0.1)
+    assert.ok(s.speed > fleet[s.plane].stall + 5)
+    return s
+  }
+  const normal = turnToStall(high(), dt)
+  const heavy = turnToStall({ ...high(), delivery: { cargo: 'Heavy', flown: 0 } }, dt)
+  assert.ok(heavy.speed > normal.speed + 2)
+  const straight = fly(high(), normal.time, { brake: 1 })
+  assert.ok(!straight.stalled && !straight.buffet)
+  for (const hz of [30, 144]) {
+    const other = turnToStall(high(), 1 / hz)
+    assert.ok(Math.abs(other.time - normal.time) < 0.05 && Math.abs(other.speed - normal.speed) < 0.5)
+  }
+})
+
+test('a sharp pull can stall above the listed speed while an unloaded dive can fly below it', () => {
+  const slow = { ...high(), speed: fleet[0].stall + 3 }
+  assert.ok(fly({ ...slow }, 0.2, { lift: 1 }).stalled)
+  assert.ok(!fly({ ...slow }, 0.2).stalled)
+  const dive = { ...slow, speed: fleet[0].stall - 3 }
+  for (let i = 0; i < 60; i++) {
+    advance(dive, { lift: -1 }, dt)
+    assert.ok(!dive.stalled)
+  }
+  assert.ok(dive.speed > slow.speed)
+})
+
+test('separated flow steepens the descent and easing off saves altitude across a reload', () => {
+  const s = high()
+  while (!s.stalled && s.time < 5) advance(s, { lift: 1, brake: 1 }, dt)
+  assert.ok(s.stalled && s.separation < 0.2)
+  fly(s, 0.6, { lift: 1 })
+  assert.ok(s.separation > 0.8 && s.verticalSpeed < s.speed * Math.sin(s.pitch) - 4)
+  const resumed = JSON.parse(JSON.stringify(s))
+  const held = fly({ ...s }, 3, { lift: 1 })
+  fly(s, 3)
+  fly(resumed, 3)
+  assert.deepEqual(resumed, s)
+  assert.ok(!s.stalled && !s.unload && s.y > held.y + 5)
+  assert.ok(held.unload && held.pitch <= 0)
+  resetLeg(held)
+  assert.ok(!held.stalled && !held.unload && !held.separation && !held.buffet && !held.liftRatio)
 })
 
 test('holding a steep climb stalls every class and easing off restores control', () => {

@@ -58,7 +58,7 @@ function rollAngle(t) {
 
 function aerobatics(s, p, input, dt) {
   const { roll, loop, immelmann } = input
-  if (!s.spin && !s.arc && !s.stalled) {
+  if (!s.spin && !s.arc && !s.stalled && !s.unload) {
     if ((loop || immelmann) && s.speed >= Math.max(43, p.stall + 12) && s.y < 2280) {
       // Parameterize the arc by distance, so losing airspeed at the top
       // slows the rotation too. Reserve kinetic energy to clear the crest.
@@ -102,6 +102,31 @@ export function turnRate(p, speed, bank, steer) {
   return (0.7 * bank + 0.26 * steer) * p.handling * clamp(62 / speed, 0.5, 1.48) * authority
 }
 
+export function resetStall(s) {
+  s.stalled = s.unload = false
+  s.liftRatio = s.buffet = s.separation = 0
+}
+
+const verticalLift = (bank) => Math.max(0.45, Math.cos(bank))
+
+// Fraction of maximum lift coefficient required to follow the controls.
+// The hangar speed is for one g. Banking tilts lift away from vertical,
+// and pulling the nose above the current path asks for extra normal
+// acceleration. Scale the latter to the game's fast pitch response.
+function updateStall(s, p, pitch, dt) {
+  const weight = s.delivery?.cargo === 'Heavy' ? 1.2 : 1
+  const pull = clamp(1.6 * (pitch - s.pitch), -0.8, 1.2)
+  const load = (Math.cos(s.pitch) + pull) / verticalLift(s.bank)
+  const demand = weight * Math.max(0, load) * (p.stall / Math.max(s.speed, 1)) ** 2
+  // The wing takes time to load up, separate and reattach. A quick tap
+  // near the limit should feel different from a sustained pull.
+  s.liftRatio = mix(s.liftRatio ?? 0, demand, 1 - Math.exp(-9 * dt))
+  if (s.liftRatio > 1) s.stalled = true
+  if (s.liftRatio < 0.84 && s.pitch <= 0) s.stalled = false
+  s.buffet = clamp((s.liftRatio - 0.78) / 0.22)
+  s.separation = mix(s.separation ?? 0, s.stalled ? 1 : 0, 1 - Math.exp(-4 * dt))
+}
+
 function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   let bank = steer * 1.02
   let pitch = lift * (lift > 0 && s.delivery?.cargo === 'Heavy' ? 0.45 : 0.68)
@@ -122,19 +147,22 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
     bank += response * (cross * gust * 0.024 + sky.speed * eddy * 0.009) + air.rough * eddy * 0.027
     pitch += response * (head * gust * 0.008 + (sky.draft ?? 0) * 0.034 + sky.speed * eddy * 0.003)
   }
-  // Hysteresis keeps the warning steady. Require unloading the stick
-  // before another steep climb to avoid a hands-off series of zoom climbs.
-  if (s.speed < p.stall) s.stalled = true
-  if (s.speed > p.stall + 6) s.stalled = false
-  if (s.stalled) s.unload = true
-  if (lift < 0.45 || s.boost) s.unload = false
+  // Back pressure keeps the wing loaded through the break, but the
+  // elevator can no longer command a full pull. Once flying again,
+  // hold level until the pilot eases off to prevent repeated zoom climbs.
+  if (lift < 0.45) s.unload = false
+  const limit = s.stalled ? 0.18 : s.unload ? 0 : Infinity
+  updateStall(s, p, Math.min(pitch, limit), dt)
   if (s.stalled) {
-    pitch = Math.min(pitch, -0.29)
-    bank *= 0.35
+    s.unload = lift >= 0.45
+    pitch = Math.min(pitch, -0.12 - 0.16 * s.separation)
   } else if (s.unload) pitch = Math.min(pitch, 0)
-  s.bank = mix(s.bank, bank, 1 - Math.exp((-5.58 * dt) / p.rollTime))
-  s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-5 * dt))
-  s.heading = turn(s.heading + dt * turnRate(p, s.speed, s.bank, steer))
+  const authority = 1 - 0.75 * s.separation
+  bank *= 1 - 0.09 * s.buffet
+  bank += s.buffet * (0.052 * Math.sin(32 * s.time) + 0.035 * Math.sin(49 * s.time))
+  s.bank = mix(s.bank, bank * authority, 1 - Math.exp((-5.58 * authority * dt) / p.rollTime))
+  s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-(s.stalled ? 2.8 : 5) * dt))
+  s.heading = turn(s.heading + dt * authority * turnRate(p, s.speed, s.bank, steer))
 }
 
 export function canTow(s) {
@@ -146,7 +174,10 @@ function power(s, p, boost, brake, dt) {
   if (!boost) s.failed = false
   s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
   if (s.charge < 0.003) s.failed = true
-  const cruise = s.near ? 51 : p.speed
+  // Formation throttle can match the leader on the straight, but must
+  // leave enough speed to turn and recover in high wing-loading jets.
+  const cruise =
+    s.near && !s.stalled ? Math.max(51, (1.15 * p.stall) / Math.sqrt(verticalLift(s.bank))) : p.speed
   // Limit excess thrust by sustained climb performance. Steep climbs
   // spend momentum even when the speed governor calls for more power.
   const trim = Math.min(0.65 * (cruise - s.speed), (gravity * p.climb) / p.speed)
@@ -168,7 +199,8 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   const air = airMotion(s, sky, clearance)
   const thrust = power(s, p, boost, brake, dt)
   const arc = aerobatics(s, p, input, dt)
-  if (!arc) attitude(s, p, steer, lift, dt, sky, air, clearance)
+  if (arc) resetStall(s)
+  else attitude(s, p, steer, lift, dt, sky, air, clearance)
   if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.055 - 0.022 * Math.max(0, s.y - 2))
   const cushion = clamp((16 - clearance) / 14)
   const gliding = !p.climb && !s.boost
@@ -178,11 +210,15 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   const sink = (gliding ? 1.1 + 0.0009 * (s.speed - 43) ** 2 : idleSink) * (1 - 0.45 * cushion)
   const draft = slipstream(s, lead)
   s.drafting = draft > 0.15
-  const drag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft) * (s.stalled ? 0.15 : 1)
+  const turnDrag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft)
+  const drag = mix(turnDrag, 1.6, s.separation)
   const acceleration = thrust - drag + (p.climb ? draft * 2.2 : 0)
   s.speed = clamp(s.speed + acceleration * dt, p.stall * 0.5, p.topSpeed)
-  const horizontal = s.speed * Math.cos(s.pitch)
-  const vertical = s.speed * Math.sin(s.pitch)
+  // With flow separated the aircraft falls away below the nose. Use
+  // that path for the energy exchange as well as position.
+  const path = s.pitch - 0.26 * s.separation
+  const horizontal = s.speed * Math.cos(path)
+  const vertical = s.speed * Math.sin(path)
   const rise = Math.min(2450 - s.y, (vertical < 0 ? vertical * (1 - 0.38 * cushion) : vertical) * dt)
   s.x += (horizontal * Math.sin(s.heading) + air.x) * dt
   s.z += (air.z - horizontal * Math.cos(s.heading)) * dt

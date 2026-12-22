@@ -78,7 +78,9 @@ Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up
 
 Compare cruise, top speed, stall speed, climb and roll time in the **Hangar**. A biplane can bank quickly and take a tight inside line. An airliner needs more room to turn and more speed on final. Brake before the bend and use boost on the way out. Hard turns bleed speed. In Pursuit, tuck in behind the leader to reduce drag and watch for **Drafting**.
 
-Climbing costs airspeed and diving builds it. Carry speed from a dive into your next climb, or save boost for a steep ridge. Below stall speed the nose drops and supported controllers vibrate. Ease off the climb to regain speed, then pull up gradually.
+Climbing costs airspeed and diving builds it. Carry speed from a dive into your next climb, or save boost for a steep ridge.
+
+**Stalls** can happen above the speed shown in the Hangar. That figure assumes level flight with no cargo. A steep bank, a sharp pull-up or a heavy load asks more of the wings. Watch for **Stall risk**, a shudder in the wings and a light vibration on supported controllers. Ease off the climb and roll out of the turn. If the plane stalls, let the nose drop and release the brakes. Give it room to regain speed before pulling up gently.
 
 **Gliders** launch from the runway and fly unpowered in free flight. Look for rising air under drifting cumulus clouds and on slopes facing into the wind. Watch the vertical speed readout turn mint as you gain height. Expect rough air on the far side of a ridge. On missions, Flyby Run and deliveries, use the boost control for a short rechargeable tow. It also counts at blue rings.
 

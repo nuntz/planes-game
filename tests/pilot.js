@@ -4,6 +4,8 @@ import { target } from '../src/flight.js'
 import { bearing, turn, dist, clamp, missions } from '../src/world.js'
 
 export function control(s) {
+  // Unload and let the wings level before pulling back toward the target.
+  if (s.stalled || s.unload) return { steer: 0, lift: 0, boost: true }
   const g = target(s),
     d = dist(s, g)
   const course = turn(bearing(s, g) - s.heading)

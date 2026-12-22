@@ -745,7 +745,10 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   const landing = landingHints[landingStatus(s)]
   if (landing !== undefined) alert = tr(landing)
   if (s.manual && s.takeoff && !s.afloat && s.speed >= rotationSpeed(s)) alert = tr('Rotate · Pull up')
-  if (s.stalled || s.unload) alert = tr('Stall · Ease off the climb')
+  if (s.stalled) alert = tr('Stall · Lower the nose')
+  else if (s.unload) alert = tr('Release back pressure')
+  else if (s.buffet > 0.2)
+    alert = Math.abs(s.bank) > 0.5 ? tr('Stall risk · Level wings') : tr('Stall risk · Ease off')
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = tr('Edge of the archipelago · Turn back')
   if (!ready && s.shield > 0 && !alert) alert = tr('Traffic shield · {time} s', { time: Math.ceil(s.shield) })
   if (crash) {

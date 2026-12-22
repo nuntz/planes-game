@@ -16,7 +16,7 @@ import { dispatch } from './deliveries.js'
 import { reach } from './watersheds.js'
 import { fleet } from './planes.js'
 import { checkpoint, flightModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
-import { flyStep } from './dynamics.js'
+import { flyStep, resetStall } from './dynamics.js'
 
 export { goldTime }
 
@@ -130,7 +130,8 @@ export function resetLeg(s) {
   delete s.arc
   delete s.stick
   delete s.verticalSpeed
-  s.stalled = s.unload = s.drafting = false
+  resetStall(s)
+  s.drafting = false
   delete s.gear
   delete s.condensedAt
   delete s.landing
@@ -288,7 +289,8 @@ function land(s, altitude, water) {
     bank: turn(s.bank + s.roll),
     heading: s.heading,
   }
-  s.stalled = s.unload = s.drafting = false
+  resetStall(s)
+  s.drafting = false
   delete s.verticalSpeed
   s.afloat = water
   if (water) s.shield = 0

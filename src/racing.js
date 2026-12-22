@@ -4,7 +4,7 @@ import { flyStep } from './dynamics.js'
 import { fleet } from './planes.js'
 
 export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
-export const flightModel = 2
+export const flightModel = 3
 export const sweetSpot = 0.3
 
 // Firefly with well-timed boost averages 80–86 m/s over the campaign.

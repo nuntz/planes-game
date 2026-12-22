@@ -64,4 +64,28 @@ export default async function dynamics(page, shot) {
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('glider-phone')
   assert.ok(await page.evaluate(() => document.querySelector('#overlay').scrollWidth <= innerWidth))
+
+  // Start clear of terrain and hold a braking climb through the break.
+  await page.addInitScript((flight) => {
+    if (sessionStorage.getItem('stall')) return
+    sessionStorage.setItem('stall', '1')
+    localStorage.setItem('planes.airclub.v1', JSON.stringify({ flight, audio: false, quality: 'low' }))
+  }, { ...launch(-1), y: 1300 })
+  await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
+  await tick(1)
+  await page.keyboard.down('w')
+  await page.keyboard.down('Space')
+  await tick(15)
+  assert.match(await page.textContent('#notice'), /Stall risk/)
+  await tick(4)
+  assert.match(await page.textContent('#notice'), /Stall · Lower the nose/)
+  await shot('stall')
+  await page.keyboard.up('w')
+  await page.keyboard.up('Space')
+  await tick(15)
+  assert.doesNotMatch(await page.textContent('#notice'), /Stall|Release back pressure/)
+  await key('p')
+  const recovered = (await read()).flight
+  assert.ok(!recovered.crashes && !recovered.stalled && recovered.speed > 40)
 }

@@ -885,8 +885,8 @@ function frame(t) {
         const { x, z } = s
         const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
         logStep(log, s, event, sky, step, x, z)
-        if (s.stalled && t >= stallBuzz) {
-          buzz(180, 0.38)
+        if ((s.stalled || s.buffet > 0.2) && t >= stallBuzz) {
+          buzz(s.stalled ? 180 : 90, s.stalled ? 0.38 : 0.26 * s.buffet)
           stallBuzz = t + 200
         }
         if (event === 'bounce') {
