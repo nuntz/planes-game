@@ -1,15 +1,10 @@
 import { createHash } from 'node:crypto'
 import { build } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
-import { languages } from './src/i18n.js'
+import { checkRelease, releaseNotes } from './release.js'
 
 // The running game needs the incoming build's translations before it reloads.
 const notes = JSON.parse(await readFile('src/release-notes.json', 'utf8'))
-for (const language of languages) {
-  const lines = notes[language]
-  if (!Array.isArray(lines) || !lines.length || !lines.every((line) => typeof line === 'string' && line.trim()))
-    throw new Error('Missing release notes for ' + language)
-}
 
 // One self-contained build also works when opened directly from the filesystem.
 const result = await build({
@@ -60,7 +55,16 @@ const worker = `const notes = ${JSON.stringify(notes)}\n` + await readFile('src/
 const hash = createHash('sha256').update(worker)
 for (const file of files) hash.update(file).update(await readFile('dist/' + file))
 const assets = files.map((file) => (file === 'index.html' ? './' : file))
-await writeFile(
-  'dist/sw.js',
-  `const version = '${hash.digest('hex').slice(0, 16)}', assets = ${JSON.stringify(assets)}\n` + worker,
-)
+const version = hash.digest('hex').slice(0, 16)
+const candidate = `const version = '${version}', assets = ${JSON.stringify(assets)}\n` + worker
+if (process.argv.includes('--check-release')) {
+  const live = await fetch('https://planes-game.ca/sw.js', {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!live.ok) throw new Error(`Cannot check live release notes (HTTP ${live.status})`)
+  checkRelease(await live.text(), candidate)
+  console.log('Release notes checked against planes-game.ca')
+} else releaseNotes(candidate)
+await writeFile('dist/sw.js', candidate)

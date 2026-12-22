@@ -354,7 +354,9 @@ Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium 
 
 Run `node check.mjs career` to exercise the logbook, Spanish controls, daily contract, reload, challenge links, credits and wing trails. Use the [first-time pilot playtest](docs/playtesting.md) for human feedback on the learning curve and delivery range.
 
-Before each release, replace the lists in [src/release-notes.json](src/release-notes.json) with a few short descriptions of the changes in English, French and Spanish. The build checks that each language has notes and includes them in the new service worker so older games can display them before reloading.
+Before each release, replace the lists in [src/release-notes.json](src/release-notes.json) with short descriptions of what changed for players since the last deployment, including bug fixes. Write the same changes in English, French and Spanish. The incoming service worker carries the notes so older games can display them before reloading.
+
+Run `node build.js --check-release` to check the release without publishing. `npm run deploy` runs this check automatically. It compares the new service worker with the one on planes-game.ca and stops if it cannot verify the live notes or a changed worker lacks a new note in any language. Redeploying the identical worker does not prompt players to reload. Local builds with `npm run build` still work offline.
 
 Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 

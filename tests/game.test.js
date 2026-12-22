@@ -1,6 +1,7 @@
 import './career.js'
 import './effects.js'
 import './platform.js'
+import './release.js'
 import './i18n.js'
 import './deliveries.js'
 import './contracts.js'
