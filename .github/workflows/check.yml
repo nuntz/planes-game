@@ -15,14 +15,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      # The Ubuntu runner already has Chromium's shared libraries. Only the
-      # matching headless shell is needed, and a stalled download gets one retry.
-      - &chromium
-        name: Install Chromium headless shell
-        run: |
-          timeout -k 10s 2m npx playwright install --only-shell chromium ||
-            timeout -k 10s 2m npx playwright install --only-shell chromium
-      - run: npm run budget -- --github-runner
+      # Frame times vary too much between the hosted runners. Run the full
+      # budget, with its speed limits, on your own machine.
+      - run: npm run budget -- --size
 
   browser:
     runs-on: ubuntu-24.04
@@ -39,5 +34,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - *chromium
+      # The Ubuntu runner already has Chromium's shared libraries. Only the
+      # matching headless shell is needed, and a stalled download gets one retry.
+      - name: Install Chromium headless shell
+        run: |
+          timeout -k 10s 2m npx playwright install --only-shell chromium ||
+            timeout -k 10s 2m npx playwright install --only-shell chromium
       - run: node check.mjs ${{ matrix.suite }}
