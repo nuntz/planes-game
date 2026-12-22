@@ -55,7 +55,7 @@ export function contactShadows(scene) {
       const m = matrix.elements
       if (water) {
         m[1] = m[9] = 0
-        m[13] = 0.035
+        m[13] = (mark.level ?? 0) + 0.035
       } else {
         m[1] += dx * m[0] + dz * m[2]
         m[9] += dx * m[8] + dz * m[10]

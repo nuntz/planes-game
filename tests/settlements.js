@@ -5,6 +5,7 @@ import { fields, settlements, height, nearStreet, dist } from '../src/world.js'
 import { network, wheelLine } from '../src/routes.js'
 import { landmarks } from '../src/explore.js'
 import { landmarksArt } from '../src/landmarks.js'
+import { contactShadows } from '../src/contactShadows.js'
 import { streetScene } from '../src/streets.js'
 import { house, villageLots } from '../src/houses.js'
 
@@ -53,6 +54,29 @@ test('every plot faces a lane on dry ground, outside bridge spans and clear of o
   for (const hut of huts) {
     assert.ok(Math.abs(hut.x + 16 * Math.sin(hut.angle) - tip.x) < 0.01)
     assert.ok(hut.z > tip.z && hut.z <= tip.z + 90)
+  }
+})
+
+test('the launch rocks at its berth while its shadow stays level on the sea or lake', () => {
+  for (const way of streets.filter((s) => s.wharf)) {
+    const scene = new T.Scene()
+    const shadows = contactShadows(scene)
+    const [batch] = scene.children
+    const update = streetScene(scene, way)
+    const boat = scene.getObjectByName('Launch')
+    const { x, y, z, yaw } = way.wharf
+    const anchor = new T.Vector3(x + 67 * Math.sin(yaw), y - 4, z + 67 * Math.cos(yaw))
+    const matrix = new T.Matrix4()
+    for (const t of [0, 1, 9]) {
+      update(t)
+      scene.updateMatrixWorld()
+      assert.ok(boat.getWorldPosition(new T.Vector3()).distanceTo(anchor) < 0.1, way.name)
+      shadows(anchor)
+      assert.equal(batch.count, 1)
+      batch.getMatrixAt(0, matrix)
+      assert.equal(matrix.elements[9], 0)
+      assert.ok(Math.abs(matrix.elements[13] - anchor.y) < 0.05)
+    }
   }
 })
 

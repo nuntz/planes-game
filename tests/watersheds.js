@@ -5,7 +5,7 @@ import { height, flightSurface, nearStreet } from '../src/world.js'
 import { valleys, reach, volcano } from '../src/watersheds.js'
 import { fumaroles, mainVent, lavaBed } from '../src/caldera.js'
 import { nearRoute } from '../src/routes.js'
-import { fishingGrounds } from '../src/shipping.js'
+import { fishingGrounds, shipping } from '../src/shipping.js'
 import { cloudLayer } from '../src/clouds.js'
 import { sunlight } from '../src/lighting.js'
 
@@ -76,6 +76,32 @@ test('trawler courses and dolphin pods stay in open water', () => {
       ])
         assert.ok(height(x + u * Math.sin(angle), z + v * Math.cos(angle)) < -12)
   }
+})
+
+test('trawler wakes turn with the bow and stay flat through roll and replay seeks', () => {
+  const boats = []
+  shipping((x, y, z, radius, label, build) => {
+    if (label !== 'Fishing boat') return
+    const root = new T.Group()
+    const update = build(root)
+    const boat = boats.at(-1)
+    const trail = root.children.find((o) => o.userData.effect && !o.isInstancedMesh)
+    const { position } = trail.geometry.attributes
+    const middle = (i) => new T.Vector3().fromBufferAttribute(position, i)
+      .lerp(new T.Vector3().fromBufferAttribute(position, i + 1), 0.5)
+    update(5)
+    const first = position.array.slice()
+    for (const t of [52, 126, 5]) {
+      update(t)
+      const heading = new T.Vector3(Math.cos(boat.rotation.y), 0, -Math.sin(boat.rotation.y))
+      const bow = middle(0).sub(boat.position)
+      assert.ok(bow.dot(heading) > 10)
+      assert.ok(middle(position.count - 2).sub(boat.position).dot(heading) < -50)
+      for (let i = 0; i < position.count; i++) assert.ok(Math.abs(position.getY(i) - 0.14) < 0.001)
+    }
+    assert.deepEqual(position.array, first)
+  }, boats)
+  assert.equal(boats.length, fishingGrounds.length)
 })
 
 test('the camera can enter a cloud, follow it in wind and leave it again', () => {

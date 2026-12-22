@@ -1,44 +1,71 @@
+import * as T from 'three'
+import { windowColor } from './lighting.js'
+import { lights } from './atmosphere.js'
+import { cabin, hull, lifeRing, pennant } from './boatParts.js'
+import { pose } from './explore.js'
+import { wake, updateWake } from './marine.js'
 import { footprint } from './contactShadows.js'
-import { cream, coral, gold, ink, light, model, pedestrian, teal } from './models.js'
+import { cream, coral, enamel, gold, ink, light, model, pedestrian, teal } from './models.js'
 import { ripples } from './ripples.js'
 import { random, settlements, TAU } from './world.js'
 
+// Share the rig and deck gear between the working fleet and the quays.
+const trawlers = new Map()
 function trawler(root, paint) {
-  const m = model(root)
-  footprint(m.group, 17, 37, { water: true })
-  // The bow points along local +Z. Sweep the bulwarks up at the prow.
-  for (const side of [-1, 1]) {
-    for (const [base, top, c] of [
-      [-1.8, 1.6, paint],
-      [1.6, 2.2, cream],
-      [2.2, 2.56, ink],
-    ])
-      m.patch(c, 14, 1, (u, v) => {
-        const h = base + (top - base) * v
-        return [
-          side * (3.6 + 0.31 * h) * (1 - u ** 5) * (1 - 0.38 * (1 - u) ** 5),
-          h + 1.6 * u ** 5,
-          u * 23 - 11,
-        ]
-      })
-    m.beam(gold, [0, 11, 0], [side * 7, 7, -5], 0.21)
-    m.beam(ink, [0, 14, 0], [side * 7, 7, -5], 0.067)
-    m.beam(ink, [side * 7, 7, -5], [side * 4, 2, -9], 0.09)
-    m.oval(0x388284, side * 2.2, 3, -6, 1.4, 1, 2.7)
-    for (let i = 0; i < 5; i++) m.oval(gold, side * 2.7, 3.8, -8 + i, 0.4, 0.4, 0.4)
+  if (!trawlers.has(paint)) trawlers.set(paint, fishingBoat(paint))
+  const boat = trawlers.get(paint).clone()
+  root.add(boat)
+  return boat
+}
+
+function fishingBoat(paint) {
+  const m = model(new T.Group())
+  footprint(m.group, 37, 17, { water: true })
+  const edge = hull(m, 23, 8.6, 2.48, paint)
+  cabin(m, 2.85, 2.36, 6.4, 5.72, 4.41, paint, 3)
+  for (const s of [-1, 1]) {
+    // Outriggers, lifting blocks and falls returning to the stern rollers.
+    const tip = [-5, 7.9, s * 7.35]
+    m.beam(gold, [-0.92, 11.6, 0], tip, 0.21)
+    m.beam(gold, [-1, 4, s * 3.46], tip, 0.14)
+    m.beam(ink, [-0.92, 14, 0], tip, 0.063)
+    m.beam(ink, tip, [-9, 3.52, s * 2.93], 0.076)
+    m.oval(ink, ...tip, 0.42, 0.48, 0.38)
+    m.drum(gold, -1, 3.26, s * 3.46, 0.19, 0.29, 1.76)
+    m.drum(ink, -9, 3, s * 2.93, 0.37, 0.31, 1.25)
+    lifeRing(m, 1.56, 3.59, s * 3.03, 0.88)
+    m.box(paint, 4.13, 3.51, s * 2.86, 1.72, 1.8, 0.12)
+    m.box(windowColor, 4.13, 3.83, s * 2.94, 1.28, 0.72, 0.09)
+    for (const u of [0.18, 0.38, 0.63]) {
+      const [x, y, z] = edge(u, 1, s)
+      for (const k of [-1, 1]) m.beam(cream, [x + k * 0.61, y + 0.85, z], [x + k * 0.3, y - 0.36, z + s * 0.13], 0.052)
+      m.ring(ink, x, y - 0.78, z + s * 0.14, 0.66, 0.24)
+    }
+    // Bins of marker floats secured under the gantry.
+    m.box(0x86462d, -3.13, 3.01, s * 2.6, 2.42, 1.11, 1.74)
+    for (let j = 0; j < 6; j++)
+      m.oval(j % 2 ? gold : 0xff5921, -3.9 + (j % 3) * 0.77, 3.62, s * (2.21 + 0.76 * Math.floor(j / 3)), 0.4, 0.4, 0.4)
   }
-  m.box(paint, 0, 0.8, -11, 5.1, 3.5, 0.32)
-  m.oval(0xa9633a, 0, 2, 0, 4.05, 0.51, 10.8)
-  m.box(cream, 0, 4, 3.6, 5.7, 3.4, 6)
-  m.box(ink, 0, 5.6, 3.6, 5.92, 1.8, 6.25)
-  m.box(paint, 0, 6.64, 3.6, 6.5, 0.61, 6.9)
-  for (let i = -2; i <= 2; i++) m.box(cream, i * 1.38, 5.6, 6.76, 0.2, 1.9, 0.2)
-  m.drum(cream, 0, 8, 0, 0.17, 0.36, 13)
-  m.drum(light, 0, 14.66, 0, 0.34, 0.34, 0.54)
-  m.drum(ink, -2, 6, -1, 0.51, 0.68, 6)
-  m.drum(coral, -2, 8, -1, 0.54, 0.54, 0.9)
-  m.finish(true)
-  return m.group
+  // Net winch with steel cheeks and a mesh of crossed rope.
+  for (const s of [-1, 1]) {
+    m.box(ink, -6.73, 3.13, s * 2.45, 2.7, 1.43, 0.38)
+    m.drum(gold, -6.73, 3.94, s * 2.15, 1.51, 1.51, 0.23, 18, 0, Math.PI / 2)
+    m.drum(ink, -6.73, 3.94, s * 2.47, 0.48, 0.48, 0.62, 10, 0, Math.PI / 2)
+  }
+  m.panels(32, 16, (u, v) => [
+    -6.73 + 1.29 * Math.cos(TAU * u), 3.94 + 1.29 * Math.sin(TAU * u), 4.1 * v - 2.05,
+  ], (i, j) => (i + j) % 6 === 0 || (i - j) % 6 === 0 ? 0x60c8b4 : 0x126865)
+  pedestrian(m, -4.3, 2.5, 0.36, gold)
+  m.drum(cream, -0.92, 8.5, 0, 0.15, 0.32, 12.4)
+  m.drum(light, -0.92, 14.93, 0, 0.3, 0.3, 0.53)
+  m.box(ink, -0.92, 12.16, 0, 0.24, 0.23, 4.6)
+  pennant(m, -0.92, 14.32, 4.2, paint)
+  m.drum(ink, 1.34, 7.84, 1.26, 0.54, 0.68, 2.05)
+  m.drum(coral, 1.34, 8.21, 1.26, 0.62, 0.66, 0.46)
+  m.drum(cream, 3.55, 7.53, 0, 0.29, 0.53, 1.22)
+  m.box(cream, 3.55, 8.21, 0, 0.45, 0.42, 3.52, 0, 0.48)
+  m.group.add(lights([[-0.92, 12.36, -2.25, 0xff3827], [-0.92, 12.36, 2.25, 0x37ffaf]]))
+  return m.finish(true, enamel)
 }
 
 function harbour(root, paint, boats) {
@@ -90,7 +117,7 @@ function harbour(root, paint, boats) {
   const boat = trawler(root, paint)
   boats?.push(boat)
   boat.position.set(32, -4, 68)
-  boat.rotation.y = -Math.PI / 2
+  boat.rotation.y = Math.PI
   return (t) => {
     boat.position.y = -4 + 0.21 * Math.sin(t * 1.7)
     crane.group.rotation.y = 0.82 + 0.78 * Math.sin(t * 0.31)
@@ -126,10 +153,8 @@ export function shipping(site, boats) {
     site(x, 0, z, 370, 'Fishing boat', (root) => {
       const boat = trawler(root, [coral, teal, gold, 0x465297][i % 4])
       boats?.push(boat)
-      ripples(boat, [
-        [0, -14, 8, 13],
-        [0, -31, 11, 19],
-      ])
+      const trail = wake(root)
+      const course = { radius: 297, aspect: 191 / 297, phase: i, rate: 0.032 }
       const gear = model(root)
       const rng = random(17 + i)
       for (const side of [-1, 1]) {
@@ -161,14 +186,10 @@ export function shipping(site, boats) {
         [172, 92, 6],
       ])
       return (t) => {
-        const a = t * 0.032 + i
-        boat.position.set(297 * Math.sin(a), 0.32 * Math.sin(t * 1.45), 191 * Math.cos(a))
-        boat.rotation.set(
-          0.027 * Math.cos(t),
-          Math.atan2(297 * Math.cos(a), -191 * Math.sin(a)),
-          0.06 * Math.sin(t * 1.6),
-          'YXZ',
-        )
+        const p = pose(course, t)
+        boat.position.set(p.x, 0.32 * Math.sin(t * 1.45), p.z)
+        boat.rotation.set(0.06 * Math.sin(t * 1.6), p.yaw, -0.027 * Math.cos(t), 'YXZ')
+        updateWake(trail, course, t, p, 23, 8.6)
       }
     })
   for (const [i, [x, z]] of [

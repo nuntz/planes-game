@@ -1,4 +1,6 @@
-import { model, cream, ink, gold, coral, blue, teal } from './models.js'
+import { cabin, hull, lifeRing, pennant } from './boatParts.js'
+import { footprint } from './contactShadows.js'
+import { model, enamel, cream, ink, gold, coral, blue, teal } from './models.js'
 import { streetEdge } from './routes.js'
 import { funicular } from './funicular.js'
 import { windowColor } from './lighting.js'
@@ -67,14 +69,42 @@ function landing(root, { x, y, z, yaw }, paint) {
     for (const s of [-1, 1])
       m.box(i % 2 ? paint : cream, i * 1.74, 3.68, 56.5 + s * 2.46, 1.77, 0.26, 5.42, 0, 0, s * 0.32)
   m.box(wood, 0, 0.47, 59, 6, 0.94, 0.84)
-  // Pointed bow, painted gunwale and cabin.
-  m.oval(paint, 0, -3.9, 67, 9, 1.8, 3)
-  m.oval(cream, 0, -2.72, 67, 8, 1.1, 2.65)
-  m.box(windowColor, -1, -0.5, 67, 7.6, 2.6, 3.74)
-  m.box(paint, -1, 1, 67, 8.45, 0.62, 4.54)
-  for (let i = -4; i <= 2; i += 2) m.box(cream, i, -0.47, 67, 0.3, 2.7, 3.81)
-  m.drum(ink, -2, 2.1, 67, 0.5, 0.55, 2.2, 8)
   m.finish(true).userData.obstacle = 'Landing'
+
+  // The lake and coastal landings both stand four metres above the water.
+  const boat = model(m.group, 0, -4, 67)
+  boat.group.name = 'Launch'
+  footprint(boat.group, 28, 11, { water: true, level: y - 4 })
+  const edge = hull(boat, 18, 6, 1.64, paint)
+  cabin(boat, -0.7, 1.57, 9.6, 4.02, 3.32, paint, 5)
+  for (const s of [-1, 1]) {
+    lifeRing(boat, -3.35, 2.57, s * 2.23, 0.61)
+    boat.box(ink, 0.84, 2.37, s * 2.02, 4.6, 0.41, 0.12)
+    for (const u of [0.2, 0.45, 0.69]) {
+      const [x, h, z] = edge(u, 1, s)
+      boat.beam(ink, [x, h + 0.68, z], [x, h - 0.48, z + s * 0.17], 0.047)
+      boat.oval(cream, x, h - 0.65, z + s * 0.17, 0.23, 0.58, 0.23)
+    }
+    boat.box(0x743d2b, -6.91, 1.84, s * 1.53, 2.1, 0.46, 0.56)
+    boat.box(cream, -6.91, 2.16, s * 1.53, 2.2, 0.21, 0.63)
+    boat.beam(cream, [s * 6.6, 1.96, -1.45], [s * 12, 5, -6], 0.067)
+    boat.drum(ink, s * 6.6, 1.89, -1.45, 0.23, 0.18, 0.56)
+  }
+  // Banded funnel, skylights, horn and a forked house flag.
+  boat.drum(cream, -3.2, 5.34, 0, 0.69, 0.83, 0.62)
+  boat.drum(ink, -3.2, 6.16, 0, 0.48, 0.65, 1.87)
+  boat.drum(gold, -3.2, 6.66, 0, 0.55, 0.58, 0.32)
+  boat.drum(ink, -3.2, 7.13, 0, 0.69, 0.64, 0.22)
+  boat.box(cream, 0.1, 5.19, 0, 3.36, 0.36, 1.8)
+  for (const x of [-0.9, 0.1, 1.1]) boat.box(windowColor, x, 5.39, 0, 0.81, 0.07, 1.45)
+  boat.drum(cream, 2.75, 6.54, 0, 0.064, 0.12, 3.1)
+  boat.drum(gold, 3, 5.66, 0, 0.28, 0.11, 0.98, 10, -Math.PI / 2)
+  pennant(boat, 2.75, 8.04, 2.8, paint)
+  boat.finish(true, enamel)
+  return (time) => {
+    boat.group.position.y = -4 + 0.09 * Math.sin(time * 1.6 + x)
+    boat.group.rotation.x = 0.024 * Math.cos(time * 1.22 + z)
+  }
 }
 
 export function streetScene(root, way) {
@@ -84,7 +114,7 @@ export function streetScene(root, way) {
   let animate
   if (way.kind === 'incline') animate = funicular(root, m, way, region)
   else {
-    if (way.wharf) landing(root, way.wharf, paint)
+    if (way.wharf) animate = landing(root, way.wharf, paint)
     const track = way.kind === 'track'
     const asphalt = track ? 0xc69764 : 0x686776
     const strip = surface(m, way, streetEdge(way.kind), asphalt)

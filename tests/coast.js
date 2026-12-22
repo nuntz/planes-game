@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { freeFlight, launch } from '../src/flight.js'
 import { discoveryPosition, explore, landmarks, visitors, pose, gullCourse } from '../src/explore.js'
 import { conditions, weatherStart } from '../src/weather.js'
+import { fishingGrounds } from '../src/shipping.js'
+import { settlements } from '../src/world.js'
 import { sailingRoutes } from '../src/marine.js'
 
 export default async function coast(page, shot, tour = false) {
@@ -18,7 +20,7 @@ export default async function coast(page, shot, tour = false) {
       x: p.x + dx,
       y: (p.base || 0) + alt,
       z: p.z + dz,
-      heading: Math.atan2(-dx, dz) + (tour ? 0.34 : 0.19),
+      heading: Math.atan2(-dx, dz) + (p.offset ?? (tour ? 0.34 : 0.19)),
       pitch: (0.144 - Math.atan2(alt - aim, Math.hypot(dx, dz))) / 0.85,
       time,
       explore: { next: 1000, events, seed: 3, launch: 0 },
@@ -57,13 +59,20 @@ export default async function coast(page, shot, tour = false) {
   }
   const r = sailingRoutes()[0]
   const b = pose(r.courses[1], 5)
-  const focus = { x: r.x + b.x, z: r.z + b.z }
+  // Keep the hulls to the left of the aircraft during low passes.
+  const focus = { x: r.x + b.x, z: r.z + b.z, offset: 0.56 }
   await view('cutter', focus, -38, 56, 24, 12)
   await view('wake', focus, -63, 60, 79, 8)
   await view('fleet', focus, -80, 180, 124, 15)
+  const [x, z] = fishingGrounds[0]
+  await view('trawler', { x: x + 297 * Math.sin(0.16), z: z + 191 * Math.cos(0.16), offset: 0.61 }, 14, 28, 15, 2)
+  const quay = settlements.streets.find((way) => way.name === 'Sunset harbour').wharf
+  const berth = { x: quay.x - 15, z: quay.z - 67 }
+  await view('harbour-launch', { x: quay.x, z: berth.z, offset: 0.64 }, -10, -23, 10, 0)
+  await view('quay-night', berth, -12, -56, 21, -5, 0)
   const tall = landmarks[1],
     point = pose(gullCourse, 5)
-  await view('gull', { x: tall.x + point.x, z: tall.z + point.z }, -20, 198, 68, 51)
+  await view('gull', { x: tall.x + point.x, z: tall.z + point.z, offset: 0.48 }, -20, 175, 68, 27)
   const pier = landmarks[0]
   await view('shore', { x: -310, z: -175 }, 95, 228, 169, 23)
   await view('wheel', pier, 63, 149, 61, 65)
