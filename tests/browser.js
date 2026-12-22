@@ -20,10 +20,15 @@ export default async function (p, shot) {
   await p.keyboard.press('m')
   await p.click('#chart [data-map="0"]')
   await p.click('[data-launch="0"]')
+  // The simulation advances at most 200 ms per frame. Keep the flight to
+  // the first ring affordable on SwiftShader, as in the delivery check.
+  const desktop = p.viewportSize()
+  await p.setViewportSize({ width: 360, height: 240 })
   await p.keyboard.down('Shift')
   await p.waitForFunction(() => document.getElementById('count').textContent === '1 / 8')
   await p.keyboard.up('Shift')
   await p.keyboard.press('Escape')
+  await p.setViewportSize(desktop)
   console.log(await p.evaluate(() => localStorage.getItem('planes.airclub.v1')))
   await p.reload()
   await p.waitForSelector('#count:text("1 / 8")')

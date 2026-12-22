@@ -846,15 +846,18 @@ test('visitors stay clear of all mission legs, including moving targets and purs
   }
 })
 
-test('discoveries skip Flyby Run and stay away from runways across old saves and reloads', () => {
+test('discoveries skip Flyby Run and stay away from runways across old saves and reloads', (t) => {
   const save = { cards: [] }
   const sky = conditions({ dayTime: 400, weatherTime: 0 })
   const run = flybyRun(launch(0))
   assert.equal(explore(run, save, sky), undefined)
   assert.equal(run.explore, undefined)
   const s = freeFlight(launch(0))
+  // Start without discovery data and reproduce the calm-weather balloon sighting.
+  t.mock.method(Math, 'random', () => 2048 / 2 ** 32, { times: 1 })
   explore(s, save, sky)
   assert.equal(s.explore.events.length, 1)
+  assert.equal(s.explore.events[0].id, 'balloons')
   assert.equal(encounterVisibility(dist(s, s.explore.events[0])), 0)
   let previous = s.explore.events[0]
   const copy = JSON.parse(JSON.stringify(s))
@@ -866,7 +869,8 @@ test('discoveries skip Flyby Run and stay away from runways across old saves and
       if (flight.z < -8600) flight.z = 8600
       explore(flight, flight === s ? save : otherSave, sky)
     }
-    assert.deepEqual(s.explore, copy.explore)
+    // Compare the saved data. JSON stores calm wind drift of -0 as 0.
+    assert.equal(JSON.stringify(s.explore), JSON.stringify(copy.explore))
     assert.ok(s.explore.events.length <= 1)
     for (const p of s.explore.events) {
       assert.ok(fields.every((f) => Math.abs(f.x - p.x) >= 240 || Math.abs(f.z - p.z) >= 700))
