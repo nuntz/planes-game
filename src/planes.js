@@ -662,11 +662,12 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       // Follow the leading edge, outboard of the propeller discs and nacelles.
       const distance = under ? (jet ? 3.7 : pod.x + 1.62) : 2.15
       // Gliders have none on the wing. Theirs shines from under the nose.
-      const [x, cy, cz] = f === 4 ? [s * 0.09, -0.24, -3.3] : section(distance / len)[0]
+      const [x, cy, cz] = f === 4 ? [s * 0.13, through(spec.rows)(-3.3)[3] - 0.02, -3.3] : section(distance / len)[0]
       if (simple) root.userData.lens = [Math.abs(x), cy, cz + 0.015]
       else {
-        // Flush lamps, set into the leading edge.
-        if (f !== 4) tube(p, x, cy, cz + 0.06, 0.126, 0.09)
+        // Flush lamps, set into the leading edge or a fairing along the belly.
+        if (f === 4) tube(p, x, cy, cz + 0.38, 0.03, 0.74, 0.126)
+        else tube(p, x, cy, cz + 0.06, 0.126, 0.09)
         landingLamp(root, x, cy, cz + 0.015)
       }
     }

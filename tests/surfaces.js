@@ -242,6 +242,22 @@ test('each aircraft has a distinct wing outline with lights and trails on the mo
   }
 })
 
+test('landing lamps shine clear of the airframe ahead of every aircraft', (t) => {
+  for (const { id, name } of fleet) {
+    const plane = model(t, id)
+    plane.updateMatrixWorld(true)
+    const airframe = plane.children.filter((part) => part.isMesh && part.name !== 'landing' && !part.material.transparent)
+    const lamps = plane.children.filter((part) => part.name === 'landing')
+    assert.equal(lamps.length, 2, name)
+    // The halo sits just ahead of the glass. Pilots see it from below and ahead.
+    for (const { position, children: [halo] } of lamps)
+      for (const pitch of [0, -0.1, -0.3]) {
+        const beam = new Raycaster(position.clone().add(halo.position), new Vector3(0, pitch, -1).normalize())
+        assert.equal(beam.intersectObjects(airframe, false).length, 0, name)
+      }
+  }
+})
+
 test('browsing the hangar releases the paint of planes seen earlier and keeps the latest', (t) => {
   const skin = (id) => model(t, id).children.find((part) => part.material?.map && part.material.isMeshPhongMaterial)
   const [first, last] = [20, 21].map((id) => skin(id))
