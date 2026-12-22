@@ -1,4 +1,5 @@
-import { landmarkModel as model, enamel, cream, ink, gold, coral } from './models.js'
+import { alpineCar } from './gondolas.js'
+import { landmarkModel as model, cream, ink, coral } from './models.js'
 import { height, hillSites, mix } from './world.js'
 import { windowColor } from './lighting.js'
 
@@ -79,36 +80,43 @@ export function tramway(root) {
     m.beam(ink, [68, 7, z], [68, -67, z], 1.5)
     m.box(cream, 58, 11, z, 20, 1.4, 1)
   }
-  const cable = (s, u) => {
-    // Run level out of the station until the whole cabin clears the deck.
-    const slope = Math.max(0, (u * 22 - 1) / 21)
-    return [mix(108, end - 23, u), mix(25, y + 15, slope) - 12 * Math.sin(slope * Math.PI), s * 7]
+  // Round the transitions from the flat station tracks to the steep
+  // span. The entire cabin has to clear the deck before it can descend.
+  const span = end - 23 - 108
+  const ramp = (x, width) => x < 0 ? 0 : x < width ? x * x / (2 * width) : x - width / 2
+  function elevation(u) {
+    const slope = (ramp(u - 0.022, 0.046) - ramp(u - 0.958, 0.036)) / (0.976 - 0.045)
+    return mix(25, y + 15, slope) - 12 * Math.sin(slope * Math.PI)
   }
+  const cable = (s, u) => [108 + span * u, elevation(u), s * 7]
   const cars = []
-  m.beam(ink, [122, 25, -12], [122, 25, 12], 1)
+  m.beam(ink, [122, 28, -12], [122, 28, 12], 1)
   for (const s of [-1, 1]) {
     m.beam(ink, [94, 22, s * 7], [94, 25, s * 7], 1)
     m.beam(ink, [end - 9, y + 12, s * 7], [end - 9, y + 15, s * 7], 1)
-    m.beam(ink, [94, 25, s * 7], cable(s, 1 / 22), 0.16)
-    m.beam(ink, [100, 9, s * 12], [122, 25, s * 12], 0.9)
+    m.beam(ink, [94, 25, s * 7], cable(s, 0), 0.16)
+    m.beam(ink, [100, 9, s * 12], [122, 28, s * 12], 0.9)
     m.beam(ink, [end - 9, y + 15, s * 7], cable(s, 1), 0.16)
     m.box(0x708298, 105, 9, s * 7, 10, 2, 10)
     m.box(0x708298, end - 19, y - 1, s * 7, 18, 2, 10)
-    for (let i = 1; i < 22; i++) m.beam(ink, cable(s, i / 22), cable(s, (i + 1) / 22), 0.16)
-    const cab = model(root)
-    cab.group.userData.site = true
-    // The hanger still spans the full distance from cable to boarding deck.
-    cab.box(ink, 0, 0, 0, 3.5, 0.48, 0.55)
-    for (const side of [-1, 1]) cab.beam(ink, [side * 1.5, 0, 0], [0, -11.6, side * 1.35], 0.16)
-    cab.rounded(coral, 0, -13.35, 0, 6, 3.3, 3.5, 0.76)
-    cab.rounded(windowColor, 0, -13, 0, 6.1, 1.65, 3.56, 0.45)
-    cab.rounded(cream, 0, -11.65, 0, 6.32, 0.46, 3.9, 0.23)
-    for (const x of [-2.9, 0, 2.9]) cab.box(coral, x, -13, 0, 0.24, 1.9, 3.67)
-    cars.push(cab.finish(true, enamel))
+    // Shorter chords on the bends keep the wheels on the rope.
+    for (let i = 0; i < 256;) {
+      const next = i + (i < 24 || i >= 240 ? 1 : 8)
+      m.beam(ink, cable(s, i / 256), cable(s, next / 256), 0.16)
+      i = next
+    }
+    cars.push(alpineCar(root, s))
   }
   m.finish(true)
-  return (t) =>
-    cars.forEach((car, i) =>
-      car.position.set(...cable(i ? 1 : -1, 0.5 + 0.5 * Math.cos(t * 0.062 + i * Math.PI))),
-    )
+  return (t) => {
+    const progress = 0.5 + 0.5 * Math.cos(t * 0.062)
+    cars.forEach((place, i) => {
+      const u = i ? 1 - progress : progress
+      const side = i ? 1 : -1
+      // Fit the carriage to the rope between its outer sheaves.
+      const half = 1.62 / span
+      const pitch = Math.atan2(elevation(u + half) - elevation(u - half), 3.24)
+      place(cable(side, u), pitch, u, t)
+    })
+  }
 }

@@ -48,9 +48,24 @@ const glass = new T.ShaderMaterial({
       color+=skyPearl*bank*(1.-.88*cloud);
       color+=mix(vec3(.32,.83,1.),skyPearl,.52)*rim*(.67-.54*night);
       color+=skyBeam*(.14*pow(light,38.)+2.7*pow(light,320.))*(1.-cloud);
-      gl_FragColor=vec4(color,1.);
+      #ifdef PANORAMA
+        // See the passengers head on, then pick up the sky in the bends.
+        color=mix(color,vec3(1.,.48,.13),night*.58*(1.-rim));
+        gl_FragColor=vec4(color,.35+.61*rim+.04*band);
+      #else
+        gl_FragColor=vec4(color,1.);
+      #endif
       #include <colorspace_fragment>
     }`,
+})
+
+export const panorama = new T.ShaderMaterial({
+  uniforms: sunlight,
+  vertexShader: glass.vertexShader,
+  fragmentShader: glass.fragmentShader,
+  defines: { PANORAMA: 1 },
+  transparent: true,
+  depthWrite: false,
 })
 
 // Weld the seam before computing normals so the reflection runs through

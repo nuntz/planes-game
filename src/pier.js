@@ -1,3 +1,4 @@
+import { greetings, pierCabins } from './gondolas.js'
 import { ripples } from './ripples.js'
 import { landmarkModel as model, enamel, pedestrian, cream, ink, gold, coral, teal, blue, light } from './models.js'
 import { TAU, random } from './world.js'
@@ -202,10 +203,9 @@ export function pier(root) {
     for (let i = 2; i < 11; i++) wash.push([-203 + (i * 123) / 11, s * 7, 4])
   }
   ripples(root, wash)
-  const axle = 74.6
+  const axle = 79.8
   const m = model(root),
-    wheel = model(root, 0, axle, 0),
-    cabins = []
+    wheel = model(root, 0, axle, 0)
   promenade(m, -80, 80, 31)
   const spin = carousel(root, m)
   for (const s of [-1, 1]) {
@@ -220,9 +220,9 @@ export function pier(root) {
       m.beam(cream, [s * 30, 16, k * 14], [0, axle, k * 11], 0.62)
       m.beam(teal, [s * 30, 16, k * 12], [s * 20, 16, -k * 12], 1.1)
     }
-    wheel.ring(coral, 0, 0, s * 5, 55, 1.05)
-    wheel.ring(gold, 0, 0, s * 5, 51, 0.68)
-    wheel.ring(light, 0, 0, s * 5.8, 55, 0.3)
+    wheel.ring(coral, 0, 0, s * 5.5, 46, 0.96)
+    wheel.ring(gold, 0, 0, s * 5.5, 42, 0.68)
+    wheel.ring(light, 0, 0, s * 6.2, 46, 0.3)
     wheel.drum(coral, 0, 0, s * 11, 8, 8, 2, 24, 0, Math.PI / 2)
     wheel.drum(gold, 0, 0, s * 12.2, 6, 6, 1, 16, 0, Math.PI / 2)
     wheel.oval(light, 0, 0, s * 13, 3, 3, 1)
@@ -233,14 +233,15 @@ export function pier(root) {
   }
   m.drum(ink, 0, axle, 0, 4, 4, 23, 16, 0, Math.PI / 2)
   const count = 20
+  const cabins = pierCabins(wheel.group, count)
   for (let i = 0; i < count; i++) {
     const a = (i * TAU) / count
     const point = (r, z, offset = 0) => [r * Math.cos(a + offset), r * Math.sin(a + offset), z]
     for (const s of [-1, 1]) {
-      wheel.beam(cream, [0, 0, s * 8], point(51, s * 5), 0.54)
+      wheel.beam(cream, [0, 0, s * 8], point(42, s * 5.5), 0.54)
       for (const k of [-1, 1])
-        wheel.beam(coral, point(55, s * 5), point(51, s * 5, (k * Math.PI) / count), 0.48)
-      wheel.oval(light, ...point(55, s * 6), 0.9, 0.9, 0.9)
+        wheel.beam(coral, point(55.5, s * 5.5), point(42, s * 5.5, (k * Math.PI) / count), 0.48)
+      wheel.oval(light, ...point(55.5, s * 6), 0.9, 0.9, 0.9)
     }
     for (const s of [-1, 1]) {
       wheel.patch(i % 2 ? gold : coral, 4, 6, (u, v) => {
@@ -248,24 +249,10 @@ export function pier(root) {
         return point(7 + 10 * v, s * (9.6 + Math.sin(Math.PI * u)), (u - 0.5) * 0.29 * width)
       })
     }
-    // Hang the pods inside the rim. At the bottom of the wheel this
-    // leaves 7.6 m between the suspension bar and the boarding deck.
-    wheel.beam(ink, point(51, -5), point(51, 5), 0.6)
-    const cab = model(wheel.group, ...point(51, 0)),
-      color = [gold, blue, coral, teal, 0xf56b98][i % 5]
-    cab.group.scale.setScalar(0.94)
-    cab.drum(ink, 0, -0.65, 0, 0.55, 1.1, 1.4)
-    cab.turn(color, 0, -1.15, 0, [
-      [-6, 0], [-6, 2.4], [-5.7, 3.3], [-5, 3.9], [-4.2, 4.15], [-3.9, 4],
-    ], 24)
-    cab.turn(windowColor, 0, -1.15, 0, [[-4, 3.87], [-3, 3.95], [-2, 3.85], [-1.5, 3.68]], 24)
-    cab.turn(color, 0, -1.15, 0, [
-      [-1.7, 3.6], [-1.55, 4.37], [-1.22, 4.41], [-0.65, 3.8], [-0.25, 2.4], [0, 0],
-    ], 24)
-    for (let j = 0; j < 6; j++)
-      cab.drum(cream, 3.94 * Math.cos((TAU * j) / 6), -3.9, 3.94 * Math.sin((TAU * j) / 6), 0.17, 0.17, 3, 5)
-    cab.finish(true, enamel).name = 'Gondola'
-    cabins.push(cab.group)
+    // The outriggers keep the view open past the rim. Share the five
+    // liveries across the wheel, each with an independent suspension.
+    wheel.beam(ink, point(55.5, -5.5), point(55.5, 5.5), 0.6)
+    cabins[i].position.set(...point(55.5, 0))
   }
   const rng = random(819)
   for (const s of [-1, 1])
@@ -297,9 +284,13 @@ export function pier(root) {
   }
   m.finish(true)
   wheel.finish(true, enamel)
+  const waves = cabins.map(greetings)
   return (t) => {
     spin(t)
     wheel.group.rotation.z = t * 0.035
-    cabins.forEach((c, i) => (c.rotation.z = -t * 0.035 + 0.024 * Math.sin(t * 1.5 + i)))
+    cabins.forEach((c, i) => {
+      c.rotation.z = -wheel.group.rotation.z + 0.024 * Math.sin(t * 1.5 + i)
+      waves[i](t + i * 2.4)
+    })
   }
 }

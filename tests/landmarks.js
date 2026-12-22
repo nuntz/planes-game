@@ -124,16 +124,48 @@ test('the pier gondolas stay upright and clear the boarding deck through a revol
     root.updateMatrixWorld()
     for (const car of cars) {
       assert.ok(point.copy(up).transformDirection(car.matrixWorld).dot(up) > 0.999)
-      const body = car.children[0]
-      if (point.setFromMatrixPosition(body.matrixWorld).y > 26) continue
-      const { position } = body.geometry.attributes
-      for (let k = 0; k < position.count; k++) {
-        point.fromBufferAttribute(position, k).applyMatrix4(body.matrixWorld)
-        // The corner posts rise another two metres above the platform.
-        const x = Math.abs(point.x)
-        const post = x > 11.5 && x < 12.5 && Math.abs(point.z) > 2.8
-        assert.ok(point.y > (post ? 18 : 16))
+      if (point.setFromMatrixPosition(car.matrixWorld).y > 26) continue
+      car.traverse((body) => {
+        if (!body.isMesh) return
+        const { position } = body.geometry.attributes
+        for (let k = 0; k < position.count; k++) {
+          point.fromBufferAttribute(position, k).applyMatrix4(body.matrixWorld)
+          // The corner posts rise another two metres above the platform.
+          const x = Math.abs(point.x)
+          const post = x > 11.5 && x < 12.5 && Math.abs(point.z) > 2.8
+          assert.ok(point.y > (post ? 18 : 16))
+        }
+      })
+    }
+  }
+})
+
+test('alpine gondolas hang upright from the rolling carriages and settle level at both stations', () => {
+  const root = new T.Group()
+  const update = landmarksArt.castle(root)
+  const cars = root.getObjectsByProperty('name', 'Alpine gondola')
+  assert.equal(cars.length, 2)
+  const up = new T.Vector3(0, 1, 0)
+  const point = new T.Vector3()
+  const { x, base, z } = hillSites.castle
+  for (let i = 0; i <= 160; i++) {
+    update((i * Math.PI) / (160 * 0.062))
+    root.updateMatrixWorld()
+    for (const car of cars) {
+      const truck = car.parent.getObjectByName('Cable carriage')
+      assert.ok(point.copy(up).transformDirection(car.matrixWorld).dot(up) > 0.999)
+      if (i === 80) assert.ok(truck.rotation.z < -1)
+      if (i === 0 || i === 160) {
+        assert.ok(Math.abs(truck.rotation.z) < 1e-8)
+        assert.ok(Math.abs(car.rotation.x) + Math.abs(car.rotation.z) < 1e-8)
       }
+      // Include the projecting skis, steps and underside in the clearance.
+      const box = new T.Box3().setFromObject(car, true)
+      for (const dx of [box.min.x, box.max.x])
+        for (const dz of [box.min.z, box.max.z])
+          assert.ok(box.min.y + base > height(x + dx, z + dz))
+      if (box.min.x < 110) assert.ok(box.min.y >= 10 - 0.01)
+      if (box.max.x > 442) assert.ok(box.min.y >= hillSites.castle.benches[1][1] - 0.01)
     }
   }
 })

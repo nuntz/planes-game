@@ -76,6 +76,7 @@ export default async function coast(page, shot, tour = false) {
   const pier = landmarks[0]
   await view('shore', { x: -310, z: -175 }, 95, 228, 169, 23)
   await view('wheel', pier, 63, 149, 61, 65)
+  await view('gondola', { ...pier, x: pier.x + 55, offset: 0.78 }, 16, -19, 86, 85)
   await view('plaza', { ...pier, x: pier.x + 111 }, 19, 54, 35, 17)
   await view('plaza-pass', { ...pier, x: pier.x + 111 }, 36, 120, 55, 19)
   const colony = { ...landmarks[6], x: landmarks[6].x + 125, z: landmarks[6].z + 86 }
@@ -88,6 +89,8 @@ export default async function coast(page, shot, tour = false) {
   await view('stream', { ...landmarks[5], x: -6220, z: 119 }, -83, 138, 246, -37)
   await view('falls', landmarks[5], -137, 272, 113, -24)
   await view('lift', landmarks[7], 356, 422, 48, -149)
+  const crossing = { ...landmarks[7], x: landmarks[7].x + 277.5, offset: 0.715 }
+  await view('cable-cars', crossing, 16, -31, -350, -350, 210, Math.PI / 0.124)
   await view('launch', landmarks[4], 181, 319, 109, 86, 210, 13)
   for (const p of landmarks.slice(1)) {
     await view(p.id, p, 155, 365, 193, 51)
