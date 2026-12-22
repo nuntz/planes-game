@@ -86,7 +86,7 @@ function strip(across, rows, point) {
   return smooth(g)
 }
 
-export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink, metal, ball }) {
+export function canopy(root, add, { real, frame, simple, long, rad, shell, paint, ink, metal, ball }) {
   function pane(g) {
     if (simple) return add(g, '#18456a')
     const mesh = new T.Mesh(g, glass)
@@ -142,10 +142,10 @@ export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink,
   const jet = [3, 8, 10].includes(frame)
   const cabin = [2, 6, 9].includes(frame)
   const compact = [1, 5, 12].includes(frame)
-  const width = cabin ? 0.6 : glider ? 0.38 : jet ? 0.49 : 0.51
-  const rise = cabin ? 0.56 : glider ? 0.5 : jet ? 0.37 : 0.455
-  const length = cabin ? 1.48 : compact ? 1.06 : glider ? 1.56 : jet ? 1.51 : 1.33
-  const sill = rad * 1.15 + 0.082
+  const width = cabin ? 0.6 : glider ? 0.38 : jet ? 0.49 : real ? 0.45 : 0.51
+  const rise = cabin ? 0.56 : glider ? 0.5 : jet ? 0.37 : real ? 0.42 : 0.455
+  const length = cabin ? 1.48 : compact ? 1.06 : glider ? 1.56 : jet ? 1.51 : real ? 1.4 : 1.33
+  const sill = rad * 1.15 + (real ? 0.04 : 0.082)
   const center = -0.73 * long - (jet ? 0.16 : 0) + (compact ? 0.3 : 0)
   ball(0, sill, center, Math.max(width, rise))
   // Bend the sill down the shoulders of the fuselage. Narrow the rear
@@ -194,7 +194,7 @@ export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink,
     const r = Math.sqrt(1 - z * z)
     return bubble(Math.cos(a) * (r + lift), Math.sin(a) * (r + lift), z)
   }
-  if (cabin) add(strip(40, 2, (u, v) => arch(u, (v - 0.5) * 0.08, v === 0.5 ? 0.035 : 0, true)), paint)
+  if (cabin || real) add(strip(40, 2, (u, v) => arch(u, (v - 0.5) * 0.08, v === 0.5 ? 0.035 : 0, true)), paint)
   add(
     strip(40, 4, (u, v) => arch(u, (v - 0.5) * 0.083, v === 0 || v === 1 ? -0.008 : 0.018)),
     ink,

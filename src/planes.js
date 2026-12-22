@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { livery } from './deliveries.js'
 import { airframes, outlines } from './airframes.js'
 import { canopy } from './canopy.js'
@@ -103,7 +103,7 @@ export function paintGeometry(g, color) {
 // Each half of the texture covers a square inboard of the first tip
 // stripe. Centre the emblems in that space to clear the landing lights.
 const emblemSize = 1.5
-function wingPaint(coords, uv, number, paint, trim) {
+function wingPaint(coords, uv, number, paint, trim, seams) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 256
@@ -123,6 +123,9 @@ function wingPaint(coords, uv, number, paint, trim) {
   }
   c.fill()
 
+  c.fillStyle = groove
+  for (const [u, v] of seams) c.fillRect(u * 512, 256 - v * 256, 3, 1.5)
+
   // Fit the visible ink, including the overhang of italic digits, even
   // when the platform substitutes a different bold face.
   c.fillStyle = trim
@@ -139,16 +142,52 @@ function wingPaint(coords, uv, number, paint, trim) {
   g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.computeVertexNormals()
-  const material = mat.clone()
+  const material = (seams.length ? aged : mat).clone()
   material.vertexColors = false
   material.map = new T.CanvasTexture(canvas)
   material.map.anisotropy = 8
   material.map.colorSpace = T.SRGBColorSpace
-  const mesh = new T.Mesh(g, material)
+  const mesh = new T.Mesh(seams.length ? toCreasedNormals(g, 0.55) : g, material)
   mesh.name = 'wingPaint'
   return mesh
 }
 const cache = new Map()
+
+// Panel lines, rivets and exhaust stains multiply the Firefly's paint, so
+// every livery can share them. The wings are drawn from above in the first
+// 640 rows, the body and fin from the side below.
+const groove = '#18203a66'
+let weathering
+const plan = (x, z) => [Math.abs(x) / 6, (z + 2.2) / 10.4]
+const profile = (z, y) => [(z + 4.2) / 8.6, 0.625 + (1.7 - y) / 7.2]
+function engrave([x, y], [u, v], step = 1) {
+  const n = Math.ceil((Math.hypot(u - x, v - y) * 1024) / step)
+  for (let i = 0; i <= n; i++)
+    weathering.fillRect(mix(x, u, i / n) * 1024 - 0.75, mix(y, v, i / n) * 1024 - 0.75, 1.5, 1.5)
+}
+// A seam with a line of rivets on either side.
+function riveted(a, b) {
+  engrave(a, b)
+  const across = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1])
+  for (const d of [-0.005, 0.005]) {
+    const move = ([u, v]) => (across ? [u, v + d] : [u + d, v])
+    engrave(move(a), move(b), 7)
+  }
+}
+function finished(parts) {
+  const g = toCreasedNormals(mergeGeometries(parts), 0.55)
+  const { array } = g.attributes.position
+  const uv = []
+  for (let i = 0; i < array.length; i += 9) {
+    const wing = Math.abs(array[i] + array[i + 3] + array[i + 6]) > 2
+    for (let k = i; k < i + 9; k += 3)
+      uv.push(...(wing ? plan(array[k], array[k + 2]) : profile(array[k + 2], array[k + 1])))
+  }
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  return g
+}
+const aged = mat.clone()
+aged.shininess = 70
 // The same three blades are visible at rest, on the apron and in flight.
 const blades = mergeGeometries(
   [0, 1, 2].flatMap((j) => {
@@ -159,9 +198,26 @@ const blades = mergeGeometries(
     ]
   }),
 )
+// The Firefly has twisted blades that taper towards a rounded tip.
+const twisted = mergeGeometries(
+  [0, 1, 2].map((j) => {
+    const g = new T.BoxGeometry(1, 1.63, 1, 4, 24).translate(0, 0.815, 0)
+    const { position } = paintGeometry(g, ink).attributes
+    const tip = new T.Color(0xffdc65)
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), t = y / 1.63
+      const w = (0.14 + t * (0.37 - 0.32 * t)) * Math.sqrt(1 - clamp(t * 8 - 7) ** 2)
+      const z = position.getZ(i) * (0.09 - 0.07 * t) * (1.05 - 4 * x * x)
+      const a = 1.02 - 0.72 * t
+      position.setXYZ(i, w * x * Math.cos(a) - z * Math.sin(a), y, w * x * Math.sin(a) + z * Math.cos(a))
+      if (t > 0.91) tip.toArray(g.attributes.color.array, i * 3)
+    }
+    return toCreasedNormals(g.rotateZ((TAU * j) / 3), 0.7)
+  }),
+)
 const disk = new T.CircleGeometry(1.63, 36)
 function propeller(plane, material, x, z) {
-  const rotor = new T.Mesh(blades, material)
+  const rotor = new T.Mesh(plane.userData.id ? blades : twisted, material)
   rotor.position.set(x, 0, z)
   // Shorter blades clear the cabin between the two nacelles.
   if (x) rotor.scale.setScalar(0.88)
@@ -282,6 +338,23 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     twin = [2, 7, 11].includes(f)
   const [span, chord, tip, sweep, rise, outline, tailStyle, length] = airframes[name]
   const long = f === 7 || f === 4 ? length : 1
+  // The Firefly pilots a more realistic airframe. Keep its collision hull,
+  // span and lights identical in the simplified traffic mesh.
+  const real = name === 'Firefly', fine = real && !simple
+  const beveled = !simple && !real
+  const engraving = fine && !weathering
+  if (engraving) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1024
+    weathering = canvas.getContext('2d')
+    weathering.fillStyle = 'white'
+    weathering.fillRect(0, 0, 1024, 1024)
+    weathering.fillStyle = groove
+    aged.map = new T.CanvasTexture(canvas)
+    aged.map.flipY = false
+    aged.map.anisotropy = 8
+    aged.map.colorSpace = T.SRGBColorSpace
+  }
   const stacked = f === 1 || f === 12
   const radial = stacked || (f === 9 && tailStyle === 'round') || name === 'Bumblebee'
   // Build a chain of overlapping collision spheres along each modeled surface.
@@ -381,7 +454,15 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     else g.computeVertexNormals()
     add(g, c)
   }
-  for (let j = 1; j < shell.length; j++)
+  function skin(a, b, color) {
+    for (let j = 0; j < a.length; j++) {
+      const k = (j + 1) % a.length
+      const shade = color(j)
+      if (shade != null) faces([a[j], b[j], b[k], a[j], b[k], a[k]], shade)
+    }
+  }
+  if (fine) fuselage()
+  for (let j = 1; !fine && j < shell.length; j++)
     for (let i = 0; i < N; i++) {
       const a = shell[j - 1],
         b = shell[j],
@@ -400,7 +481,71 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         ],
       )
     }
-  canopy(root, add, { frame: f, simple, long, rad, shell, paint: p, ink, metal, ball })
+  // Half width, spine and keel in centimetres every half metre, from the spinner to the tail.
+  function fuselage() {
+    const loft = new T.CatmullRomCurve3(
+      [
+        [37, 37, -37], [50, 53, -60], [55, 60, -71], [58, 64, -74], [61, 67, -76], [63, 69, -77],
+        [64, 70, -77], [63, 73, -75], [59, 77, -71], [52, 76, -63], [44, 70, -53], [35, 61, -41],
+        [26, 51, -29], [18, 41, -17], [10, 32, -5], [2, 22, 10],
+      ].map((row) => new T.Vector3(...row).divideScalar(100)),
+    )
+    const hoop = (j) => {
+      const { x, y, z } = loft.getPoint(j / 90)
+      return Array.from({ length: 40 }, (_, i) => {
+        const a = (TAU * i) / 40
+        return [x * Math.cos(a), (y + z + (y - z) * Math.sin(a)) / 2, j / 12 - 3.4]
+      })
+    }
+    for (let j = 1; j <= 90; j++)
+      skin(hoop(j - 1), hoop(j), (i) => {
+        const up = Math.sin((TAU * (i + 0.5)) / 40)
+        // A matte panel ahead of the windscreen keeps glare off the glass.
+        if (up > 0.8 && j > 9 && j < 24) return ink
+        return Math.abs(up + 0.12) < 0.12 || j === 8 ? trim : p
+      })
+    // An ogive spinner, carburettor intake and radiator bath.
+    add(
+      new T.LatheGeometry(
+        [[0.38, 0], [0.385, 0.08], [0.34, 0.26], [0.25, 0.44], [0.13, 0.58], [0.05, 0.63], [0, 0.64]].map(
+          (point) => new T.Vector2(...point),
+        ),
+        36,
+      ),
+      ink, 0, 0, -3.42, -Math.PI / 2,
+    )
+    oval(p, 0, -0.56, -2.86, 0.23, 0.2, 0.62)
+    tube(ink, 0, -0.6, -3.24, 0.13, 0.22)
+    oval(p, 0, -0.7, 0.72, 0.34, 0.24, 1.08)
+    add(new T.BoxGeometry(0.44, 0.17, 0.12), ink, 0, -0.8, -0.02)
+    brace(ink, [0, 0.7, 0.86], [0, 1.2, 0.98], 0.018)
+    for (const side of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const z = i * 0.2 - 2.62
+        brace('#5d6068', [side * 0.5, 0.21, z], [side * 0.67, 0.19, z + 0.15], 0.052)
+      }
+    if (!engraving) return
+    for (const z of [-3.05, -2, -1.35, 0.62, 1.4, 2.15, 2.8]) riveted(profile(z, -1), profile(z, 0.78))
+    riveted(profile(-3.3, 0.36), profile(-1.35, 0.42))
+    riveted(profile(-1.35, 0.28), profile(3.3, 0.18))
+    riveted(profile(-3.3, -0.4), profile(2.8, -0.16))
+    // Access hatch behind the cockpit and louvres on the lower cowling.
+    const slot = (z, y, w, h) => {
+      const [u, v] = profile(z, y)
+      weathering.fillRect(u * 1024, v * 1024, w, h)
+    }
+    for (let i = 0; i < 6; i++) slot(i * 0.09 - 2.6, -0.2, 3, 27)
+    slot(0.8, 0.3, 46, 2)
+    slot(0.8, -0.06, 46, 2)
+    slot(0.8, 0.3, 2, 51)
+    slot(1.18, 0.3, 2, 51)
+    for (let i = 0; i < 80; i++) {
+      weathering.fillStyle = `rgba(20,16,18,${0.42 * Math.min(1, i / 24) * (1 - i / 80) ** 1.4})`
+      slot(i / 30 - 2.4, 0.24, 4, 9 + i * 0.09)
+    }
+    weathering.fillStyle = groove
+  }
+  canopy(root, add, { real, frame: f, simple, long, rad, shell, paint: p, ink, metal, ball })
   if (radial) {
     add(new T.CircleGeometry(rad * 1.01, N).scale(1, 1.1, 1), ink, 0, 0, -3.39)
     tube(metal, 0, 0, -3.39, 0.37, 0.12)
@@ -409,7 +554,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       box(metal, -0.47 * Math.sin(a), 0.47 * Math.cos(a), -3.407, 0.063, 0.21, 0.024, a)
     }
   }
-  if (!simple && f !== 7) {
+  if (beveled && f !== 7) {
     // Dorsal trim and cooling slots aft of the canopy.
     for (let k = 0; k < 4; k++) {
       const t = 0.18 + k * 0.129
@@ -445,18 +590,20 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   function hinge(start, name, a, b, side = 1) {
     const origin = new T.Vector3(...a)
     const axis = new T.Vector3(...b).sub(origin).normalize().multiplyScalar(side)
-    const geometry = mergeGeometries(parts.splice(start)).translate(-a[0], -a[1], -a[2])
-    const panel = new T.Mesh(geometry, mat)
+    const pieces = parts.splice(start)
+    const geometry = (fine ? finished(pieces) : mergeGeometries(pieces)).translate(-a[0], -a[1], -a[2])
+    const panel = new T.Mesh(geometry, fine ? aged : mat)
     panel.name = name
     panel.position.copy(origin)
     panel.userData.hinge = axis.toArray()
     root.add(panel)
   }
   const paintedTop = [],
-    paintUV = []
+    paintUV = [],
+    seams = []
   function wing(s, y, z, len, chord, tip, sweep, up, tail = false) {
     const main = !tail && y === wingY
-    const shape = tail ? (tailStyle === 'round' ? 'round' : 'clip') : outline
+    const shape = tail ? (tailStyle === 'round' || real ? 'round' : 'clip') : outline
     const [bend, arch, bulge, rake, curl, cap] = outlines[shape]
     const split = twin ? 0.64 : 0.56
     const shoulder = main && wingY > 0
@@ -480,6 +627,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       if (marked) segs.push(paintStart)
       if (end < 0.89) segs.push(0.89)
       segs.push(stripeStart, 0.746, 0.79, 0.989)
+      if (fine) segs.push(0.11, 0.125, 0.145, 0.17, 0.25, 0.32, 0.38, 0.5, 0.62, 0.84, 0.925, 0.975, 0.995)
     }
     segs.sort((a, b) => a - b)
     // Interpolate two straight hinge runs. Turn up, round off or sweep
@@ -512,6 +660,16 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       const [x, cy, cz, w] = station(t)
       const fillet = main && delta ? (f === 10 ? 0.52 : 0.26) * Math.max(0, 1 - t / start) : 0
       const h = Math.min((tail ? 0.087 : 0.153) * (1 - 0.59 * t) + fillet, 0.15 * w)
+      if (fine) {
+        // A cambered airfoil, faired into the side of the fuselage.
+        const root = main ? 0.3 * clamp(1 - (t * len - 0.56) / 0.5) ** 2 : 0
+        const rear = tail ? 0.12 : 0.18
+        return [
+          [-0.51, 0], [-0.503, 0.22], [-0.482, 0.44], [-0.44, 0.67], [-0.37, 0.89], [-0.27, 1.05],
+          [-0.15, 1.1], [0, 1], [rear, 0.72], [0.54, 0],
+          [rear, -0.46], [0, -0.62], [-0.2, -0.7], [-0.36, -0.63], [-0.45, -0.44], [-0.496, -0.2],
+        ].map(([a, b]) => [x, cy + b * (h + (b > 0 ? root : 0)), cz + a * w])
+      }
       return [
         [x, cy, cz - w * 0.51],
         [x, cy + h, cz - w * (tail ? 0.36 : 0.34)],
@@ -521,8 +679,23 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         [x, cy - h * 0.67, cz - w * 0.38],
       ]
     }
+    const te = fine ? 9 : 3
     function seal(a) {
-      faces([a[0], a[1], a[2], a[0], a[2], a[3], a[0], a[3], a[4], a[0], a[4], a[5]], p)
+      faces(a.slice(2).flatMap((point, i) => [a[0], a[i + 1], point]), p)
+    }
+    const print = ([x, , z], row) => {
+      const inset = (stripeStart * len - Math.abs(x)) / emblemSize
+      const middle = mix(row[0][2], row[te - 1][2], 0.43 / 0.69)
+      return [s < 0 ? inset / 2 : 1 - inset / 2, 0.5 + (middle - z) / emblemSize]
+    }
+    if (engraving && s > 0) {
+      const spot = (t, c) => {
+        const [x, , z, w] = station(t)
+        return plan(x, z + c * w)
+      }
+      for (const c of tail ? [-0.2] : [-0.3, -0.02])
+        for (let t = 0.1; t < 0.93; t += 0.04) riveted(spot(t, c), spot(t + 0.04, c))
+      for (const t of tail ? [0.35, 0.6] : [0.24, 0.33, 0.42, 0.79, 0.89]) riveted(spot(t, -0.49), spot(t, 0.18))
     }
     if (inset) seal(section(inset))
     if (main) {
@@ -550,8 +723,12 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       const distance = twin ? (jet ? 3.2 : 4.18) : 2.15
       const [x, cy, cz] = section(distance / len)[0]
       if (simple) {
-        root.userData.lens = [distance, cy, cz - 0.24]
-        tube(metal, x, cy, cz - 0.04, 0.16, 0.36)
+        root.userData.lens = [distance, cy, cz + (real ? 0.015 : -0.24)]
+        if (!real) tube(metal, x, cy, cz - 0.04, 0.16, 0.36)
+      } else if (real) {
+        // Flush lamps, set into the leading edge.
+        tube(ink, x, cy, cz + 0.06, 0.126, 0.09)
+        landingLamp(root, x, cy, cz + 0.015)
       } else {
         oval(seam, x, cy, cz + 0.14, 0.194, 0.153, 0.35)
         tube(metal, x, cy, cz - 0.16, 0.163, 0.12, 0.151)
@@ -562,36 +739,32 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     function paintTop(a, b) {
       // Use the actual skin triangles and follow the chord midpoint as
       // the wing sweeps back. Both markings read upright from behind.
-      for (const [row, i] of [[a, 1], [b, 1], [b, 2], [a, 1], [b, 2], [a, 2]]) {
-        const [x, y, z] = row[i]
-        const inset = (stripeStart * len - Math.abs(x)) / emblemSize
-        const middle = (row[1][2] + row[2][2]) / 2
-        paintedTop.push(x, y, z)
-        paintUV.push(s < 0 ? inset / 2 : 1 - inset / 2, 0.5 + (middle - z) / emblemSize)
-      }
-    }
-    function skin(a, b, color) {
-      for (let j = 0; j < a.length; j++) {
-        const k = (j + 1) % a.length
-        const shade = color(j)
-        if (shade != null) faces([a[j], b[j], b[k], a[j], b[k], a[k]], shade)
-      }
+      for (let i = fine ? 0 : 1; i < te - 1; i++)
+        for (const [row, k] of [[a, i], [b, i], [b, i + 1], [a, i], [b, i + 1], [a, i + 1]]) {
+          paintedTop.push(...row[k])
+          paintUV.push(...print(row[k], row))
+        }
+      for (let i = 0; fine && i < 60; i++)
+        for (const c of [0.21, 0.49]) {
+          const at = (row) => print([row[0][0], 0, mix(row[0][2], row[te - 1][2], c / 0.69)], row)
+          seams.push(at(a).map((n, k) => mix(n, at(b)[k], i / 60)))
+        }
     }
     // Cut all the way through the tapered airfoil. Both halves get a
     // dark hinge face, visible from below when the control deflects.
     function cut(t) {
       const row = section(t)
-      const [x, cy, z] = row[3]
+      const [x, cy, z] = row[te]
       const w = z - row[0][2]
       const pivot = z - w * (tail ? 0.38 : 0.33)
       function at(point) {
         return [x, mix(cy, point[1], (z - pivot) / (z - point[2])), pivot]
       }
-      const top = at(row[2]),
-        bottom = at(row[4])
+      const top = at(row[te - 1]),
+        bottom = at(row[te + 1])
       return {
-        fixed: [row[0], row[1], row[2], top, bottom, row[4], row[5]],
-        panel: [top, row[3], bottom],
+        fixed: [...row.slice(0, te), top, bottom, ...row.slice(te + 1)],
+        panel: [top, row[te], bottom],
         pivot: [x, cy, pivot],
       }
     }
@@ -623,10 +796,10 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
           const strap = straps.some((u) => Math.abs(mid - u) < gap)
           const color = mid < from + gap || mid > to - gap ? seam : band(t)
           skin(a.panel, b.panel, (j) => [null, band(t), seam][j])
-          const u = strap ? 0.02 : 0.11
-          const v = strap ? 0.28 : 0.16
+          const u = strap ? 0.02 : fine ? 0.04 : 0.11
+          const v = strap ? (fine ? 0.17 : 0.28) : 0.16
           stripe(a.panel, b.panel, 0, u, seam)
-          stripe(a.panel, b.panel, u, v, strap ? metal : edge)
+          stripe(a.panel, b.panel, u, v, strap ? metal : fine ? color : edge)
           stripe(a.panel, b.panel, v, 1, color)
           a = b
           left = t
@@ -650,7 +823,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       const b = moving ? cut(t).fixed : section(t)
       const color = simple ? (t === end ? trim : p) : band(t)
       const emblem = marked && from >= paintStart && t <= stripeStart
-      const highlight = !simple && !tail && color === trim
+      const highlight = beveled && !tail && color === trim
       if (emblem) paintTop(a, b)
       if (highlight) {
         stripe(a, b, 0, 0.64, trim)
@@ -658,10 +831,10 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         stripe(a, b, 0.73, 1, trim)
       }
       skin(a, b, (j) => {
-        if ((j === 1 && emblem) || (j === 0 && highlight)) return
+        if ((emblem && j < te - 1 && (fine || j)) || (j === 0 && highlight)) return
         if (j === a.length - 1 && jet) return metal
-        if (moving && j === 3) return seam
-        return !simple && j === 0 && color === p ? edge : color
+        if (moving && j === te) return seam
+        return beveled && j === 0 && color === p ? edge : color
       })
       if (t === 1) seal(b)
     }
@@ -677,6 +850,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     const cant = Math.sign(x) * (f === 11 ? 0.06 : winglet ? 0.48 : 0.27 + rake * 0.35)
     const point = ([a, b]) => [x + cant * b * size, y + b * size, z + (a + rake * b) * size]
     for (const h of [0.45, 1.22]) ball(...point([0, h]), size * 0.48)
+    if (fine) return tapered(...point([0, 0]))
     let front = [[-1.33, 0], [-0.18, 1.64]]
     if (winglet || f === 10) front = [[-0.91, 0], [-0.18, 1.64]]
     else if (round) front = [[-1.17, 0], [-0.92, 0.46], [-0.74, 1.16], [-0.61, 1.41], [-0.39, 1.58], [-0.16, 1.64]]
@@ -738,6 +912,36 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     const first = parts.length
     plate([bottom, top, ...rear, corner])
     hinge(first, 'rudder', a, b)
+  }
+  // A thin fin with a rounded leading edge, blended into the spine.
+  function tapered(x, y, z) {
+    const post = (b) => 0.27 - 0.122 * b
+    function row(b, rudder) {
+      const u = clamp((b - 1.5) / 0.14)
+      const half = 0.066 * Math.sqrt(1 - clamp((b - 1.54) / 0.1) ** 2)
+      const front = -1.33 + 0.7 * b - 2 * clamp(1 - b / 0.95) ** 2 + 0.38 * u * u
+      const rear = 0.68 - 0.15 * b - 0.12 * u * u
+      const outline = rudder
+        ? [[post(b), 1], [rear - 0.15, 1], [rear, 0.12]]
+        : [[front, 0], [front + 0.014, 0.4], [front + 0.05, 0.75], [front + 0.12, 1], [post(b), 1]]
+      return [...outline, ...outline.slice().reverse()].map(([a, w], i) => [
+        x + (i < outline.length ? w : -w) * half, y + b, z + a,
+      ])
+    }
+    function sheet(from, rudder) {
+      const rows = [from, 0.5, 0.7, 0.95, 1.085, 1.275, 1.4025, 1.4775, 1.54, 1.58, 1.61, 1.63, 1.64]
+      rows.slice(1).forEach((b, i) =>
+        skin(row(rows[i], rudder), row(b, rudder), () => (b === 1.275 || b === 1.4775 ? trim : p)),
+      )
+    }
+    sheet(0, false)
+    const a = [x, y + 0.23, z + post(0.23)], b = [x, y + 1.6, z + post(1.6)]
+    brace(seam, a, b, 0.06)
+    const first = parts.length
+    sheet(0.23, true)
+    hinge(first, 'rudder', a, b)
+    if (!engraving) return
+    riveted(profile(z - 0.5, 0.45), profile(z - 0.1, 1.6))
   }
   function brace(color, from, to, radius = 0.05) {
     const a = new T.Vector3(...from), b = new T.Vector3(...to)
@@ -815,7 +1019,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         add(new T.CylinderGeometry(r, r, d, 16), color, x, -1.48, -0.6, 0, 0, Math.PI / 2)
     }
   }
-  if (paintedTop.length) root.add(wingPaint(paintedTop, paintUV, number, p, trim))
+  if (paintedTop.length) root.add(wingPaint(paintedTop, paintUV, number, p, trim, seams))
   if (![3, 8, 10, 11].includes(f)) fin(0, 0.05, tailZ, finSize)
   for (let x of twin ? [-2.24, 2.24] : [0]) {
     if (twin) {
@@ -846,11 +1050,11 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         tube(ink, x, 0, 0.74, 0.21, 0.09)
         tube(trim, x, 0, 0.43, 0.51, 0.135)
       }
-      oval(ink, x, 0, z, 0.39, 0.39, 0.46)
+      if (!fine) oval(ink, x, 0, z, 0.39, 0.39, 0.46)
       root.userData.propellers.push([x, z])
     }
   }
-  root.add(new T.Mesh(mergeGeometries(parts), mat))
+  root.add(fine ? new T.Mesh(finished(parts), aged) : new T.Mesh(mergeGeometries(parts), mat))
   root.userData.span = span
   root.userData.hull = hull
   cache.set(key, root)
