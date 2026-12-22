@@ -43,6 +43,7 @@ try {
       : ipad
         ? 'https://game.test/'
         : new URL('dist/Planes.html', import.meta.url).href
+  if (process.argv.includes('clouds') || process.argv.includes('all')) await checkCloudOcclusion(p)
   if (fps) await (await import('./tests/fps.js')).default(p, url)
   else await checks(p, url)
   assert.deepEqual(errors, [])
@@ -98,4 +99,22 @@ async function checks(p, url) {
     await (await import('./tests/obstacles-browser.js')).default(p, shot)
   if (process.argv.includes('gear')) await (await import('./tests/gear-browser.js')).default(p, shot)
   if (process.argv.includes('landing')) await (await import('./tests/landing.js')).default(p, shot)
+}
+
+async function checkCloudOcclusion(page) {
+  const { build } = await import('vite')
+  const [{ output }] = await build({
+    logLevel: 'error',
+    build: {
+      write: false,
+      lib: { entry: 'tests/cloud-occlusion.js', name: 'occlusion', formats: ['iife'] },
+    },
+  })
+  const results = await page.evaluate(output[0].code + '\nocclusion()')
+  console.table(results)
+  for (const { leaks, visible, foreground, error } of results) {
+    assert.equal(error, 0)
+    assert.ok(visible > 0 && foreground > 0, 'both distant clouds and foreground fog should be visible')
+    assert.equal(leaks, 0, 'a cloud behind the peak changed its pixels')
+  }
 }

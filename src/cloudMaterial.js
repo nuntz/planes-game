@@ -1,6 +1,17 @@
 import * as T from 'three'
 import { airGLSL, skyGradientGLSL, sunlight } from './lighting.js'
 import { cloudShapes, extent, turbulence } from './cloudShapes.js'
+import { coastLayer } from './reflections.js'
+
+// Stop slightly short of the slope so neighbouring rays can still share
+// foreground mist over small bumps. Test that same limit when upsampling.
+const terrainGLSL = `
+  uniform sampler2D terrain;
+  float cloudLimit(vec2 uv) {
+    float depth=texture2D(terrain,uv).r;
+    return depth-.01*(1.-depth);
+  }
+`
 
 export function cloudMaterial() {
   return new T.ShaderMaterial({
@@ -10,6 +21,8 @@ export function cloudMaterial() {
       vapor: { value: turbulence() },
       bounds: { value: extent },
       clearRadius: { value: 38 },
+      terrain: { value: null },
+      imageSize: { value: new T.Vector2() },
     },
     transparent: true,
     depthWrite: true,
@@ -35,6 +48,8 @@ export function cloudMaterial() {
     fragmentShader: `
       precision highp sampler3D;
       uniform sampler3D volume, vapor;
+      ${terrainGLSL}
+      uniform vec2 imageSize;
       uniform vec3 bounds, sunDir;
       uniform float time, immersion, visibility, flash, clearRadius;
       ${skyGradientGLSL}
@@ -88,7 +103,12 @@ export function cloudMaterial() {
         vec3 reciprocal=(step(vec3(0.),ray)*2.-1.)/max(abs(ray),vec3(1e-6));
         vec3 start=min(-eye*reciprocal,(bounds-eye)*reciprocal);
         float t=max(clearRadius/scale,max(start.x,max(start.y,start.z)));
-        if(t>=end || t*scale>=7400.) discard;
+        // Clip each bank before blending. Otherwise a thin foreground
+        // wisp gives everything behind the ridge its own near depth.
+        float depth=cloudLimit(gl_FragCoord.xy/imageSize);
+        float surface=projectionMatrix[3].z/(2.*depth-1.+projectionMatrix[2].z);
+        float stop=min(end,end*gl_FragCoord.w*surface);
+        if(t>=stop || t*scale>=7400.) discard;
         float edge=dot(normalize(worldRay),sunDir);
         float glow=pow(max(0.,edge),7.);
         vec3 flow=tile.xyz+time*vec3(.048,-.115,.052);
@@ -99,7 +119,7 @@ export function cloudMaterial() {
         float alpha=0., irradiance=0., height=0., range=0.;
         float first=end;
         for(int i=0;i<44;i++){
-          if(t>=end || alpha>.99) break;
+          if(t>=stop || alpha>.99) break;
           vec3 p=eye+t*ray;
           float shape=field(p);
           if(shape < -2.4){
@@ -174,6 +194,12 @@ export function cloudPass(scene, clouds) {
   const layer = new T.Scene()
   layer.add(clouds)
   const image = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1) })
+  const terrain = new T.WebGLRenderTarget(1, 1, {
+    format: T.RedFormat,
+    depthTexture: new T.DepthTexture(1, 1),
+  })
+  const depth = new T.MeshDepthMaterial({ side: T.DoubleSide, colorWrite: false })
+  clouds.material.uniforms.terrain.value = terrain.depthTexture
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -182,6 +208,7 @@ export function cloudPass(scene, clouds) {
       ...sunlight,
       radiance: { value: image.texture },
       depths: { value: image.depthTexture },
+      terrain: { value: terrain.depthTexture },
     },
     vertexShader: `
       varying vec2 coord;
@@ -197,17 +224,42 @@ export function cloudPass(scene, clouds) {
       varying vec2 coord;
       varying vec3 source;
       uniform sampler2D radiance, depths;
+      ${terrainGLSL}
       uniform float night, cloud, immersion;
       uniform bool rich;
+      // Reconstruct only from rays stopped at or before this surface.
+      // A sky ray beside the summit may contain both fog and distant cloud.
+      vec4 overLand(vec2 size, float surface) {
+        vec2 p=coord*size-.5;
+        vec2 f=fract(p);
+        vec4 sum=vec4(0.);
+        float total=0.;
+        for(int i=0;i<4;i++) {
+          vec2 corner=vec2(i&1,i>>1);
+          vec2 pixel=clamp(floor(p)+corner,vec2(0.),size-1.);
+          vec2 uv=(pixel+.5)/size;
+          if(cloudLimit(uv)>surface) continue;
+          vec2 w=mix(1.-f,f,corner);
+          sum+=texelFetch(radiance,ivec2(pixel),0)*(w.x*w.y);
+          total+=w.x*w.y;
+        }
+        return sum/max(total,1e-6);
+      }
       void main() {
         // Filter neighbouring integration phases together. Thin edges
         // stay premultiplied to prevent dark halos against a bright sky.
-        vec2 tap=.36/vec2(textureSize(radiance,0));
+        vec2 size=vec2(textureSize(radiance,0));
+        vec2 tap=.36/size;
         vec4 bank=.25*(texture2D(radiance,coord+tap)+texture2D(radiance,coord-tap)
                    +texture2D(radiance,coord+vec2(tap.x,-tap.y))
                    +texture2D(radiance,coord-vec2(tap.x,-tap.y)));
         // Transparent texels can still carry moonlight at night.
         if(bank.a==0. && (!rich || night<=.5)) discard;
+        float surface=texelFetch(terrain,ivec2(gl_FragCoord.xy),0).r;
+        if(surface<1.) {
+          bank=overLand(size,surface);
+          if(bank.a==0.) discard;
+        }
         gl_FragDepth=texture2D(depths,coord).r;
         // The offscreen buffer holds premultiplied linear light. Reserve
         // headroom for the white and gold around backlit edges.
@@ -221,7 +273,7 @@ export function cloudPass(scene, clouds) {
         float moon=rich ? smoothstep(.5,.95,night) : 0.;
         float power=smoothstep(.79,.985,source.z)*(1.-cloud)*(1.-immersion);
         power*=.21*moon*(1.-smoothstep(.11,.58-.28*moon,length(delta)));
-        if (power>.001) {
+        if (power>.001 && surface==1.) {
           float blocked=0.;
           float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
           for (int i=0; i<12; i++) {
@@ -248,6 +300,21 @@ export function cloudPass(scene, clouds) {
       ? Math.min(0.78, Math.sqrt(460000 / (pixels.x * pixels.y)))
       : Math.min(0.57, Math.sqrt(185000 / (pixels.x * pixels.y)))
     image.setSize(Math.max(1, Math.round(pixels.x * ratio)), Math.max(1, Math.round(pixels.y * ratio)))
+    clouds.material.uniforms.imageSize.value.set(image.width, image.height)
+    // Use the same opaque silhouettes as the sea mirror, viewed from
+    // the flight camera, including its current projection and roll.
+    terrain.setSize(pixels.x, pixels.y)
+    const mask = camera.layers.mask
+    const previous = scene.overrideMaterial
+    try {
+      camera.layers.set(coastLayer)
+      scene.overrideMaterial = depth
+      renderer.setRenderTarget(terrain)
+      renderer.render(scene, camera)
+    } finally {
+      scene.overrideMaterial = previous
+      camera.layers.mask = mask
+    }
     const alpha = renderer.getClearAlpha()
     renderer.setClearAlpha(0)
     renderer.setRenderTarget(image)

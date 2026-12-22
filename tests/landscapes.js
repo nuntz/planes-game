@@ -42,6 +42,8 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
       [0, 'cloud-noon', 690, 930, 1300, -0.16, 0.93, 12],
       [0, 'cloud-sunset', 1000, 640, 550, -0.29, 0.38, 18],
       [0, 'cloud-tower', -1370, 1050, -1370, -0.16, 0.32],
+      [7, 'cloud-approach', -1640, 405, -6556, 1.95, 0.26],
+      [7, 'cloud-peak', -1070, 565, -6328, 1.95, 0.26],
       [0, 'cloud-glory', -1640, 1790, -2790, -2.52, -0.76],
       [7, 'cloud-interior', -1689, 1042, -4040, 0.57, -0.22],
       [0, 'cloud-squall', -1560, 810, -1900, -0.03, 0.3, 10, 0, weatherStart('Squall')],
