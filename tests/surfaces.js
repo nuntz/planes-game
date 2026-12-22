@@ -36,7 +36,7 @@ const panels = (plane) => plane.children.filter((c) => c.userData.hinge)
 const aft = (mesh) => new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
 
 test('each canopy has a clear sightline and can be hidden independently of the hangar model', (t) => {
-  for (const { frame, id, type } of fleet.slice(0, 13)) {
+  for (const { frame, id, type } of fleet) {
     const plane = model(t, id)
     const glass = plane.getObjectByName('canopy')
     plane.updateMatrixWorld()
@@ -104,7 +104,7 @@ test('tail stripes lie flush on both sides of the fixed fin and rudder', (t) => 
 })
 
 test('all airframes bank, pitch and yaw in aircraft axes and lower both flaps on braking', (t) => {
-  for (const { frame, id, type } of fleet.slice(0, 13)) {
+  for (const { frame, id, type } of fleet) {
     const plane = model(t, id)
     const move = attachSurfaces(plane)
     const parts = panels(plane)
@@ -195,4 +195,42 @@ test('a livery recolors the airframe and hinged panels without changing the hull
     }
   }
   assert.ok(wing && body)
+})
+
+test('each aircraft has a distinct wing outline with lights and trails on the modeled tips', (t) => {
+  const outlines = new Map()
+  for (const { id, name } of fleet) {
+    const plane = model(t, id)
+    const traffic = airplane(id, true)
+    const { span, tip: [y, z], hull } = plane.userData
+    const lights = plane.children.filter((part) => part.name === 'navigation')
+    assert.equal(lights.length, 2, name)
+    assert.deepEqual(traffic.userData.tip, [y, z], name)
+    const lens = new Vector3(...traffic.userData.lens)
+    const lamp = plane.children.find((part) => part.name === 'landing' && part.position.x > 0)
+    assert.ok(lens.distanceTo(lamp.position) < 0.01, name)
+    for (const light of lights) {
+      const point = light.position
+      assert.equal(Math.abs(point.x), span, name)
+      assert.ok(point.distanceTo(new Vector3(point.x, y, z)) < 1, name)
+      assert.ok(hull.some(([x, y, z, r]) => point.distanceTo(new Vector3(x, y, z)) <= r), name)
+    }
+
+    // Compare the actual leading and trailing edges in the traffic mesh,
+    // ignoring paint, cockpit details and sub-decimetre differences.
+    const positions = traffic.children[0].geometry.attributes.position
+    const edges = []
+    for (const t of [0.96, 1]) {
+      const zs = []
+      for (let i = 0; i < positions.count; i++) {
+        if (Math.abs(positions.getX(i) - t * span) < 1e-5) zs.push(positions.getZ(i))
+      }
+      assert.ok(zs.length, name)
+      edges.push(Math.min(...zs), Math.max(...zs))
+    }
+    assert.ok(Math.abs(edges.at(-1) - z) < 0.1, name)
+    const key = [span, ...edges].map((n) => n.toFixed(1)).join(',')
+    assert.ok(!outlines.has(key), name + ' shares the outline of ' + outlines.get(key))
+    outlines.set(key, name)
+  }
 })

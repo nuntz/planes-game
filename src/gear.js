@@ -211,7 +211,12 @@ export function attachGear(plane, spec) {
   if ([1, 6, 9].includes(spec.frame)) return null
   const group = new T.Group()
   group.name = 'landing gear'
-  group.add(new T.Mesh(saddle, material))
+  const mount = new T.Mesh(saddle, material)
+  // Bridge the fixed gear pivots to the local wing height on gull wings.
+  const top = Math.max(0, plane.userData.gearY)
+  mount.scale.y = (top - Math.min(-0.23, plane.userData.gearY)) / 0.23
+  mount.position.y = top
+  group.add(mount)
   plane.add(group)
   if (!doors.has(spec.paint)) doors.set(spec.paint, part(doorShape.clone(), spec.paint))
   const legs = [-1, 1, 0].map((side) => {

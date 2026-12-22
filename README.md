@@ -76,6 +76,8 @@ Navigate menus with the D-pad or left stick. In **Pause → Controls → Control
 
 Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
+[See all 67 planes side by side](docs/fleet.jpg). Drag a plane in the **Hangar** to see its shape from another angle. Try Kite’s forward-swept wings, Comet’s high tail and Sundog’s little forewings.
+
 Compare cruise, top speed, stall speed, climb and roll time in the **Hangar**. A biplane can bank quickly and take a tight inside line. An airliner needs more room to turn and more speed on final. Brake before the bend and use boost on the way out. Hard turns bleed speed. In Pursuit, tuck in behind the leader to reduce drag and watch for **Drafting**.
 
 Climbing costs airspeed and diving builds it. Carry speed from a dive into your next climb, or save boost for a steep ridge.

@@ -49,6 +49,8 @@ function showPlane(id, finish, still = false) {
   if (preview.plane) scene.remove(preview.plane)
   const plane = airplane(id, false, finish)
   stationaryPropellers(plane)
+  // Allow for the nearer tip swinging past the camera on a long-span glider.
+  camera.position.set(0, 5.9, 13.25).multiplyScalar(Math.max(1, plane.userData.span / 6.55))
   for (const part of plane.children) {
     if (['navigation', 'core', 'thrust'].includes(part.name)) part.visible = false
   }

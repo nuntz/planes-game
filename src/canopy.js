@@ -86,7 +86,7 @@ function strip(across, rows, point) {
   return smooth(g)
 }
 
-export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink, metal }) {
+export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink, metal, ball }) {
   function pane(g) {
     if (simple) return add(g, '#18456a')
     const mesh = new T.Mesh(g, glass)
@@ -140,19 +140,23 @@ export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink,
 
   const glider = frame === 4
   const jet = [3, 8, 10].includes(frame)
-  const width = glider ? 0.38 : jet ? 0.5 : 0.53
-  const rise = glider ? 0.5 : jet ? 0.39 : 0.455
-  const length = glider ? 1.56 : jet ? 1.51 : 1.33
-  const radius = rad * (frame === 10 ? 1.15 : 1)
-  const sill = radius * 1.15 + 0.082
-  const center = -0.73 * long - (jet ? 0.16 : 0)
+  const cabin = [2, 6, 9].includes(frame)
+  const compact = [1, 5, 12].includes(frame)
+  const width = cabin ? 0.6 : glider ? 0.38 : jet ? 0.49 : 0.51
+  const rise = cabin ? 0.56 : glider ? 0.5 : jet ? 0.37 : 0.455
+  const length = cabin ? 1.48 : compact ? 1.06 : glider ? 1.56 : jet ? 1.51 : 1.33
+  const sill = rad * 1.15 + 0.082
+  const center = -0.73 * long - (jet ? 0.16 : 0) + (compact ? 0.3 : 0)
+  ball(0, sill, center, Math.max(width, rise))
   // Bend the sill down the shoulders of the fuselage. Narrow the rear
   // and move the highest part of the roof towards the windscreen.
   function bubble(x, y, z) {
-    const side = width * x * (1 - 0.17 * z - 0.09 * z * z)
+    // Squarer shoulders and a fuller rear deck on utility cabins.
+    const side = width * x * (cabin ? 1 + 0.28 * z * z : 1 - 0.17 * z - 0.09 * z * z)
+    const roof = cabin ? y * (1 + 0.26 * z * z) : y * (1 - 0.23 * z - 0.39 * z * z)
     return [
       side,
-      sill - (0.61 * side * side) / radius - 0.021 * z * z + rise * y * (1 - 0.23 * z - 0.39 * z * z),
+      sill - (0.61 * side * side) / rad - 0.021 * z * z + rise * roof,
       center + length * z,
     ]
   }
@@ -183,13 +187,14 @@ export function canopy(root, add, { frame, simple, long, rad, shell, paint, ink,
   rim(1.018, -0.04, 1.042, -0.058, metal)
   rim(1.042, -0.058, 1.075, -0.24, paint)
 
-  // A single raked bow leaves an uninterrupted view over the pilot's seat.
-  function arch(u, offset, lift) {
+  // Keep a clear view between the windscreen bow and the optional rear frame.
+  function arch(u, offset, lift, back = false) {
     const a = Math.PI * u
-    const z = -0.56 + 0.19 * Math.sin(a) + offset
+    const z = (back ? 0.48 : -0.56 + 0.19 * Math.sin(a)) + offset
     const r = Math.sqrt(1 - z * z)
     return bubble(Math.cos(a) * (r + lift), Math.sin(a) * (r + lift), z)
   }
+  if (cabin) add(strip(40, 2, (u, v) => arch(u, (v - 0.5) * 0.08, v === 0.5 ? 0.035 : 0, true)), paint)
   add(
     strip(40, 4, (u, v) => arch(u, (v - 0.5) * 0.083, v === 0 || v === 1 ? -0.008 : 0.018)),
     ink,

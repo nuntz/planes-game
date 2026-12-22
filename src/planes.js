@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { livery } from './deliveries.js'
+import { airframes, outlines } from './airframes.js'
 import { canopy } from './canopy.js'
 import { lamp, landingLamp, turbine } from './finish.js'
 import { TAU, clamp, mix } from './world.js'
@@ -159,13 +160,17 @@ const blades = mergeGeometries(
   }),
 )
 const disk = new T.CircleGeometry(1.63, 36)
+function propeller(plane, material, x, z) {
+  const rotor = new T.Mesh(blades, material)
+  rotor.position.set(x, 0, z)
+  // Shorter blades clear the cabin between the two nacelles.
+  if (x) rotor.scale.setScalar(0.88)
+  rotor.rotation.z = 0.42
+  plane.add(rotor)
+  return rotor
+}
 export function stationaryPropellers(plane) {
-  for (const [x, z] of plane.userData.propellers) {
-    const rotor = new T.Mesh(blades, mat)
-    rotor.position.set(x, 0, z)
-    rotor.rotation.z = 0.42
-    plane.add(rotor)
-  }
+  for (const [x, z] of plane.userData.propellers) propeller(plane, mat, x, z)
 }
 
 export function attachPropellers(plane) {
@@ -179,11 +184,8 @@ export function attachPropellers(plane) {
     depthWrite: false,
   })
   const rotors = props.map(([x, z]) => {
-    const rotor = new T.Mesh(blades, paint)
-    rotor.position.set(x, 0, z)
-    rotor.rotation.z = 0.42
+    const rotor = propeller(plane, paint, x, z)
     rotor.add(new T.Mesh(disk, blur))
-    plane.add(rotor)
     return rotor
   })
   let spin,
@@ -270,7 +272,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     parts = []
   root.userData.id = id
   root.userData.propellers = []
-  const { frame: f, number, propulsion } = fleet[id]
+  const { frame: f, name, number, propulsion } = fleet[id]
   root.userData.livery = livery
   root.userData.propulsion = propulsion
   const paint = new T.Color(p)
@@ -278,7 +280,10 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   const edge = paint.clone().lerp(new T.Color(white), 0.25)
   const jet = propulsion === 'jet',
     twin = [2, 7, 11].includes(f)
-  const long = f === 7 ? 1.36 : f === 4 ? 1.19 : 1
+  const [span, chord, tip, sweep, rise, outline, tailStyle, length] = airframes[name]
+  const long = f === 7 || f === 4 ? length : 1
+  const stacked = f === 1 || f === 12
+  const radial = stacked || (f === 9 && tailStyle === 'round') || name === 'Bumblebee'
   // Build a chain of overlapping collision spheres along each modeled surface.
   const hull = []
   const ball = (x, y, z, radius) => hull.push([x, y, z, radius])
@@ -300,7 +305,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   function tube(c, x, y, z, r, d, r2 = r) {
     add(new T.CylinderGeometry(r, r2, d, simple ? 8 : 18), c, x, y, z, Math.PI / 2)
   }
-  const rad = f === 7 ? 0.83 : f === 4 ? 0.48 : 0.67
+  const rad = [0.63, 0.67, 0.73, 0.61, 0.46, 0.65, 0.71, 0.83, 0.62, 0.72, 0.75, 0.73, 0.65][f]
   const shell = [
     [-3.85, 0.06],
     [-3.5, 0.6],
@@ -318,15 +323,32 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     [4.25, 0.02],
   ]
   if (jet && !twin) {
-    shell[0] = [-4.68, 0.015]
-    shell[1] = [-3.66, 0.51]
     shell.splice(11)
-  }
-  if (f === 10)
-    for (const point of shell) {
-      point[0] *= 0.76
-      point[1] *= 1.15
+    shell[0] = [-4.68 * length, 0.012]
+    shell[1] = [mix(shell[0][0], -3.05, 0.62), 0.51]
+    if (f === 10) {
+      shell[0][0] -= 0.22
+      for (const point of shell.slice(2)) point[0] *= 0.76
     }
+  } else if (f === 7) {
+    // Constant cabin section, with a long taper behind the pressure bulkhead.
+    for (const point of shell.slice(5, 10)) point[1] = 1
+    shell[10][1] = 0.74
+    shell[0] = [-3.92, 0.01]
+    shell[1] = [-3.5, 0.64]
+    shell.splice(1, 0, [-3.84, 0.32])
+  } else if (f === 4) {
+    shell.splice(9, 4, [1.6, 0.55], [2.18, 0.32], [3.48, 0.22], [4, 0.14])
+  } else {
+    if (!twin && rad > 0.68) shell[1][1] = 0.48
+    if (radial) shell.splice(0, 5, [-3.39, 1], [-3.33, 1.1], [-3.2, 1.13], [-2.73, 1.13], [-2.62, 1.05])
+    if (f === 11) shell.splice(9, 5, [1.28, 0.72], [1.81, 0.32], [1.92, 0.02])
+    if (f === 2) {
+      shell[0] = [-3.74 * length, 0.01]
+      shell[1] = [mix(shell[0][0], -3.05, 0.43), 0.66]
+    }
+    if (f !== 11) for (const point of shell.slice(9)) point[0] *= length
+  }
   for (let i = 1; i < shell.length; i++) {
     const [z, r] = shell[i - 1],
       [end, next] = shell[i]
@@ -336,7 +358,6 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       ball(0, 0, mix(z, end, t) * long, Math.max(0.31, mix(r, next, t) * rad * 1.1))
     }
   }
-  if (f !== 7) ball(0, 0.67, -0.73 * long, 0.55)
   const N = simple ? 8 : 20
   const pt = ([z, r], i) => [
     Math.cos((TAU * i) / N) * rad * r,
@@ -368,7 +389,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       const light = Math.abs(Math.sin((TAU * (i + 0.5)) / N) + 0.12) < 0.19
       faces(
         [pt(a, i), pt(b, i), pt(b, k), pt(a, i), pt(b, k), pt(a, k)],
-        light || j === 4 || (j === 10 && id % 3 === 2) ? trim : p,
+        light || j === (f === 7 ? 5 : 4) || (j === 10 && id % 3 === 2 && f !== 7) ? trim : p,
         [
           shellNormal(j - 1, i),
           shellNormal(j, i),
@@ -379,18 +400,26 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         ],
       )
     }
-  canopy(root, add, { frame: f, simple, long, rad, shell, paint: p, ink, metal })
+  canopy(root, add, { frame: f, simple, long, rad, shell, paint: p, ink, metal, ball })
+  if (radial) {
+    add(new T.CircleGeometry(rad * 1.01, N).scale(1, 1.1, 1), ink, 0, 0, -3.39)
+    tube(metal, 0, 0, -3.39, 0.37, 0.12)
+    for (let i = 0; !simple && i < 12; i++) {
+      const a = i * TAU / 12
+      box(metal, -0.47 * Math.sin(a), 0.47 * Math.cos(a), -3.407, 0.063, 0.21, 0.024, a)
+    }
+  }
   if (!simple && f !== 7) {
     // Dorsal trim and cooling slots aft of the canopy.
     for (let k = 0; k < 4; k++) {
       const t = 0.18 + k * 0.129
-      const radius = rad * mix(0.96, 0.76, t)
+      const radius = rad * mix(shell[8][1], shell[9][1], t)
       for (const side of [-1, 1]) {
         box(
           seam,
           side * radius * 0.64,
           radius * 0.852,
-          (0.63 + 0.97 * t) * long,
+          mix(shell[8][0], shell[9][0], t) * long,
           radius * 0.42,
           0.046,
           0.058,
@@ -399,16 +428,17 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       }
     }
   }
-  if (f === 7)
-    for (let i = -5; i <= 5; i++)
-      for (let s of [-1, 1]) box(ink, s * 0.805, 0.18, i * 0.34, 0.045, 0.19, 0.17)
-  const span = [5.85, 5, 6.25, 5.3, 7.65, 5.1, 5.8, 7, 5.37, 5.7, 6.36, 6, 4.9][f]
+  if (f === 7) {
+    const seats = Math.floor(4 * long)
+    for (let i = -seats; i <= seats; i++)
+      for (let s of [-1, 1]) oval(ink, s * 0.804, 0.15, i * 0.34, 0.033, 0.115, 0.087)
+  }
   if (f === 1 || f === 9) {
     const y = (0.17 + 3.6 * Math.sin(tailDown) - axleHeight(tailDown)) / Math.cos(tailDown)
     box(ink, 0, y / 2, 3.6, 0.11, -y, 0.12)
     add(new T.CylinderGeometry(0.17, 0.17, 0.15, 14), ink, 0, y, 3.6, 0, 0, Math.PI / 2)
   }
-  const wingY = f === 9 ? 0.85 : -0.12
+  const wingY = f === 9 || f === 6 ? 0.85 : -0.12
   const delta = f === 3 || f === 10
   // Keep each hinged panel rigid, including its paint and end caps. Store
   // just the axis on the template so clones can have independent poses.
@@ -425,52 +455,97 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   const paintedTop = [],
     paintUV = []
   function wing(s, y, z, len, chord, tip, sweep, up, tail = false) {
-    const steps = Math.ceil(len / 0.7)
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps,
-        width = mix(chord, tip, t)
-      const rows = Math.ceil(width / 1.25)
-      for (let j = 0; j < rows; j++) {
-        const offset = width * ((j + 0.5) / rows - 0.5)
-        ball(s * t * len, y + t * up, z + t * sweep + offset, tail ? 0.4 : 0.55)
-      }
-    }
-    // Keep flaps clear of engines and booms. Stacked wings have linked
-    // ailerons but only the main wing carries flaps.
+    const main = !tail && y === wingY
+    const shape = tail ? (tailStyle === 'round' ? 'round' : 'clip') : outline
+    const [bend, arch, bulge, rake, curl, cap] = outlines[shape]
     const split = twin ? 0.64 : 0.56
-    const start = tail ? 0.17 : y !== wingY ? split : twin ? 2.86 / len : delta ? 0.29 : 0.19
-    const end = 0.94
-    // Drop the inboard end of shoulder-height wings into the fuselage
-    // below the sill, keeping the glazing clear on both sides.
-    const shoulder = !tail && y > 0.8 && y < 1
-    const roots = shoulder ? [0.42 / len, 1 / len] : [0]
-    const marked = !simple && !tail && [0, 5, 9].includes(f)
+    const shoulder = main && wingY > 0
+    // Split the sport jet stabilizer around the nozzle and clear the
+    // rudders on the twin boom. Start both elevators outside their mounts.
+    const inset = tail && f === 8 ? 1.21 / len : 0
+    const roots = shoulder ? [0.43 / len, 1 / len] : [inset]
+    // Keep the first flap clear of engines and the first elevator clear
+    // of its fin. Additional stacked wings only carry ailerons.
+    let start = split
+    if (tail) start = inset ? 0.61 : 0.17
+    else if (main) start = twin ? 2.86 / len : delta ? 0.29 : 0.19
+    const end = tail && f === 11 ? 0.8 : 0.89
+    const marked = !simple && main && [0, 5, 9].includes(f)
     const stripeStart = 0.69
     const paintStart = stripeStart - emblemSize / len
-    const segs = simple
-      ? [...roots, 0.78, 1]
-      : [
-          ...roots, start,
-          ...(marked ? [paintStart] : []),
-          ...(start < split && !tail ? [split] : []),
-          stripeStart, 0.746, 0.79, 0.89, end, 0.96, 1,
-        ]
+    const segs = [...roots, split, end, 0.96, 1]
+    if (simple && main && delta) segs.push(start)
+    if (!simple) {
+      if (start !== split) segs.push(start)
+      if (marked) segs.push(paintStart)
+      if (end < 0.89) segs.push(0.89)
+      segs.push(stripeStart, 0.746, 0.79, 0.989)
+    }
+    segs.sort((a, b) => a - b)
+    // Interpolate two straight hinge runs. Turn up, round off or sweep
+    // the last eleven percent independently, outside the aileron.
+    function station(t) {
+      const knee = tail ? 0 : Math.min(t / split, (1 - t) / (1 - split))
+      const curve = shape === 'ellipse' ? 4 * t * (1 - t) : knee
+      const u = Math.max(0, (t - end) / (1 - end))
+      const rounding = 1 - Math.sqrt(Math.max(0, 1 - u * u))
+      const x = t * len * s
+      let cy = y + t * up + arch * knee + curl * u * u
+      if (shoulder && t < roots[1]) {
+        const height = y + roots[1] * (up + arch / split)
+        cy = mix(0.306, height, (t - roots[0]) / (roots[1] - roots[0]))
+      }
+      // Offset the curved chord to keep the hinge 67% aft, in a straight line.
+      const cz = z + sweep * t + bend * knee + rake * u * u - 0.1935 * bulge * (curve - knee)
+      const w = (mix(chord, tip, t) + bulge * curve) * mix(1, cap, rounding)
+      return [x, cy, cz, w]
+    }
+    const steps = Math.ceil((1 - roots[0]) * len / 0.7)
+    for (let i = 1; i <= steps; i++) {
+      const [x, cy, cz, width] = station(mix(roots[0], 1, i / steps))
+      const rows = Math.ceil(width / 1.25)
+      for (let j = 0; j < rows; j++) {
+        ball(x, cy, cz + width * ((j + 0.5) / rows - 0.5), tail ? 0.4 : 0.55)
+      }
+    }
     function section(t) {
-      let x = t * len * s,
-        cy = shoulder && t === roots[0] ? 0.306 : y + t * up,
-        cz = z + sweep * t,
-        w = mix(chord, tip, t) * (t > 0.96 ? 0.78 : 1),
-        h = (tail ? 0.087 : 0.153) * (1 - 0.59 * t)
+      const [x, cy, cz, w] = station(t)
+      const fillet = main && delta ? (f === 10 ? 0.52 : 0.26) * Math.max(0, 1 - t / start) : 0
+      const h = Math.min((tail ? 0.087 : 0.153) * (1 - 0.59 * t) + fillet, 0.15 * w)
       return [
         [x, cy, cz - w * 0.51],
-        [x, cy + h, cz - w * 0.36],
-        [x, cy + h, cz + w * 0.14],
+        [x, cy + h, cz - w * (tail ? 0.36 : 0.34)],
+        [x, cy + h, cz + w * (tail ? 0.14 : 0.18)],
         [x, cy, cz + w * 0.54],
         [x, cy - h * 0.65, cz + w * 0.09],
         [x, cy - h * 0.67, cz - w * 0.38],
       ]
     }
-    if (!tail && y === wingY) {
+    function seal(a) {
+      faces([a[0], a[1], a[2], a[0], a[2], a[3], a[0], a[3], a[4], a[0], a[4], a[5]], p)
+    }
+    if (inset) seal(section(inset))
+    if (main) {
+      const [tx, ty, tz, w] = station(1)
+      root.userData.gearY = station(1.74 / len)[1]
+      root.userData.tip = [ty, tz + w * 0.5]
+      if (f === 10 || f === 7) {
+        const [x, y, z] = station(0.96)
+        fin(x, y - 0.04, z + 0.17, f === 7 ? 0.43 : 0.63, f === 7)
+      }
+      if (f === 7) {
+        const [x, cy, cz] = station(2.24 / len)
+        brace(metal, [x, -0.4, -0.61], [x, cy - 0.06, cz], 0.15)
+      }
+      if (f === 3) {
+        const [x, y, z, width] = station(1.28 / len)
+        fin(x, y - 0.05, z + width * 0.38, 0.91)
+      }
+      if (!simple) {
+        oval(s < 0 ? '#eb1212' : '#42ffcd', tx, ty, tz, 0.067, 0.078, Math.min(0.188, w * 0.54))
+        const nav = lamp(root, tx, ty + 0.07, tz, s < 0 ? 0xff3426 : 0x22ffba, 0.73)
+        nav.name = 'navigation'
+      }
       // Follow the leading edge, outboard of the propeller discs and nacelles.
       const distance = twin ? (jet ? 3.2 : 4.18) : 2.15
       const [x, cy, cz] = section(distance / len)[0]
@@ -573,7 +648,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       const moving = !simple && from >= start && t <= end
       const a = moving ? cut(from).fixed : section(from)
       const b = moving ? cut(t).fixed : section(t)
-      const color = simple && t === 1 ? trim : band(t)
+      const color = simple ? (t === end ? trim : p) : band(t)
       const emblem = marked && from >= paintStart && t <= stripeStart
       const highlight = !simple && !tail && color === trim
       if (emblem) paintTop(a, b)
@@ -588,30 +663,44 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
         if (moving && j === 3) return seam
         return !simple && j === 0 && color === p ? edge : color
       })
-      if (t === 1) faces([b[0], b[1], b[2], b[0], b[2], b[3], b[0], b[3], b[4], b[0], b[4], b[5]], p)
+      if (t === 1) seal(b)
     }
+    return station
   }
+
+  // Sweep the entire profile, including its hinge. Outboard fins also
+  // cant away from the fuselage, leaving room for the exhaust.
+  const round = tailStyle === 'round'
+  const square = tailStyle === 'square'
+  const rake = { round: -0.06, square: -0.12, sprint: 0, raked: 0.34, shark: 0.21 }[tailStyle]
   function fin(x, y, z, size, winglet = false) {
-    for (const h of [0.45, 1.22]) ball(x, y + h * size, z, size * 0.48)
-    const base = [-1.33, 0],
-      peak = [-0.18, 1.62],
-      tip = [0.43, 1.67],
-      heel = [0.64, 0.23],
-      foot = [0.44, 0]
+    const cant = Math.sign(x) * (f === 11 ? 0.06 : winglet ? 0.48 : 0.27 + rake * 0.35)
+    const point = ([a, b]) => [x + cant * b * size, y + b * size, z + (a + rake * b) * size]
+    for (const h of [0.45, 1.22]) ball(...point([0, h]), size * 0.48)
+    let front = [[-1.33, 0], [-0.18, 1.64]]
+    if (winglet || f === 10) front = [[-0.91, 0], [-0.18, 1.64]]
+    else if (round) front = [[-1.17, 0], [-0.92, 0.46], [-0.74, 1.16], [-0.61, 1.41], [-0.39, 1.58], [-0.16, 1.64]]
+    else if (square) front = [[-1.18, 0], [-0.63, 0.52], [-0.5, 1.64]]
+    else if (tailStyle === 'shark') front = [[-1.92, 0], [-0.99, 0.45], [-0.55, 0.91], [-0.12, 1.64]]
+    const rear = round
+      ? [[0.3, 1.61], [0.54, 1.5], [0.72, 1.28], [0.8, 0.87], [0.76, 0.44]]
+      : [[square ? 0.65 : 0.43, 1.64]]
+    const top = [0.07, 1.64]
+    const bottom = f === 8 ? [0.19, 0.54] : [0.24, 0.23]
+    const corner = [0.64, bottom[1]]
+    const foot = f === 8 ? [0.34, 0] : [0.44, 0]
+    const shear = new T.Matrix4().makeShear(0, 0, cant, 0, 0, 0).setPosition(-cant * y, 0, 0)
     function plate(points) {
-      const profile = points.map(([a, b]) => new T.Vector2(z + a * size, y + b * size))
+      const startPart = parts.length
+      const profile = points.map(([a, b]) => new T.Vector2(z + (a + rake * b) * size, y + b * size))
       const depth = 0.115, bevelThickness = 0.025
       const rim = new T.ExtrudeGeometry(new T.Shape(profile), {
-        depth,
-        bevelThickness,
-        bevelSize: simple ? 0.025 : 0.012,
-        bevelSegments: 1,
+        depth, bevelThickness, bevelSize: 0.012, bevelSegments: 1,
       })
-      // Keep the bevel and side walls. Tile the two flat faces in bands
-      // clipped to the sloping outline, including the moving rudder.
       const { start, count } = rim.groups[1]
       rim.setIndex(Array.from({ length: count }, (_, i) => start + i))
       add(rim, p, x + depth / 2, 0, 0, 0, -Math.PI / 2)
+      // Clip the stripes to the curved outline on each side of the hinge.
       const half = depth / 2 + bevelThickness
       function cover(polygon, color) {
         const triangles = T.ShapeUtils.triangulateShape(polygon, []).flat()
@@ -619,121 +708,138 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
           faces(triangles.map((i) => [side, polygon[i].y, polygon[i].x]), color)
         }
       }
-      const [front, high, rear, low, ...root] = profile
-      const at = (a, b, h) => a.clone().lerp(b, (y + h * size - a.y) / (b.y - a.y))
-      let left = front, right = low
-      for (const [h, color] of [[1.085, p], [1.275, trim], [1.4025, p], [1.4775, trim]]) {
-        const nextLeft = at(front, high, h)
-        const nextRight = at(low, rear, h)
-        cover([left, nextLeft, nextRight, right, ...(left === front ? root : [])], color)
-        left = nextLeft
-        right = nextRight
+      let rest = profile
+      for (const h of simple ? [] : [1.085, 1.275, 1.4025, 1.4775]) {
+        const line = y + h * size, low = [], high = []
+        let a = rest.at(-1)
+        for (const b of rest) {
+          if ((a.y < line) !== (b.y < line)) {
+            const v = a.clone().lerp(b, (line - a.y) / (b.y - a.y))
+            low.push(v)
+            high.push(v)
+          }
+          if (b.y < line) low.push(b)
+          else high.push(b)
+          a = b
+        }
+        cover(low, h === 1.275 || h === 1.4775 ? trim : p)
+        rest = high
       }
-      cover([left, high, rear, right], p)
+      cover(rest, p)
+      for (let i = startPart; i < parts.length; i++) parts[i].applyMatrix4(shear)
     }
-    if (!simple) oval(trim, x, y + 1.63 * size, z - 0.043 * size, 0.098, 0.047 * size, 0.125 * size)
     if (simple || winglet) {
-      plate([base, peak, tip, heel, foot])
+      plate([...front, top, ...rear, corner, foot])
       return
     }
-    // Leave clearance for the Sport Jet's elevators between the fins.
-    const top = [0.07, 1.64],
-      bottom = f === 8 ? [0.19, 0.54] : [0.24, 0.23]
-    const corner = f === 8 ? [0.59, 0.54] : heel
-    const rootEdge =
-      f === 8
-        ? [
-            [0.34, 0.33],
-            [0.34, 0],
-          ]
-        : [foot]
-    plate([base, peak, top, bottom, corner, ...rootEdge])
-    const height = (top[1] - bottom[1]) * size
-    const offset = (top[0] - bottom[0]) * size
-    add(
-      new T.BoxGeometry(0.17, Math.hypot(height, offset), 0.032),
-      seam,
-      x,
-      y + top[1] * size - height / 2,
-      z + top[0] * size - offset / 2,
-      Math.atan2(offset, height),
-    )
+    plate([...front, top, bottom, corner, foot])
+    const a = point(bottom), b = point(top)
+    brace(seam, a, b, 0.086)
     const first = parts.length
-    plate([bottom, top, tip, corner])
-    oval(trim, x, y + 1.66 * size, z + 0.26 * size, 0.098, 0.047 * size, 0.18 * size)
-    const point = ([a, b]) => [x, y + b * size, z + a * size]
-    hinge(first, 'rudder', point(bottom), point(top))
+    plate([bottom, top, ...rear, corner])
+    hinge(first, 'rudder', a, b)
   }
-  for (let s of [-1, 1]) {
-    const sweep = f === 10 ? 2.09 : delta ? 2.65 : jet ? 2.45 : f === 4 ? 0.48 : 0.31
-    wing(
-      s,
-      wingY,
-      -0.54,
-      span,
-      f === 10 ? 4.64 : delta ? 5.6 : 2.13,
-      f === 4 ? 0.48 : 1.18,
-      sweep,
-      jet ? 0.65 : 0.32,
-    )
-    if (f === 1 || f === 12) {
-      for (let i = 1; i <= (f === 1 ? 1 : 2); i++)
-        wing(s, wingY + i * (f === 1 ? 1.55 : 0.94), -0.73, span * 1.03, 1.72, 1.48, 0.14, 0.12)
-      for (let x of [1.48, 4.13])
-        box(ink, x * s, f === 1 ? 0.7 : 0.87, -0.72, 0.092, f === 1 ? 1.59 : 1.93, 0.13)
+  function brace(color, from, to, radius = 0.05) {
+    const a = new T.Vector3(...from), b = new T.Vector3(...to)
+    const axis = b.clone().sub(a)
+    const g = new T.CylinderGeometry(radius, radius, axis.length(), 6)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize()))
+    add(g, color, ...a.lerp(b, 0.5).toArray())
+  }
+  const tailZ = f === 8 ? 3.12 : 3.32 * length
+  const finSize = f === 7 ? 1.23 : f === 4 ? 0.88 : round ? 0.93 : square ? 1.06 : 1
+  const highTail = (f === 7 || f === 4 || name === 'Nova' || name === 'Skylark') && !round
+  for (const s of [-1, 1]) {
+    const main = wing(s, wingY, -0.54, span, chord, tip, sweep, rise)
+    if (stacked) {
+      let lower = main
+      for (let i = 1; i <= (f === 1 ? 1 : 2); i++) {
+        const stagger = name === 'Wren' || name === 'Osprey' ? -0.29 : 0.25
+        const upper = wing(
+          s, wingY + i * (f === 1 ? 1.66 : 0.96), -0.54 - i * stagger,
+          span * (1 + (square ? -0.04 : 0.04) * i), chord * 0.9, tip, sweep, rise * 0.68,
+        )
+        for (const t of [0.27, 0.8]) {
+          const [x, y, z] = lower(t)
+          const [u, v, w] = upper(t)
+          for (const dir of [-1, 1]) brace(ink, [x, y, z], [u, v, w + dir * 0.4])
+        }
+        lower = upper
+      }
     }
-    if (!delta) wing(s, f === 7 ? 1.54 : 0.21, 3 * long, 2.13, 1.35, 0.69, 0.54, 0.08, true)
-    if ([3, 8, 11].includes(f))
-      fin(s * (f === 11 ? 2.24 : 1.28), 0.07, f === 11 ? 3.27 : f === 8 ? 3.12 : 2.1, 0.88)
-    if (f === 10 || f === 7) fin(s * (span - 0.1), 0.47, sweep - 0.34, 0.51, f === 7)
-    if (f === 8) tube(p, s * 1.28, 0, 1.96, 0.16, 2.64, 0.37)
-    if (f === 11) tube(p, s * 2.24, 0, 1.35, 0.16, 4.52, 0.36)
+    if (!delta) {
+      const wide = f === 7 || f === 11 || f === 5 || f === 8
+      const y = highTail ? finSize * 1.48 : f === 11 ? 0.08 : 0.21
+      const z = tailZ + (highTail ? rake * y - 0.21 : f === 8 ? -0.63 : -0.32)
+      wing(s, y, z, wide ? 2.54 : f === 4 ? 1.72 : 2.12, f === 4 ? 0.87 : 1.41,
+        round || square ? 0.97 : 0.55, f === 11 ? 0.11 : 0.47 + rake * 1.5, f === 8 ? -0.26 : 0.09, true)
+    }
+    if (id === flybyPrize || name === 'Kestrel') {
+      // Small fixed foreplanes ahead of the intake shoulders.
+      const a = [s * 0.32, 0.16, -3.08], b = [s * 0.32, 0.16, -1.87]
+      const c = [s * 1.89, 0.38, -2.01], d = [s * 1.89, 0.38, -1.69]
+      const ridge = [s * 0.32, 0.31, -2.56]
+      faces([a, c, ridge, ridge, c, d, ridge, d, b, b, d, c, b, c, a], p)
+      brace(trim, a, c, 0.034)
+      ball(s * 1.49, 0.31, -2.02, 0.42)
+    }
+    if (f === 8 || f === 11) {
+      const x = s * (f === 11 ? 2.24 : 1.28)
+      fin(x, 0.03, tailZ, 0.91)
+      const start = f === 8 ? -1.41 : -0.91
+      const end = tailZ + 0.29
+      tube(p, x, 0, (start + end) / 2, 0.15, end - start, 0.39)
+      for (let z = 0.8; z < tailZ; z += 0.7) ball(x, 0, z, 0.31)
+      if (f === 8) {
+        oval(p, s * 0.89, 0, -0.16, 0.51, 0.26, 1.12)
+        tube(metal, x, 0, start, 0.4, 0.12)
+        tube(ink, x, 0, start - 0.063, 0.34, 0.02)
+      }
+    }
+    if (f === 6 || f === 9) brace(metal, [s * 0.48, -0.45, 0], main(0.59).slice(0, 3), 0.065)
     if (f === 6) {
-      for (let i = -2; i <= 2; i++) ball(s * 1.28, -1.66, i - 0.36, 0.5)
-      oval(trim, s * 1.28, -1.66, -0.36, 0.35, 0.34, 3.1)
-      box(ink, s * 1.22, -0.87, -0.38, 0.115, 1.37, 0.18)
+      const x = s * 1.28
+      for (let i = -2; i <= 2; i++) ball(x, -1.66, i - 0.36, 0.5)
+      oval(trim, x, -1.66, -0.36, 0.39, 0.34, 3.1)
+      oval(p, x, -1.54, -0.36, 0.38, 0.28, 3.07)
+      for (const z of [-1.42, 0.85]) {
+        brace(ink, [s * 0.43, -0.38, z * 0.68], [x, -1.45, z], 0.075)
+        brace(metal, [0, -1.48, z], [x, -1.48, z])
+      }
     }
     if (f === 9 || f === 1) {
-      box(ink, s * 0.86, -0.81, -0.6, 0.117, 1.59, 0.14, s * 0.31)
-      add(new T.CylinderGeometry(0.39, 0.39, 0.24, 14), ink, s * 1.06, -1.48, -0.6, 0, 0, Math.PI / 2)
-    }
-    if (!simple) {
-      oval(
-        s < 0 ? '#eb1212' : '#42ffcd',
-        s * span,
-        wingY + (jet ? 0.65 : 0.32),
-        sweep - 0.57,
-        0.067,
-        0.078,
-        0.188,
-      )
-      const nav = lamp(
-        root,
-        s * span,
-        wingY + (jet ? 0.65 : 0.32) + 0.07,
-        sweep - 0.44,
-        s < 0 ? 0xff3426 : 0x22ffba,
-        0.73,
-      )
-      nav.name = 'navigation'
+      const x = s * 1.06
+      for (const z of [-1.24, 0.31]) brace(ink, [s * 0.46, -0.45, z], [x, -1.48, -0.6], 0.074)
+      const width = f === 9 ? 0.37 : 0.22
+      for (const [r, d, color] of [[0.39, width, ink], [0.23, width + 0.02, metal], [0.15, width + 0.04, p]])
+        add(new T.CylinderGeometry(r, r, d, 16), color, x, -1.48, -0.6, 0, 0, Math.PI / 2)
     }
   }
   if (paintedTop.length) root.add(wingPaint(paintedTop, paintUV, number, p, trim))
-  if (![3, 8, 10, 11].includes(f)) fin(0, 0.13, 3.32 * long, f === 7 ? 1.22 : 1)
+  if (![3, 8, 10, 11].includes(f)) fin(0, 0.05, tailZ, finSize)
   for (let x of twin ? [-2.24, 2.24] : [0]) {
     if (twin) {
       for (let i = -1; i <= 1; i++) ball(x, jet ? -0.49 : 0, i - 0.67, 0.55)
-      tube(p, x, jet ? -0.49 : 0, -0.67, 0.52, 2.55, 0.49)
-      tube(trim, x, jet ? -0.49 : 0, -1.84, 0.51, 0.23)
+      const y = jet ? -0.49 : 0
+      tube(p, x, y, -0.67, 0.49, 2.55, 0.58)
+      tube(trim, x, y, -1.84, 0.58, 0.23, 0.55)
+      tube(ink, x, y, -1.961, 0.477, 0.02)
+      if (jet) {
+        oval(metal, x, y, -1.97, 0.135, 0.135, 0.17)
+        for (let i = 0; !simple && i < 14; i++) {
+          const a = i * TAU / 14
+          box(metal, x - 0.28 * Math.sin(a), y + 0.28 * Math.cos(a), -1.973, 0.034, 0.34, 0.012, a + 0.24)
+        }
+      }
     }
     if (jet) {
-      let z = twin ? 0.62 : f === 10 ? 1.99 : 2.63
+      const z = twin ? 0.62 : f === 10 ? 1.99 : 2.63
       tube(ink, x, twin ? -0.49 : 0, z, 0.45, 0.42, 0.58)
       tube(metal, x, twin ? -0.49 : 0, z + 0.23, 0.41, 0.09)
       tube(ink, x, twin ? -0.49 : 0, z + 0.28, 0.34, 0.05)
       if (!simple) turbine(root, x, twin ? -0.49 : 0, z + 0.312)
     } else if (propulsion === 'prop') {
-      let z = twin ? -2 : -3.53
+      const z = twin ? -2 : -3.53
       if (!simple && twin) {
         tube(ink, x, 0, 0.605, 0.455, 0.09)
         tube(metal, x, 0, 0.68, 0.27, 0.09)
@@ -747,10 +853,6 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   root.add(new T.Mesh(mergeGeometries(parts), mat))
   root.userData.span = span
   root.userData.hull = hull
-  root.userData.tip = [
-    wingY + (jet ? 0.65 : 0.32),
-    (f === 10 ? 2.09 : f === 3 ? 2.65 : jet ? 2.45 : f === 4 ? 0.48 : 0.31) - 0.2,
-  ]
   cache.set(key, root)
   return root.clone()
 }
