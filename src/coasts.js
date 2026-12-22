@@ -2,6 +2,8 @@ import * as T from 'three'
 import { coastLayer } from './reflections.js'
 import { height, random, TAU } from './world.js'
 import { sceneryLayer } from './lighting.js'
+import { stoneZone } from './biomes.js'
+import { springBank, springX, springZ } from './cascades.js'
 import { basaltFalls } from './falls.js'
 import { ripples } from './ripples.js'
 
@@ -163,47 +165,67 @@ function chalk(strip, cap, surf, crown) {
   }
 }
 
-function basalt(strip, cap, surf, crown) {
+// Only the broken edges of the two lava beds are exposed. Fan the
+// joints out into the banks and bury their feet in the actual slope.
+function basalt(strip, cap, surf) {
   const rng = random(3928)
-  const moss = random(732)
-  surf.push([-6898, -323, 79, 104])
-  const rock = [0x49536a, 0x394059, 0x59617b, 0x384756]
-  // A hexagonal joint pattern, broken into staircases along the inlet.
-  for (let j = 0; j < 28; j++) {
-    const z = -635 + j * 22.5
-    const edge = -6870 - j * 5 + 46 * Math.sin(j / 4)
-    for (let i = 0; i < 15; i++) {
-      const x = -7150 + (i + (j % 2) / 2) * 15 * Math.sqrt(3)
-      const d = edge - x
-      const channel = Math.abs(z + 331) < 36
-      if (d < -65 - 39 * rng() && !channel) continue
-      const taper = Math.min(1, (28 - j) / 6, (j + 1) / 6)
-      let h = Math.max(4, 16 * Math.round((taper * (d * 0.65 + 56 + 28 * Math.cos(j / 3) + 34 * rng())) / 16))
-      // Leave a ledge under each pool and a clear plunge to sea level.
-      if (channel) {
-        if (x > -6966) continue
-        h = x < -7070 ? 189 : 97
-      } else if (Math.abs(z + 331) < 72) {
-        h = x < -7070 ? Math.max(205, h) : x < -6966 ? 104 + 24 * moss() : Math.min(50, h)
+  surf.push([-6898, -323, 79, 104], [-6902, -337, 37, 36], [-6904, -309, 31, 39])
+  function joint(d, side, r, rise, spur = false) {
+    const x = springX + d, z = springZ + side
+    const floor = height(x, z)
+    const { bank, level } = springBank(x, z)
+    if ((!spur && bank < r * 0.8) || floor < -rise) return
+    const h = floor + rise
+    const wet = bank < r + 7 || h < 9
+    const rock = wet ? 0x405762 : [0x617682, 0x556b73, 0x657579, 0x596b79][Math.floor(4 * rng())]
+    const moss = !spur && h > 15 && level < h && rng() < 0.54
+    const tilt = rng() * 0.36 - 0.23
+    const phase = rng() * 0.62
+    const rim = Array.from({ length: 6 }, (_, i) => {
+      const a = (i + 0.21 * rng()) * TAU / 6 + phase
+      const radius = r * (0.82 + 0.32 * rng())
+      const u = radius * Math.sin(a), v = radius * Math.cos(a)
+      return [u, v, u * tilt + v * 0.14 + r * rng() * 0.18]
+    })
+    const ring = (y, scale, lean) => rim.map(([u, v, dy]) => [x + scale * u + lean, y + dy, z + scale * v])
+    const foot = ring(Math.min(floor - r * 5, -10), 1.38, r * 0.4)
+    const fault = ring(h - rise * 0.62 - r * 0.7, 1.06, r * 0.16)
+    const shoulder = ring(h - r * 0.29, 0.95, 0)
+    const crown = ring(h, 0.69 + rng() * 0.16, -r * 0.06)
+    strip(foot, fault, wet ? 0x354f59 : 0x50646b)
+    strip(fault, shoulder, rock)
+    strip(shoulder, crown, moss ? 0x718961 : 0x77898d)
+    cap(crown, moss ? 0x8ab574 : 0x85969a)
+    if (floor < 3) surf.push([x, z, r * 2.1, r * 1.9])
+  }
+  for (const s of [-1, 1]) {
+    for (const lip of [16, 120]) {
+      for (let i = 0; i < 56; i++) {
+        const spread = rng()
+        const side = s * (24 + spread * (s < 0 ? 83 : 115)) + (lip === 120 ? 5 : 0)
+        const d = lip + 13 + 55 * (rng() - 0.5) + 18 * Math.sin(side / 27)
+        joint(d, side, 5 + rng() * 8, (8 + rng() * 30) * (1 - 0.62 * spread))
       }
-      if (height(x, z) > h + 18) continue
-      const hex = (r, y) =>
-        Array.from({ length: 6 }, (_, k) => {
-          const a = (TAU * k) / 6
-          return [x + r * Math.sin(a), y, z + r * Math.cos(a)]
-        })
-      const shoulder = hex(14.9, h - 2)
-      const top = hex(13.4, h)
-      const green = !channel && h > 25 && moss() < 0.65
-      const toe = hex(15, Math.min(h - 3, 7))
-      strip(hex(15, -14), toe, 0x1c3946)
-      strip(toe, shoulder, rock[Math.floor(rng() * rock.length)])
-      strip(shoulder, top, green ? 0x548846 : 0x748491)
-      cap(top, green ? 0x93c448 : 0x85939b)
-      if (green && moss() < 0.49) crown(x, h, z, 6 + 5 * moss(), 0x55a33f)
-      if (d < -47 && height(x, z) < 0) surf.push([x, z, 35, 36])
+    }
+    for (let i = 0; i < 59; i++) {
+      const d = rng() * 300 - 130
+      const side = s * (10 + 31 * rng())
+      joint(d, side, 3 + 5 * rng(), 3 + 8 * rng())
     }
   }
+  // Detached blocks below the tide line mark the eroded ends of the beds.
+  for (let i = 0; i < 52; i++) {
+    const side = (i % 2 ? 1 : -1) * (47 + rng() * 139)
+    joint(156 + rng() * 52, side, 4 + 11 * rng(), 5 + 15 * rng())
+  }
+  // Resistant ribs divide the flow at both lips and reappear in the surf.
+  joint(16, 13, 4.7, 11, true)
+  joint(21, 14, 5, 20, true)
+  joint(119, -10, 5.8, 12, true)
+  joint(125, -11, 5.6, 19, true)
+  joint(130, -11, 6, 24, true)
+  joint(171, -14, 6, 16, true)
+  joint(168, 35, 9, 16, true)
 }
 
 // Isolated columns on the flanks of the northern mesa. Hard caprock
@@ -324,7 +346,7 @@ export function coasts(scene, material) {
   const meshes = [
     formation(scene, material, 'Chalk arch', chalk, 9),
     formation(scene, material, 'Sandstone spires', hoodoos, 4),
-    formation(scene, material, 'Basalt columns', basalt),
+    formation(scene, material, 'Basalt columns', basalt, stoneZone),
     formation(scene, material, 'Pack ice', packIce),
     basaltFalls(scene),
   ]

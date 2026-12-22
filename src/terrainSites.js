@@ -1,86 +1,12 @@
-import { landmarkModel as model, enamel, patchGeometry, cream, ink, gold, coral } from './models.js'
-import { height, mix, random, regions, TAU } from './world.js'
-import * as T from 'three'
-import { paintGeometry } from './planes.js'
-import { slopeField, terrainMaterial, terrainStart } from './biomes.js'
-import { coastLayer } from './reflections.js'
-import { windowColor, sceneryLayer } from './lighting.js'
-import { landmarks } from './explore.js'
+import { landmarkModel as model, enamel, cream, ink, gold, coral } from './models.js'
+import { height, hillSites, mix } from './world.js'
+import { windowColor } from './lighting.js'
 
 export function site(root, id) {
-  const p = landmarks.find((s) => s.id === id)
+  const p = hillSites[id]
   const ground = (x, z) => height(p.x + x, p.z + z) - p.base
-  const region = regions[p.region]
   const m = model(root)
   m.group.userData.site = true
-  // Continue the ridge and snow line up to the flat terrace.
-  // The last ring is buried past the error of the triangular terrain mesh.
-  function terrace(x, y, z, r, cap) {
-    const phase = TAU * random(830 + p.region)()
-    const points = []
-    const peak = id === 'castle' && x === 0
-    const summit = peak || id === 'rocket' || id === 'temple'
-    const sections = peak ? 112 : 80
-    for (let i = 0; i < sections; i++) {
-      const a = (TAU * i) / sections,
-        dx = Math.sin(a),
-        dz = Math.cos(a)
-      const sample = (d, h) => [x + dx * d, h, z + dz * d]
-      const ripple = Math.sin(5 * a + phase) * Math.cos(3 * a - phase)
-      const lip = r * (1.05 + 0.045 * ripple)
-      // A fan of short gullies and long ridges breaks up the cliff face.
-      // Use a wide, snowy apron on the much steeper alpine summit.
-      const ridge = 0.5 + 0.5 * Math.sin(7 * a + 0.9 * Math.cos(4 * a))
-      const foot = r * (peak ? 3.1 + ridge * 1.2 : summit ? 1.55 + ridge * 0.93 : 1.36 + ridge * 0.56)
-      const low = Math.min(y - 18, ground(x + dx * foot, z + dz * foot))
-      const ledge = mix(lip, foot, 0.15 + 0.17 * ridge)
-      const slope = mix(lip, foot, 0.51 + 0.18 * ridge)
-      const h1 = mix(y, low, 0.26 + 0.085 * ripple)
-      const h2 = mix(y, low, 0.64 + 0.105 * Math.sin(7 * a + phase))
-      points.push([
-        [x, y, z],
-        sample(lip, y),
-        sample(lip + 4, y - 6 - 3 * ripple),
-        sample(ledge, h1),
-        sample(slope, h2),
-        sample(foot, low - 38 - r * 0.38),
-      ])
-    }
-    // A continuous strip shares normals across the flanks. Keep a hard
-    // crease at the cut edge where the buildings meet the mountain.
-    const rowAt = (u) => points[Math.round(u * sections) % sections]
-    m.patch(cap, sections, 1, (u, v) => rowAt(u)[v])
-    const flank = patchGeometry(sections, 4, (u, v) => rowAt(u)[5 - Math.round(v * 4)])
-    // Match the normals on the two ends of the strip.
-    const normal = flank.attributes.normal,
-      n = new T.Vector3()
-    for (let i = 0; i < normal.count; i += sections + 1) {
-      n.fromBufferAttribute(normal, i)
-        .add(new T.Vector3().fromBufferAttribute(normal, i + sections))
-        .normalize()
-      for (const k of [i, i + sections]) normal.setXYZ(k, n.x, n.y, n.z)
-    }
-    // Use the height field's normals where the apron intersects the mountain.
-    const slopeAt = slopeField(p.x + x - 750, p.z + z - 750, 1500)
-    const pos = flank.attributes.position
-    for (let i = 0; i < normal.count; i++) {
-      const u = pos.getX(i),
-        v = pos.getZ(i)
-      const amount = T.MathUtils.smoothstep(pos.getY(i) - ground(u, v), 18, 105)
-      n.fromBufferAttribute(normal, i)
-        .lerp(slopeAt(p.x + u, p.z + v), 1 - amount)
-        .normalize()
-      normal.setXYZ(i, n.x, n.y, n.z)
-    }
-    flank.setAttribute(
-      'region',
-      new T.Uint8BufferAttribute(new Uint8Array(normal.count).fill(terrainStart + region.id), 1),
-    )
-    const mesh = new T.Mesh(paintGeometry(flank, region.grass), terrainMaterial)
-    mesh.layers.enable(sceneryLayer)
-    mesh.layers.enable(coastLayer)
-    m.group.add(mesh)
-  }
 
   // Short mountain service road between a summit and its lower compound.
   function road(points, width, color) {
@@ -129,6 +55,7 @@ export function site(root, id) {
     }
   }
   function lodge(x, y, z, c) {
+    m.box(0x647388, x, y - 1.5, z, 33, 3, 23)
     m.rounded(cream, x, y + 6, z, 32, 12, 22, 1.5)
     for (const h of [2, 5.7, 9.4]) m.box(windowColor, x, y + h, z, 32.4, 1.9, 22.3)
     m.rounded(c, x, y + 12, z, 36, 1.14, 26, 0.56)
@@ -138,16 +65,12 @@ export function site(root, id) {
     m.drum(ink, x + 12, y + 18, z - 6, 0.3, 0.7, 12, 6)
     m.oval('*ff5745', x + 12, y + 24, z - 6, 1, 1, 1)
   }
-  return { m, terrace, road, lodge, ground }
+  return { m, road, path: p.road, lodge, ground }
 }
 
 export function tramway(root) {
-  const { m, terrace, lodge, ground } = site(root, 'castle')
-  terrace(0, 10, 0, 66, 0xf7fbff)
-  const end = 470,
-    // Set the platform above the uphill edge of the station footprint.
-    y = Math.max(ground(end - 51, -20), ground(end - 51, 20)) + 6
-  terrace(end, y, 0, 43, 0xcfe3ea)
+  const { m, lodge } = site(root, 'castle')
+  const [end, y] = hillSites.castle.benches[1]
   lodge(end, y, 0, coral)
   m.box(ink, 75, 8, 0, 52, 4, 25)
   lodge(84, 10, 0, 0x4278ac)

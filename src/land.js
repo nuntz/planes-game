@@ -3,7 +3,7 @@ import * as T from 'three'
 import { skyDome } from './sky.js'
 import { cloudLayer } from './clouds.js'
 import { coastLayer, seaMirror } from './reflections.js'
-import { fields, regions, random, height, nearStreet, regionAt, clamp } from './world.js'
+import { fields, regions, random, height, hillSites, nearStreet, regionAt, clamp } from './world.js'
 import {
   lampIntensity,
   lightDirection,
@@ -28,6 +28,7 @@ import {
   streamStep,
   trimForest,
 } from './vegetation.js'
+import { millBank, springBank, springX, springZ } from './cascades.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
@@ -56,7 +57,7 @@ export function chartColor(y, r, x, z) {
   if (r.id === 1 && dunes(x, z) > 0.4) return sand
   if (r.id === 6) return snow
   if (y < 15) return sand
-  if (y > 540 && r.id !== 4) return snow
+  if (y > 540 && r.id !== 4 && r.id !== 2) return snow
   return new T.Color(r.grass).lerp(new T.Color(r.rock), clamp(y / 280))
 }
 const bleached = new T.Color(0xffebcc)
@@ -267,11 +268,21 @@ function geometry({ pos, colors, zones, normals, faces, solids }) {
   mesh.layers.enable(coastLayer)
   return mesh
 }
+function nearSpring(x, z, padding = 0) {
+  return Math.abs(x - springX) < 195 + padding && Math.abs(z - springZ) < 98 + padding
+}
+
+function nearMillStream(x, z, padding = 0) {
+  const dx = x - hillSites.mill.x, dz = z - hillSites.mill.z
+  return dx > -470 - padding && dx < 18 + padding && dz > -72 - padding &&
+    dz < 332 + padding && millBank(dx, dz).bank < 21 + padding
+}
+
 // Leave clearings for the hilltop buildings, roads and lower stations.
 // Apply after drawing the random values so the rest of the tile stays put.
 function clearing(x, z, r) {
   if (r.id === 1 && dunes(x, z) > 0.32) return true
-  if (r.id === 5 && x > -7170 && x < -6750 && z > -655 && z < 5) return true
+  if (r.id === 5 && nearSpring(x, z) && springBank(x, z).bank < 19) return true
   if (r.id === 6 && x > -7680 && x < -6480 && z > -6450 && z < -5400) return true
   if (r.id === 7 && basin(x, z) < 2.2) return true
   if (r.id === 8 && farmland(x, z) > 0.3) return true
@@ -279,15 +290,17 @@ function clearing(x, z, r) {
     dx = x - p.x,
     dz = z - p.z
   switch (p.id) {
+    case 'temple':
+      return dx * dx + dz * dz < 108 ** 2 || (dx > 84 && dx < 249 && Math.abs(dz - 5) < 39)
     case 'mill':
       return (
-        dx * dx + dz * dz < 83 ** 2 ||
-        (dx < -90 && dx > -464 && Math.abs(dz - (dx > -175 ? 178 : 178 - (dx + 175) * 0.41)) < 21) ||
-        (dz > 46 && dz < 231 && Math.abs(dx + 43) < 63) ||
+        (dx - 16) ** 2 + dz ** 2 < 27 ** 2 ||
+        (dx > -86 && dx < 51 && Math.abs(dz - 27) < 17) ||
+        nearMillStream(x, z) ||
         (dx > 35 && dx < 230 && Math.abs(dz - 0.4 * dx) < 24)
       )
     case 'stars':
-      return dx * dx + dz * dz < 91 ** 2 || (dx > 65 && dx < 258 && Math.abs(dz - 24) < 43)
+      return dx * dx + dz * dz < 56 ** 2 || (dx > 65 && dx < 258 && Math.abs(dz - 24) < 43)
     case 'rocket':
       return dx * dx + dz * dz < 96 ** 2 || (dz > 59 && dz < 252 && Math.abs(dx + 51) < 63)
     case 'castle':
@@ -322,6 +335,17 @@ function tile(ix, iz, near) {
       (ix >= 3 && ix <= 5 && iz === 3) ||
       ((ix === -1 || ix === 0) && iz === 3) ||
       ((ix === -2 || ix === -1) && (iz === -5 || iz === -4)))
+  const benches = []
+  for (const { x, z, benches: pads } of Object.values(hillSites)) {
+    for (const [dx, , dz, r] of pads)
+      if (Math.abs(x + dx - (ix + 0.5) * L) < L && Math.abs(z + dz - (iz + 0.5) * L) < L)
+        benches.push([x + dx, z + dz, r + 75])
+  }
+  function nearBench(x, z, padding = 0) {
+    for (const [cx, cz, r] of benches)
+      if ((x - cx) ** 2 + (z - cz) ** 2 < (r + padding) ** 2) return true
+    return false
+  }
   const volcanic = Math.abs((ix + 0.5) * L - volcano.x) < L && Math.abs((iz + 0.5) * L - volcano.z) < L
   const root = new T.Group(),
     m = fine ? 96 : near ? 48 : channel ? 40 : 16,
@@ -345,6 +369,15 @@ function tile(ix, iz, near) {
     index = [],
     grid = []
   const slopeAt = slopeField(ix * L, iz * L, L)
+  // Resolve the steep banks and flat foundations that are narrower
+  // than the shared slope lattice. Blend back into it at the outskirts.
+  function terrainNormal(x, z) {
+    const broad = slopeAt(x, z)
+    if (!nearBench(x, z) && !nearSpring(x, z) && !nearMillStream(x, z)) return broad
+    const local = new T.Vector3(height(x - 4, z) - height(x + 4, z), 8, height(x, z - 4) - height(x, z + 4))
+    const interior = nearBench(x, z, -30) || nearSpring(x, z, -30) || nearMillStream(x, z, -10)
+    return local.normalize().lerp(broad, interior ? 0 : 0.5).normalize()
+  }
   const ab = new T.Vector3(),
     ac = new T.Vector3(),
     origin = new T.Vector3()
@@ -362,7 +395,7 @@ function tile(ix, iz, near) {
         continue
       }
       if (smooth) {
-        p.normal ??= slopeAt(p[0], p[2])
+        p.normal ??= terrainNormal(p[0], p[2])
         p.zone = zone
         p.paint = color
         p.vertex = zones.length
@@ -383,6 +416,11 @@ function tile(ix, iz, near) {
     const r2 = (x - volcano.x) ** 2 + (z - volcano.z) ** 2
     const step = r2 < 340 ** 2 ? 12 : 23
     return r2 < 705 ** 2 && length2 > (near ? step : 2 * step) ** 2
+  }
+  function siteEdge(x, z, length2, pad = Math.sqrt(length2) / 2) {
+    return (length2 > (near ? 4 : 10) ** 2 && nearMillStream(x, z, pad)) ||
+      (length2 > (near ? 5 : 13) ** 2 && nearSpring(x, z, pad)) ||
+      (length2 > (near ? 9 : 20) ** 2 && nearBench(x, z, pad))
   }
   // Neighbouring triangles make the same midpoint decision, so the
   // cut has no seams along graded shoulders, rivers or the caldera.
@@ -406,6 +444,7 @@ function tile(ix, iz, near) {
       const padding = Math.sqrt(length2) / 2
       if (
         volcanicEdge(x, z, length2) ||
+        siteEdge(x, z, length2, padding) ||
         inClearing(x, z, padding) ||
         (length2 > 8 * 8 &&
           (nearLight(x, z, padding) || (channel && reach(x, z, 33 + padding)) || corridor(x, z, 10 + padding)))
@@ -602,6 +641,9 @@ function tile(ix, iz, near) {
           rng()
           const code = terrainStart + r.id
           if (
+            nearMillStream(cx, cz, spacing * 1.5) ||
+            nearSpring(cx, cz, spacing * 1.5) ||
+            nearBench(cx, cz, spacing * 1.5) ||
             (volcanic && Math.hypot(cx - volcano.x, cz - volcano.z) < 705 + 2 * spacing) ||
             nearLight(cx, cz, 2 * spacing) ||
             (near &&
@@ -657,6 +699,39 @@ function tile(ix, iz, near) {
       }
     }
 
+  // The temple precinct is above the usual tree limit. Group the
+  // canopy on the shoulders between its four processional stairs.
+  const contains = (x, z) => Math.floor(x / L) === ix && Math.floor(z / L) === iz
+  if (near && contains(hillSites.temple.x, hillSites.temple.z)) {
+    const rng = random(8590)
+    const site = hillSites.temple
+    for (let i = 0; i < 68; i++) {
+      const a = Math.PI * (0.25 + Math.floor(i / 17) * 0.5) + (rng() - 0.5) * 0.79
+      const r = 97 + rng() * 65
+      const x = site.x + Math.sin(a) * r, z = site.z + Math.cos(a) * r
+      trees.plant(x, height(x, z), z, 9 + 15 * rng(), 2, rng())
+    }
+  }
+  // Carry the island's scree and spruce down the edges of the cascades.
+  // Place the smaller rocks against the surveyed bank, clear of the bridges.
+  const mill = hillSites.mill
+  if (near && (contains(mill.x, mill.z - 63) || contains(mill.x, mill.z + 332))) {
+    const rng = random(4398)
+    const slate = new T.Color(0x61767b)
+    for (let i = 0; i < 450; i++) {
+      const dx = i < 340 ? -115 + 119 * rng() : -425 + 320 * rng()
+      const dz = i < 340 ? -63 + rng() * 290 : 167 + (-dx - 130) * 0.42 + 63 * (rng() - 0.5)
+      const x = mill.x + dx, z = mill.z + dz
+      const size = 3 + 8 * rng()
+      const tint = rng()
+      if (!contains(x, z) || Math.abs(dz - 30) < 7) continue
+      const { bank } = millBank(dx, dz)
+      if (bank < -1 || bank > 19) continue
+      const y = height(x, z)
+      if (bank < 8) rock(x, y - size * 0.28, z, size, slate)
+      else if (tint < 0.37 && dx < -19) trees.plant(x, y, z, 8 + size, 5, tint)
+    }
+  }
   const stacks = []
   for (const lot of lots) {
     const start = faces.length
@@ -667,7 +742,8 @@ function tile(ix, iz, near) {
   // Skirts close cracks at changes in terrain detail.
   function skirt(a, b) {
     const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
-    if (volcanicEdge(x, z, (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2)) {
+    const length2 = (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2
+    if (volcanicEdge(x, z, length2) || siteEdge(x, z, length2)) {
       const mid = [x, height(x, z), z]
       skirt(a, mid)
       skirt(mid, b)

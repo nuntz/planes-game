@@ -1,22 +1,20 @@
 import { conditions, dayLength, weatherLength, forecast } from './weather.js'
-import { bearing, clamp, dist, fields, height, missions, random, regions, settlements, turn } from './world.js'
+import { bearing, clamp, dist, fields, height, hillSites, missions, random, regions, settlements, turn } from './world.js'
 
 // The navigation point is above the model so following a clue always
 // leads to an aerial view, including at the two mountain summits.
 export const landmarks = [
-  ['pier', 'Carousel Pier', -218, -175, 170, 'Look for a wheel turning over the bay.'],
-  ['ship', 'The Scarlet Gull', 2020, -1320, 160, 'Red sails lie off the northeast coast.'],
-  ['temple', 'Temple of the Sun', -450, 1300, 185, 'A golden crown rises above the southern hills.'],
-  ['turtle', 'Turtle Lagoon', 260, 0, 115, 'A family swims in the middle of the atoll.'],
-  ['rocket', 'Canyon Launchpad', 100, -100, 220, 'Watch for a plume over the central mesa.'],
-  ['mill', 'Cloudmill Falls', -100, 0, 195, 'Trace the waterfall up to the windmill.'],
-  ['ice', 'Penguin Passage', -330, 1050, 210, 'Look for an icy arch in the southern channel.'],
-  ['castle', 'Highwind Castle', 0, 100, 235, 'A flag flies above the tallest peak.'],
-  ['stars', 'Moonwatch Dome', 0, 0, 205, 'A telescope sweeps the heart of the cape.'],
-].map(([id, name, dx, dz, above, hint], region) => {
-  const x = regions[region].x + dx,
-    z = regions[region].z + dz
-  const base = Math.max(0, height(x, z))
+  ['pier', 'Carousel Pier', 170, 'Look for a wheel turning over the bay.', -218, -175],
+  ['ship', 'The Scarlet Gull', 160, 'Red sails lie off the northeast coast.', 2020, -1320],
+  ['temple', 'Temple of the Sun', 185, 'A golden crown rises above the southern hills.'],
+  ['turtle', 'Turtle Lagoon', 115, 'A family swims in the middle of the atoll.', 260, 0],
+  ['rocket', 'Canyon Launchpad', 220, 'Watch for a plume over the central mesa.'],
+  ['mill', 'Cloudmill Falls', 195, 'Trace the waterfall up to the windmill.'],
+  ['ice', 'Penguin Passage', 210, 'Look for an icy arch in the southern channel.', -330, 1050],
+  ['castle', 'Highwind Castle', 235, 'A flag flies above the tallest peak.'],
+  ['stars', 'Moonwatch Dome', 205, 'A telescope sweeps the heart of the cape.'],
+].map(([id, name, above, hint, dx, dz], region) => {
+  const { x, z, base } = hillSites[id] ?? { x: regions[region].x + dx, z: regions[region].z + dz, base: 0 }
   return { id, name, region, x, z, base, y: base + above, hint }
 })
 

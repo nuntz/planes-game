@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { basin, lower, outlet, shelf, spring, springX, springZ, upper } from '../src/cascades.js'
+import { height, hillSites, mix, TAU } from '../src/world.js'
+import { landmarks, gullCourse, pose } from '../src/explore.js'
 import { landmarkModel } from '../src/models.js'
 import { landmarksArt } from '../src/landmarks.js'
 import { daylight, dayLength } from '../src/weather.js'
@@ -132,5 +135,63 @@ test('the pier gondolas stay upright and clear the boarding deck through a revol
         assert.ok(point.y > (post ? 18 : 16))
       }
     }
+  }
+})
+
+
+test('the summit buildings sit on the island surface and service roads clear the slopes', () => {
+  for (const [id, { x, z, base, benches, road }] of Object.entries(hillSites)) {
+    const [cx, y, cz, radius] = benches[0]
+    for (let i = 0; i < 48; i++) {
+      const a = TAU * i / 48
+      const h = height(x + cx + radius * 0.92 * Math.cos(a), z + cz + radius * 0.92 * Math.sin(a))
+      assert.ok(Math.abs(h - base - y) < 0.2, id)
+    }
+    for (let i = 1; i < road.length; i++) {
+      for (let j = 0; j <= 24; j++) {
+        const [dx, deck, dz] = road[i - 1].map((a, k) => mix(a, road[i][k], j / 24))
+        assert.ok(height(x + dx, z + dz) < base + deck, id)
+      }
+    }
+  }
+})
+
+test('the two Mist Isles streams have submerged beds and meet both banks between drops', () => {
+  const mill = hillSites.mill
+  for (const path of [spring, basin, upper, shelf, lower, outlet]) {
+    for (let i = 1; i < path.length; i++) {
+      for (let j = 0; j <= 10; j++) {
+        const [x, y, z, width] = path[i - 1].map((a, k) => mix(a, path[i][k], j / 10))
+        // The head is buried in the slope. The pool and its outlet
+        // intentionally overlap where the stream turns west.
+        if (path === spring && i === 1) continue
+        const depth = (side) => {
+          const offset = width * side
+          if (path === spring || path === basin)
+            return y - height(springX + z, springZ - x - offset)
+          const u = path === outlet ? x : x + offset
+          const v = path === outlet ? z + offset : z
+          return mill.base + y - height(mill.x + u, mill.z + v)
+        }
+        assert.ok(depth(0) > 0, 'dry bed at ' + [x, z])
+        if (path === outlet && i === 1) continue
+        if (path !== lower || z < 170 || z > 192) assert.ok(depth(-1) <= 0, 'open bank at ' + [x, z])
+        assert.ok(depth(1) <= 0, 'open bank at ' + [x, z])
+      }
+    }
+  }
+})
+
+test('the coastal shelves leave room for the ship, the turtle family and the ice passage', () => {
+  const [, ship, , turtles, , , ice] = landmarks
+  for (let i = 0; i < 64; i++) {
+    const a = TAU * i / 64
+    const p = pose(gullCourse, a / gullCourse.rate)
+    assert.ok(height(ship.x + p.x, ship.z + p.z) < -12)
+    assert.ok(height(turtles.x + 50 * Math.sin(a), turtles.z + 50 * Math.cos(a)) < -12)
+  }
+  for (const side of [-1, 1]) {
+    const shoal = height(ice.x + side * 140, ice.z)
+    assert.ok(shoal < 0 && shoal > height(ice.x, ice.z) + 15)
   }
 })

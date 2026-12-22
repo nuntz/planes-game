@@ -150,20 +150,27 @@ export function ice(root) {
     }
   }
   const wash = []
+  const fragments = random(773)
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 16; i++) {
-      const x = s * (i < 3 ? 140 : 124 + rng() * 103),
-        z = i < 3 ? (i - 1) * 69 : (rng() - 0.5) * 329
-      const r = i < 3 ? 52 : 8 + 21 * rng()
+    for (let i = 0; i < 30; i++) {
+      const perch = i < 3
+      const chip = i >= 16
+      const x = s * (perch ? 140 : chip ? 130 + fragments() * 168 : 124 + rng() * 103),
+        z = perch ? (i - 1) * 69 : chip ? (fragments() - 0.5) * 517 : (rng() - 0.5) * 329
+      const r = perch ? 52 : chip ? 4 + fragments() * 14 : 8 + 21 * rng()
+      const relief = perch ? 1 : (0.28 + 0.05 * r) * (0.46 + 0.62 * fragments())
+      const stretch = perch ? 1 : 0.54 + fragments() * 0.46
       // A scalloped, rolled snow edge surrounds a level perch for the birds.
       const rim = [[-6, 1.09], [3, 1.03], [5, 1], [7, 0.98], [snow, 0.89], [snow, 0]]
       m.panels(i < 3 ? 48 : 24, rim.length - 1, (u, v) => {
         const a = TAU * u
         const [y, scale] = rim[Math.round(v * (rim.length - 1))]
-        const d = scale * r * (1 + 0.047 * Math.sin(4 * a + i) + 0.04 * Math.cos(3 * a - i))
-        return [x + d * Math.cos(a), y, z + d * Math.sin(a)]
+        const edge = Math.sin(4 * a + i) + 0.85 * Math.cos(3 * a - i)
+        const d = scale * r * (1 + (perch ? 0.052 : 0.112) * edge)
+        const tilt = perch ? 0 : 0.13 * d * Math.sin(a + i)
+        return [x + d * Math.cos(a), y * relief + tilt, z + stretch * d * Math.sin(a)]
       }, (_, j) => [0x59b6d7, 0x73cee3, 0xb1eafa, 0xe4fbff, 0xf4ffff][j])
-      wash.push([x, z, r * 1.62])
+      wash.push([x, z, r * 1.62, r * stretch * 1.62])
     }
     // Leave open snow between families on both approaches. Only the
     // waving adults need pivots. The other birds batch with the floe.

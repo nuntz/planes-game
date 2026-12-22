@@ -1,3 +1,5 @@
+import { springRelief } from './cascades.js'
+
 // Landforms use the same metre coordinates as the height field, so chart,
 // autopilots and the player all see the same ridges and water depths.
 const fade = (v) => Math.min(1, Math.max(0, v))
@@ -37,6 +39,26 @@ export function basin(x, z) {
 }
 
 export function relief(x, z, h) {
+  h = springRelief(x, z, h)
+  // Submerged contours colour the water right up to the structures.
+  // A sand spit falls away under the boardwalk at Carousel Pier.
+  if (Math.abs(x + 428) < 350 && Math.abs(z + 175) < 216) {
+    const across = z + 175 + 12 * Math.sin((x + 428) / 43)
+    const r = Math.hypot((x + 428) / 94, across / 56)
+    h = Math.max(h, 10 - 35 * r + 3 * Math.sin(z / 11 + x / 23))
+  }
+  // The tall ship circles in deep water just off the outer sandbars.
+  if (Math.abs(x - 8020) < 650 && Math.abs(z + 1320) < 660) {
+    const u = x - 8020, v = z + 1320
+    const bar = u + 181 + 48 * Math.sin(v / 97) + 16 * Math.sin(v / 47)
+    h = Math.max(h, -25 - 0.37 * Math.abs(bar) - 0.00025 * (v + 51) ** 2 + 7 * Math.sin(v / 52))
+  }
+  // Ground the glacier on two submerged spurs either side of the sound.
+  if (Math.abs(x + 6330) < 540 && Math.abs(z + 4950) < 465) {
+    const v = z + 4950
+    const u = Math.abs(x + 6330 + 27 * Math.sin(v / 57)) - 165
+    h = Math.max(h, -8 - 0.0014 * u * u - 0.00074 * v * v + 4 * Math.sin(x / 37 + z / 19))
+  }
   // Broad moraine below the castle and a saddle joining the cape's two
   // orchards. Both are dry land all the way to the foot of the hill.
   if (z < -5000) {
@@ -74,6 +96,12 @@ export function relief(x, z, h) {
     const r = Math.sqrt(u * u + v * v) + 12 * Math.sin(x / 51) + 9 * Math.sin(z / 35)
     const shelf = Math.max(0, r - 366) * 0.36 + Math.max(0, 228 - r) * 1.75
     h = Math.max(h, -9 - shelf - 5 * Math.sin(x / 39) * Math.cos(z / 27))
+    // A sheltered channel for the turtles, with fingers of shallow
+    // coral extending from the reef along its outer edge.
+    const pool = Math.hypot(x - 260, z - 6000)
+    const spur = pool + 14 * Math.sin(z / 23 + x / 47) + 7 * Math.cos(x / 16)
+    h = Math.max(h, -9 - Math.abs(spur - 102) * 0.73 - Math.max(0, z - 6020) * 0.2)
+    h -= 22 * fade((90 - pool) / 48)
     // A broken crescent of sand cays on the windward rim.
     const cay = 12 - Math.abs(r - 361) * 0.36 - Math.max(0, 321 - r) * 1.4 + 4 * Math.sin(x / 38 + z / 63)
     h = Math.max(h, Math.min(cay, (-v - 212) * 0.38, (Math.abs(x + 15) - 46) * 0.5))

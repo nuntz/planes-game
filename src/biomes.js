@@ -125,6 +125,11 @@ function biomeMaterial() {
           float snowLine=id==7.?485.+22.*sin(land.x/43.+land.y/56.):566.;
           float snow=smoothstep(snowLine-45.,snowLine+33.,h+patchiness*24.+detail*38.)*smoothstep(.17,.53,up);
           vec3 sand=id==3.?vec3(1.,.88,.52):vec3(1.,.735,.345);
+          // The cloud forest extends to the high temple court.
+          if(id==2.) {
+            meadow=smoothstep(.51,.92,up);
+            snow=0.;
+          }
           if(id==6.) {
             rock=vec3(.2,.48,.73);
             snow=smoothstep(.39,.93,up);

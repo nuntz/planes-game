@@ -8,19 +8,8 @@ export function rocket(root) {
   const base = model(root),
     r = model(root),
     smoke = []
-  const { m, terrace, road, lodge } = site(root, 'rocket')
-  terrace(0, 11, 0, 92, 0xcd8057)
-  terrace(-58, -27, 195, 55, 0xd28560)
-  road(
-    [
-      [0, 14, 58],
-      [-17, 12, 103],
-      [-45, -9, 127],
-      [-60, -26, 174],
-    ],
-    8,
-    0x695864,
-  )
+  const { m, path, road, lodge } = site(root, 'rocket')
+  road(path, 8, 0x695864)
   lodge(-69, -27, 204, coral)
   for (const x of [-52, -29]) {
     m.drum(cream, x, -7, 181, 8, 8, 40)

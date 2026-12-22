@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { landmarkModel as model, enamel, ink, cream } from './models.js'
+import { footprint } from './contactShadows.js'
 import { ripples } from './ripples.js'
 import { TAU, mix } from './world.js'
 
@@ -142,6 +143,7 @@ export function turtle(root) {
     const size = i ? 0.035 + 0.003 * i : 0.11
     const body = i ? young.clone() : buildSwimmer(false)
     swimmer.add(body)
+    footprint(swimmer, 257 * size, 191 * size, { water: true })
     ripples(swimmer, [
       [0, 0, 143 * size, 112 * size],
       [-101 * size, 0, 45 * size, 39 * size],

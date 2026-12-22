@@ -11,29 +11,25 @@ import { site, tramway } from './terrainSites.js'
 import { windowColor } from './lighting.js'
 
 function temple(root) {
-  const { m: rock, terrace, road } = site(root, 'temple')
+  const { m: rock, path, road } = site(root, 'temple')
   const jade = 0x097976,
     stone = 0xd48b47,
     shade = 0x824631,
     limestone = 0xffdc93
-  terrace(0, 11, 0, 105, 0xc78b58)
-  terrace(209, -36, 5, 38, 0xb79769)
-  road(
-    [
-      [62, 11.5, 6],
-      [111, 11.5, 7],
-      [151, -4, 8],
-      [186, -26, 6],
-      [209, -35, 5],
-    ],
-    6,
-    0xb2835c,
-  )
+  // Worn limestone paving leads from the garden to each staircase.
+  for (const side of [-1, 1])
+    for (let i = 0; i < 8; i++) {
+      const d = side * (73 + i * 3.6)
+      const tint = [0xd69e69, 0xc48b55, 0xd99759][i % 3]
+      rock.box(tint, d, 11.06, 0, 3.5, 0.32, 18)
+      rock.box(tint, 0, 11.06, d, 18, 0.32, 3.5)
+    }
+  road(path, 6, 0xb2835c)
   // A broken colonnade at the foot of the processional road.
   for (const z of [-12, 19]) {
     for (const x of [193, 214, 231]) {
       const h = x === 214 && z > 0 ? 9 : 25
-      rock.drum(0xd8a465, x, h / 2 - 36, z, 3, 4, h, 7)
+      rock.drum(0xd8a465, x, h / 2 - 37, z, 3, 4, h + 2, 7)
       rock.box(shade, x, h - 35, z, 9, 3, 9)
       rock.drum(jade, x, h - 39, z, 3.7, 3.7, 2, 7)
     }
@@ -164,22 +160,9 @@ function temple(root) {
 }
 
 function mill(root) {
-  const slope = site(root, 'mill')
-  const { m: hill, terrace, road } = slope
-  terrace(16, 14, -7, 31, 0x91c466)
-  waterfall(root, slope)
-  road(
-    [
-      [16, 15, 2],
-      [22, 15, 27],
-      [70, 15, 25],
-      [121, -3, 39],
-      [193, -6, 76],
-    ],
-    5,
-    0xd09658,
-  )
-  terrace(193, -7, 76, 29, 0x86b85c)
+  const { m: hill, path, road } = site(root, 'mill')
+  waterfall(root)
+  road(path, 5, 0xd09658)
   for (const x of [179, 199]) {
     hill.box(cream, x, -2, 78, 14, 10, 12)
     for (const s of [-1, 1]) hill.box(coral, x, 5, 78 + s * 3.4, 17, 1, 9, 0, 0, s * 0.6)
@@ -267,18 +250,6 @@ function mill(root) {
   for (const z of [29, 33]) {
     hill.beam(0x77402a, [-56, 18.7, z], [-22, 18.7, z], 0.27)
     for (let x = -55; x <= -22; x += 5.5) hill.drum(0x77402a, x, 17.6, z, 0.3, 0.32, 2.6, 6)
-  }
-  for (const [x, z] of [
-    [39, -19],
-    [26, -28],
-    [3, -24],
-  ]) {
-    hill.drum(0x764026, x, 20, z, 1.5, 2, 12, 6)
-    for (let j = 0; j < 3; j++) {
-      const r = 10 - 1.6 * j
-      hill.turn(j ? 0x1f925a : 0x13605a, x, 20 + 7 * j, z,
-        [[-1, 0], [0, r * 0.9], [2, r], [6, r * 0.74], [15, r * 0.35], [19, 0]], 18)
-    }
   }
   hill.finish(true)
   m.finish(true)
@@ -436,21 +407,9 @@ function castle(root) {
 }
 
 function stars(root) {
-  const { m: hill, terrace, road, lodge } = site(root, 'stars')
-  terrace(0, 13, 0, 83, 0xb5a3cb)
-  terrace(210, -29, 20, 47, 0x9f8bb1)
+  const { m: hill, path, road, lodge } = site(root, 'stars')
   lodge(224, -29, 12, blue)
-  road(
-    [
-      [38, 13.4, 4],
-      [97, 13.6, 6],
-      [154, -10, 18],
-      [183, -25, 26],
-      [211, -28, 28],
-    ],
-    6,
-    0x534963,
-  )
+  road(path, 6, 0x534963)
   for (const x of [192, 225]) {
     hill.drum(ink, x, -19, 44, 1, 4, 20)
     hill.patch(cream, 40, 10, (u, v) => [

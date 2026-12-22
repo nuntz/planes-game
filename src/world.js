@@ -1,4 +1,5 @@
 import { carve, caldera, volcano, reach } from './watersheds.js'
+import { highlands } from './highlands.js'
 import { earthworks, plan } from './settlements.js'
 import { dunes, farmland, relief, lakeLevel, basin, littoral } from './relief.js'
 import { bearing, clamp, dist, mix, random, TAU } from './math.js'
@@ -89,10 +90,12 @@ export function flightSurface(x, z) {
     return Math.max(volcano.level, floor)
   return Math.max(reach(x, z)?.y ?? 0, floor)
 }
+const summits = highlands((x, z) => works.grade(x, z, naturalHeight(x, z)))
+export const hillSites = summits.sites
 export function height(x, z) {
   const natural = naturalHeight(x, z)
   if (natural === lakeLevel && basin(x, z) <= 1) return natural
-  return works.grade(x, z, natural)
+  return works.grade(x, z, summits.grade(x, z, natural))
 }
 function naturalHeight(x, z) {
   let f = 1e5,
