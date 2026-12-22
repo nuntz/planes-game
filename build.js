@@ -24,6 +24,20 @@ const result = await build({
           .replace('</body>', sheet.replace('>', ' data-game>') + '\n  </body>')
       },
     },
+    {
+      // Minified code has line breaks only inside its templates. Drop the
+      // indentation and comments of the shaders, which the minifier keeps, and
+      // the spaces inside plain statements. Preprocessor lines need theirs.
+      name: 'compact-shaders',
+      generateBundle(options, bundle) {
+        for (const chunk of Object.values(bundle))
+          if (chunk.type === 'chunk')
+            chunk.code = chunk.code
+              .replace(/\n[ \t]+/g, '\n')
+              .replace(/\n\/\/[^\n]*/g, '')
+              .replace(/(?<=\n)[^\n#"'`$<>\\][^\n"'`$<>\\]*[;{](?=\n)/g, (line) => line.replace(/ *([(),=*]) */g, '$1'))
+      },
+    },
   ],
   build: { assetsInlineLimit: 100000, modulePreload: false, chunkSizeWarningLimit: 800 },
 })

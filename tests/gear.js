@@ -170,7 +170,7 @@ test('the doors lead the rigid legs, mains lead the nose, and the tires meet the
 })
 
 test('fixed wheels and pontoons never gain a second set of retractable wheels', () => {
-  for (const id of [1, 6, 9, 19, 45]) {
+  for (const { id } of fleet.filter(({ frame }) => [1, 6, 9, 12].includes(frame))) {
     const plane = airplane(id, true)
     assert.equal(attachGear(plane, fleet[id]), null)
     assert.equal(plane.getObjectByName('landing gear'), undefined)

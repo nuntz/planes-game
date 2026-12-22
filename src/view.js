@@ -203,7 +203,7 @@ export function createView(canvas, quality = 'auto') {
   const contacts = contactShadows(scene)
   const shadows = shadowPass(renderer, scene, land.projector)
   const reflectSea = seaReflections(renderer, scene)
-  const finishes = new Map()
+  const finishes = new WeakMap()
   const warm = warmup(renderer, scene, camera, [
     (s) => sights.warm(s),
     () => ({ group: land.warm(camera.position) }),
@@ -292,7 +292,7 @@ export function createView(canvas, quality = 'auto') {
     burst(crash)
     if (!studio) {
       sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
-      mist(s, touchdownAge(s), fleet[s.plane].frame, !crash && !reducedMotion.matches)
+      mist(s, touchdownAge(s), fleet[s.plane], !crash && !reducedMotion.matches)
     }
     const gear = replay
       ? { ...s, altitude: s.y, down: s.travel > 0, time: s.at }

@@ -13,6 +13,7 @@ const url = new URL('../dist/Planes.html', import.meta.url)
 const build = await readFile(url)
 budget('Offline build', build.length, 1550000, 'bytes')
 budget('Offline build (gzip)', gzipSync(build).length, 640000, 'bytes')
+if (process.argv.includes('--size')) process.exit()
 
 // SwiftShader runs on the host CPU. On ubuntu-24.04 runners the initial
 // median was 1.94 s. Allow about 35% headroom and keep the local limits.
@@ -44,7 +45,9 @@ try {
     })
   }, storageKey)
   await page.goto(url.href)
-  await page.waitForSelector('#count:text("0 / 8")')
+  // This returns several frames after the first one. On a slow runner that can
+  // pass the default 30 s even when the cold start is within its own limit.
+  await page.waitForSelector('#count:text("0 / 8")', { timeout: 60000 })
   const load = await page.evaluate(() => window.renderTimes[0])
   await page.keyboard.press('Enter')
   await page.waitForSelector('#clock')

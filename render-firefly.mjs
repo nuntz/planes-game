@@ -62,7 +62,7 @@ try {
     shadows(plane.position, false, 0)
     renderer.render(scene, camera)
     canvas.getContext('2d').drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/webp', 0.75).split(',')[1]
+    return canvas.toDataURL('image/webp', 0.5).split(',')[1]
   })
   await writeFile('src/firefly.webp', Buffer.from(image, 'base64'))
 } finally {

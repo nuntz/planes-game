@@ -2,6 +2,7 @@ import * as T from 'three'
 import { sunlight } from './lighting.js'
 import { random, TAU } from './world.js'
 import { sweetSpot } from './racing.js'
+import { fixedGear } from './planes.js'
 
 // The marker bands and traveling glints share one continuous surface.
 // Compute the edge softness in pixels so the pattern stays crisp at range.
@@ -484,13 +485,13 @@ export function touchdownMist(scene) {
   )
   mist.frustumCulled = false
   scene.add(mist)
-  return (s, age, frame, enabled) => {
+  return (s, age, spec, enabled) => {
     mist.visible = enabled && s.landing?.x !== undefined && age >= 0 && age < 0.9
     if (!mist.visible) return
     mist.position.set(s.landing.x, s.afloat ? 0.16 : 18.68, s.landing.z)
     mist.rotation.y = -s.heading
     uniforms.age.value = age
-    uniforms.track.value = frame === 6 ? 1.28 : frame === 1 || frame === 9 ? 1.06 : 1.65
+    uniforms.track.value = spec.frame === 6 ? 1.28 : fixedGear(spec) ? 1.06 : 1.65
     uniforms.water.value = s.afloat
     uniforms.light.value = 1 - sunlight.night.value * 0.78
   }

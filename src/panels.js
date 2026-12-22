@@ -78,7 +78,7 @@ const builds = {
   Kiwi: ['vector', 'slate', 'mint'],
   Raven: ['sweep', 'carbon', 'chrome'],
   Kite: ['sprint', 'alloy', 'violet'],
-  'Albatross-II': ['nav', 'enamel', 'ice'],
+  Barracuda: ['nav', 'enamel', 'ice'],
   Sundog: ['sweep', 'carbon', 'mint'],
   // Bush plane
   Orion: ['rally', 'slate', 'ivory'],
@@ -91,9 +91,9 @@ const builds = {
   Phoenix: ['glass', 'carbon', 'copper'],
   Nomad: ['nav', 'slate', 'mint'],
   Alba: ['vector', 'enamel', 'violet'],
-  'Nimbus-II': ['tour', 'carbon', 'ice'],
+  Stratus: ['tour', 'carbon', 'ice'],
   // Twin boom
-  'Comet-II': ['nav', 'carbon', 'chrome'],
+  Nightjar: ['nav', 'carbon', 'chrome'],
   Tempest: ['tour', 'slate', 'ivory'],
   Cloudhopper: ['glass', 'enamel', 'violet'],
   Atlas: ['classic', 'alloy', 'chrome'],

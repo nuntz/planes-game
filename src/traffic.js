@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { airplane, fleet, axleHeight, tailDown } from './planes.js'
+import { airplane, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
 import { clamp, missions } from './world.js'
 import { advanceSchedule, flightPose, timetable, yieldToPilot } from './itinerary.js'
 import { escortPath, flybyApproach } from './trajectory.js'
@@ -161,13 +161,12 @@ export function createTraffic(seed) {
       p.rotation.set(state.pitch, -state.heading, state.bank, 'YXZ')
       // The timetable tracks a common reference height. Seat the actual
       // undercarriage on its surface without changing the route or timing.
-      const frame = fleet[services[i].id].frame
       if (water) {
         const onStep =
           T.MathUtils.smoothstep(state.speed, 10, 30) * (1 - T.MathUtils.smoothstep(state.y, 1.85, 4))
         p.position.y += 0.11 * onStep
         if (onStep > 0) p.rotation.x = Math.max(state.pitch, 0.074 * onStep)
-      } else if (frame === 1 || frame === 9) {
+      } else if (fixedGear(fleet[services[i].id])) {
         p.rotation.x += tailDown * (1 - T.MathUtils.smoothstep(state.speed, 10, 25))
         p.position.y += (axleHeight(p.rotation.x) - 1.81) * (1 - T.MathUtils.smoothstep(state.y, 20.5, 23))
       } else if (state.y < 23) {
