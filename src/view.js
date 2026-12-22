@@ -27,6 +27,7 @@ import { zone } from './contracts.js'
 import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse } from './racing.js'
+import { warmup } from './warmup.js'
 
 function updateTransform(object) {
   object.updateWorldMatrix(false, false)
@@ -203,6 +204,10 @@ export function createView(canvas, quality = 'auto') {
   const shadows = shadowPass(renderer, scene, land.projector)
   const reflectSea = seaReflections(renderer, scene)
   const finishes = new WeakMap()
+  const warm = warmup(renderer, scene, camera, [
+    (s) => sights.warm(s),
+    () => ({ group: land.warm(camera.position) }),
+  ])
   let cabin,
     livePlane,
     playbackPlane,
@@ -467,6 +472,7 @@ export function createView(canvas, quality = 'auto') {
     const optics = rich && (quality === 'high' || auto.optics)
     grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds })
     grade.render(scene, camera, rich, lens, edge, shutter)
+    if (ready && !studio) warm(s)
     return crash ? undefined : active
   }
   function pass(s) {
