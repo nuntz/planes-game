@@ -73,23 +73,10 @@
         position: absolute;
         top: 51%;
         left: 50%;
-        width: min(92vw, 84vh);
+        width: min(100vw, 92vh);
         transform: translate(-50%, -50%);
       }
-      #loading .racer img { position: relative }
-      /* Project a rotating disc onto the 86 × 160 propeller ellipse in firefly.svg. */
-      #loading .racer::after {
-        content: '';
-        position: absolute;
-        left: 47.32%;
-        top: 40.6%;
-        width: 40%;
-        aspect-ratio: 1;
-        border-radius: 50%;
-        background: repeating-conic-gradient(from -75deg, transparent, #ffffff61 68deg, transparent 70deg 180deg);
-        mask-image: radial-gradient(closest-side, transparent 28%, black 56%);
-        transform: translateY(-50%) rotate(-17deg) scaleX(.5375) rotate(0turn);
-      }
+      #loading .racer img { position: relative; height: auto }
       #loading .racer svg {
         position: absolute;
         inset: 0;
@@ -158,9 +145,9 @@
       }
       @media (prefers-reduced-motion: no-preference) {
         #loading .racer { animation: cruise 5s ease-in-out infinite }
-        #loading .racer::after { animation: propeller 800ms linear infinite }
+        #loading .blades { animation: propeller 650ms linear infinite }
         @keyframes propeller {
-          to { transform: translateY(-50%) rotate(-17deg) scaleX(.5375) rotate(1turn) }
+          to { transform: rotate(1turn) }
         }
         #loading .route::after {
           display: block;
@@ -198,10 +185,33 @@
       </div>
       <div class="racer" aria-hidden="true">
         <svg viewBox="0 0 800 390" fill="white">
-          <path opacity=".65" d="M40 358Q-410 493-760 343V270Q-435 477 40 358M751 23Q398 206-124 232L-148 274Q386 211 751 23"/>
-          <path opacity=".45" d="M12 350Q-301 428-560 384Q-311 441 12 350M708 33Q460 141 164 187Q429 157 708 33"/>
+          <linearGradient id="trails" gradientUnits="userSpaceOnUse" x1="-640" x2="300">
+            <stop stop-color="white" stop-opacity="0"/>
+            <stop offset="1" stop-color="white" stop-opacity=".7"/>
+          </linearGradient>
+          <path fill="url(#trails)" d="M101 367Q-357 473-773 260V194Q-344 451 101 367M627 35Q-128 237-780 72V2Q-113 203 627 35"/>
+          <path opacity=".45" d="M75 362Q-228 420-443 350Q-211 411 75 362M588 34Q258 114-106 102Q231 105 588 34"/>
         </svg>
-        <img alt="" src="/src/firefly.svg?inline" />
+        <img alt="" width="1040" height="507" src="/src/firefly.webp?inline" />
+        <svg viewBox="0 0 800 390" fill="#172438">
+          <!-- Keep the rotating blades behind the Firefly's spinner. -->
+          <clipPath id="rotor">
+            <path clip-rule="evenodd" d="M600 0H760V320H600Z M683 126C663 126 663 196 683 196C740 192 737 127 683 126Z"/>
+          </clipPath>
+          <g clip-path="url(#rotor)">
+            <g transform="translate(678 161) rotate(-2.35) scale(.41 1)">
+              <circle r="147" opacity=".095"/>
+              <g class="blades" opacity=".25">
+                <g id="blade">
+                  <path d="M-8 0V-134H8V0Z"/>
+                  <path fill="#ffdc65" d="M-8-134V-147H8V-134Z"/>
+                </g>
+                <use href="#blade" transform="rotate(120)"/>
+                <use href="#blade" transform="rotate(240)"/>
+              </g>
+            </g>
+          </g>
+        </svg>
       </div>
       <div class="departure">
         <div class="route"></div>
