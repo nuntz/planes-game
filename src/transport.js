@@ -231,7 +231,7 @@ export function groundTransport(scene) {
     const local = settlements.streets.includes(route)
     const road = route.kind === 'road'
     let group, move
-    function position(time, sky) {
+    function build() {
       if (!group) {
         group = new T.Group()
         scene.add(group)
@@ -244,13 +244,22 @@ export function groundTransport(scene) {
           move = road ? highway(group, route) : railway(group, route, trains)
         }
       }
-      group.visible = true
+      return group
+    }
+    function position(time, sky) {
+      build().visible = true
       move?.(time, sky)
       return group
     }
     return {
       bounds,
       position,
+      // Trains join the sound mix as soon as they exist. Leave those until
+      // the camera is close enough to hear them.
+      get waiting() {
+        return local && !group
+      },
+      build,
       hide() {
         if (group) group.visible = false
       },
@@ -258,6 +267,15 @@ export function groundTransport(scene) {
   })
   return {
     trains,
+    // Build the nearest missing village street, still hidden.
+    warm(camera) {
+      const away = (line) => line.bounds.distanceToPoint(camera)
+      const [line] = lines.filter((line) => line.waiting).sort((a, b) => away(a) - away(b))
+      if (!line) return
+      const group = line.build()
+      group.visible = false
+      return group
+    },
     update(camera, time, sky) {
       for (const line of lines) {
         if (line.bounds.distanceToPoint(camera) < 2500) line.position(time, sky)

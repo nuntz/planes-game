@@ -39,6 +39,7 @@ import { lighthouseBeam } from './beacon.js'
 import { windTurbines } from './windTurbines.js'
 import { nearRoute } from './routes.js'
 import { groundTransport } from './transport.js'
+import { tileQueue } from './tileQueue.js'
 
 const sand = new T.Color('#ffdf9b'),
   stone = new T.Color('#947f72'),
@@ -71,6 +72,8 @@ const treeMaterial = canopyMaterial(ground)
 const plumeLength = 275
 // Leave a full coarse grid cell beyond the plume for interpolation.
 const mouthMargin = plumeLength + 65
+// Milliseconds per frame for preparing the tiles ahead.
+const tileBudget = 1.5
 const ocean = new T.ShaderMaterial({
   uniforms: { ...sunlight, ...seaMirror },
   vertexShader: `
@@ -313,7 +316,8 @@ function clearing(x, z, r) {
 }
 const corridor = (x, z, r) => nearRoute(x, z, r) || nearStreet(x, z, r)
 const L = 1500
-function tile(ix, iz, near) {
+// Yields between short stretches of work so a build can span several frames.
+function* tile(ix, iz, near) {
   // Keep the rocky summits under the towers even on the coarse distant grid.
   const islet = lighthouseIslets.find(([x, z]) => Math.floor(x / L) === ix && Math.floor(z / L) === iz)
   const nearLight = (x, z, padding = 0) =>
@@ -598,6 +602,7 @@ function tile(ix, iz, near) {
   const detail = random(ix * 31337 + iz * 9151 + 704)
   for (let j = 0; j <= m; j++)
     for (let i = 0; i <= m; i++) {
+      if (i % 12 === 0) yield
       const edge = i === 0 || j === 0 || i === m || j === m
       let x = ix * L + (i + (edge ? 0 : rng() * 0.57 - 0.285)) * spacing,
         z = iz * L + (j + (edge ? 0 : rng() * 0.57 - 0.285)) * spacing
@@ -734,11 +739,13 @@ function tile(ix, iz, near) {
   }
   const stacks = []
   for (const lot of lots) {
+    yield
     const start = faces.length
     house(tri, lot, height, stacks)
     solids.push([start, faces.length, 'Cabin'])
   }
   if (stacks.length) root.add(chimneySmoke(stacks))
+  yield
   // Skirts close cracks at changes in terrain detail.
   function skirt(a, b) {
     const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2
@@ -763,7 +770,9 @@ function tile(ix, iz, near) {
       [i * (m + 1), m + 1],
       [i * (m + 1) + m, m + 1],
     ]) skirt(grid[k], grid[k + step])
+  yield
   if (faces.length) root.add(geometry({ pos, colors, normals, zones, faces, solids }))
+  yield
   trees.addTo(
     root,
     (x, z) =>
@@ -814,14 +823,42 @@ export function landscape(scene, boats) {
   const turbines = windTurbines(scene)
   const tiles = new Map()
   const lastStream = new T.Vector2(Infinity, Infinity)
+  const queue = tileQueue(tile)
+  const heading = new T.Vector3()
   function getTile(i, j, near) {
     const key = i + '/' + j + '/' + near
     if (!tiles.has(key)) {
-      const mesh = tile(i, j, near)
+      const mesh = queue.take(i, j, near)
       scene.add(mesh)
       tiles.set(key, mesh)
     }
     return tiles.get(key)
+  }
+  // Every tile in view of a point, with the detail it needs from there.
+  function tilesAround(x, z) {
+    const cx = Math.floor(x / L),
+      cz = Math.floor(z / L)
+    const list = []
+    for (let i = cx - 5; i <= cx + 5; i++)
+      for (let j = cz - 5; j <= cz + 5; j++) {
+        if (Math.hypot(i - cx, j - cz) > 5.75) continue
+        list.push([i, j, needsDetail(x, z, i, j, L, tiles.has(i + '/' + j + '/true'))])
+      }
+    return list
+  }
+  // Look along the camera's course since the last check, then to each side.
+  function prepare(x, z, dx, dz) {
+    const wanted = []
+    for (const turn of [0, -0.7, 0.7]) {
+      const c = Math.cos(turn),
+        s = Math.sin(turn)
+      for (let ahead = 1; ahead <= 8; ahead++) {
+        const reach = ahead * streamStep
+        for (const place of tilesAround(x + reach * (c * dx - s * dz), z + reach * (s * dx + c * dz)))
+          if (!tiles.has(place.join('/'))) wanted.push(place)
+      }
+    }
+    queue.expect(wanted)
   }
   function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes) {
     const { twilight, night, cloud, mist, rain } = weather
@@ -876,20 +913,20 @@ export function landscape(scene, boats) {
       if (b.visible) b.update(weather, trafficTime)
     })
     forestCenter.value.set(x, z)
-    if (lastStream.distanceToSquared(forestCenter.value) < streamStep ** 2) return
+    const moved = lastStream.distanceTo(forestCenter.value)
+    if (moved < streamStep) return queue.work(tileBudget)
+    // After a respawn there is no course yet. Go by where the camera points.
+    const jumped = moved > 4 * streamStep
+    const course = jumped
+      ? camera.getWorldDirection(heading).setY(0).normalize()
+      : heading.set(x - lastStream.x, 0, z - lastStream.y).divideScalar(moved)
     lastStream.copy(forestCenter.value)
-    const cx = Math.floor(x / L),
-      cz = Math.floor(z / L)
     const keep = new Set()
-    for (let i = cx - 5; i <= cx + 5; i++)
-      for (let j = cz - 5; j <= cz + 5; j++) {
-        if (Math.hypot(i - cx, j - cz) > 5.75) continue
-        const near = needsDetail(x, z, i, j, L, tiles.has(i + '/' + j + '/true'))
-        const key = i + '/' + j + '/' + near
-        keep.add(key)
-        const tile = getTile(i, j, near)
-        if (near) for (const part of tile.children) if (part.isInstancedMesh) trimForest(part, x, z)
-      }
+    for (const [i, j, near] of tilesAround(x, z)) {
+      keep.add(i + '/' + j + '/' + near)
+      const tile = getTile(i, j, near)
+      if (near) for (const part of tile.children) if (part.isInstancedMesh) trimForest(part, x, z)
+    }
     for (let [key, g] of tiles)
       if (!keep.has(key)) {
         scene.remove(g)
@@ -897,9 +934,11 @@ export function landscape(scene, boats) {
         tiles.delete(key)
       }
     shadeUnderPlants(x, z, tiles.values())
+    prepare(x, z, course.x, course.z)
   }
   update.clouds = cloudCover.render
   update.trains = transport.trains
+  update.warm = transport.warm
   update.projector = sweep.projector
   update.solids = (s, sky, visit) => {
     transport.solids(s, sky, visit)

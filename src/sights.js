@@ -45,9 +45,21 @@ export function createSights(scene, hulls) {
   scene.add(world)
   const boats = sailingRoutes()
   const active = new Set()
+  // Build the nearest missing landmark, or else a visitor, still hidden.
+  // Returns the model and its fade, whose haze needs its own shaders.
+  update.warm = (s) => {
+    const away = (p) => Math.hypot(p.x - s.x, p.z - s.z)
+    const next = [...landmarks].sort((a, b) => away(a) - away(b)).concat(visitors).find((p) => !models.has(p.id))
+    if (!next) return
+    const model = sight(next.id)
+    world.add(model.group)
+    model.group.visible = false
+    return model
+  }
+  return update
   // Physics asks for just the nearby models at the current simulation time.
   // Only the render pass changes which distant sights are on screen.
-  return (s, sky, visit) => {
+  function update(s, sky, visit) {
     if (!visit) world.visible = !s.run
     if (s.run) return
     const log = s.explore

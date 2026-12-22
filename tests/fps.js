@@ -40,7 +40,7 @@ export default async function benchmark(page, url) {
       return { duration, image: capture ? canvas.toDataURL() : null }
     }
   }, { key: storageKey, flight })
-  const build = process.argv.slice(process.argv.indexOf('fps') + 1).find((arg) => arg !== '--forest')
+  const build = process.argv.slice(process.argv.indexOf('fps') + 1).find((arg) => !arg.startsWith('--'))
   await page.goto(build ? pathToFileURL(build).href : url)
   await page.waitForSelector('#hud', { state: 'attached' })
   const renderer = await page.evaluate(() => {
@@ -51,9 +51,14 @@ export default async function benchmark(page, url) {
   })
   console.log(renderer)
   assert.ok(renderer && !/swiftshader|llvmpipe|software/i.test(renderer), 'Hardware WebGL required')
+  // The short route never leaves the first landscape tiles. A longer flight
+  // shows whether building the world ahead holds up any single frame.
+  const journey = process.argv.includes('--journey')
+  // A pilot takes a few seconds to start, which is when the scenery warms up.
+  if (journey) await page.evaluate(() => { for (let i = 0; i < 300; i++) window.stepFlight() })
   await page.keyboard.press('Enter')
   const frames = []
-  const warmup = 30, samples = 180
+  const warmup = 30, samples = journey ? 5400 : 180
   for (let i = 1; i <= warmup + samples; i++) {
     const capture = i === warmup || i === warmup + samples
     const { duration, image } = await page.evaluate((save) => window.stepFlight(save), capture)
@@ -67,4 +72,7 @@ export default async function benchmark(page, url) {
   const p90 = frames[Math.ceil(samples * 0.9) - 1]
   console.log(`1080p High · ${samples} synchronized frames`)
   console.log(`${(1000 / mean).toFixed(1)} frames/s · median ${median.toFixed(2)} ms · p90 ${p90.toFixed(2)} ms`)
+  const slow = frames.filter((ms) => ms > 1000 / 60)
+  const lost = slow.reduce((sum, ms) => sum + ms - 1000 / 60, 0)
+  console.log(`${slow.length} frames over 16.7 ms · ${lost.toFixed(0)} ms lost · worst ${frames.at(-1).toFixed(1)} ms`)
 }
