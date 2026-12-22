@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { paintGeometry, fleet, axleHeight, tailDown } from './planes.js'
+import { paintGeometry, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
 import { clamp, fields, runwaySize, mix, turn } from './world.js'
 
 const extend = 2.6,
@@ -50,7 +50,7 @@ export function playerGear(s) {
     const rate = Math.max(1 / extend, (1 - g.travel) / seconds)
     g.travel = clamp(g.travel + dt * (g.down ? rate : -1 / retract))
   }
-  groundPose(s, g, fleet[s.plane].frame)
+  groundPose(s, g, fleet[s.plane])
   return g
 }
 
@@ -62,8 +62,9 @@ function finalPitch(pitch, altitude, water) {
   return mix(pitch, Math.max(pitch, water ? 0.075 : -0.07), flare)
 }
 
-function groundPose(s, g, frame) {
-  const fixed = frame === 1 || frame === 9
+function groundPose(s, g, spec) {
+  const { frame } = spec
+  const fixed = fixedGear(spec)
   const water = s.afloat
   g.altitude = s.y
   g.pitch = s.pitch
@@ -208,13 +209,14 @@ const saddle = mergeGeometries(
 
 export function attachGear(plane, spec) {
   // These airframes already carry fixed wheels or pontoons in their model.
-  if ([1, 6, 9].includes(spec.frame)) return null
+  if (spec.frame === 6 || fixedGear(spec)) return null
   const group = new T.Group()
   group.name = 'landing gear'
   const mount = new T.Mesh(saddle, material)
-  // Bridge the fixed gear pivots to the local wing height on gull wings.
-  const top = Math.max(0, plane.userData.gearY)
-  mount.scale.y = (top - Math.min(-0.23, plane.userData.gearY)) / 0.23
+  // Bridge the gear pivots to the local wing height on gull wings, and keep
+  // both inside the wing where it dips below them.
+  const top = plane.userData.gearY, hinge = Math.min(-0.095, top - 0.03)
+  mount.scale.y = (top - hinge + 0.135) / 0.23
   mount.position.y = top
   group.add(mount)
   plane.add(group)
@@ -225,7 +227,7 @@ export function attachGear(plane, spec) {
     const pivot = new T.Mesh(upper, material)
     pivot.name = 'strut'
     const z = front ? (spec.frame === 7 ? -3.38 : spec.frame === 10 ? -1.93 : -2.62) : 0.12
-    pivot.position.set(side * 1.65, front ? -0.28 : -0.095, z)
+    pivot.position.set(side * 1.65, front ? -0.28 : hinge, z)
     const fork = new T.Mesh(kit.lower, material)
     const wheel = new T.Mesh(kit.wheel, material)
     wheel.name = 'tire'
@@ -237,7 +239,7 @@ export function attachGear(plane, spec) {
       door.position.set(0.22, spec.frame === 4 ? -0.43 : spec.frame === 7 ? -0.84 : -0.61, z + 0.55)
       door.scale.set(0.36, 1, 2.8)
     } else {
-      door.position.set(side * 1.91, -0.23, z)
+      door.position.set(side * 1.91, hinge - 0.135, z)
       door.scale.x = side
     }
     group.add(pivot, door)

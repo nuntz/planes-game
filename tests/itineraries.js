@@ -22,7 +22,8 @@ test('aircraft keep their wingspan on the apron, on scheduled flights and in eve
   for (const plane of parked) {
     const box = new T.Box3().setFromObject(plane, true)
     const span = box.max.z - box.min.z
-    assert.ok(span >= 9 && span <= 16)
+    // The Comet has the longest wings, a little over 18 across.
+    assert.ok(span >= 9 && span <= 18.5)
     assert.ok(Math.abs(box.min.y - 18.595) < 0.02)
   }
 })

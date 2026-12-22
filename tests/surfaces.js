@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Raycaster, Vector3 } from 'three'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
+import { build } from '../src/builds.js'
 
 // The full-size model uses a canvas only for wing paint and lamp halos.
 function model(t, id) {
@@ -36,22 +37,28 @@ const panels = (plane) => plane.children.filter((c) => c.userData.hinge)
 const aft = (mesh) => new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
 
 test('each canopy has a clear sightline and can be hidden independently of the hangar model', (t) => {
-  for (const { frame, id, type } of fleet) {
+  for (const { frame, id, name } of fleet) {
     const plane = model(t, id)
+    const { cockpit } = build(name, frame)
     const glass = plane.getObjectByName('canopy')
     plane.updateMatrixWorld()
     const parts = plane.children.filter((part) => part.isMesh)
     for (const side of [-1, 1]) {
       // Look across the cabin below the upper wing, or straight into
       // the airliner windscreen on either side of the centre post.
-      const ray = frame === 7
+      // The open cockpits are seen head on instead: the pilot must look out
+      // below any upper wing with only the windscreen ahead.
+      const ray = cockpit === 'open'
+        ? new Raycaster(new Vector3(side * 0.08, 1.14, -6), new Vector3(0, 0, 1))
+        : frame === 7
         ? new Raycaster(new Vector3(side * 0.21, 0.64, -6), new Vector3(0, 0, 1))
-        : new Raycaster(new Vector3(side * 0.7, 0.9, -0.73), new Vector3(-side, 0, 0))
-      assert.equal(ray.intersectObjects(parts, false)[0]?.object.name, 'canopy', type)
+        // The flying wings' cockpits sit almost flush with their backs.
+        : new Raycaster(new Vector3(side * 0.7, cockpit === 'flush' ? 0.66 : 0.9, -0.73), new Vector3(-side, 0, 0))
+      assert.equal(ray.intersectObjects(parts, false)[0]?.object.name, 'canopy', name)
     }
     glass.visible = false
-    assert.ok(airplane(id).getObjectByName('canopy').visible, type)
-    assert.equal(airplane(id, true).children.length, 1, type)
+    assert.ok(airplane(id).getObjectByName('canopy').visible, name)
+    assert.equal(airplane(id, true).children.length, 1, name)
   }
 })
 
@@ -233,4 +240,18 @@ test('each aircraft has a distinct wing outline with lights and trails on the mo
     assert.ok(!outlines.has(key), name + ' shares the outline of ' + outlines.get(key))
     outlines.set(key, name)
   }
+})
+
+test('browsing the hangar releases the paint of planes seen earlier and keeps the latest', (t) => {
+  const skin = (id) => model(t, id).children.find((part) => part.material?.map && part.material.isMeshPhongMaterial)
+  const [first, last] = [20, 21].map((id) => skin(id))
+  const released = new Set()
+  for (const [i, part] of [first, last].entries()) part.material.map.addEventListener('dispose', () => released.add(i))
+  for (const id of [22, 23, 24]) {
+    skin(id)
+    // The plane being flown is asked for again, so it stays.
+    assert.ok(skin(21).geometry === last.geometry)
+  }
+  assert.deepEqual([...released], [0])
+  assert.ok(skin(20).geometry !== first.geometry)
 })
