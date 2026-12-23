@@ -1,0 +1,601 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T19:40:00Z",
+  "title": "Design System: Azure Air Club",
+  "extensions": {
+    "colorMeta": {
+      "ring-gold": {
+        "role": "primary",
+        "displayName": "Ring Gold",
+        "canonical": "#ffcf32",
+        "tonalRamp": [
+          "oklch(15% 0.036 90)",
+          "oklch(27% 0.056 90)",
+          "oklch(38% 0.078 90)",
+          "oklch(50% 0.102 90)",
+          "oklch(61% 0.124 90)",
+          "oklch(73% 0.148 90)",
+          "oklch(84% 0.166 90)",
+          "oklch(95% 0.062 90)"
+        ]
+      },
+      "ring-gold-lit": {
+        "role": "primary",
+        "displayName": "Ring Gold, Lit",
+        "canonical": "#ffdf62",
+        "tonalRamp": [
+          "oklch(15% 0.036 95)",
+          "oklch(27% 0.056 95)",
+          "oklch(38% 0.078 95)",
+          "oklch(50% 0.102 95)",
+          "oklch(61% 0.124 95)",
+          "oklch(73% 0.146 95)",
+          "oklch(84% 0.146 95)",
+          "oklch(95% 0.078 95)"
+        ]
+      },
+      "gold-lip": {
+        "role": "primary",
+        "displayName": "Gold Lip",
+        "canonical": "#b5670c",
+        "tonalRamp": [
+          "oklch(15% 0.042 61)",
+          "oklch(27% 0.064 61)",
+          "oklch(38% 0.088 61)",
+          "oklch(50% 0.116 61)",
+          "oklch(61% 0.134 61)",
+          "oklch(73% 0.134 61)",
+          "oklch(84% 0.108 61)",
+          "oklch(95% 0.030 61)"
+        ]
+      },
+      "gold-wash": {
+        "role": "primary",
+        "displayName": "Gold Wash",
+        "canonical": "#ffcc3214",
+        "tonalRamp": [
+          "oklch(15% 0.037 89)",
+          "oklch(27% 0.057 89)",
+          "oklch(38% 0.077 89)",
+          "oklch(50% 0.101 89)",
+          "oklch(61% 0.123 89)",
+          "oklch(73% 0.149 89)",
+          "oklch(84% 0.165 89)",
+          "oklch(95% 0.059 89)"
+        ]
+      },
+      "diamond-mint": {
+        "role": "secondary",
+        "displayName": "Diamond Mint",
+        "canonical": "#70ffe1",
+        "tonalRamp": [
+          "oklch(15% 0.032 177)",
+          "oklch(27% 0.050 177)",
+          "oklch(38% 0.070 177)",
+          "oklch(50% 0.092 177)",
+          "oklch(61% 0.112 177)",
+          "oklch(73% 0.132 177)",
+          "oklch(84% 0.132 177)",
+          "oklch(95% 0.072 177)"
+        ]
+      },
+      "boost-cyan": {
+        "role": "tertiary",
+        "displayName": "Boost Cyan",
+        "canonical": "#4aefff",
+        "tonalRamp": [
+          "oklch(15% 0.029 205)",
+          "oklch(27% 0.047 205)",
+          "oklch(38% 0.065 205)",
+          "oklch(50% 0.085 205)",
+          "oklch(61% 0.103 205)",
+          "oklch(73% 0.123 205)",
+          "oklch(84% 0.133 205)",
+          "oklch(95% 0.051 205)"
+        ]
+      },
+      "roll-pink": {
+        "role": "tertiary",
+        "displayName": "Roll Pink",
+        "canonical": "#ff5a9c",
+        "tonalRamp": [
+          "oklch(15% 0.067 359)",
+          "oklch(27% 0.111 359)",
+          "oklch(38% 0.155 359)",
+          "oklch(50% 0.203 359)",
+          "oklch(61% 0.207 359)",
+          "oklch(73% 0.181 359)",
+          "oklch(84% 0.095 359)",
+          "oklch(95% 0.025 359)"
+        ]
+      },
+      "coral-caution": {
+        "role": "tertiary",
+        "displayName": "Coral Caution",
+        "canonical": "#ff9279",
+        "tonalRamp": [
+          "oklch(15% 0.067 34)",
+          "oklch(27% 0.101 34)",
+          "oklch(38% 0.137 34)",
+          "oklch(50% 0.137 34)",
+          "oklch(61% 0.137 34)",
+          "oklch(73% 0.137 34)",
+          "oklch(84% 0.089 34)",
+          "oklch(95% 0.025 34)"
+        ]
+      },
+      "danger-red": {
+        "role": "tertiary",
+        "displayName": "Danger Red",
+        "canonical": "#bb2135",
+        "tonalRamp": [
+          "oklch(15% 0.067 21)",
+          "oklch(27% 0.109 21)",
+          "oklch(38% 0.153 21)",
+          "oklch(50% 0.187 21)",
+          "oklch(61% 0.187 21)",
+          "oklch(73% 0.165 21)",
+          "oklch(84% 0.087 21)",
+          "oklch(95% 0.023 21)"
+        ]
+      },
+      "night-navy": {
+        "role": "neutral",
+        "displayName": "Night Navy",
+        "canonical": "#092341",
+        "tonalRamp": [
+          "oklch(15% 0.057 254)",
+          "oklch(27% 0.065 254)",
+          "oklch(38% 0.065 254)",
+          "oklch(50% 0.065 254)",
+          "oklch(61% 0.065 254)",
+          "oklch(73% 0.065 254)",
+          "oklch(84% 0.065 254)",
+          "oklch(95% 0.023 254)"
+        ]
+      },
+      "panel-top": {
+        "role": "neutral",
+        "displayName": "Panel Top",
+        "canonical": "#163958",
+        "tonalRamp": [
+          "oklch(15% 0.048 248)",
+          "oklch(27% 0.068 248)",
+          "oklch(38% 0.068 248)",
+          "oklch(50% 0.068 248)",
+          "oklch(61% 0.068 248)",
+          "oklch(73% 0.068 248)",
+          "oklch(84% 0.068 248)",
+          "oklch(95% 0.024 248)"
+        ]
+      },
+      "panel-deep": {
+        "role": "neutral",
+        "displayName": "Panel Deep",
+        "canonical": "#071b38",
+        "tonalRamp": [
+          "oklch(15% 0.062 258)",
+          "oklch(27% 0.062 258)",
+          "oklch(38% 0.062 258)",
+          "oklch(50% 0.062 258)",
+          "oklch(61% 0.062 258)",
+          "oklch(73% 0.062 258)",
+          "oklch(84% 0.062 258)",
+          "oklch(95% 0.022 258)"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Scrim",
+        "canonical": "#031b3699",
+        "tonalRamp": [
+          "oklch(15% 0.055 253)",
+          "oklch(27% 0.061 253)",
+          "oklch(38% 0.061 253)",
+          "oklch(50% 0.061 253)",
+          "oklch(61% 0.061 253)",
+          "oklch(73% 0.061 253)",
+          "oklch(84% 0.061 253)",
+          "oklch(95% 0.023 253)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "daylight-text": {
+        "role": "neutral",
+        "displayName": "Daylight Text",
+        "canonical": "#dfefff",
+        "tonalRamp": [
+          "oklch(15% 0.028 248)",
+          "oklch(27% 0.028 248)",
+          "oklch(38% 0.028 248)",
+          "oklch(50% 0.028 248)",
+          "oklch(61% 0.028 248)",
+          "oklch(73% 0.028 248)",
+          "oklch(84% 0.028 248)",
+          "oklch(95% 0.024 248)"
+        ]
+      },
+      "haze-text": {
+        "role": "neutral",
+        "displayName": "Haze Text",
+        "canonical": "#cde3f7",
+        "tonalRamp": [
+          "oklch(15% 0.036 246)",
+          "oklch(27% 0.036 246)",
+          "oklch(38% 0.036 246)",
+          "oklch(50% 0.036 246)",
+          "oklch(61% 0.036 246)",
+          "oklch(73% 0.036 246)",
+          "oklch(84% 0.036 246)",
+          "oklch(95% 0.024 246)"
+        ]
+      },
+      "dusk-text": {
+        "role": "neutral",
+        "displayName": "Dusk Text",
+        "canonical": "#b6d3ea",
+        "tonalRamp": [
+          "oklch(15% 0.041 242)",
+          "oklch(27% 0.045 242)",
+          "oklch(38% 0.045 242)",
+          "oklch(50% 0.045 242)",
+          "oklch(61% 0.045 242)",
+          "oklch(73% 0.045 242)",
+          "oklch(84% 0.045 242)",
+          "oklch(95% 0.025 242)"
+        ]
+      },
+      "tint-rest": {
+        "role": "neutral",
+        "displayName": "Rest Tint",
+        "canonical": "#ffffff11",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "tint-hover": {
+        "role": "neutral",
+        "displayName": "Hover Tint",
+        "canonical": "#ffffff24",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#ffffff33",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "the Azure Air Club wordmark. On the title screen it grows to min(17vw, 14dvh)."
+      },
+      "menu": {
+        "displayName": "Menu",
+        "purpose": "main menu rows. The last three rows are smaller, at clamp(20px, 3dvh, 32px)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "screen titles. It drops to 30px at 800px wide and below."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "panel headings, flight names and plane names. It drops to 23px at 800px wide and below."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "speed and altitude. The same style runs smaller for split times and chapter numbers."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "paragraphs, 13px at 800px wide and below."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "rows and secondary buttons. Primary buttons use 17px."
+      },
+      "control-primary": {
+        "displayName": "Control Primary",
+        "purpose": "Labels on primary buttons."
+      },
+      "detail": {
+        "displayName": "Detail",
+        "purpose": "the second line or right-hand value of a row."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "the small gold heading above a title. HUD gauge labels use 11px in pale blue."
+      },
+      "keycap": {
+        "displayName": "Keycap",
+        "purpose": "keyboard and controller prompts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel",
+        "value": "0 24px 68px #09234177",
+        "purpose": "Dialogs over the blurred world."
+      },
+      {
+        "name": "hud-glass",
+        "value": "0 5px 14px #05244433, inset 0 1px 1px #fff1",
+        "purpose": "Small instruments over open sky."
+      },
+      {
+        "name": "launch-lip",
+        "value": "0 4px 0 #b5670c, 0 8px 20px #03204460",
+        "purpose": "The in-flight launch button."
+      },
+      {
+        "name": "continue-lip",
+        "value": "0 5px #b58100, 0 8px 22px #02152a66",
+        "purpose": "Continue on the title screen."
+      },
+      {
+        "name": "keycap-lip",
+        "value": "0 2px 0 #adc5df",
+        "purpose": "Keys shown in flight and in control guides."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control",
+        "value": "160ms ease",
+        "purpose": "Background and transform changes on buttons."
+      },
+      {
+        "name": "hover-lift",
+        "value": "translateY(-2px)",
+        "purpose": "Hover with a fine pointer only."
+      },
+      {
+        "name": "press",
+        "value": "scale(0.97)",
+        "purpose": "Pressed buttons."
+      },
+      {
+        "name": "loading",
+        "value": "250ms cubic-bezier(.23,1,.32,1)",
+        "purpose": "Loading bar progress."
+      },
+      {
+        "name": "star",
+        "value": "420ms ease, 150ms stagger from 160ms",
+        "purpose": "Stars on a result."
+      },
+      {
+        "name": "award",
+        "value": "240ms ease-out, 50ms stagger",
+        "purpose": "Flyby Run results."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "hud-compact",
+        "value": "1160px"
+      },
+      {
+        "name": "mode-two-column",
+        "value": "980px"
+      },
+      {
+        "name": "mode-one-column",
+        "value": "730px"
+      },
+      {
+        "name": "touch-layout",
+        "value": "720px"
+      },
+      {
+        "name": "dialog-stack",
+        "value": "620px"
+      },
+      {
+        "name": "short-landscape",
+        "value": "max-height: 550px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a panel.",
+      "html": "<button class=\"ds-primary\">Resume flight <svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" aria-hidden=\"true\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" fill=\"none\"><path d=\"M3 12h18m-7-7 7 7-7 7\"/></svg></button>",
+      "css": ".ds-primary { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 46px; padding: 14px; border: 1px solid transparent; border-radius: 11px; background: var(--gold, #ffcf32); color: var(--ink, #092341); font: 800 17px 'Figtree Variable', Arial, sans-serif; cursor: pointer; transition: background .16s, transform .16s; } .ds-primary:hover { background: #ffdf62; } .ds-primary:focus-visible { outline: 3px solid #70ffe1; outline-offset: 3px; } @media (hover: hover) and (pointer: fine) { .ds-primary:hover { transform: translateY(-2px); } } .ds-primary:active { transform: scale(.97); } @media (prefers-reduced-motion: reduce) { .ds-primary { transition: none; } .ds-primary:is(:hover, :active) { transform: none; } }"
+    },
+    {
+      "name": "Launch Button",
+      "kind": "button",
+      "refersTo": "button-launch",
+      "description": "The raised way into a flight, over open scenery.",
+      "html": "<button class=\"ds-launch\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" aria-hidden=\"true\"><path d=\"M7 4v16l13-8z\" fill=\"currentColor\"/></svg> Enter to fly</button>",
+      "css": ".ds-launch { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 29px; border: 1px solid #fff6b1; border-radius: 15px; background: linear-gradient(175deg, #ffe875, var(--gold, #ffcf32) 65%, #ffc21a); color: var(--ink, #092341); font: italic 800 24px/1 var(--display, 'Barlow Condensed', Impact, sans-serif); letter-spacing: .35px; text-transform: uppercase; box-shadow: 0 4px 0 #b5670c, 0 8px 20px #03204460; cursor: pointer; transition: background .16s, transform .16s; } .ds-launch:hover { background: #ffe775; } .ds-launch:focus-visible { outline: 3px solid var(--ink, #092341); outline-offset: -5px; } @media (hover: hover) and (pointer: fine) { .ds-launch:hover { transform: translateY(-2px); } } .ds-launch:active { transform: scale(.97); } @media (prefers-reduced-motion: reduce) { .ds-launch { transition: none; } .ds-launch:is(:hover, :active) { transform: none; } } .ds-launch:active { box-shadow: 0 2px 0 #b5670c, 0 4px 9px #03204460; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Any other action in a panel.",
+      "html": "<button class=\"ds-secondary\">Postcard album</button>",
+      "css": ".ds-secondary { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 11px 16px; border: 1px solid transparent; border-radius: 11px; background: #ffffff11; color: white; font: 800 15px 'Figtree Variable', Arial, sans-serif; cursor: pointer; transition: background .16s, transform .16s; } .ds-secondary:hover { background: #ffffff24; } .ds-secondary:focus-visible { outline: 3px solid #70ffe1; outline-offset: 3px; } @media (hover: hover) and (pointer: fine) { .ds-secondary:hover { transform: translateY(-2px); } } .ds-secondary:active { transform: scale(.97); } @media (prefers-reduced-motion: reduce) { .ds-secondary { transition: none; } .ds-secondary:is(:hover, :active) { transform: none; } }"
+    },
+    {
+      "name": "List Row",
+      "kind": "custom",
+      "refersTo": "row",
+      "description": "A flight, contract or setting. Done values are mint, the selected row is outlined in gold.",
+      "html": "<div class=\"ds-rows\"><button class=\"ds-row\"><span>Palm Twist <small>Airshow</small></span><b class=\"ds-done\">Done</b></button><button class=\"ds-row\" aria-pressed=\"true\"><span>Tropic Trail <small>Pursuit</small></span><b>Next</b></button></div>",
+      "css": ".ds-rows { display: grid; gap: 6px; } .ds-row { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 11px 16px; border: 1px solid transparent; border-radius: 11px; background: #ffffff11; color: white; font: 800 15px 'Figtree Variable', Arial, sans-serif; text-align: left; cursor: pointer; transition: background .16s, transform .16s; } .ds-row small { margin-left: 8px; color: #b6d3ea; font-size: 13px; font-weight: 700; } .ds-row b { margin-left: auto; font-size: 13px; } .ds-done { color: #70ffe1; } .ds-row:hover { background: #ffffff24; } .ds-row[aria-pressed=true] { background: #ffcc3214; border-color: var(--gold, #ffcf32); } .ds-row[aria-pressed=true] b { color: var(--gold, #ffcf32); } .ds-row:focus-visible { outline: 3px solid #70ffe1; outline-offset: 3px; } @media (hover: hover) and (pointer: fine) { .ds-row:hover { transform: translateY(-2px); } } .ds-row:active { transform: scale(.97); } @media (prefers-reduced-motion: reduce) { .ds-row { transition: none; } .ds-row:is(:hover, :active) { transform: none; } }"
+    },
+    {
+      "name": "Main Menu",
+      "kind": "nav",
+      "refersTo": "menu-row-selected",
+      "description": "Slanted rows. The selected mode fills with gold and a small mint badge marks something fresh.",
+      "html": "<nav class=\"ds-menu\"><button aria-pressed=\"true\">Continue<small>Trade Winds · Rings 4 / 21</small></button><button aria-pressed=\"false\">Tour<small>Chapter 2 of 9</small></button><button aria-pressed=\"false\">Courier<b>New</b><small>Daily contract ready</small></button></nav>",
+      "css": ".ds-menu { display: grid; gap: 3px; } .ds-menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 11px; background: none; color: white; font: italic 900 30px/1 var(--display, 'Barlow Condensed', Impact, sans-serif); text-transform: uppercase; cursor: pointer; transition: background .16s, transform .16s; } .ds-menu small { margin-left: auto; font: 700 13px 'Figtree Variable', Arial, sans-serif; text-transform: none; } .ds-menu b { padding: 3px 7px; border-radius: 6px; background: #70ffe1; color: var(--ink, #092341); font: 900 12px 'Figtree Variable', Arial, sans-serif; } .ds-menu button:hover { background: #ffffff24; } .ds-menu button[aria-pressed=true] { background: var(--gold, #ffcf32); color: var(--ink, #092341); } .ds-menu button:focus-visible { outline: 3px solid #70ffe1; outline-offset: 3px; }"
+    },
+    {
+      "name": "Segmented Choice",
+      "kind": "custom",
+      "refersTo": "segment-selected",
+      "description": "One choice from a short, equal set.",
+      "html": "<div class=\"ds-segments\" role=\"group\" aria-label=\"Time of day\"><button aria-pressed=\"false\">Dawn</button><button aria-pressed=\"true\">Day</button><button aria-pressed=\"false\">Sunset</button><button aria-pressed=\"false\">Night</button></div>",
+      "css": ".ds-segments { display: flex; flex-wrap: wrap; gap: 5px; } .ds-segments button { flex: 1 1 auto; min-height: 44px; padding: 5px 10px; border: 0; border-radius: 9px; background: #e1f3ff19; color: white; font: 800 15px 'Figtree Variable', Arial, sans-serif; cursor: pointer; transition: background .16s, transform .16s; } .ds-segments button:hover { background: #ffffff33; } .ds-segments button[aria-pressed=true] { background: var(--gold, #ffcf32); color: var(--ink, #092341); } .ds-segments button:focus-visible { outline: 3px solid #70ffe1; outline-offset: 3px; } @media (hover: hover) and (pointer: fine) { .ds-segments button:hover { transform: translateY(-2px); } } .ds-segments button:active { transform: scale(.97); } @media (prefers-reduced-motion: reduce) { .ds-segments button { transition: none; } .ds-segments button:is(:hover, :active) { transform: none; } }"
+    },
+    {
+      "name": "Summary Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Navy glass with a gold label, slanted title and stat tiles.",
+      "html": "<article class=\"ds-panel\"><span class=\"ds-label\">Continue · Tour</span><h2>Trade Winds</h2><p>Fly through the gold rings</p><div class=\"ds-tiles\"><div>Rings<strong>4 / 21</strong></div><div>Time<strong>0:38</strong></div><div>Sky<strong>18:00 · Breeze</strong></div></div></article>",
+      "css": ".ds-panel { padding: 28px; border: 1px solid #ffffff44; border-radius: 24px; background: linear-gradient(120deg, #163958, #071b38 85%); box-shadow: 0 24px 68px #09234177; color: white; font: 700 13px 'Figtree Variable', Arial, sans-serif; } .ds-label { color: var(--gold, #ffcf32); font-size: 13px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; } .ds-panel h2 { margin: 5px 0 0; font: italic 800 30px/1 var(--display, 'Barlow Condensed', Impact, sans-serif); text-transform: uppercase; } .ds-panel p { margin: 12px 0; color: #dfefff; font-size: 15px; font-weight: 600; line-height: 1.5; } .ds-tiles { display: flex; gap: 8px; } .ds-tiles div { flex: 1; padding: 10px; border-radius: 10px; background: #ffffff11; color: #cde3f7; } .ds-tiles strong { display: block; margin-top: 5px; color: white; font-size: 15px; font-weight: 850; }"
+    },
+    {
+      "name": "Input Hints",
+      "kind": "custom",
+      "refersTo": "keycap",
+      "description": "Keys and actions for the input in use.",
+      "html": "<div class=\"ds-hints\"><kbd>↑ ↓</kbd>Move focus<kbd>Enter</kbd>Select<kbd>Esc</kbd>Back</div>",
+      "css": ".ds-hints { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #e4f4ff; font: 700 13px 'Figtree Variable', Arial, sans-serif; } .ds-hints kbd { padding: 3px 8px; border-radius: 5px; background: white; color: var(--ink, #092341); font: 900 12px 'Figtree Variable', Arial, sans-serif; box-shadow: 0 2px 0 #adc5df; } .ds-hints kbd:not(:first-child) { margin-left: 12px; }"
+    },
+    {
+      "name": "Objective Plate",
+      "kind": "custom",
+      "description": "HUD glass with a slanted flight name and one skewed segment per ring.",
+      "html": "<div class=\"ds-plate\"><div class=\"ds-top\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" fill=\"none\"><path d=\"M4 22V3m1 1q3-2 8 0t7 0v10q-2 2-7 0t-8 0\" fill=\"currentColor\"/></svg><strong>First Flight</strong><b>3 / 8</b></div><p>Fly through the gold rings</p><div class=\"ds-bar\"><i class=\"ds-on\"></i><i class=\"ds-on\"></i><i class=\"ds-on\"></i><i></i><i></i><i></i><i></i><i></i></div></div>",
+      "css": ".ds-plate { width: 270px; padding: 15px 17px 16px; border: 1px solid #d0eeff64; border-radius: 15px; background: linear-gradient(120deg, #071d39f2, #0b3052dd); box-shadow: 0 5px 14px #05244433, inset 0 1px 1px #ffffff11; color: white; font: 600 14px 'Figtree Variable', Arial, sans-serif; } .ds-top { display: flex; align-items: center; gap: 10px; color: var(--gold, #ffcf32); } .ds-top strong { color: white; font: italic 800 24px/1 var(--display, 'Barlow Condensed', Impact, sans-serif); text-transform: uppercase; } .ds-top b { margin-left: auto; font-size: 15px; font-weight: 900; } .ds-plate p { margin: 9px 0 0; color: #f2faff; } .ds-bar { display: flex; gap: 4px; margin-top: 14px; } .ds-bar i { flex: 1; height: 6px; border-radius: 2px; background: #ebf7ff4a; transform: skewX(-16deg); } .ds-bar .ds-on { background: var(--gold, #ffcf32); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Airshow Programme",
+    "overview": "The interface is the programme for a club airshow. Bold slanted headlines bill each act, numbers run down the side, and gold picks out what happens next. The show itself is the bright world behind it. Panels are printed on dark navy glass so the sky, the islands and the red racer supply the colour.\n\nThe voice is bright, sporty and welcoming. Headlines carry the energy in condensed italic capitals. The text beneath them is calm, rounded and friendly, in ordinary sentences. A first-time player should feel invited to fly, and a returning player should find the next act at a glance.\n\nDensity changes with the moment. In the air, small glass instruments sit at the edges and leave the flight line clear. In menus, the world stays visible but gives way: it is shaded on the title and main menu, and blurred behind every other screen. Photo mode leaves it untouched.\n\nThis is a civilian flying club and a game for casual players. The look rejects military styling, mobile-game clutter, generic web-app cards and simulator cockpit density.",
+    "keyCharacteristics": [
+      "The live 3D world is always the backdrop. No screen has a flat background of its own.",
+      "Slanted condensed capitals for names, numbers and headings. Upright rounded text for everything else.",
+      "Gold means \"go\" or \"chosen\". Mint means progress.",
+      "Navy glass panels with a thin light edge and generous corners.",
+      "One raised, pressable button leads into a flight."
+    ],
+    "rules": [
+      {
+        "name": "The Gold Means Go Rule",
+        "body": "A panel has one gold-filled action. Any other gold fill in it is the player's current selection.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mint Is Earned Rule",
+        "body": "Mint reports progress or a good result. It never fills a main action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink on Gold Rule",
+        "body": "Text on gold or mint is Night Navy. White on gold is only 1.5:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Mint Rule",
+        "body": "New work uses Diamond Mint (#70ffe1). The stylesheets contain about a dozen close mints, such as #66ffdb, #63ffdb and #76ffdd. They are drift, not a scale.",
+        "section": "colors"
+      },
+      {
+        "name": "The Slant Rule",
+        "body": "Barlow Condensed names and counts things. Sentences, buttons and settings are set in upright Figtree. The in-flight launch button is the exception.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two Fonts Rule",
+        "body": "Only these faces ship: Figtree Variable, and Barlow Condensed at 700, 800 italic and 900 italic, in their Latin subsets. The offline build has a size budget, so another face or weight has to earn its bytes.",
+        "section": "typography"
+      },
+      {
+        "name": "The Three Languages Rule",
+        "body": "Every label must fit in English, French and Spanish. French is usually the longest. Let text wrap or the column flex. Never cut a label off.",
+        "section": "typography"
+      },
+      {
+        "name": "The Clear Flight Line Rule",
+        "body": "Nothing covers the centre of the view while the player is flying. Timing and feedback sit outside the reticle.",
+        "section": "layout"
+      },
+      {
+        "name": "The Same Screen, Four Inputs Rule",
+        "body": "Keyboard, mouse, controller and touch share one layout. Only the hints change. New controls are at least 44px high.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Raised Button Rule",
+        "body": "The solid lip is reserved for the main way into a flight. Buttons inside panels stay flat, including gold ones.",
+        "section": "elevation"
+      },
+      {
+        "name": "The World Shows Through Rule",
+        "body": "A menu may dim or blur the world. It never replaces it with a flat colour.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the live world visible behind every menu, shaded or blurred.",
+      "Do give each panel one gold action, and set its label in Night Navy (#092341).",
+      "Do use Diamond Mint (#70ffe1) for the focus ring on every screen, with a 2 to 3px gap. The base style and photo mode still use gold and need updating.",
+      "Do pair colour with a word, icon or symbol. \"Complete\", \"Locked\" and ring symbols already do this.",
+      "Do head a panel with a small gold label and one slanted title.",
+      "Do check new screens in all three languages, at 1440 × 900 and 390 × 844, and in a short landscape window.",
+      "Do make new controls at least 44px high, and show hints only for the input in use.",
+      "Do honour reduced motion by removing movement while keeping the information."
+    ],
+    "donts": [
+      "Don't use military or combat styling: camouflage, stencil lettering, target locks or rank insignia.",
+      "Don't add mobile-game clutter: pulsing offers, badges on everything, loot-box shine or stacks of currencies.",
+      "Don't make it look like a generic web app, with white cards, grey dashboards or plain sans-serif headings.",
+      "Don't pack the interface like a simulator cockpit, with walls of dials, tiny technical readouts or jargon.",
+      "Don't set paragraphs or settings in Barlow Condensed.",
+      "Don't put the solid gold lip on buttons inside panels.",
+      "Don't introduce another mint, gold or navy when an existing one fits.",
+      "Don't place anything over the centre of the view during flight."
+    ]
+  }
+}
