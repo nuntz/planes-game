@@ -6,6 +6,7 @@ import { coastLayer } from './reflections.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { airplane, fleet, paintGeometry, stationaryPropellers, axleHeight, tailDown } from './planes.js'
 import { attachGear } from './gear.js'
+import { gliderDepth } from './glider.js'
 import { sceneryLayer, sunlit, windowColor } from './lighting.js'
 import { lights, pavementLights } from './atmosphere.js'
 import { lighthouseIslets } from './relief.js'
@@ -61,6 +62,10 @@ runway.onBeforeCompile = (shader) => {
       diffuseColor.rgb+=vec3(.035,.043,.045)*smoothstep(15.8,16.2,abs(p.x));
       diffuseColor.rgb*=.93+.043*strips-.24*seams-.57*zone*rubber*fade;
       diffuseColor.rgb+=.009*grain*(1.-smoothstep(.016,.086,max(footprint.x,footprint.y)));
+      // Paint the centreline flush so the glider's wheels never sink into a dash.
+      vec2 edge=vec2(abs(p.x)-.56,max(abs(mod(p.y+25.,50.)-25.)-12.5,abs(p.y)-362.5));
+      vec2 coverage=clamp(.5-edge/max(footprint,vec2(.001)),0.,1.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.956,.784),min(coverage.x,1.12/max(.001,footprint.x))*coverage.y);
       vec3 view=normalize(cameraPosition-sunPosition);
       float sheen=.22*pow(1.-abs(view.y),4.);
       diffuseColor.rgb=mix(diffuseColor.rgb,mist*.36,sheen*(.32+wetness));
@@ -104,7 +109,9 @@ function parkedPlane(id, x, z) {
   const plane = airplane(id, true)
   stationaryPropellers(plane)
   const gear = attachGear(plane, spec)
-  const depth = gear ? 1.81 * plane.scale.x : axleHeight(tailDown)
+  const { glider } = spec
+  const depth = glider ? gliderDepth(glider.pitch, glider.bank) : gear ? 1.81 * plane.scale.x : axleHeight(tailDown)
+  if (glider) plane.rotation.set(glider.pitch, 0, -glider.bank, 'YXZ')
   if (!gear) plane.rotation.x = tailDown
   plane.position.y = 18.68 + depth
   gear?.(1, 0, 0)
@@ -227,7 +234,6 @@ export function airfield(p, i) {
       }
     }
   }
-  for (let z = -350; z <= 350; z += 50) box(white, 0, 0.23, z, 1.12, 0.16, 25)
   box(yellow, -35, 0.135, 0, 0.44, 0.12, 470)
   // The staff walk runs just behind the parked tails, from the tower to
   // the hangar side doors. Keep paint and paving out of the collision mesh.

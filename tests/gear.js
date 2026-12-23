@@ -6,6 +6,7 @@ import { advance, launch, park, resetLeg, touchdownAge } from '../src/flight.js'
 import { fields } from '../src/world.js'
 import { airplane, attachPropellers, fleet } from '../src/planes.js'
 import { airfield } from '../src/airfield.js'
+import { contactShadows } from '../src/contactShadows.js'
 
 const close = (value, expected, tolerance = 1e-5) =>
   assert.ok(Math.abs(value - expected) < tolerance, value + ' vs ' + expected)
@@ -175,6 +176,114 @@ test('fixed wheels never gain a second set of retractable wheels', () => {
     assert.equal(attachGear(plane, fleet[id]), null)
     assert.equal(plane.getObjectByName('landing gear'), undefined)
   }
+})
+
+test('gliders rest on the monowheel, tailwheel and one tip, then lift the wing before the tail', () => {
+  for (const spec of fleet.filter((p) => p.propulsion === 'glider')) {
+    const s = park(launch(-1, spec.id), 0)
+    const plane = airplane(spec.id, true)
+    const gear = attachGear(plane, spec)
+    const group = plane.getObjectByName('landing gear')
+    const scene = new T.Scene()
+    const shadows = contactShadows(scene)
+    const [batch] = scene.children
+    scene.add(plane)
+    const tires = group.getObjectsByProperty('name', 'tire')
+    assert.equal(tires.length, 1)
+    const [wheel] = tires
+    const poseAt = (speed) => {
+      for (let i = 0; s.speed < speed; i++) {
+        assert.ok(i < 120)
+        advance(s, { lift: 1 }, 1 / 60)
+      }
+      const pose = playerGear(s)
+      plane.position.y = pose.altitude
+      plane.rotation.set(pose.pitch, 0, -pose.bank, 'YXZ')
+      gear(pose.travel, pose.time, s.speed)
+      plane.updateMatrixWorld()
+      shadows(plane.position)
+      close(new T.Box3().setFromObject(wheel, true).min.y, 18.68, 0.012)
+      close(wheel.getWorldPosition(new T.Vector3()).x, 0, 0.14)
+      // Measure actual vertices of the fixed gear baked into the airframe.
+      const points = plane.children[0].geometry.attributes.position
+      const point = new T.Vector3()
+      let wing = Infinity, tail = Infinity
+      for (let i = 0; i < points.count; i++) {
+        point.fromBufferAttribute(points, i)
+        const { x, z } = point
+        const y = point.applyMatrix4(plane.matrixWorld).y
+        if (x > 5) wing = Math.min(wing, y)
+        if (z > 3) tail = Math.min(tail, y)
+      }
+      return { wing, tail }
+    }
+    const parked = poseAt(0)
+    assert.equal(batch.count, 3)
+    close(parked.wing, 18.68, 0.015)
+    close(parked.tail, 18.68, 0.01)
+    const level = poseAt(10)
+    assert.equal(batch.count, 2)
+    assert.ok(level.wing > 19.4)
+    close(level.tail, 18.68, 0.01)
+    assert.ok(poseAt(23).tail > 19)
+    assert.equal(batch.count, 1)
+    assert.notEqual(wheel.rotation.x, 0)
+    const height = () => wheel.getWorldPosition(new T.Vector3()).y
+    const down = height()
+    gear(0.6, 2, 40, false)
+    const halfway = height()
+    gear(0.15, 3, 40, false)
+    assert.ok(height() > halfway && halfway > down)
+    const [left, right] = group.getObjectsByProperty('name', 'door')
+    assert.ok(left.rotation.z < 0)
+    close(left.rotation.z, -right.rotation.z)
+    gear(0, 4, 40, false)
+    assert.ok(!group.visible)
+  }
+})
+
+test('a full manual rotation clears even the longest glider tail', () => {
+  const spec = fleet.find((p) => p.name === 'Sirocco')
+  const plane = airplane(spec.id, true)
+  for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    const s = park(launch(-1, spec.id), 0)
+    while (s.y < 25) {
+      assert.ok(s.time < 6)
+      advance(s, { manual: true, boost: true, lift: 1 }, dt)
+      if (s.takeoff) continue
+      const pose = playerGear(s)
+      plane.position.y = pose.altitude
+      plane.rotation.x = pose.pitch
+      plane.updateMatrixWorld()
+      assert.ok(new T.Box3().setFromObject(plane, true).min.y > 18.68)
+    }
+  }
+})
+
+test('the glider flares onto the main wheel and settles onto a tip as it stops', () => {
+  const s = { ...launch(-1, 4), ...fields[0], heading: 0, y: 30, pitch: -0.23, speed: 38 }
+  const plane = airplane(s.plane, true)
+  const gear = attachGear(plane, fleet[s.plane])
+  const wheel = plane.getObjectByName('tire')
+  let last = playerGear(s).altitude
+  let touched = false
+  for (let i = 0; i < 280; i++) {
+    const event = advance(s, {}, 1 / 60)
+    const pose = playerGear(s)
+    assert.ok(Math.abs(pose.altitude - last) < 0.3)
+    last = pose.altitude
+    plane.position.y = pose.altitude
+    plane.rotation.set(pose.pitch, 0, -pose.bank, 'YXZ')
+    gear(pose.travel, pose.time, s.speed)
+    plane.updateMatrixWorld()
+    if (event === 'touchdown') {
+      touched = true
+      close(pose.bank, 0)
+      assert.ok(pose.pitch > 0.07)
+    }
+    if (touched) close(new T.Box3().setFromObject(wheel, true).min.y, 18.68, 0.015)
+  }
+  assert.ok(touched && !s.speed && s.gear.bank > 0.1)
 })
 
 test('a saved flare levels the wings and straightens before one main-wheel contact', () => {

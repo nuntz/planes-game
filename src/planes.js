@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { livery } from './deliveries.js'
 import { airframes, outlines } from './airframes.js'
+import { gliderLayout, tailDrop, tailRadius } from './glider.js'
 import { canopy, roofline } from './canopy.js'
 import { build } from './builds.js'
 import { Sheet, dress, rig, through, tire, twistedBlades, wood } from './detail.js'
@@ -60,6 +61,7 @@ export const fleet = names.map((name, i) => {
   return {
     name,
     frame,
+    glider: frame === 4 ? gliderLayout(name) : undefined,
     // Airliners share the fleet's modelling units. Give their cabins and
     // wings regional jet dimensions in the world, including in traffic.
     modelScale: frame === 7 ? 2.5 : 1,
@@ -301,7 +303,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
     parts = []
   root.userData.id = id
   root.userData.propellers = []
-  const { frame: f, name, number, propulsion } = fleet[id]
+  const { frame: f, name, number, propulsion, glider } = fleet[id]
   root.scale.setScalar(fleet[id].modelScale)
   root.userData.livery = livery
   root.userData.propulsion = propulsion
@@ -486,6 +488,21 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       for (let s of [-1, 1]) oval(ink, s * (simple ? 0.804 : 0.808), 0.21, i * 0.34, simple ? 0.033 : 0.022, 0.15, 0.105)
   }
   const fixed = fixedGear({ frame: f })
+  if (glider) {
+    const { tailZ, skid: [x, y, z] } = glider
+    // Blend the fixed tailwheel into the keel with a pair of swept cheeks.
+    oval(p, 0, -0.06, tailZ - 0.14, 0.099, 0.084, 0.43)
+    for (const s of [-1, 1]) {
+      add(new T.SphereGeometry(1, 12, 8).scale(0.035, 0.064, 0.19), p, s * 0.057, -0.111, tailZ - 0.089, 0.45)
+      // Replaceable dark shoes under the painted wingtip fairings.
+      oval(p, s * x, y + 0.096, z, 0.054, 0.077, 0.201)
+      oval(ink, s * x, y + 0.03, z, 0.047, 0.03, 0.144)
+    }
+    const profile = [[0.052, -0.045], [0.095, -0.045], [tailRadius, -0.022], [tailRadius, 0.022], [0.095, 0.045], [0.052, 0.045]]
+    add(new T.LatheGeometry(profile.map(([r, w]) => new T.Vector2(r, w)), 20), ink, 0, -tailDrop, tailZ, 0, 0, Math.PI / 2)
+    add(new T.CylinderGeometry(0.054, 0.054, 0.101, 16), metal, 0, -tailDrop, tailZ, 0, 0, Math.PI / 2)
+    add(new T.CylinderGeometry(0.024, 0.024, 0.18, 12), trim, 0, -tailDrop, tailZ, 0, 0, Math.PI / 2)
+  }
   if (fixed) {
     const y = (0.17 + 3.6 * Math.sin(tailDown) - axleHeight(tailDown)) / Math.cos(tailDown)
     if (simple) box(ink, 0, y / 2, 3.6, 0.11, -y, 0.12)

@@ -50,10 +50,17 @@ export function contactShadows(scene) {
       const mark = body.userData.footprint
       if (!mark || shadows.count === shadows.instanceMatrix.count) return
       if (center.setFromMatrixPosition(body.matrixWorld).distanceToSquared(eye) >= range * range) return
-      const { width, length, water, dx = 0, dz = 0 } = mark
+      const { width, length, water, pavement, dx = 0, dz = 0 } = mark
       matrix.copy(body.matrixWorld)
       const m = matrix.elements
-      if (water) {
+      if (pavement !== undefined) {
+        // A wheel or skid can lift clear while the others still carry weight.
+        const lift = T.MathUtils.smoothstep(Math.abs(m[13] - pavement), 0.05, 0.32)
+        if (lift === 1) return
+        m[1] = m[9] = 0
+        m[13] = pavement + 0.006
+        matrix.scale(size.set(1 - lift, 1, 1 - lift))
+      } else if (water) {
         m[1] = m[9] = 0
         m[13] = (mark.level ?? 0) + 0.035
       } else {

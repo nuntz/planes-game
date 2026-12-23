@@ -493,10 +493,10 @@ export function touchdownMist(scene) {
     if (!mist.visible) return
     const level = s.flipLevel ?? contact.level ?? 0
     mist.position.set(contact.x, s.afloat || flip ? level + 0.16 : 18.68, contact.z)
-    mist.scale.setScalar(flip ? 2.2 : 1)
+    mist.scale.setScalar(flip ? 2.2 : spec.glider ? 0.6 : 1)
     mist.rotation.y = -s.heading
     uniforms.age.value = age
-    uniforms.track.value = spec.frame === 6 ? 1.28 : fixedGear(spec) ? 1.06 : 1.65 * spec.modelScale
+    uniforms.track.value = spec.glider ? 0 : spec.frame === 6 ? 1.28 : fixedGear(spec) ? 1.06 : 1.65 * spec.modelScale
     uniforms.water.value = s.afloat || flip
     uniforms.light.value = 1 - sunlight.night.value * 0.78
   }

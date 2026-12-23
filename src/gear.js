@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { paintGeometry, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
+import { paintGeometry, fleet, fixedGear, axleHeight, tailDown, aircraftColors } from './planes.js'
+import { mainZ, mainRadius, axleDrop, spring, gliderDepth, tailDrop, tailRadius } from './glider.js'
+import { footprint } from './contactShadows.js'
 import { floatGear, floatHeight, foldAngle, wheelDepth } from './floats.js'
 import { clamp, mix, turn, waterLevel, fields, runwaySize, runwayIndex, runwayApproach } from './world.js'
 
@@ -12,12 +14,14 @@ const ease = (t, start, end) => {
 }
 
 // Flight paths use a common reference height of 20.6 m on the runway.
-// Raise the larger airframe by the extra leg length and blend back into
-// the flight path by the time the gear starts to retract.
+// Blend the actual gear height back into the flight path by retraction.
 export function runwayOffset(s, altitude = s.y) {
-  const scale = fleet[s.plane].modelScale
-  if (scale === 1 || altitude >= 31) return 0
-  const lift = (scale - 1) * 1.92 * (1 - ease(altitude, 21, 31))
+  const { modelScale, glider } = fleet[s.plane]
+  if ((!glider && modelScale === 1) || altitude >= 31) return 0
+  const depth = glider ? gliderDepth(0, 0) : modelScale * 1.92
+  // Start lifting the long tail clear as soon as the monowheel unloads.
+  const airborne = glider ? ease(altitude, 20.7, 23.6) : ease(altitude, 21, 31)
+  const lift = (depth - 1.92) * (1 - airborne)
   if (s.parked || s.takeoff) return lift
   // A low pass across the threshold should also enter the offset smoothly.
   for (const field of fields) {
@@ -76,7 +80,7 @@ function finalPitch(pitch, altitude, water) {
 }
 
 function groundPose(s, g, spec) {
-  const { frame } = spec
+  const { frame, glider } = spec
   const fixed = fixedGear(spec)
   const water = s.afloat
   g.altitude = s.y
@@ -101,14 +105,24 @@ function groundPose(s, g, spec) {
   const speed = s.speed
   const rotate = ease(speed, 18, 36)
   const climb = water ? ease(speed, 26, 42) : ease(speed, 32, 50)
-  if (water) {
+  const stroke = glider ? spring : fixed ? 0 : 0.13 * spec.modelScale
+  if (glider) {
+    // Level the wings, then balance on the main wheel. Keep enough
+    // clearance under the tail as the tow lifts the nose.
+    g.pitch = mix(glider.pitch, 0.03, ease(speed, 10, 23))
+    if (s.takeoff) {
+      const airborne = ease(s.y, 20.6, 21.2)
+      g.pitch = mix(g.pitch + (s.manual ? 0 : 0.06 * rotate), s.pitch, airborne)
+      g.altitude += stroke * rotate * (1 - airborne)
+    }
+  } else if (water) {
     const onStep = ease(speed, 4, 23)
     g.pitch = 0.087 * onStep * (1 - climb) + s.pitch
     g.altitude += 0.11 * onStep * (1 - climb)
   } else if (s.takeoff) {
     const tail = fixed ? tailDown * (1 - ease(speed, 5, 22)) : 0
     g.pitch = tail + (s.manual ? 0 : 0.14 * rotate * (1 - climb)) + s.pitch
-    if (!s.manual && !fixed) g.altitude += 0.13 * spec.modelScale * rotate * (1 - climb)
+    if (!s.manual) g.altitude += stroke * rotate * (1 - climb)
   } else if (fixed) {
     g.pitch = mix(tailDown, 0.066, ease(speed, 5, 24))
   }
@@ -130,12 +144,12 @@ function groundPose(s, g, spec) {
       g.heading += 0.09 * slip * Math.sin(11 * t)
     }
     const entry = finalPitch(l.pitch, (water ? floatHeight : 20.6) + l.drop, water)
-    const nose = mix(entry, water ? 0.091 : 0.11, ease(age, 0, 0.65 * l.duration))
+    const nose = mix(entry, water ? 0.091 : glider ? 0.086 : 0.11, ease(age, 0, 0.65 * l.duration))
     g.pitch = mix(g.pitch, nose, weight * (1 - ease(t, 0.1, water ? 0.62 : 1.02)))
     if (t < 0) {
       // Match the incoming sink rate and arrive with just enough vertical
       // speed to compress the gear. Limit tangents for very shallow passes.
-      const contact = water ? 0.11 : fixed ? 0 : 0.13 * spec.modelScale
+      const contact = water ? 0.11 : stroke
       const h = Math.max(0, l.drop - contact)
       const u = age / l.duration
       const sink = clamp(-Math.sin(l.pitch) * l.speed * l.duration, 0, 2 * h)
@@ -148,7 +162,7 @@ function groundPose(s, g, spec) {
       // A brief compression and damped return, with a softer response on floats.
       const compression = water
         ? -0.09 * Math.exp(-3 * t) * Math.sin(9 * t)
-        : 0.13 * spec.modelScale * Math.exp(-7 * t) * (Math.cos(13 * t) - 0.25 * Math.sin(13 * t))
+        : stroke * Math.exp(-7 * t) * (Math.cos(13 * t) - 0.25 * Math.sin(13 * t))
       if (water) g.altitude += compression * weight
       else g.altitude = mix(g.altitude, s.y + compression, weight)
     }
@@ -157,6 +171,10 @@ function groundPose(s, g, spec) {
   // offset away once clear, so handing control back cannot move the plane.
   const grounded = 1 - ease(g.altitude - 20.6, 0, 3)
   if (fixed) g.altitude += (axleHeight(g.pitch) - 1.92) * grounded
+  if (glider) {
+    g.bank += glider.bank * (1 - ease(speed, 0, 10)) * grounded
+    g.altitude += (gliderDepth(g.pitch, g.bank) - gliderDepth(0, 0)) * (1 - ease(g.altitude, 20.7, 21.2))
+  }
 }
 
 // A scheduled flight has known touchdown and liftoff times. Evaluate the
@@ -294,11 +312,98 @@ function pontoonGear(plane, group) {
   }
 }
 
+// Rounded shoulders, two narrow tread grooves and a recessed, bolted hub.
+const tread = [
+  [0.47, 0.34], [0.61, 0.38], [0.8, 0.37], [0.93, 0.3], [0.985, 0.21],
+  [1, 0.135], [0.975, 0.125], [0.975, 0.09], [1, 0.08],
+]
+const monoTire = mergeGeometries([
+  part(new T.LatheGeometry([...tread.map(([r, x]) => [r, -x]), ...tread.slice().reverse()]
+    .map(([r, x]) => new T.Vector2(r * mainRadius, x * mainRadius)), 36).rotateZ(Math.PI / 2), rubber),
+  axle(0.13, 0.193, alloy),
+  axle(0.103, 0.195, steel),
+  ...Array.from({ length: 6 }, (_, i) =>
+    axle(0.011, 0.2, chrome).translate(0, 0.081 * Math.cos(i * Math.PI / 3), 0.081 * Math.sin(i * Math.PI / 3))),
+])
+// The short trailing fork swings aft into the belly. Keep the hub and
+// both cheeks on the same pivot through retraction and spring travel.
+const arm = 0.32, hingeDrop = 0.29, rise = axleDrop - hingeDrop
+const monoFork = mergeGeometries([
+  axle(0.055, 0.285, steel),
+  axle(0.034, 0.295, chrome),
+  axle(0.019, 0.3, 0xe69731),
+  ...[-1, 1].map((s) =>
+    part(new T.BoxGeometry(0.026, Math.hypot(arm, rise), 0.074)
+      .rotateX(-Math.atan2(arm, rise)).translate(0.123 * s, rise / 2, -arm / 2), alloy)),
+])
+const well = part(new T.SphereGeometry(1, 24, 12).scale(0.18, 0.062, 0.49), rubber)
+const covers = new Map()
+function monowheel(plane, group, spec) {
+  const pivot = new T.Group()
+  pivot.position.set(0, -hingeDrop, mainZ - arm)
+  const fork = new T.Mesh(monoFork, material)
+  fork.position.set(0, -rise, arm)
+  const wheel = new T.Mesh(monoTire, material)
+  wheel.name = 'tire'
+  fork.add(wheel)
+  pivot.add(fork)
+  const bay = new T.Mesh(well, material)
+  bay.position.set(0, -0.471, mainZ + 0.05)
+  group.add(pivot, bay)
+  const shadow = (point, width, length) => {
+    const patch = new T.Object3D()
+    patch.position.fromArray(point)
+    footprint(patch, width, length, { pavement: 18.68 })
+    group.add(patch)
+  }
+  shadow([0, -axleDrop - mainRadius, mainZ], 0.65, 0.98)
+  shadow([0, -tailDrop - tailRadius, spec.glider.tailZ], 0.33, 0.52)
+  shadow(spec.glider.skid, 0.37, 0.66)
+  const { paint } = aircraftColors(spec.id, plane.userData.livery)
+  if (!covers.has(paint)) {
+    // Split a curved belly panel along the keel, with shorter inner edges.
+    const section = new T.Shape()
+    section.absarc(-0.169, 0.449, 0.48, -Math.PI / 2, -Math.PI / 2 + 0.36)
+    section.absarc(-0.169, 0.449, 0.468, -Math.PI / 2 + 0.36, -Math.PI / 2, true)
+    section.closePath()
+    const panel = new T.ExtrudeGeometry(section, { depth: 0.79, bevelEnabled: false, curveSegments: 5 })
+    const pos = panel.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const across = -pos.getX(i) / 0.169
+      pos.setZ(i, (pos.getZ(i) - 0.395) * (1 - 0.39 * across ** 3))
+    }
+    panel.computeVertexNormals()
+    covers.set(paint, part(panel, paint))
+  }
+  const panels = [-1, 1].map((side) => {
+    const door = new T.Mesh(covers.get(paint), material)
+    door.name = 'door'
+    door.position.set(side * 0.169, -0.5, mainZ + 0.05)
+    door.scale.x = side
+    group.add(door)
+    return door
+  })
+  const leg = { wheel, r: mainRadius, spin: 0, omega: 0 }
+  let last
+  return (travel, time, speed, runway = true) => {
+    const dt = last === undefined ? 0 : time - last
+    last = time
+    group.visible = travel > 0
+    const depth = runway ? (plane.position.y - 18.68) / plane.scale.x : Infinity
+    const load = depth - gliderDepth(plane.rotation.x, plane.rotation.z)
+    const swing = clamp(load, -0.03, spring) / arm
+    pivot.rotation.x = mix(-1.28, swing, ease(travel, 0.25, 0.96))
+    for (const door of panels) door.rotation.z = door.scale.x * 2.54 * ease(travel, 0, 0.28)
+    spinWheel(leg, dt, speed, plane.scale.x, travel === 1 && load <= spring)
+  }
+}
+
 export function attachGear(plane, spec) {
   if (fixedGear(spec)) return null
   const group = new T.Group()
   group.name = 'landing gear'
   plane.add(group)
+  if (spec.glider) return monowheel(plane, group, spec)
   if (spec.frame === 6) return pontoonGear(plane, group)
   const mount = new T.Mesh(saddle, material)
   // Bridge the gear pivots to the local wing height on gull wings, and keep
@@ -323,7 +428,7 @@ export function attachGear(plane, spec) {
     const door = new T.Mesh(doors.get(spec.paint), material)
     door.name = 'door'
     if (front) {
-      door.position.set(0.22, spec.frame === 4 ? -0.43 : spec.frame === 7 ? -0.84 : -0.61, z + 0.55)
+      door.position.set(0.22, spec.frame === 7 ? -0.84 : -0.61, z + 0.55)
       door.scale.set(0.36, 1, 2.8)
     } else {
       door.position.set(side * 1.91, hinge - 0.135, z)
