@@ -25,6 +25,7 @@ export const es = {
   'Ease back to flare': 'Levanta el morro suavemente',
   'Boost to start · Pull up at {speed} km/h': 'Usa el impulso · Eleva el morro a {speed} km/h',
   'Find lift under clouds and on windward slopes': 'Busca corrientes ascendentes bajo las nubes y en las laderas de barlovento',
+  'No thermals at night · Find lift on windward slopes': 'Sin térmicas de noche · Busca corrientes ascendentes en las laderas de barlovento',
   'Rotate · Pull up': 'Rotación · Eleva el morro',
   'Bounce · Ease back or go around': 'Rebote · Eleva el morro o vuelve a intentarlo',
   'Stall risk · Ease off': 'Riesgo de pérdida · Afloja la palanca',

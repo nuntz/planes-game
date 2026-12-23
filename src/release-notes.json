@@ -1,14 +1,14 @@
 {
   "en": [
-    "In Assisted mode, floatplane wheels now lower automatically for runways and retract after takeoff or for water landings. The Auto indicator shows their position.",
-    "To control the wheels yourself, choose Manual under Settings → Takeoff and landing. Use G, D-pad down or the wheels button."
+    "Gliders now settle into a steadier descent. They sink least just above stall speed and lose height faster the quicker they fly, so slow down to climb and speed up to cover ground.",
+    "Thermals under the clouds now fade at dusk and stop at night. After dark, look for lift on windward slopes."
   ],
   "fr": [
-    "Avec les décollages et atterrissages assistés, les roues des hydravions sortent automatiquement pour la piste et rentrent après le décollage ou pour amerrir. L’indicateur Auto affiche leur position.",
-    "Pour commander les roues vous-même, choisissez Manuels dans Réglages → Décollage et atterrissage. Utilisez G, le bas de la croix directionnelle ou le bouton des roues."
+    "Les planeurs descendent maintenant de façon plus marquée. Ils chutent le moins juste au-dessus de la vitesse de décrochage et perdent de l’altitude plus vite en accélérant : ralentissez pour monter, accélérez pour avancer.",
+    "Les ascendances sous les nuages faiblissent maintenant au crépuscule et cessent la nuit. Dans l’obscurité, cherchez les ascendances sur les pentes au vent."
   ],
   "es": [
-    "En modo Asistido, las ruedas del hidroavión bajan automáticamente para aterrizar en pista y se retraen después de despegar o para amerizar. El indicador Auto muestra su posición.",
-    "Para controlar las ruedas, elige Manual en Ajustes → Despegue y aterrizaje. Usa G, la flecha hacia abajo de la cruceta o el botón de las ruedas."
+    "Los planeadores ahora descienden de forma más marcada. Pierden menos altura justo por encima de la velocidad de pérdida y más cuanto más rápido vuelan: frena para subir y acelera para avanzar.",
+    "Las corrientes ascendentes bajo las nubes ahora se debilitan al atardecer y desaparecen de noche. A oscuras, busca corrientes ascendentes en las laderas de barlovento."
   ]
 }

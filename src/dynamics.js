@@ -5,6 +5,12 @@ import { thermal } from './cloudBanks.js'
 
 const gravity = 9.81
 
+// A sailplane polar. Sink is least a little above the stall and grows
+// with the square of the extra speed, so slowing down in rising air and
+// running fast between climbs both matter.
+export const minSink = 0.9
+export const glideSink = (speed) => minSink + 0.002 * (speed - 32) ** 2
+
 // Sample terrain along the actual wind vector. The lee has a descending
 // mean flow and alternating eddies. High above a ridge both fade away.
 export function airMotion(s, sky, clearance) {
@@ -207,7 +213,7 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   // At idle the aeroplane settles even with its nose level. A small
   // positive pitch in ground effect lets the pilot bleed off the sink.
   const idleSink = s.manual && !arc ? 3 * brake * clamp((40 - clearance) / 20) : 0
-  const sink = (gliding ? 1.1 + 0.0009 * (s.speed - 43) ** 2 : idleSink) * (1 - 0.45 * cushion)
+  const sink = (gliding ? glideSink(s.speed) : idleSink) * (1 - 0.45 * cushion)
   const draft = slipstream(s, lead)
   s.drafting = draft > 0.15
   const turnDrag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft)

@@ -57,8 +57,11 @@ function layout() {
 const { banks, cumulus } = layout()
 export { banks }
 
+// Thermals need the sun on the ground. They weaken through twilight and
+// stop at night, when only slope lift is left.
 export function thermal(s, sky) {
-  const { driftX = 0, driftZ = 0, rain = 0 } = sky
+  const { driftX = 0, driftZ = 0, rain = 0, night = 0 } = sky
+  if (night >= 1) return 0
   const x = s.x - driftX,
     z = s.z - driftZ
   for (const bank of cumulus) {
@@ -69,7 +72,7 @@ export function thermal(s, sky) {
     if (Math.abs(dx) >= radius) continue
     const dz = wrap(bank.position.z - z)
     const core = 1 - (dx * dx + dz * dz) / (radius * radius)
-    if (core > 0) return 6 * core ** 2 * clamp((ceiling - s.y) / 130) * (1 - 0.8 * rain)
+    if (core > 0) return 6 * core ** 2 * clamp((ceiling - s.y) / 130) * (1 - 0.8 * rain) * (1 - night)
   }
   return 0
 }

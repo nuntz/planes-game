@@ -13,6 +13,7 @@ import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { pauseMenu } from './pause.js'
 import { canCarry, score, goldTime } from './flight.js'
+import { minSink } from './dynamics.js'
 import { raceTime, ringCourse, loadGhost, flightModel } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
@@ -310,7 +311,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
       <div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div>
       <div>${tr('Top speed')}<b>${Math.round(a.topSpeed * 3.6)} km/h</b></div>
       <div>${tr('Stall')}<b>${Math.round(a.stall * 3.6)} km/h</b></div>
-      <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(1.1, 1)} m/s</b></div>
+      <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(minSink, 1)} m/s</b></div>
       <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
       <div>${tr(a.climb ? 'Boost' : 'Race tow')}<b>${a.boost} s</b></div>
     </div>

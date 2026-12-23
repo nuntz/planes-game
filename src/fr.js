@@ -28,6 +28,8 @@ export const fr = {
   'Ease back to flare': 'Cabrez doucement pour arrondir',
   'Boost to start · Pull up at {speed} km/h': 'Boost pour démarrer · Cabrez à {speed} km/h',
   'Find lift under clouds and on windward slopes': 'Cherchez les ascendances sous les nuages et sur les pentes au vent',
+  'No thermals at night · Find lift on windward slopes':
+    'Pas de thermiques la nuit · Cherchez les ascendances sur les pentes au vent',
   'Rotate · Pull up': 'Rotation · Cabrez',
   'Bounce · Ease back or go around': 'Rebond · Cabrez doucement ou remettez les gaz',
   'Stall risk · Ease off': 'Décrochage imminent · Relâchez le manche',

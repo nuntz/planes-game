@@ -448,7 +448,7 @@ function showBindings(mode) {
     .map(([key, label]) => `<span><kbd>${tr(key)}</kbd> ${tr(label)}</span>`)
     .join('')
 }
-function flightHint(s, m, g, climb, mode) {
+function flightHint(s, m, g, climb, mode, sky) {
   if (s.unloading) return tr('Braking · Unloading cargo')
   if (s.manual && !s.afloat && (s.parked || s.takeoff))
     return tr('Boost to start · Pull up at {speed} km/h', { speed: Math.ceil(rotationSpeed(s) * 3.6) })
@@ -457,7 +457,9 @@ function flightHint(s, m, g, climb, mode) {
     return tr('{action} or boost to take off', { action })
   }
   if (fleet[s.plane].propulsion === 'glider' && !canTow(s))
-    return tr('Find lift under clouds and on windward slopes')
+    return sky?.night > 0.5
+      ? tr('No thermals at night · Find lift on windward slopes')
+      : tr('Find lift under clouds and on windward slopes')
   if (s.delivery?.leg && s.delivery.gate < 2) {
     const { leg, gate } = s.delivery
     return tr('{site} · Gate {gate}/2 · Below {height} m', {
@@ -622,7 +624,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       ? tr('Sunset Keys') + ' → ' + tr('Lavender Cape')
       : flaring
         ? tr('Flare')
-        : flightHint(s, m, g, climb, mode)
+        : flightHint(s, m, g, climb, mode, sky)
     const segment = (_, j) => {
       if (s.run && j < s.flybys?.length) return s.flybys[j] ? 'perfect' : 'missed'
       if (s.centers?.includes(j)) return 'perfect'

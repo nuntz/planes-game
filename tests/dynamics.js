@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, park, resetLeg, score, target, pacePlane } from '../src/flight.js'
-import { airMotion } from '../src/dynamics.js'
+import { airMotion, glideSink, minSink } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
 import { conditions } from '../src/weather.js'
@@ -105,13 +105,25 @@ test('holding a steep climb stalls every class and easing off restores control',
 })
 
 test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
-  const sky = conditions({ dayTime: 200, weatherTime: 0, driftX: 260, driftZ: -100 })
+  const sky = conditions({ dayTime: 400, weatherTime: 0, driftX: 260, driftZ: -100 })
   const calm = fly(high(4), 4, { boost: true }, sky)
   assert.ok(calm.y < 1295 && !calm.boost && calm.charge === 1)
   const s = { ...high(4), x: -1300, z: -2780, y: 520 }
   assert.ok(airMotion({ ...s, x: s.x + 16000 }, sky, 100).y > 5)
+  const dark = { ...s }
   fly(s, 1, {}, sky)
   assert.ok(s.y > 523 && s.verticalSpeed > 3)
+  // Thermals stop after dark. Slope lift does not depend on the sun.
+  const night = conditions({ dayTime: 0, weatherTime: 0, driftX: 260, driftZ: -100 })
+  assert.equal(night.night, 1)
+  assert.ok(fly(dark, 1, {}, night).verticalSpeed < -2)
+  const slope = { ...high(), x: 700, z: -170, y: 400 }
+  assert.ok(airMotion(slope, { windX: 8, windZ: 0, speed: 8, draft: 0, night: 1 }, 100).y > 3)
+  // Sink is least just above the stall and grows with speed.
+  assert.ok(glideSink(32) === minSink && glideSink(fleet[4].stall) < 1.2)
+  assert.ok(glideSink(fleet[4].speed) > 2.4 && glideSink(fleet[4].topSpeed) > 3 * glideSink(fleet[4].speed))
+  const glide = fly(high(4), 10)
+  assert.ok(glide.speed === fleet[4].speed && glide.y < 1300 - 24 && glide.y > 1300 - 28)
   assert.ok(fly(launch(0, 4), 1, { boost: 1 }).speed > fleet[4].speed)
 })
 
