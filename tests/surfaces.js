@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Group, Raycaster, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { airfield } from '../src/airfield.js'
+import { photoPlanes } from '../src/photoPlanes.js'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
 import { build } from '../src/builds.js'
 import { regatta, sailingRoutes } from '../src/marine.js'
 
 // The full-size model uses a canvas only for wing paint and lamp halos.
-function model(t, id) {
+function canvas(t) {
   if (!globalThis.document) {
     globalThis.document = {
       createElement: () => ({
@@ -31,8 +33,65 @@ function model(t, id) {
     }
     t.after(() => delete globalThis.document)
   }
+}
+
+function model(t, id) {
+  canvas(t)
   return airplane(id)
 }
+
+test('photo mode shows detailed traffic and parked planes, then restores the original meshes', (t) => {
+  canvas(t)
+  const scene = new Group()
+  const base = airfield({ x: 100, z: 0 }, 1)
+  const parked = base.children.find((part) => part.userData.photoPlane === 7)
+  const center = parked.position.clone().add(base.position)
+  const airliner = airplane(7, true)
+  const leader = airplane(3, true, 'silver')
+  const hidden = airplane(0, true)
+  hidden.visible = false
+  for (const plane of [airliner, leader, hidden]) plane.position.copy(center)
+  airliner.position.y += 16
+  leader.position.x += 18
+  scene.add(base, airliner, leader, hidden)
+  scene.updateMatrixWorld()
+  const camera = new PerspectiveCamera(50, 1, 0.32, 1000)
+  camera.position.copy(center)
+  camera.position.z += 60
+  camera.updateMatrixWorld()
+  const photos = photoPlanes(scene)
+  const skin = airliner.children[0]
+  photos.update(camera)
+  assert.ok(!parked.visible && !skin.visible)
+  assert.equal(hidden.children.length, 1)
+  const detailed = airliner.getObjectByName('canopy').parent
+  const apron = base.children.find((part) => part.userData.id === 7)
+  assert.equal(leader.getObjectByName('canopy').parent.userData.livery, 'silver')
+  assert.ok(detailed.matrixWorld.equals(airliner.matrixWorld))
+  assert.ok(apron.position.equals(parked.position))
+  assert.ok(apron.getObjectByName('tire'))
+  assert.ok(!apron.getObjectByName('core').visible)
+  const paint = detailed.getObjectByName('skin').material.map
+  assert.ok(paint && paint === apron.getObjectByName('skin').material.map)
+  let released = false
+  paint.addEventListener('dispose', () => {
+    released = true
+  })
+  photos.restore()
+  assert.ok(parked.visible && skin.visible)
+  assert.equal(airliner.children.length, 1)
+  assert.equal(base.getObjectByName('canopy'), undefined)
+  photos.update(camera)
+  assert.ok(airliner.getObjectByName('canopy').parent === detailed)
+  photos.restore()
+  assert.ok(!released)
+  camera.rotateY(Math.PI)
+  camera.updateMatrixWorld()
+  photos.update(camera)
+  assert.ok(released && parked.visible && skin.visible)
+  photos.restore()
+  photos.update(null)
+})
 
 const panels = (plane) => plane.children.filter((c) => c.userData.hinge)
 const aft = (mesh) => new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)

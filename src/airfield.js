@@ -102,11 +102,9 @@ const white = 0xfffae5,
   glass = windowColor,
   yellow = 0xffb721
 
-// Pose the same undercarriage used by arrivals, then bake the stationary
-// parts together. The tire contact plane is the top of the west apron.
-function parkedPlane(id, x, z) {
-  const spec = fleet[id]
-  const plane = airplane(id, true)
+// Pose both versions on the same tires before baking the low-detail mesh.
+export function parkOnApron(plane) {
+  const spec = fleet[plane.userData.id]
   stationaryPropellers(plane)
   const gear = attachGear(plane, spec)
   const { glider } = spec
@@ -116,6 +114,12 @@ function parkedPlane(id, x, z) {
   plane.position.y = 18.68 + depth
   gear?.(1, 0, 0)
   plane.position.y = 0
+  return depth
+}
+
+function parkedPlane(id, x, z) {
+  const plane = airplane(id, true)
+  const depth = parkOnApron(plane)
   plane.updateMatrixWorld()
   const parts = []
   plane.traverse((part) => {
@@ -126,6 +130,8 @@ function parkedPlane(id, x, z) {
   })
   const parked = new T.Mesh(mergeGeometries(parts), parkedFinish)
   parked.userData.obstacle = 'Parked plane'
+  parked.userData.photoPlane = id
+  parked.userData.parked = true
   parked.position.set(x, 0.095 + depth, z)
   parked.rotation.y = -Math.PI / 2
   parked.layers.enable(sceneryLayer)

@@ -1,4 +1,5 @@
 import { flyover } from './formation.js'
+import { photoPlanes } from './photoPlanes.js'
 import { ringBadges } from './ringSymbols.js'
 import { adaptiveQuality } from './quality.js'
 import { chaseView, pilotView, flightViews } from './camera.js'
@@ -31,6 +32,11 @@ import { warmup } from './warmup.js'
 
 function updateTransform(object) {
   object.updateWorldMatrix(false, false)
+}
+
+// A free camera can inspect the gear and blades far from the pilot.
+function showHardware(plane, pilot, photo) {
+  return photo ? plane.children[0].visible : plane.position.distanceToSquared(pilot) < 850 ** 2
 }
 
 const v = new T.Vector3()
@@ -91,6 +97,7 @@ export function createView(canvas, quality = 'auto') {
   challengers.add(...traffic.course)
   scene.add(challengers)
   const formation = flyover(scene)
+  const photos = photoPlanes(scene)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -166,10 +173,10 @@ export function createView(canvas, quality = 'auto') {
       }),
     )
     airTraffic.add(shadow)
-    return (time, pilot) => {
+    return (time, pilot, photo) => {
       const { speed, water } = plane.userData
       const { x, y, z } = plane.position
-      const near = plane.visible && plane.position.distanceToSquared(pilot) < 850 ** 2
+      const near = plane.visible && showHardware(plane, pilot, photo)
       if (gear) gear(near ? trafficGear(pilot.itineraries[i], time) : 0, time, speed)
       wash?.(plane, speed, time)
       const floor = water ? 0.16 : 18.84
@@ -257,6 +264,7 @@ export function createView(canvas, quality = 'auto') {
     } else if (exporting && !studio?.save) resize()
     const replay = studio?.clip
     const lens = studio?.lens
+    const photo = studio && !replay
     let player = replay ? playbackPlane : livePlane
     if (livePlane) livePlane.visible = !replay
     if (playbackPlane) playbackPlane.visible = !!replay
@@ -375,8 +383,8 @@ export function createView(canvas, quality = 'auto') {
     rain(sky, dt, replay ? s.at : undefined, snow, s.cell)
     if (!replay) {
       if (!crash && !studio) traffic.place(s, sky)
-      for (const fade of crossings) fade(s)
-      for (const update of arrivals) update(trafficTime, s)
+      for (const fade of crossings) fade(photo ? camera.position : s)
+      for (const update of arrivals) update(trafficTime, s, photo)
       if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime, s.waterLevel)
       beacons()
     }
@@ -387,7 +395,7 @@ export function createView(canvas, quality = 'auto') {
       spin(
         dt,
         phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
-        other.position.distanceToSquared(s) < 850 ** 2,
+        showHardware(other, s, photo),
         replay ? s.at : undefined,
       )
     })
@@ -488,6 +496,7 @@ export function createView(canvas, quality = 'auto') {
     const rich = sunlight.rich.value
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
     scene.traverseVisible(updateTransform)
+    photos.update(photo && camera)
     if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
     shadows(player.position, exploring(s), sky.dayTime, ground, focus, player.scale.x)
     contacts(camera.position)
@@ -501,6 +510,7 @@ export function createView(canvas, quality = 'auto') {
     const optics = rich && (quality === 'high' || auto.optics)
     grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds, inside })
     grade.render(scene, camera, rich, lens, edge, shutter)
+    if (photo) photos.restore()
     if (ready && !studio) warm(s)
     return { active: crash ? undefined : active, path }
   }

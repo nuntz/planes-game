@@ -175,11 +175,15 @@ function keep(key, plane) {
   const [oldest, unused] = recent.entries().next().value
   recent.delete(oldest)
   cache.delete(oldest)
-  unused.traverse(({ geometry, material }) => {
-    if (material?.isShaderMaterial) return
-    geometry?.dispose()
-    if (material?.isMeshPhongMaterial) material.map?.dispose()
-  })
+  disposeAirplane(unused)
+}
+export function disposeAirplane(plane) {
+  // Lamp lenses, sprite quads and exhaust plumes are shared across the fleet.
+  for (const part of plane.children) {
+    if (!part.isMesh || part.name === 'landing') continue
+    part.geometry.dispose()
+    if (part.name === 'skin' || part.name === 'wingPaint') part.material.map?.dispose()
+  }
 }
 function finished(parts) {
   return toCreasedNormals(mergeGeometries(parts), 0.55)
@@ -295,12 +299,15 @@ export function aircraftColors(id, finish) {
 }
 
 export function airplane(id = 0, simple = false, finish = 'factory') {
-  const { paint: p, trim, livery } = aircraftColors(id, finish)
-  const key = id + '-' + simple + '-' + livery
-  if (cache.has(key)) {
-    if (!simple) keep(key, cache.get(key))
-    return cache.get(key).clone()
-  }
+  const colors = aircraftColors(id, finish)
+  const key = id + '-' + simple + '-' + colors.livery
+  if (!cache.has(key)) cache.set(key, buildAirplane(id, simple, colors))
+  const plane = cache.get(key)
+  if (!simple) keep(key, plane)
+  return plane.clone()
+}
+
+export function buildAirplane(id, simple, { paint: p, trim, livery }) {
   const root = new T.Group(),
     parts = []
   root.userData.id = id
@@ -997,10 +1004,9 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   }
   const shellMesh = simple ? new T.Mesh(mergeGeometries(parts), mat) : new T.Mesh(finished(parts), aged)
   shellMesh.name = 'skin'
+  if (simple) shellMesh.userData.photoPlane = id
   root.add(shellMesh)
   root.userData.span = span
   root.userData.hull = hull
-  cache.set(key, root)
-  if (!simple) keep(key, root)
-  return root.clone()
+  return root
 }
