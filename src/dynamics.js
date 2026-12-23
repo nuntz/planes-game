@@ -26,7 +26,9 @@ export function airMotion(s, sky, clearance) {
   const pulse = strength ? noise(x / 95, (z - s.y) / 95) : 0
   const gust = (sky?.gust ?? 0) + 0.55 * strength * pulse
   // Narrow cores of descending rain below the heaviest cloud banks.
-  const down = 6 * (clouds?.cell ?? 0) ** 2
+  const cell = clouds?.cell ?? 0
+  const plunge = 7 * cell ** 6
+  const down = 6 * cell ** 2 + plunge
   const draft = (sky?.draft ?? 0) + 0.42 * strength * eddy - down
   let rise = 0,
     rough = 0
@@ -43,6 +45,10 @@ export function airMotion(s, sky, clearance) {
   return {
     gust,
     draft,
+    cell,
+    // The narrow pulse translates the whole wing. Keep the original
+    // Manual pitch kick and absorb most of it in Assisted.
+    pitchDraft: draft + plunge + (s.manual ? 0 : 5 * cell ** 2),
     eddy: strength * eddy,
     exposure: wind ? exposure : 0,
     x: wind ? sky.windX * exposure : 0,
@@ -186,7 +192,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
     bank += response * (cross * gust * 0.021 + air.eddy * 0.016) + air.rough * air.eddy * 0.005
-    pitch += response * (head * gust * 0.014 + air.draft * 0.028)
+    pitch += response * (head * gust * 0.014 + air.pitchDraft * 0.028)
   }
   // Back pressure keeps the wing loaded through the break, but the
   // elevator can no longer command a full pull. Once flying again,
@@ -312,11 +318,23 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   const path = s.pitch - alpha - 0.26 * s.separation
   const horizontal = s.speed * Math.cos(path)
   const vertical = s.speed * Math.sin(path)
-  const rise = Math.min(2450 - s.y, (vertical < 0 ? vertical * (1 - 0.38 * cushion) : vertical) * dt)
+  let rise = Math.min(2450 - s.y, (vertical < 0 ? vertical * (1 - 0.38 * cushion) : vertical) * dt)
   s.x += (horizontal * Math.sin(s.heading) + air.x) * dt
   s.z += (air.z - horizontal * Math.cos(s.heading)) * dt
   const y = s.y
   s.y = Math.min(2450, y + rise + (air.y - sink) * dt)
+  // Budget the whole crossing, including gust-induced pitch. Ease the
+  // descent out over the final six metres. A commanded dive, aerobatics
+  // or a stall can still spend height. Never cash the assist in for speed.
+  if (air.cell && !s.manual) {
+    s.cellFloor ??= y - Math.min(32, Math.max(0, clearance - 40) * 0.4)
+    if (lift < 0 || arc || s.stalled) s.cellFloor = Math.min(s.cellFloor, s.y)
+    else if (s.y < y) {
+      const remaining = Math.max(0, y - s.cellFloor)
+      s.y = y - Math.min(remaining, (y - s.y) * clamp(remaining / 6))
+      if (air.y <= sink) rise = Math.max(rise, s.y - y)
+    }
+  } else if (s.cellFloor != null) delete s.cellFloor
   if (dt > 1e-8) s.verticalSpeed = (s.y - y) / dt
   s.speed = Math.sqrt(clamp(s.speed ** 2 - 2 * gravity * rise, (p.stall * 0.5) ** 2, p.topSpeed ** 2))
   return air

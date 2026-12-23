@@ -8,17 +8,19 @@ import { clamp, mix, TAU } from './math.js'
 const glass = new T.ShaderMaterial({
   uniforms: sunlight,
   vertexShader: `
-    varying vec3 eye, n;
+    varying vec3 eye, n, surface;
     void main(){
       vec4 p=modelMatrix*vec4(position,1.);
+      surface=position;
       eye=cameraPosition-p.xyz;
       n=mat3(modelMatrix)*normal;
       gl_Position=projectionMatrix*viewMatrix*p;
     }`,
   fragmentShader: `
     ${skyGradientGLSL}
+    uniform float shaftRain, time;
     uniform vec3 sunDir, skyPearl, skyBeam;
-    varying vec3 eye, n;
+    varying vec3 eye, n, surface;
     // Stacked lobes give the soft banks in the distance a silver lining.
     float cumulus(vec2 p){
       float d=min(length(p)-.32,length(p-vec2(.30,-.08))-.23);
@@ -48,6 +50,13 @@ const glass = new T.ShaderMaterial({
       color+=skyPearl*bank*(1.-.88*cloud);
       color+=mix(vec3(.32,.83,1.),skyPearl,.52)*rim*(.67-.54*night);
       color+=skyBeam*(.14*pow(light,38.)+2.7*pow(light,320.))*(1.-cloud);
+      if(shaftRain>0.){
+        vec2 p=vec2(surface.x,surface.z-.6*surface.y)*19.;
+        p.y-=time*2.;
+        p.x+=sin(floor(p.y)*73.)*13.;
+        float bead=1.-smoothstep(.06,.23,length(fract(p)-.5));
+        color+=vec3(.44,.65,.82)*bead*pow(shaftRain,3.)*(1.-.7*night);
+      }
       #ifdef PANORAMA
         // See the passengers head on, then pick up the sky in the bends.
         color=mix(color,vec3(1.,.48,.13),night*.58*(1.-rim));

@@ -71,6 +71,7 @@ export const sunlight = {
   wash: { value: new T.Vector3() },
   wind: { value: new T.Vector2() },
   rain: { value: 0 },
+  shaftRain: { value: 0 },
   wetness: { value: 0 },
   mist: { value: new T.Color() },
   visibility: { value: 7050 },

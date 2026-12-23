@@ -130,7 +130,8 @@ export function resetLeg(s) {
   }
   delete s.arc
   delete s.stick
-  s.turbulence = 0
+  delete s.cellFloor
+  s.cell = s.turbulence = 0
   delete s.verticalSpeed
   resetStall(s)
   s.drafting = false
@@ -320,7 +321,8 @@ function land(s, altitude, sky, level) {
   }
   resetStall(s)
   s.drafting = false
-  s.turbulence = 0
+  delete s.cellFloor
+  s.cell = s.turbulence = 0
   delete s.verticalSpeed
   s.afloat = water
   if (water) {
@@ -491,6 +493,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
   const air = flyStep(s, input, dt, sky, leader, approach)
+  s.cell = air.cell
   s.turbulence = turbulence(air)
   if (p.propulsion === 'jet') {
     if (!s.boost || boost < 0.97) s.condensedAt = undefined

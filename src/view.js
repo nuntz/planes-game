@@ -371,7 +371,8 @@ export function createView(canvas, quality = 'auto') {
     formation(s, sky, lens?.hidePlane)
     const snow = regions(camera, sky, !reducedMotion.matches)
     bows(camera, sky)
-    rain(sky, dt, replay ? s.at : undefined, snow)
+    sunlight.shaftRain.value = s.cell || 0
+    rain(sky, dt, replay ? s.at : undefined, snow, s.cell)
     if (!replay) {
       if (!crash && !studio) traffic.place(s, sky)
       for (const fade of crossings) fade(s)

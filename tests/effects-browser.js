@@ -11,6 +11,8 @@ export default async function effects(page, shot) {
     sessionStorage.removeItem('effect')
   })
   const views = [
+    ['rain-shaft', 10, 'Squall', { x: -1560, y: 530, z: -1530, pitch: 0.08 }],
+    ['rain-core', 10, 'Squall', { x: -1560, y: 510, z: -2680, cell: 1 }],
     ['mist-sky', 10, 'Clear', { x: -5110, y: 495, z: 2010, heading: -0.157, pitch: 0.24 }],
     ['shafts', 6, 'Clear', { x: -770, y: 400, z: 1500, heading: 0.21, pitch: 0.24 }],
     ['hot-strip', 12, 'Clear', { x: -440, y: 23, z: 940, pitch: 0.06 }],

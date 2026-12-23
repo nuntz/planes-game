@@ -70,6 +70,13 @@ test('light shafts survive reduced motion, moving refraction and lens water do n
     sky.rain = 1
     step()
     assert.equal(u.droplets.value, 1)
+    s.cell = 1
+    step()
+    assert.equal(u.droplets.value, 2)
+    step({ motion: false })
+    assert.equal(u.droplets.value, 0)
+    s.cell = 0
+    step()
     sky.rain = 0
     step({}, 1)
     assert.ok(u.droplets.value > 0 && u.droplets.value < 1)

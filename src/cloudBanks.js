@@ -64,6 +64,9 @@ function layout() {
 const { banks, cumulus } = layout()
 export { banks, cumulus }
 
+export const cellRadius = (bank) => 29 * bank.scale
+export const cellStrength = (rain) => clamp((rain - 0.65) / 0.35)
+
 function surfaceHeating(x, y, z, water) {
   // Even at sea a well-centred, slow glider can just climb in fair weather.
   if (water != null) return 0.27
@@ -97,11 +100,11 @@ export function cloudAir(s, sky) {
     if (Math.abs(dz) > 60 * bank.scale * spread) continue
     const depth = ceiling - s.y
     if (depth > 0) {
-      const radius = 29 * bank.scale
+      const radius = cellRadius(bank)
       // Rain falls under the bank even when the rising column leans away.
       if (rain > 0.65) {
         const cell = clamp(1 - (dx * dx + dz * dz) / radius ** 2)
-        air.cell = Math.max(air.cell, cell * clamp(depth / 100) * clamp((rain - 0.65) / 0.35))
+        air.cell = Math.max(air.cell, cell * clamp(depth / 100) * cellStrength(rain))
         air.turbulence = Math.max(air.turbulence, air.cell)
       }
       if (!heating) continue

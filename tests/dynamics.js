@@ -714,3 +714,31 @@ test('local gusts and downdraughts drive repeatable shake and rumble unless moti
     assert.ok(feel(3)[i] < feel(5)[i] && feel(5)[i] < feel(5, -6)[i])
   }
 })
+
+test('one moving shaft spends at most 32 m in Assisted, including after a reload', () => {
+  function cross(y, manual, reload) {
+    const clock = { dayTime: 400, weatherTime: weatherStart('Squall') }
+    let s = { ...launch(-1), x: -1560, y, z: -2200, manual }
+    let entry, low = y, rate = 0
+    for (let i = 0; i < 1200; i++) {
+      const before = s.y
+      advance(s, {}, dt, undefined, tickWeather(clock, dt))
+      assert.equal(s.crashes, 0)
+      if (s.cell) {
+        entry ??= before
+        rate = Math.min(rate, s.verticalSpeed)
+        low = Math.min(low, s.y)
+      } else if (entry) break
+      if (i === 360 && reload) s = JSON.parse(JSON.stringify(s))
+    }
+    assert.ok(entry && !s.cell && s.cellFloor == null && rate < -8)
+    return { loss: entry - low, y: s.y }
+  }
+  const pass = cross(530, false)
+  assert.deepEqual(cross(530, false, true), pass)
+  assert.ok(pass.loss > 29 && pass.loss <= 32)
+  assert.ok(cross(100, false).loss < 25)
+  assert.ok(cross(530, true).loss > 50)
+  const run = { ...launch(-1), x: -1560, y: 530, z: -2680, run: true }
+  assert.equal(airMotion(run, conditions({ dayTime: 400, weatherTime: weatherStart('Squall') }), 530).cell, 0)
+})

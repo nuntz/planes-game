@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { build } from 'vite'
+import { build, transformWithEsbuild } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
 import { checkRelease, releaseNotes } from './release.js'
 
@@ -14,7 +14,14 @@ const result = await build({
   plugins: [
     {
       name: 'loading-screen',
-      transformIndexHtml(html) {
+      async transformIndexHtml(html) {
+        // Inline loading resources bypass Vite's normal minification.
+        for (const [tag, ext] of [['style', 'css'], ['script', 'js']]) {
+          const source = html.split('<' + tag + '>')[1].split('</' + tag + '>')[0]
+          const { code } = await transformWithEsbuild(source, 'loading.' + ext, { minify: true, loader: ext })
+          html = html.replace(source, () => code)
+        }
+        html = html.replace(/>\s+</g, '><')
         const sheet = html.match(/<link rel="stylesheet"[^>]*>/)[0]
         // Vite replaces the entry tag. Mark just the two required resources
         // so an injected script or stylesheet can't trip the loading screen.
@@ -36,6 +43,8 @@ const result = await build({
               .replace(/\n[ \t]+/g, '\n')
               .replace(/\n\/\/[^\n]*/g, '')
               .replace(/(?<=\n)[^\n#"'`$<>\\][^\n"'`$<>\\]*[;{](?=\n)/g, (line) => line.replace(/ *([(),=*]) */g, '$1'))
+              // Keep preprocessor lines and includes on their own lines.
+              .replace(/(?<=[;{}])\n(?=[a-zA-Z}])/g, '')
       },
     },
   ],

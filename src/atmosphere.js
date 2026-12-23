@@ -51,8 +51,8 @@ export function rainCurtain(scene) {
   drops.renderOrder = 3
   scene.add(drops)
   const liveOffset = new T.Vector3()
-  return (sky, dt, replayTime, snow = 0) => {
-    const rain = sky.rain * (1 - snow)
+  return (sky, dt, replayTime, snow = 0, cell = 0) => {
+    const rain = sky.rain * (1 - snow) * (1 + cell ** 3)
     drops.material.uniforms.rain.value = rain
     drops.visible = rain > 0.001
     if (!drops.visible) return

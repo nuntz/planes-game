@@ -50,7 +50,9 @@ export function optics() {
       : 0
     u.heat.value.setScalar(0)
     u.exhaustCount.value = 0
-    u.droplets.value = 0
+    // Keep the burst on low settings too. The centre stays clear for aiming.
+    const burst = !studio && motion ? (s.cell || 0) ** 3 * (1 - snow) : 0
+    u.droplets.value = burst * 2
     if (!enabled || !motion) {
       wet = 0
       return
@@ -72,7 +74,7 @@ export function optics() {
     if (!studio) {
       const source = Math.max(sky.rain * (1 - snow), sprayAt(player.position, s.speed))
       wet = Math.max(source, wet - dt / 3)
-      u.droplets.value = wet
+      u.droplets.value = wet + burst
     }
   }
   return { uniforms: u, update }
@@ -185,7 +187,7 @@ export const refraction =
     vec2 dir=normalize(cell+vec2(.5,.95));
     vec2 q=fract(p)-.5-(seed.xy-.5)*.45-dir*(age*age-.24)*.48;
     q-=dir*dot(q,dir)*age*.74;
-    q/=.034+.088*seed.x*seed.y;
+    q/=(.034+.088*seed.x*seed.y)*(1.+.75*max(0.,droplets-1.));
     float r=dot(q,q);
     a*=1.-smoothstep(.58,1.,r);
     float glint=exp(-32.*dot(q-vec2(-.25,.49),q-vec2(-.25,.49)));

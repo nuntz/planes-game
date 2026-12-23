@@ -143,7 +143,7 @@ export function motor(s, audible, sky, scene, call) {
   windPan.pan.setTargetAtTime(0.53 * Math.sin(s.roll) + 0.12 * s.bank, t, 0.045)
   windTone.frequency.setTargetAtTime(620 + roll * 970 + (s.boost ? 320 : 0), t, 0.075)
   wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush + roll * 0.85, t, 0.09)
-  rain.gain.setTargetAtTime(sky.rain * 0.21, t, 0.24)
+  rain.gain.setTargetAtTime(sky.rain * 0.21 + (s.cell || 0) ** 3 * 0.68, t, 0.09)
 
   // Crossfade the engine buses when changing planes. Gliders keep only the wind.
   prop.level.setTargetAtTime(running && propulsion === 'prop' ? 0.8 + power * 0.3 : 0, t, 0.07)

@@ -104,9 +104,10 @@ function checkFlight(s, lesson) {
     for (const value of [s.stick.boost, s.stick.brake])
       check(typeof value === 'boolean' || Number.isFinite(value))
   }
+  if (s.cellFloor != null) check(Number.isFinite(s.cellFloor))
   if (s.verticalSpeed != null) check(Number.isFinite(s.verticalSpeed))
   if (s.liftRatio != null) check(Number.isFinite(s.liftRatio) && s.liftRatio >= 0)
-  for (const value of [s.buffet, s.separation, s.turbulence])
+  for (const value of [s.buffet, s.separation, s.turbulence, s.cell])
     if (value != null) check(Number.isFinite(value) && value >= 0 && value <= 1)
   if (s.rollStart != null) check(Number.isFinite(s.rollStart) && s.rollStart <= s.time)
   if (s.centers != null) check(ringCourse(m) && unique(s.centers, (i) => count(i) && i < s.progress))

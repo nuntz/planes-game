@@ -876,7 +876,7 @@ export function landscape(scene, boats) {
     sunlight.haze.value = haze
     scene.fog.color.copy(blue).lerp(ice, frost).lerp(peach, dusk).lerp(rainCloud, cloud).lerp(midnight, night)
     scene.fog.far = (7050 - haze * 3600) * (1 - mist) + 1420 * mist
-    const immersion = cloudCover(camera.position, t, weather)
+    const immersion = cloudCover(camera.position, trafficTime, weather)
     update.strike = cloudCover.strike
     sunlight.immersion.value = immersion
     scene.fog.far = 1 / ((1 - immersion) / scene.fog.far + immersion / 430)

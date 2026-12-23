@@ -4,7 +4,7 @@ import { sunlight } from './lighting.js'
 import { cloudShapes, extent, origin } from './cloudShapes.js'
 import { cloudMaterial, cloudPass } from './cloudMaterial.js'
 
-import { banks as layout, wrap } from './cloudBanks.js'
+import { banks as layout, wrap, cellRadius, cellStrength } from './cloudBanks.js'
 
 const half = extent.clone().multiplyScalar(0.5)
 
@@ -25,6 +25,40 @@ function skyBanks() {
   })
 }
 
+// One soft curtain per rain core, facing the eye. Fade it out as we
+// enter the shaft and the close streaks and glass take over.
+function rainShafts(scene) {
+  const sheet = new T.InstancedMesh(new T.PlaneGeometry(2, 1), new T.ShaderMaterial({
+    uniforms: sunlight,
+    depthWrite: false,
+    transparent: true,
+    vertexShader: `
+      varying vec2 v;
+      varying float fade;
+      void main(){
+        v=uv;
+        float d=distance(instanceMatrix[3].xz,cameraPosition.xz);
+        fade=smoothstep(140.,620.,d)*(1.-smoothstep(1250.,3150.,d));
+        gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      uniform float rain, night, flash;
+      varying vec2 v;
+      varying float fade;
+      void main(){
+        float x=v.x+.044*v.y+.006*sin(8.*v.y+19.*v.x);
+        float streak=.53+.11*sin(37.*x+sin(83.*x))+.06*sin(243.*x)+.04*sin(691.*x);
+        float edge=1.-smoothstep(.18,.48,abs(x-.51));
+        float a=edge*fade*smoothstep(.65,1.,rain)*smoothstep(0.,.38,v.y)*(1.-smoothstep(.78,1.,v.y));
+        vec3 ink=mix(vec3(.044,.095,.17),vec3(.005,.01,.04),night);
+        gl_FragColor=vec4(ink+flash,a*streak);
+      }`,
+  }), layout.length)
+  sheet.frustumCulled = false
+  scene.add(sheet)
+  return sheet
+}
+
 export function cloudLayer(scene) {
   const banks = skyBanks()
   const { sample } = cloudShapes()
@@ -36,6 +70,8 @@ export function cloudLayer(scene) {
   update.render = cloudPass(scene, clouds)
   sunlight.cloudMask.value = shadowMask(banks)
   const storm = lightning(scene)
+  const shafts = rainShafts(scene)
+  const curtain = new T.Matrix4()
   const delta = new T.Vector3()
   const visible = []
   const size = new T.Vector3()
@@ -43,8 +79,8 @@ export function cloudLayer(scene) {
   function update(camera, t, weather) {
     update.strike = storm(camera, t, weather)
     let opacity = 0
-    visible.length = 0
-    for (const bank of banks) {
+    visible.length = shafts.count = 0
+    for (const [i, bank] of banks.entries()) {
       const { position: p, basis, matrix, inverse, offset, fog } = bank
       // Rain fronts broaden and lower the cloud base. Use exactly the
       // same stretch in the world-to-density transform below.
@@ -53,6 +89,14 @@ export function cloudLayer(scene) {
       const y = p.y - 105 * rain
       const x = wrap(p.x - camera.x + weather.driftX),
         z = wrap(p.z - camera.z + weather.driftZ)
+      const source = layout[i]
+      if (source.phase != null && cellStrength(rain) && x * x + z * z < 3150 ** 2) {
+        const height = source.base - 105 * rain + 115
+        curtain.makeRotationY(Math.atan2(-x, -z))
+          .scale(size.set(cellRadius(source), height, 1))
+          .setPosition(camera.x + x, height / 2, camera.z + z)
+        shafts.setMatrixAt(shafts.count++, curtain)
+      }
       delta.set(-x, camera.y - y, -z)
       bank.distance = delta.lengthSq()
       if (bank.distance >= 7900 ** 2) continue
@@ -69,6 +113,8 @@ export function cloudLayer(scene) {
     }
     // Back-to-front alpha compositing, still a single instanced draw.
     visible.sort((a, b) => b.distance - a.distance)
+    shafts.visible = shafts.count > 0
+    if (shafts.visible) shafts.instanceMatrix.needsUpdate = true
     clouds.count = visible.length
     for (let i = 0; i < visible.length; i++) {
       const { matrix, offset, fog } = visible[i]

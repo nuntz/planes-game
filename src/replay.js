@@ -126,6 +126,7 @@ export function flightRecorder() {
       roll: 0,
       travel,
       speed: s.speed,
+      cell: s.cell,
       plane: s.plane,
       boost: s.boost,
       condensedAt: s.condensedAt,
