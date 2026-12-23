@@ -464,10 +464,13 @@ function flightHint(s, m, g, climb, mode, sky) {
     const action = mode === 'keyboard' ? tr('Press {key}', { key: climb }) : climb || tr('Push up')
     return tr('{action} or boost to take off', { action })
   }
-  if (fleet[s.plane].propulsion === 'glider' && !canTow(s))
-    return sky?.night > 0.5
-      ? tr('No thermals at night · Find lift on windward slopes')
-      : tr('Find lift under clouds and on windward slopes')
+  if (fleet[s.plane].propulsion === 'glider' && !canTow(s)) {
+    if (sky.night > 0.5) return tr('No thermals at night · Find lift on windward slopes')
+    if (sky.name === 'Squall') return tr('Beware of downdraughts under rain clouds')
+    if (sky.name === 'Mist') return tr('Weak thermals in mist · Try windward slopes')
+    if (sky.name === 'Clear') return tr('Look under clouds over sunlit land · Try dry ground first')
+    return tr('Low over land? Look upwind of the cloud for lift')
+  }
   if (s.delivery?.leg && s.delivery.gate < 2) {
     const { leg, gate } = s.delivery
     return tr('{site} · Gate {gate}/2 · Below {height} m', {
@@ -600,6 +603,8 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   const flaring = s.parked && touchdownAge(s) < 0
   const key = [
     language,
+    sky.name,
+    sky.night > 0.5,
     flaring,
     mode,
     climb,

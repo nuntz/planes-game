@@ -24,7 +24,12 @@ export const es = {
   'Level your wings': 'Nivela las alas',
   'Ease back to flare': 'Levanta el morro suavemente',
   'Boost to start · Pull up at {speed} km/h': 'Usa el impulso · Eleva el morro a {speed} km/h',
-  'Find lift under clouds and on windward slopes': 'Busca corrientes ascendentes bajo las nubes y en las laderas de barlovento',
+  'Beware of downdraughts under rain clouds': 'Cuidado con las corrientes descendentes bajo las nubes de lluvia',
+  'Weak thermals in mist · Try windward slopes': 'Térmicas débiles con bruma · Busca laderas de barlovento',
+  'Look under clouds over sunlit land · Try dry ground first':
+    'Busca bajo las nubes sobre terreno seco y soleado',
+  'Low over land? Look upwind of the cloud for lift':
+    'A baja altura, busca térmicas a barlovento de la nube sobre tierra',
   'No thermals at night · Find lift on windward slopes': 'Sin térmicas de noche · Busca corrientes ascendentes en las laderas de barlovento',
   'Rotate · Pull up': 'Rotación · Eleva el morro',
   'Bounce · Ease back or go around': 'Rebote · Eleva el morro o vuelve a intentarlo',

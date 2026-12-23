@@ -27,7 +27,12 @@ export const fr = {
   'Level your wings': 'Remettez les ailes à plat',
   'Ease back to flare': 'Cabrez doucement pour arrondir',
   'Boost to start · Pull up at {speed} km/h': 'Boost pour démarrer · Cabrez à {speed} km/h',
-  'Find lift under clouds and on windward slopes': 'Cherchez les ascendances sous les nuages et sur les pentes au vent',
+  'Beware of downdraughts under rain clouds': 'Attention aux courants descendants sous les nuages de pluie',
+  'Weak thermals in mist · Try windward slopes': 'Peu de thermiques dans la brume · Visez les pentes au vent',
+  'Look under clouds over sunlit land · Try dry ground first':
+    'Cherchez sous les nuages au-dessus des sols secs et ensoleillés',
+  'Low over land? Look upwind of the cloud for lift':
+    'À basse altitude, cherchez les ascendances du côté du nuage exposé au vent',
   'No thermals at night · Find lift on windward slopes':
     'Pas de thermiques la nuit · Cherchez les ascendances sur les pentes au vent',
   'Rotate · Pull up': 'Rotation · Cabrez',
