@@ -213,8 +213,8 @@ function checkRecords(records, ghosts, manual, save) {
   for (const [id, record] of Object.entries(records)) {
     check(missions[id]?.id === Number(id) && (rating(record) ||
       (!manual && object(record) && record.time === undefined && record.model === undefined && [1, 2, 3].includes(record.stars))))
-    if (manual) check(record.model === modelFor(true) && Object.hasOwn(save.records, id))
-    else check(record.model !== modelFor(true))
+    const manualModel = record.model === 6 || record.model === modelFor(true)
+    check(manualModel === manual && (!manual || Object.hasOwn(save.records, id)))
     if (record.splits)
       check(Array.isArray(record.splits) && record.splits.every((v) => v === null || Number.isFinite(v)))
   }

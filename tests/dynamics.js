@@ -5,7 +5,7 @@ import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlan
 import { airMotion, flyStep, glideSink, minSink, turnRate } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
-import { conditions, dayLength, forecast, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
+import { conditions, dayLength, forecast, windProfile, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
 import { control } from './pilot.js'
 
@@ -653,4 +653,43 @@ test('Squall has sustained wind, sharp gusts and local downdraughts under rain c
   assert.ok(airMotion(core, sky, 500).y < -3)
   assert.ok(airMotion({ ...core, x: -1110 }, sky, 500).y > -1)
   assert.equal(cloudAir(core, { ...sky, rain: 0 }).cell, 0)
+})
+
+test('hands off over open sea, Showers sit between Breeze and Squall', () => {
+  for (const [plane, ranges] of [
+    [0, [[2, 4], [6, 8], [9, 15]]],
+    [1, [[2.5, 5], [7, 11], [11, 18]]],
+    [4, [[2.5, 5], [7, 11], [10, 18]]],
+    [7, [[1, 3], [3, 6], [6, 12]]],
+  ]) {
+    for (const [i, name] of ['Breeze', 'Showers', 'Squall', 'Clear', 'Mist'].entries()) {
+      const clock = { dayTime: 400, weatherTime: weatherStart(name) }
+      const s = { ...launch(-1, plane), x: 2200, y: 600, z: 0 }
+      let bank = 0, pitch = 0
+      for (let frame = 0; frame < 2400; frame++) {
+        advance(s, {}, dt, undefined, tickWeather(clock, dt))
+        bank = Math.max(bank, Math.abs(s.bank) * 180 / Math.PI)
+        pitch = Math.max(pitch, Math.abs(s.pitch) * 180 / Math.PI)
+        assert.ok(!s.stalled && !s.crashes)
+      }
+      const [low, high] = ranges[i] ?? [0, name === 'Clear' ? 0 : 2]
+      assert.ok(bank >= low && bank <= high, fleet[plane].type + ' ' + name + ' ' + bank)
+      assert.ok(pitch <= [3, 7, 10, 0, 2][i])
+    }
+  }
+})
+
+test('a slow glider can work the leaning Showers core over sunlit land', () => {
+  const sky = conditions({ dayTime: 520, weatherTime: weatherStart('Showers') })
+  const bank = cumulus[0]
+  // Place the foot over the strip and sample a circle around the tilted axis.
+  const lean = 29 * bank.scale * windProfile((bank.base - 105 * sky.rain) / 2) * 0.1
+  sky.driftX = fields[0].x + sky.windX * lean - bank.position.x
+  sky.driftZ = fields[0].z + sky.windZ * lean - bank.position.z
+  for (let a = 0; a < 6.28; a += 0.2) {
+    const x = fields[0].x + sky.windX * lean / 2 + 110 * Math.sin(a)
+    const z = fields[0].z + sky.windZ * lean / 2 + 110 * Math.cos(a)
+    const { lift } = cloudAir({ x, y: 410, z }, sky)
+    assert.ok(lift > glideSink(32, 0.7) && lift < 3.1, String(lift))
+  }
 })

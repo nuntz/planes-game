@@ -5,9 +5,9 @@ import { flyStep } from './dynamics.js'
 import { fleet } from './planes.js'
 
 export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
-// Keep the existing storage keys and pace comparisons for unchanged assisted flights.
-export const flightModel = 6
-export const modelFor = (manual) => manual ? flightModel : 5
+// Weather changes both paths. Keep separate ghost namespaces, including legacy v5/v6.
+export const flightModel = 8
+export const modelFor = (manual) => manual ? flightModel : 7
 export const recordsFor = (save) => save.manual ? save.manualRecords ?? {} : save.records
 export const flybyKey = (save) => save.manual ? 'manualFlybyBest' : 'flybyBest'
 

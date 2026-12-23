@@ -20,7 +20,7 @@ export const weatherLength = 72
 const transition = 16
 const clear = { name: 'Clear', speed: 0, gust: 0, cloud: 0, rain: 0, mist: 0 }
 const breeze = { name: 'Breeze', speed: 4, gust: 1.5, cloud: 0.25, rain: 0, mist: 0 }
-const showers = { name: 'Showers', speed: 5, gust: 2, cloud: 0.78, rain: 0.62, mist: 0.58 }
+const showers = { name: 'Showers', speed: 7, gust: 3.6, cloud: 0.78, rain: 0.62, mist: 0.58 }
 const mist = { name: 'Mist', speed: 1.5, gust: 0.5, cloud: 0.47, rain: 0, mist: 1 }
 const squall = { name: 'Squall', speed: 11, gust: 5.5, cloud: 1, rain: 1, mist: 0.82 }
 
@@ -35,7 +35,7 @@ export const forecast = [
 // the same system. A change of prevailing wind happens in calm air.
 const bearings = forecast.map((_, i) => {
   const front = forecast[i - 1] === breeze ? i - 1 : i
-  return 1.3 + (front - 1) * 2.35
+  return forecast[front + 1] === showers ? 1.05 : 1.3 + (front - 1) * 2.35
 })
 
 export const weatherStart = (name) => weatherLength * forecast.findIndex((w) => w.name === name)

@@ -249,10 +249,22 @@ test('both modes keep their own times and ghosts through backup, with shared cam
   const target = memory()
   const backup = parseBackup(exportBackup(save, storage))
   restoreBackup(backup, target)
-  assert.ok(target.getItem('planes.ghost.v5.0'))
+  assert.ok(target.getItem('planes.ghost.v7.0'))
   for (const manual of [false, true]) {
     const record = timingRecord(0, { ...backup.save, manual }, true)
     assert.equal(record.time, manual ? 72 : 55)
     assert.equal(loadGhost(0, record, target)[0][7], Number(manual))
+  }
+})
+
+test('previous weather models import with their stars but cannot set the pace', () => {
+  const save = pilot()
+  save.records[0].model = 5
+  save.manualRecords = { 0: { ...save.records[0], model: 6 } }
+  const restored = parseBackup(exportBackup(save, memory())).save
+  for (const manual of [false, true]) {
+    const records = manual ? restored.manualRecords : restored.records
+    assert.equal(loadGhost(0, records[0], { getItem: () => assert.fail() }), undefined)
+    assert.equal(records[0].stars, 2)
   }
 })
