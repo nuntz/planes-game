@@ -9,6 +9,8 @@ export const es = {
   'Lower wheels for runway': 'Baja las ruedas para aterrizar en la pista',
   'Flipped · Wheels down on water': 'Vuelco · Ruedas bajadas en el agua',
   'Heavy cargo exceeds the floatplane payload limit.': 'La carga pesada supera la capacidad del hidroavión.',
+  'Flight mode': 'Modo de vuelo',
+  Unranked: 'Sin clasificación',
   'Takeoff and landing': 'Despegue y aterrizaje',
   'Assisted': 'Asistido',
   'Manual': 'Manual',

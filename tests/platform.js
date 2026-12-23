@@ -8,7 +8,7 @@ import { advance, launch, flybyRun, freeFlight, startDelivery } from '../src/fli
 import { startLesson } from '../src/school.js'
 import { contracts, dailyContract, applySmoke } from '../src/deliveries.js'
 import { pilotLog } from '../src/logbook.js'
-import { flightModel, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
+import { finishMission, timingRecord, modelFor, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
 import { services } from '../src/traffic.js'
 import { timetable } from '../src/itinerary.js'
 import { missions } from '../src/world.js'
@@ -58,7 +58,7 @@ function memory() {
 function pilot() {
   return {
     plane: 3,
-    records: { 0: { model: flightModel, time: 60, stars: 2, longest: 3 } },
+    records: { 0: { model: modelFor(false), time: 60, stars: 2, longest: 3 } },
     visited: [0, 1],
     cards: ['pier', 'ship'],
     nearMisses: 5,
@@ -224,4 +224,35 @@ test('manual settings and in-progress manoeuvres round trip, including legacy ba
   restoreBackup(parseBackup(JSON.stringify(legacy)), storage)
   assert.equal(storage.getItem(ghostKey(0)), null)
   assert.deepEqual(JSON.parse(storage.getItem(storageKey)).records, save.records)
+})
+
+test('both modes keep their own times and ghosts through backup, with shared campaign stars', () => {
+  const save = pilot()
+  const storage = memory()
+  for (const manual of [false, true]) {
+    const s = launch(0, Number(manual))
+    recordPose(s)
+    advance(s, { manual }, 1 / 60)
+    s.time = manual ? 72 : 55
+    recordPose(s)
+    const splits = Array(missions[0].goal).fill(s.time)
+    assert.ok(finishMission(s, save, { model: s.model, time: s.time, stars: manual ? 3 : 2, splits }))
+    saveGhost(s, storage)
+  }
+  const mixed = launch(1)
+  for (const manual of [true, false, true]) advance(mixed, { manual }, 1 / 60)
+  assert.ok(mixed.unranked)
+  assert.equal(finishMission(mixed, save, { model: mixed.model, time: 5, stars: 2 }), false)
+  assert.deepEqual(save.records[1], { stars: 2 })
+  assert.equal(save.manualRecords[1], undefined)
+  assert.equal(save.records[0].stars, 3)
+  const target = memory()
+  const backup = parseBackup(exportBackup(save, storage))
+  restoreBackup(backup, target)
+  assert.ok(target.getItem('planes.ghost.v5.0'))
+  for (const manual of [false, true]) {
+    const record = timingRecord(0, { ...backup.save, manual }, true)
+    assert.equal(record.time, manual ? 72 : 55)
+    assert.equal(loadGhost(0, record, target)[0][7], Number(manual))
+  }
 })

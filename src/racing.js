@@ -5,7 +5,24 @@ import { flyStep } from './dynamics.js'
 import { fleet } from './planes.js'
 
 export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
-export const flightModel = 5
+// Keep the existing storage keys and pace comparisons for unchanged assisted flights.
+export const flightModel = 6
+export const modelFor = (manual) => manual ? flightModel : 5
+export const recordsFor = (save) => save.manual ? save.manualRecords ?? {} : save.records
+export const flybyKey = (save) => save.manual ? 'manualFlybyBest' : 'flybyBest'
+
+// Use the mode actually flown on each tick, including after a reload. A
+// mixed flight can still unlock an aircraft, but cannot replace either best.
+export function trackModel(s) {
+  const model = modelFor(s.manual)
+  if (s.delivery ? !s.delivery.elapsed && !s.delivery.departed : !s.time && !s.penalty) s.model = model
+  if (s.model !== model) s.unranked = true
+  if (s.unranked) {
+    delete s.targetTime
+    if (s.delivery) delete s.delivery.targetTime
+  }
+}
+
 export const sweetSpot = 0.3
 
 // Firefly with well-timed boost averages 80–86 m/s over the campaign.
@@ -102,10 +119,10 @@ export function checkpoint(s, offset) {
 // splits but no ghost, so it can always use a complete personal record.
 export function timingRecord(id, save, ghost) {
   const m = missions[id]
-  const best = save.records[id]
+  const best = recordsFor(save)[id]
   if (
     !m ||
-    best?.model !== flightModel ||
+    best?.model !== modelFor(save.manual) ||
     best.splits?.length !== m.goal ||
     !best.splits.every(Number.isFinite)
   )
@@ -146,6 +163,17 @@ export function finishRace(s, records, result) {
   }
   if (s.longest != null || previous?.longest != null)
     records[s.id].longest = Math.max(s.longest || 0, previous?.longest || 0)
+  return faster
+}
+
+// save.records also holds shared campaign progress for older saves and unlocks.
+// A first manual or mixed finish adds stars without inventing an assisted time.
+export function finishMission(s, save, result) {
+  const records = s.manual ? (save.manualRecords ??= {}) : save.records
+  if (!s.unranked && !records[s.id]) s.firstModelFinish = true
+  const faster = !s.unranked && finishRace(s, records, result)
+  const progress = save.records[s.id] ??= {}
+  progress.stars = Math.max(progress.stars ?? 0, result.stars)
   return faster
 }
 
@@ -222,12 +250,12 @@ export function replayPose(frames, seconds) {
 
 // Keep optional recordings separate so saving progress never rewrites the
 // whole fleet of ghosts. A missing or out-of-date replay falls back to gold.
-export const ghostKey = (id) => 'planes.ghost.v' + flightModel + '.' + id
+export const ghostKey = (id, model = modelFor(false)) => 'planes.ghost.v' + model + '.' + id
 export function saveGhost(s, storage) {
-  if (s.model !== flightModel || !s.trace?.frames.length) return
+  if (s.unranked || s.model !== modelFor(s.manual) || !s.trace?.frames.length) return
   try {
     ;(storage ?? localStorage).setItem(
-      ghostKey(s.id),
+      ghostKey(s.id, s.model),
       JSON.stringify({ time: s.time + s.penalty, frames: s.trace.frames }),
     )
   } catch {
@@ -236,9 +264,9 @@ export function saveGhost(s, storage) {
 }
 
 export function loadGhost(id, record, storage) {
-  if (!ringCourse(missions[id]) || record?.model !== flightModel) return
+  if (!ringCourse(missions[id]) || ![modelFor(false), flightModel].includes(record?.model)) return
   try {
-    const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id)))
+    const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id, record.model)))
     if (ghost?.time === record.time && validFrames(ghost.frames) && ghost.frames.length >= 2)
       return ghost.frames
   } catch {

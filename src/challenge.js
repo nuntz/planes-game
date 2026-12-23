@@ -6,15 +6,15 @@ import { tr } from './i18n.js'
 // Links contain only a course number or UTC day and an integer clock reading.
 // Resolve the whole route locally. Never accept a payout, save or label from a URL.
 export function parseChallenge(hash) {
-  const match = /^#challenge=(flight|daily)-(\d{1,5})-(\d{1,8})$/.exec(hash)
+  const match = /^#challenge=(flight|daily)-(\d{1,5})-(\d{1,8})(-manual)?$/.exec(hash)
   if (!match || !+match[3]) return
   const [, type, id, target] = match
   if (type === 'flight' ? !missions[+id] : +id > today()) return
-  return { type, id: +id, target: +target }
+  return { type, id: +id, target: +target, ...(match[4] && { manual: true }) }
 }
 
-export function shareButton(type, id, time) {
-  const hash = '#challenge=' + type + '-' + id + '-' + Math.round(time * 100)
+export function shareButton(type, id, time, manual = false) {
+  const hash = '#challenge=' + type + '-' + id + '-' + Math.round(time * 100) + (manual ? '-manual' : '')
   return parseChallenge(hash)
     ? `<button class="secondary" data-share="${hash}">${tr('Copy challenge link')}</button>`
     : ''
@@ -32,7 +32,7 @@ export async function copyChallenge(button) {
   }
 }
 
-export function briefing({ type, id, target }) {
+export function briefing({ type, id, target, manual }) {
   const m = type === 'flight' && missions[id]
   const job = !m && dailyContract(id)
   return `<div class="reward">
@@ -41,7 +41,7 @@ export function briefing({ type, id, target }) {
     <p>${m ? tr(m.description) : tr(job.cargo) + ' · ' + tr(job.condition) + (job.leg ? ' · ' + tr(job.leg.name) : '')}</p>
     <h2>${tr('Beat {time}', { time: raceTime(target / 100) })}</h2>
     <p>${tr('Starting replaces your current flight.')}</p>
-    <button class="primary" data-accept>${tr('Start challenge')}</button>
+    <button class="primary" data-accept>${tr('Start challenge')} · ${tr(manual ? 'Manual' : 'Assisted')}</button>
     <button class="secondary" data-panel="">${tr('Resume flight')}</button>
   </div>`
 }

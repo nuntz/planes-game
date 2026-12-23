@@ -5,7 +5,7 @@ import { regionAt, missions, regions } from './world.js'
 import { postcards } from './explore.js'
 import { instructions } from './courierMenus.js'
 import { times, forecast, conditions } from './weather.js'
-import { ringCourse } from './racing.js'
+import { ringCourse, flybyKey } from './racing.js'
 import { icon } from './hud.js'
 
 const sections = [
@@ -81,8 +81,8 @@ function flight(s, save, sky, camera) {
               : tr('Follow the turquoise diamonds to collect postcards.')
   const flybyProgress =
     save.nearMisses >= flybyGoal
-      ? save.flybyBest
-        ? tr('Best') + ' · ' + save.flybyBest + ' pts'
+      ? save[flybyKey(save)]
+        ? tr('Best') + ' · ' + save[flybyKey(save)] + ' pts'
         : tr('{count} near misses', { count: save.nearMisses })
       : tr('{progress} for Sundog', { progress: save.nearMisses + '/' + flybyGoal })
   const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : ''
@@ -187,7 +187,7 @@ function settings(s, save, hasGhost) {
     ])}
     ${row('edgeblur', 'Edge blur', save.edgeBlur === false ? 'off' : 'on', toggle)}
     ${row('flightpath', 'Flight path marker', save.flightPath === false ? 'off' : 'on', toggle)}
-    ${row('runway', 'Takeoff and landing', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}
+    ${row('runway', 'Flight mode', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
     ${ringCourse(missions[s.id]) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}

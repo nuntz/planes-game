@@ -14,7 +14,7 @@ import { postcard } from './sights.js'
 import { pauseMenu } from './pause.js'
 import { canCarry, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
-import { raceTime, ringCourse, loadGhost, flightModel } from './racing.js'
+import { raceTime, ringCourse, loadGhost, modelFor, recordsFor } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export function unlocked(id, save) {
@@ -185,6 +185,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
  <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
+  const records = recordsFor(save)
   if (panel === 'challenge') {
     html = head('Challenge', tr('Azure Air Club')) + challengeBriefing(selection)
   } else if (panel === 'logbook') {
@@ -193,7 +194,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   } else if (panel === 'credits' && collected(save)) {
     html = head('Full collection', tr('Credits')) + credits(save)
   } else if (panel === 'replays') {
-    const saved = missions.filter((m) => loadGhost(m.id, save.records[m.id]))
+    const saved = missions.filter((m) => loadGhost(m.id, records[m.id]))
     html =
       head('Replays', tr('Azure Air Club')) +
       `
@@ -204,7 +205,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
           ? `<h2>${tr('My best')}</h2><div class="routes">${saved
               .map(
                 (m) =>
-                  `<button class="item" data-replay="${m.id}">${icon('play')} ${tr(m.name)}<small>${raceTime(save.records[m.id].time)}</small></button>`,
+                  `<button class="item" data-replay="${m.id}">${icon('play')} ${tr(m.name)}<small>${raceTime(records[m.id].time)}</small></button>`,
               )
               .join('')}</div>`
           : ''
@@ -214,7 +215,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   } else if (panel === 'graduate') {
     html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
   } else if (panel === 'deliveries') {
-    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon, s.plane)
+    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon, s.plane, save.manual)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'trails') {
@@ -269,7 +270,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   } else if (panel === 'map') {
     const m = missions[selection],
       r = m.region,
-      record = save.records[m.id]
+      record = records[m.id]?.time != null ? records[m.id] : undefined
     html =
       head('Flight map', tr('{count} / 54 flights', { count: Object.keys(save.records).length })) +
       `
@@ -283,14 +284,14 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
      .filter((q) => q.region === r)
      .map(
        (q) =>
-         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${tr(q.name)}<small>${save.records[q.id]?.longest === q.goal ? `<b class="perfectRun">${tr('Perfect')}</b> ` : ''}${save.records[q.id] ? stars(save.records[q.id].stars) : tr(q.type)}</small></button>`,
+         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${tr(q.name)}<small>${records[q.id]?.longest === q.goal ? `<b class="perfectRun">${tr('Perfect')}</b> ` : ''}${save.records[q.id] ? stars(save.records[q.id].stars) : tr(q.type)}</small></button>`,
      )
      .join('')}</div>
    <p>${tr(m.description)} · ${m.kind === 3 ? m.goal + ' s' : decimal(m.length / 1000, 1) + ' km'}<br>
-   ${record ? tr(record.model === flightModel ? 'Best' : 'Previous model') + ' ' + raceTime(record.time) : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
+   ${record ? tr(record.model === modelFor(save.manual) ? 'Best' : 'Previous model') + ' ' + raceTime(record.time) : save.records[m.id] ? tr('Best') + ' —' : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
    ${record?.longest ? '<br>' + tr('Best streak · {count} / {total} rings', { count: record.longest, total: m.goal }) : ''}</p>
    <button class="primary" data-launch="${m.id}">${tr(m.id === s.id && !s.done ? 'Restart flight' : 'Start flight')} ${icon('arrow')}</button>
-   ${record?.model === flightModel ? shareButton('flight', m.id, record.time) : ''}
+   ${record?.model === modelFor(save.manual) ? shareButton('flight', m.id, record.time, save.manual) : ''}
    ${loadGhost(m.id, record) ? `<button class="secondary" data-replay="${m.id}">${icon('film')}${tr('Watch best run')}</button>` : ''}
    <button class="secondary" data-origin="${r.id}">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)} ${icon('arrow')}</button>
    <button class="secondary" ${save.visited.includes(r.id) ? 'data-park' : 'data-free'}="${r.id}">${tr(save.visited.includes(r.id) ? 'Free flight · Start on runway' : 'Free flight · Track runway')}</button>
@@ -323,7 +324,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
    </div>`
   } else if (panel === 'runResult') {
     const { points, previous, flybys, count, closest, longest, replay } = selection
-    const note = points > previous
+    const note = selection.unranked ? tr('Unranked') : points > previous
       ? tr('New best')
       : tr('Best') + ' · ' + previous + ' pts'
     const passes = flybys.map((pass, i) =>
@@ -353,9 +354,9 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
     const m = missions[s.id],
       result = score(s)
     const finale = Object.keys(save.records).length === missions.length && earned
-    const best = save.records[s.id]
-    const delta = s.improvement ?? result.time - best.time
-    const timeNote = s.improvement
+    const best = records[s.id]
+    const delta = s.improvement ?? result.time - (best?.time ?? result.time)
+    const timeNote = s.unranked ? tr('Unranked') : s.improvement
       ? tr('New best · −{time} s', { time: decimal(delta, 2) })
       : earned || s.firstModelFinish
         ? tr('First finish')
@@ -380,13 +381,13 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
    ${verdict(s.targetTime, result.time)}
    <div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
    <div class="scorecard">
-   <div>${tr('Best time')}<strong>${raceTime(best.time)}</strong></div>
+   <div>${tr('Best time')}<strong>${best?.time == null ? '—' : raceTime(best.time)}</strong></div>
    <div>${tr('Gold time')}<strong>${raceTime(goldTime(m))}</strong></div>
    ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${s.penalty} s</strong></div>`}
    </div>
    ${collected(save) ? `<button class="secondary" data-panel="credits">★ ${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
    <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
-   ${shareButton('flight', m.id, result.time)}
+   ${s.unranked ? '' : shareButton('flight', m.id, result.time, s.manual)}
    ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
    <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
   } else {

@@ -3,7 +3,7 @@ import { storageKey, parseBackup, exportBackup } from '../src/backup.js'
 import { dailyContract } from '../src/deliveries.js'
 import { fields, missions } from '../src/world.js'
 import { postcards } from '../src/explore.js'
-import { flightModel } from '../src/racing.js'
+import { modelFor } from '../src/racing.js'
 
 export default async function career(page, shot) {
   page.setDefaultTimeout(60000)
@@ -67,7 +67,7 @@ export default async function career(page, shot) {
   assert.equal(save.flight.targetTime, 6532)
   assert.equal(save.flight.id, 2)
   // Simulate a returning collector with an old save.
-  save.records = Object.fromEntries(missions.map(({ id }) => [id, { model: flightModel, time: 54, stars: 3 }]))
+  save.records = Object.fromEntries(missions.map(({ id }) => [id, { model: modelFor(false), time: 54, stars: 3 }]))
   save.cards = postcards.map((c) => c.id)
   save.nearMisses = 5
   save.visited = [...fields.keys()]

@@ -23,7 +23,7 @@ import { exploring, landmarks, postcards, discoveryPosition } from './explore.js
 import { chartColor } from './land.js'
 import { network } from './routes.js'
 import { ringGlyph } from './ringSymbols.js'
-import { split, raceTime, ringCourse, sweetSpot } from './racing.js'
+import { split, raceTime, ringCourse, sweetSpot, flybyKey } from './racing.js'
 import { flybyScore, lanes, maxMultiplier } from './flyby.js'
 
 export const $ = (id) => document.getElementById(id)
@@ -667,8 +667,8 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       if (save.nearMisses < flybyGoal) $('hint').textContent = tr('Pass within 10 m to unlock Sundog')
       const clock = $('clock')
       setText(clock.firstChild, points + ' pts' + (streak > 1 ? ' ×' + Math.min(maxMultiplier, streak) : ''))
-      setText(clock.lastChild, tr('Best') + ' ' + (save.flybyBest || '—'))
-      clock.classList.toggle('personal', points > (save.flybyBest ?? 0))
+      setText(clock.lastChild, tr('Best') + ' ' + (save[flybyKey(save)] || '—'))
+      clock.classList.toggle('personal', points > (save[flybyKey(save)] ?? 0))
     }
   }
   setText($('total'), fleetSize(save) + ' / ' + fleet.length)

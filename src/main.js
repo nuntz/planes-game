@@ -31,7 +31,7 @@ import { clamp, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
 import { audioMode, motor, wake, sound, impactSound, gateSound } from './audio.js'
-import { recordPose, replayPose, saveGhost, loadGhost, finishRace, timingRecord } from './racing.js'
+import { recordPose, replayPose, saveGhost, loadGhost, finishMission, recordsFor, flybyKey, timingRecord } from './racing.js'
 import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
 import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
@@ -99,7 +99,7 @@ s.manual = !s.lesson && save.manual
 // Keep the approach sky through rollout, even on a saved touchdown.
 const contractSky = () => (s.unloading ? (s.lesson?.bill ?? courier.last) : s.delivery)
 const sky = conditions(save, {}, contractSky())
-let ghost = loadGhost(s.id, save.records[s.id])
+let ghost = loadGhost(s.id, recordsFor(save)[s.id])
 let crash = null,
   ready = !s.unloading && !s.lesson,
   mode = 0,
@@ -261,7 +261,7 @@ function start(id, plane = s.plane, target = id === s.id ? s.targetTime : undefi
   $('toast').textContent = ''
   s = launch(id, plane)
   if (target) s.targetTime = target
-  ghost = loadGhost(id, save.records[id])
+  ghost = loadGhost(id, recordsFor(save)[id])
   ready = true
   orbit = 0
   open('')
@@ -289,9 +289,10 @@ function startRun() {
 function finishRun() {
   const result = flybyScore(s.flybys)
   result.flybys = s.flybys
-  result.previous = save.flybyBest ?? 0
+  result.previous = save[flybyKey(save)] ?? 0
   result.replay = recorder.recent()?.duration
-  save.flybyBest = Math.max(result.previous, result.points)
+  result.unranked = s.unranked
+  if (!s.unranked) save[flybyKey(save)] = Math.max(result.previous, result.points)
   s = freeFlight(s)
   ready = true
   if (!save.music) beep([523, 659, 784, 1047])
@@ -316,7 +317,7 @@ function beginLesson() {
 function endLesson() {
   const bill = s.lesson.bill
   s = save.flight || launch(firstUnfinished(), save.plane)
-  ghost = loadGhost(s.id, save.records[s.id])
+  ghost = loadGhost(s.id, recordsFor(save)[s.id])
   ready = !s.unloading
   orbit = 0
   open(bill ? 'graduate' : '', bill)
@@ -351,7 +352,7 @@ function enterStudio(source) {
   const recent = source === 'recent'
   const finish = source === 'finish'
   const id = finish ? s.id : Number(source)
-  const record = finish ? s : save.records[id]
+  const record = finish ? s : recordsFor(save)[id]
   const clip = recent
     ? recorder.recent()
     : source && ghostClip(finish ? s.trace.frames : loadGhost(id, record), id, record?.splits)
@@ -395,6 +396,7 @@ document.addEventListener('click', (e) => {
   if ('share' in data) return copyChallenge(b)
   if ('accept' in data && panel === 'challenge') {
     const { type, id, target } = selection
+    save.manual = !!selection.manual
     if (type === 'flight') return start(id, s.plane, target)
     return dispatchJob(dailyContract(id), target)
   }
@@ -459,7 +461,12 @@ document.addEventListener('click', (e) => {
     if ('music' in data) {
       save.music = data.music === 'on'
     } else if ('runway' in data) {
+      if (save.manual !== (data.runway === 'manual')) {
+        delete s.targetTime
+        if (s.delivery) delete s.delivery.targetTime
+      }
       save.manual = data.runway === 'manual'
+      ghost = loadGhost(s.id, recordsFor(save)[s.id])
     } else if ('edgeblur' in data) {
       save.edgeBlur = data.edgeblur === 'on'
     } else if ('flightpath' in data) {
@@ -993,7 +1000,7 @@ function frame(t) {
           buzz(230, 0.5)
           const record = score(s)
           earned = !save.records[s.id]
-          const faster = finishRace(s, save.records, record)
+          const faster = finishMission(s, save, record)
           if (!save.music) beep([523, 659, 784, 1047, 1319])
           open('complete')
           if (faster) saveGhost(s)

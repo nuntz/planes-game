@@ -31,17 +31,18 @@ function card(item, selected) {
     </button>`
 }
 
-export function board(selection, account, current, icon, plane = 0) {
+export function board(selection, account, current, icon, plane = 0, manual = false) {
+  const scores = manual ? account.manualBests ?? {} : account
   const { from, to } = selection
   const offer = selection.id ? selection : route(from, to)
   const daily = dailyContract()
-  const dailyBest = account.daily?.day === daily.day ? account.daily : null
+  const dailyBest = scores.daily?.day === daily.day ? scores.daily : null
   const next = nextTier(account)
   const progress = next
     ? tr('{tier} opens at {count} deliveries', { tier: tr(next.name), count: next.required })
     : tr('All 72 routes open')
-  const best = account.bests?.[offer.id]
-  const record = offer.path && routeBest(account, offer.path)
+  const best = scores.bests?.[offer.id]
+  const record = offer.path && routeBest(scores, offer.path)
   const promotion = ranks.find((r) => r.required > account.completed)
   return `
     <div class="columns">
@@ -52,7 +53,7 @@ export function board(selection, account, current, icon, plane = 0) {
           <small>${tr(daily.cargo)} · ${tr(daily.condition)} · ${time(daily.par)}</small>
           ${dailyBest ? '<small>✓ ' + bestLine(dailyBest) + '</small>' : ''}</span>${icon('arrow')}
         </button>`}
-        ${!current && dailyBest ? shareButton('daily', daily.day, dailyBest.time) : ''}
+        ${!current && dailyBest ? shareButton('daily', daily.day, dailyBest.time, manual) : ''}
         <div id="chart">
           <canvas id="atlas" width="720" height="720"></canvas>
           ${regions
@@ -111,7 +112,7 @@ export function board(selection, account, current, icon, plane = 0) {
 function contractScore(bill, account) {
   if (!bill.id) return ''
   return `<p class="contractScore"><strong>${stars(bill.stars)} · ${raceTime(bill.elapsed)}</strong> / ${time(bill.par)}<br>
-    ${bestLine(account.bests?.[bill.id])}<br>
+    ${bill.unranked ? tr('Unranked') : bestLine((bill.manual ? account.manualBests : account)?.bests?.[bill.id])}<br>
     ${tr('Speed')} +${bill.speed} · ${tr('Short field')} +${bill.shortField}<br>
     ${tr(bill.condition)} · ${tr('Streak')} ${bill.streak} · ${factor(bill.multiplier)}
     ${bill.late ? ' · ' + tr('Late') : ''}${bill.crashed ? ' · ' + tr('Crash') : ''}
@@ -134,7 +135,7 @@ export function receipt(account) {
     ${bill.day != null ? `<b>${tr('Daily contract')} · ${dateLabel(bill.day)} UTC</b>` : ''}
     ${verdict(bill.targetTime, bill.elapsed)}
     ${contractScore(bill, account)}
-    ${bill.day != null ? shareButton('daily', bill.day, bill.elapsed) : ''}
+    ${bill.day != null && !bill.unranked ? shareButton('daily', bill.day, bill.elapsed, bill.manual) : ''}
     ${bill.targetTime ? `<button class="secondary" data-retry-daily>${tr('Retry')} · ${tr('Challenge')}</button>` : ''}
     <p>${tr('{distance} km flown · {recoveries} recoveries · {stops} extra stops', { distance: decimal(bill.flown / 1000, 1), recoveries: bill.recoveries, stops: bill.stops })}</p>
     ${promotion.required === account.completed ? '<strong>' + tr(promotion.name) + '</strong>' : ''}

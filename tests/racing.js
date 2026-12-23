@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { advance, launch, resetLeg, score } from '../src/flight.js'
 import { missions, turn } from '../src/world.js'
 import {
-  flightModel,
+  modelFor,
   raceTime,
   recordPose,
   replayPose,
@@ -121,8 +121,8 @@ test('gate splits compare with the corresponding best pass or fall back to gold 
 })
 
 test('the timer and splits share a reference when hiding the ghost, selecting gold or flying Roundup', () => {
-  const best = { model: flightModel, time: 48, splits: Array(missions[0].goal).fill(6) }
-  const roundup = { model: flightModel, time: 55, splits: Array(missions[1].goal).fill(7) }
+  const best = { model: modelFor(false), time: 48, splits: Array(missions[0].goal).fill(6) }
+  const roundup = { model: modelFor(false), time: 55, splits: Array(missions[1].goal).fill(7) }
   const save = { records: { 0: best, 1: roundup }, pace: 'best' }
   assert.equal(timingRecord(0, save, true), best)
   assert.equal(timingRecord(0, save, false), undefined)

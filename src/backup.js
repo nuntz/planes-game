@@ -6,20 +6,26 @@ import { route, smoke, liveries } from './deliveries.js'
 import { cargoRules, premiums } from './contracts.js'
 import { defaults } from './controls.js'
 import { dayLength, forecast, weatherLength } from './weather.js'
-import { flightModel, ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
+import { modelFor, ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
 import { services, closePass } from './traffic.js'
 import { lanes } from './flyby.js'
 
 export const storageKey = 'planes.airclub.v1'
 export const maxBackupSize = 12 * 1024 * 1024
 
-export function exportBackup(save, storage) {
+function recordings(records, storage) {
   const ghosts = {}
   for (const { id } of missions) {
-    const frames = loadGhost(id, save.records[id], storage)
+    const frames = loadGhost(id, records[id], storage)
     if (frames) ghosts[id] = frames
   }
-  return JSON.stringify({ format: 'planes.airclub', version: 1, save, ghosts })
+  return ghosts
+}
+
+export function exportBackup(save, storage) {
+  const ghosts = recordings(save.records, storage)
+  const manualGhosts = save.manualRecords && recordings(save.manualRecords, storage)
+  return JSON.stringify({ format: 'planes.airclub', version: 1, save, ghosts, manualGhosts })
 }
 
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -156,6 +162,7 @@ export function parseBackup(text) {
   const { format, version, save, ghosts } = data
   check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
   check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
+  if (save.manualFlybyBest != null) check(count(save.manualFlybyBest))
   if (save.flybyBest != null) check(count(save.flybyBest))
   const log = save.logbook
   if (log !== undefined) {
@@ -188,42 +195,59 @@ export function parseBackup(text) {
   if (wallet.smoke != null) check(unique(wallet.smoke, (id) => smoke.some((item) => item.id === id && item.price)))
   if (wallet.trail != null) check(wallet.trail === 'standard' || wallet.smoke?.includes(wallet.trail))
   if (save.flight?.unloading) check(wallet.last)
-  if (wallet.daily != null) check(rating(wallet.daily) && count(wallet.daily.day) && wallet.daily.day < 100000)
-  if (wallet.bests) check(object(wallet.bests) && Object.values(wallet.bests).every(rating))
+  for (const scores of [wallet, wallet.manualBests ?? {}]) {
+    check(object(scores))
+    if (scores.daily != null) check(rating(scores.daily) && count(scores.daily.day) && scores.daily.day < 100000)
+    if (scores.bests) check(object(scores.bests) && Object.values(scores.bests).every(rating))
+  }
   if (wallet.last) checkJob(wallet.last, true)
-  for (const [id, record] of Object.entries(save.records)) {
-    check(missions[id]?.id === Number(id) && rating(record))
-    if (record.splits)
-      check(Array.isArray(record.splits) && record.splits.every((v) => v === null || Number.isFinite(v)))
-  }
-  for (const [id, frames] of Object.entries(ghosts)) {
-    check(
-      Object.hasOwn(save.records, id) &&
-        ringCourse(missions[id]) &&
-        validFrames(frames) &&
-        frames.length >= 2,
-    )
-  }
+  checkRecords(save.records, ghosts, false, save)
+  checkRecords(save.manualRecords ?? {}, data.manualGhosts ?? {}, true, save)
   checkFlight(save.flight, false)
   checkFlight(save.lesson, true)
   return data
 }
 
+function checkRecords(records, ghosts, manual, save) {
+  check(object(records) && object(ghosts))
+  for (const [id, record] of Object.entries(records)) {
+    check(missions[id]?.id === Number(id) && (rating(record) ||
+      (!manual && object(record) && record.time === undefined && record.model === undefined && [1, 2, 3].includes(record.stars))))
+    if (manual) check(record.model === modelFor(true) && Object.hasOwn(save.records, id))
+    else check(record.model !== modelFor(true))
+    if (record.splits)
+      check(Array.isArray(record.splits) && record.splits.every((v) => v === null || Number.isFinite(v)))
+  }
+  for (const [id, frames] of Object.entries(ghosts)) {
+    check(
+      Object.hasOwn(records, id) &&
+        ringCourse(missions[id]) &&
+        validFrames(frames) &&
+        frames.length >= 2,
+    )
+  }
+}
+
 // Replace only this game's keys. Free space occupied by old recordings first,
 // then commit the checkpoint last so a failed write leaves it untouched.
-export function restoreBackup({ save, ghosts }, storage) {
+export function restoreBackup({ save, ghosts, manualGhosts = {} }, storage) {
   const previous = new Map()
-  for (const { id } of missions) {
-    const key = ghostKey(id)
-    const old = storage.getItem(key)
-    if (old !== null || ghosts[id]) previous.set(key, old)
+  const pending = new Map()
+  for (const manual of [false, true]) {
+    const model = modelFor(manual)
+    const records = manual ? save.manualRecords : save.records
+    for (const { id } of missions) {
+      const key = ghostKey(id, model)
+      const old = storage.getItem(key)
+      const frames = (manual ? manualGhosts : ghosts)[id]
+      if (old !== null || frames) previous.set(key, old)
+      if (frames && records[id].model === model)
+        pending.set(key, JSON.stringify({ time: records[id].time, frames }))
+    }
   }
   try {
     for (const key of previous.keys()) storage.removeItem(key)
-    for (const [id, frames] of Object.entries(ghosts)) {
-      if (save.records[id].model !== flightModel) continue
-      storage.setItem(ghostKey(id), JSON.stringify({ time: save.records[id].time, frames }))
-    }
+    for (const [key, value] of pending) storage.setItem(key, value)
     storage.setItem(storageKey, JSON.stringify(save))
   } catch (error) {
     for (const key of previous.keys()) storage.removeItem(key)

@@ -16,7 +16,7 @@ import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { floatGear, floatHeight, openWater, runwayFinal, waterDrag, wheelContact } from './floats.js'
 import { fleet } from './planes.js'
-import { checkpoint, flightModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
+import { checkpoint, modelFor, trackModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
 import { flyStep, resetStall } from './dynamics.js'
 
 export { goldTime }
@@ -28,7 +28,7 @@ export function launch(id, plane = 0) {
   const mission = missions[id] || missions[0]
   return {
     ...mission.start,
-    model: flightModel,
+    model: modelFor(false),
     plane,
     id,
     heading: mission.hd,
@@ -385,6 +385,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const { steer = 0, lift = 0, boost = false, brake = false } = input
   const heavy = s.delivery?.cargo === 'Heavy'
   if (input.manual !== undefined) s.manual = input.manual
+  if (m || s.run || s.delivery) trackModel(s)
   if (p.frame === 6) floatGear(s, dt)
   const manual = s.manual && !s.afloat
   const departing = manual ? boost && !brake : lift > 0 || boost

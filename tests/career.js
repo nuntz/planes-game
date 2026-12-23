@@ -99,6 +99,8 @@ test('daily best survives repeat flights, reload and older links, fragile achiev
     const s = startDelivery(launch(0), account, offer.from, offer.to, offer)
     Object.assign(s.delivery, { departed: true, gate: 2, elapsed, ...flags })
     s.landing = { ...fields[offer.to], pitch: 0, heading: 0, speed: 35, bank: 0 }
+    if (flags?.manual) s.manual = true
+    if (flags?.unranked) s.unranked = true
     const resumed = JSON.parse(JSON.stringify(s))
     const bill = deliver(resumed, account)
     logDelivery(log, bill)
@@ -110,6 +112,9 @@ test('daily best survives repeat flights, reload and older links, fragile achiev
   finish(day, 95)
   finish(day, 100)
   finish(day - 1, 84)
+  finish(day, 82, { manual: true })
+  finish(day, 60, { unranked: true })
+  assert.equal(account.manualBests.daily.time, 82)
   assert.ok(log.fragile)
   assert.deepEqual(account.daily, { day, time: 95, stars: 3 })
 })
@@ -130,6 +135,8 @@ test('wing trails are permanent, independent purchases with a free reset', () =>
 test('challenge links use the displayed centiseconds and reject invalid route or time data', () => {
   assert.match(shareButton('flight', 0, 61.239), /#challenge=flight-0-6124/)
   assert.deepEqual(parseChallenge('#challenge=flight-0-6124'), { type: 'flight', id: 0, target: 6124 })
+  assert.match(shareButton('flight', 0, 61.239, true), /#challenge=flight-0-6124-manual/)
+  assert.equal(parseChallenge('#challenge=flight-0-6124-manual').manual, true)
   assert.match(verdict(6124, 61.239), /Tie/)
   assert.match(verdict(6124, 61.23), /Challenge won/)
   assert.match(verdict(6124, 61.25), /Try again/)

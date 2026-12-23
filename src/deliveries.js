@@ -138,22 +138,27 @@ export function deliver(s, account) {
   const practice = s.lesson && account.completed > 0
   if (job.id && !s.lesson) {
     account.streak = result.streak
-    account.bests ??= {}
-    if (job.day != null && !(account.daily?.day > job.day)) {
-      const prior = account.daily?.day === job.day ? account.daily : null
-      account.daily = {
+  }
+  if (job.id && !s.lesson && !s.unranked) {
+    const scores = s.manual ? (account.manualBests ??= {}) : account
+    scores.bests ??= {}
+    if (job.day != null && !(scores.daily?.day > job.day)) {
+      const prior = scores.daily?.day === job.day ? scores.daily : null
+      scores.daily = {
         day: job.day,
         time: Math.min(job.elapsed, prior?.time ?? Infinity),
         stars: Math.max(result.stars, prior?.stars ?? 0),
       }
     }
-    const best = account.bests[job.id]
-    account.bests[job.id] = {
+    const best = scores.bests[job.id]
+    scores.bests[job.id] = {
       time: Math.min(job.elapsed, best?.time ?? Infinity),
       stars: Math.max(result.stars, best?.stars ?? 0),
     }
   }
   const bill = { ...job, ...result }
+  if (s.manual) bill.manual = true
+  if (s.unranked) bill.unranked = true
   if (practice) {
     bill.practice = true
     bill.total = 0
