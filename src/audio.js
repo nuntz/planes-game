@@ -1,12 +1,15 @@
-import { random } from './math.js'
+import { random, clamp, TAU } from './math.js'
 import { language } from './i18n.js'
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
+import { varioTone } from './vario.js'
+import { canTow } from './dynamics.js'
 import { createMixer } from './mixer.js'
 
 let enabled = true,
   track
 let ctx, output, mixer, master, prop, jet, wind, windPan, windTone, rain, airframe, noiseBuffer
+let vario
 let unavailable = false
 export function wake() {
   if (unavailable || !enabled) return
@@ -51,6 +54,21 @@ function initialize() {
   noise.connect(rattle)
   rain = gain(master, 0)
   noise.connect(filter(rain, 'highpass', 3200))
+
+  // Pulse the gain on the audio clock, even between slow WebGL frames.
+  // The loop subtracts up to one from unity with soft edges to avoid clicks.
+  const level = gain(master, 0)
+  const gate = gain(level, 1)
+  const pulse = ctx.createBufferSource()
+  pulse.buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const envelope = pulse.buffer.getChannelData(0)
+  for (let i = 0; i < envelope.length; i++)
+    envelope[i] = -clamp(12 * Math.sin(TAU * i / envelope.length))
+  const depth = gain(gate.gain, 0)
+  pulse.connect(depth)
+  pulse.loop = true
+  pulse.start()
+  vario = { pitch: tone(gate, 'sine', 1), level: level.gain, depth: depth.gain, beats: pulse.playbackRate }
 
   // Modulate the piston harmonics together to give the prop a distinct beat.
   const propBus = gain(master, 0)
@@ -119,10 +137,11 @@ export function audioMode(on, music, panel) {
 
 function quiet() {
   master.gain.setTargetAtTime(0, ctx.currentTime, 0.035)
+  vario.level.setTargetAtTime(0, ctx.currentTime, 0.01)
   mixer.silence()
 }
 
-export function motor(s, audible, sky, scene, call) {
+export function motor(s, audible, sky, scene, call, audioVario) {
   if (!ctx) return
   if (!enabled || !audible) return quiet()
   mixer.update(s, sky, scene)
@@ -145,7 +164,17 @@ export function motor(s, audible, sky, scene, call) {
   wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush + roll * 0.85, t, 0.09)
   rain.gain.setTargetAtTime(sky.rain * 0.21 + (s.cell || 0) ** 3 * 0.68, t, 0.09)
 
-  // Crossfade the engine buses when changing planes. Gliders keep only the wind.
+  const cue = audioVario && propulsion === 'glider' && !canTow(s) && !s.parked && !s.takeoff
+    ? varioTone(s.verticalSpeed || 0)
+    : null
+  vario.level.setTargetAtTime(cue ? 0.19 : 0, t, 0.01)
+  if (cue) {
+    vario.pitch.setTargetAtTime(cue.pitch, t, 0.025)
+    vario.depth.setTargetAtTime(cue.beats ? 1 : 0, t, 0.01)
+    if (cue.beats) vario.beats.setTargetAtTime(cue.beats, t, 0.025)
+  }
+
+  // Crossfade the engine buses when changing planes.
   prop.level.setTargetAtTime(running && propulsion === 'prop' ? 0.8 + power * 0.3 : 0, t, 0.07)
   jet.level.setTargetAtTime(running && propulsion === 'jet' ? 0.55 + power * 0.65 : 0, t, 0.07)
   if (propulsion === 'prop') {

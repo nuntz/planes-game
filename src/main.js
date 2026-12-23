@@ -53,6 +53,7 @@ const save = {
   nearMisses: 0,
   audio: true,
   music: true,
+  vario: true,
   climbKey: 'W',
   pace: 'best',
   quality: 'auto',
@@ -454,19 +455,18 @@ document.addEventListener('click', (e) => {
     go()
   }
   if (b.id === 'sound') setSound(true)
+  const toggle = ['music', 'vario', 'edgeBlur', 'flightPath'].find((key) => key.toLowerCase() in data)
   if (
     'hour' in data ||
     'weather' in data ||
     'climb' in data ||
     'pace' in data ||
-    'music' in data ||
-    'edgeblur' in data ||
-    'flightpath' in data ||
+    toggle ||
     'runway' in data ||
     'quality' in data
   ) {
-    if ('music' in data) {
-      save.music = data.music === 'on'
+    if (toggle) {
+      save[toggle] = data[toggle.toLowerCase()] === 'on'
     } else if ('runway' in data) {
       if (save.manual !== (data.runway === 'manual')) {
         delete s.targetTime
@@ -474,10 +474,6 @@ document.addEventListener('click', (e) => {
       }
       save.manual = data.runway === 'manual'
       ghost = loadGhost(s.id, recordsFor(save)[s.id])
-    } else if ('edgeblur' in data) {
-      save.edgeBlur = data.edgeblur === 'on'
-    } else if ('flightpath' in data) {
-      save.flightPath = data.flightpath === 'on'
     } else if ('quality' in data) {
       save.quality = data.quality
       view.setQuality(save.quality)
@@ -1090,7 +1086,7 @@ function frame(t) {
         }),
         3200,
       )
-    motor(s, live, sky, view.soundScene, call)
+    motor(s, live, sky, view.soundScene, call, save.vario)
     updateHUD(pose, guidance, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true
   }

@@ -860,7 +860,7 @@ export function landscape(scene, boats) {
     }
     queue.expect(wanted)
   }
-  function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes) {
+  function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes, run) {
     const { twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
     const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
@@ -904,7 +904,7 @@ export function landscape(scene, boats) {
     sunlight.drift.value.set(weather.driftX, weather.driftZ)
     sunlight.wind.value.set(weather.windX, weather.windZ)
     sunlight.time.value = t
-    gulls(camera, t, weather, trafficTime, passes)
+    gulls(camera, t, weather, trafficTime, passes, run)
     life.update(camera.position, trafficTime, passes)
     transport.update(camera.position, trafficTime, weather)
     turbines.forEach(({ spin }) => spin(flightTime, weather))

@@ -76,8 +76,8 @@ function surfaceHeating(x, y, z, water) {
 
 // Thermals need the sun on the ground. They weaken through twilight and
 // stop at night, when only slope lift is left.
-export function cloudAir(s, sky) {
-  const { driftX = 0, driftZ = 0, rain = 0, night = 0, cloud = 0, mist = 0 } = sky
+export function solarHeating(sky) {
+  const { rain = 0, night = 0, cloud = 0, mist = 0 } = sky
   // Rain, overcast and mist describe the same front. Use the strongest
   // limit on heating so Showers still leave some climbable air.
   const shade = Math.max(0.8 * rain, 0.65 * clamp((cloud - 0.5) / 0.5), 0.88 * mist ** 3)
@@ -85,8 +85,48 @@ export function cloudAir(s, sky) {
   // on either side of the peak for morning and late-day soaring.
   const hour = sky.hour ?? 13
   const sun = 0.52 + 0.48 * Math.cos(((hour - 13) * TAU) / 24)
-  const heating = sun * (1 - shade) * (1 - night)
-  const { windX = 0, windZ = 0, speed = 0 } = sky
+  return sun * (1 - shade) * (1 - night)
+}
+
+// dx and dz locate the wrapped bank relative to the observer. Keep the
+// axis relative too, so physics never loses precision adding world coords.
+export function thermalCore(bank, sky, s, dx, dz, heating = solarHeating(sky), range = 0) {
+  const { windX = 0, windZ = 0, speed = 0, rain = 0 } = sky
+  const ceiling = bank.base - 105 * rain
+  const depth = ceiling - s.y
+  if (!heating || depth <= 0) return
+  const radius = cellRadius(bank)
+  const wind = clamp(speed / 10)
+  // Approximate the mean wind halfway up the column. Limit the lean
+  // to about one radius so the cloud remains a useful landmark.
+  const lean = radius * windProfile(ceiling / 2) * 0.1 * (speed > 8 ? 8 / speed : 1)
+  const width = radius * (1 - 0.3 * wind)
+  if (dx * dx + dz * dz > ((range || Math.SQRT2 * width) + speed * lean) ** 2) return
+
+  // A short lull centred on mid-cycle, with about 26 seconds
+  // of decay and rebuilding on either side of it.
+  const phase = ((sky.thermalPhase ?? 0) + bank.phase) % 1
+  const active = clamp((Math.abs(phase - 0.5) - 0.04) / 0.12)
+  if (!active) return
+
+  // Project once per nearby bank, in the same wrapped copy as the
+  // aircraft. Every altitude in the column shares that ground source.
+  const footX = s.x + dx - windX * lean, footZ = s.z + dz - windZ * lean
+  const floor = height(footX, footZ)
+  const water = waterLevel(footX, footZ, floor)
+  const ground = water ?? floor
+  if (ground >= ceiling) return
+  const offset = lean * clamp(depth / (ceiling - ground))
+  const strength = clamp(depth / 130) * heating * active * surfaceHeating(footX, floor, footZ, water)
+  return { dx: dx - windX * offset, dz: dz - windZ * offset, width, strength }
+}
+
+export const coreFraction = (axis, distance2) => 1 - distance2 / axis.width ** 2
+export const coreLift = (axis, core) => 6 * core ** 2 * axis.strength
+
+export function cloudAir(s, sky) {
+  const { driftX = 0, driftZ = 0, rain = 0, speed = 0 } = sky
+  const heating = solarHeating(sky)
   const wind = clamp(speed / 10)
   const x = s.x - driftX,
     z = s.z - driftZ
@@ -100,39 +140,18 @@ export function cloudAir(s, sky) {
     if (Math.abs(dz) > 60 * bank.scale * spread) continue
     const depth = ceiling - s.y
     if (depth > 0) {
-      const radius = cellRadius(bank)
       // Rain falls under the bank even when the rising column leans away.
       if (rain > 0.65) {
+        const radius = cellRadius(bank)
         const cell = clamp(1 - (dx * dx + dz * dz) / radius ** 2)
         air.cell = Math.max(air.cell, cell * clamp(depth / 100) * cellStrength(rain))
         air.turbulence = Math.max(air.turbulence, air.cell)
       }
-      if (!heating) continue
-
-      // Approximate the mean wind halfway up the column. Limit the lean
-      // to about one radius so the cloud remains a useful landmark.
-      const lean = radius * windProfile(ceiling / 2) * 0.1 * (speed > 8 ? 8 / speed : 1)
-      const width = radius * (1 - 0.3 * wind)
-      if (dx * dx + dz * dz > (Math.SQRT2 * width + speed * lean) ** 2) continue
-
-      // A short lull centred on mid-cycle, with about 26 seconds
-      // of decay and rebuilding on either side of it.
-      const phase = ((sky.thermalPhase ?? 0) + bank.phase) % 1
-      const active = clamp((Math.abs(phase - 0.5) - 0.04) / 0.12)
-      if (!active) continue
-
-      // Project once per nearby bank, in the same wrapped copy as the
-      // aircraft. Every altitude in the column shares that ground source.
-      const footX = s.x + dx - windX * lean, footZ = s.z + dz - windZ * lean
-      const floor = height(footX, footZ)
-      const water = waterLevel(footX, footZ, floor)
-      const ground = water ?? floor
-      if (ground >= ceiling) continue
-      const offset = lean * clamp(depth / (ceiling - ground))
-      const distance2 = (dx - windX * offset) ** 2 + (dz - windZ * offset) ** 2
-      const core = 1 - distance2 / width ** 2
+      const axis = thermalCore(bank, sky, s, dx, dz, heating)
+      if (!axis) continue
+      const { strength } = axis
+      const core = coreFraction(axis, axis.dx ** 2 + axis.dz ** 2)
       if (core <= -1) continue
-      const strength = clamp(depth / 130) * heating * active * surfaceHeating(footX, floor, footZ, water)
       // A soft sink ring from 1 to √2 radii. Overlapping rings never
       // stack or cancel a neighbouring climb.
       if (core < 0) {
@@ -140,7 +159,7 @@ export function cloudAir(s, sky) {
         if (air.lift <= 0) air.lift = Math.min(air.lift, -1.2 * ring ** 2 * strength)
         continue
       }
-      air.lift = Math.max(air.lift, 6 * core ** 2 * strength)
+      air.lift = Math.max(air.lift, coreLift(axis, core))
       const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength * (1 + 0.8 * wind)
       air.turbulence = Math.max(air.turbulence, edge)
     } else if (sky.turbulence) {

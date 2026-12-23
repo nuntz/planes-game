@@ -189,6 +189,7 @@ function settings(s, save, hasGhost) {
     ${row('flightpath', 'Flight path marker', save.flightPath === false ? 'off' : 'on', toggle)}
     ${row('runway', 'Flight mode', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
+    ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
     ${ringCourse(missions[s.id]) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
     <div class="conditions pitch platform" id="displayOptions" hidden>

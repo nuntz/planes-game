@@ -31,8 +31,8 @@ export const fr = {
   'Boost to start · Pull up at {speed} km/h': 'Boost pour démarrer · Cabrez à {speed} km/h',
   'Beware of downdraughts under rain clouds': 'Attention aux courants descendants sous les nuages de pluie',
   'Weak thermals in mist · Try windward slopes': 'Peu de thermiques dans la brume · Visez les pentes au vent',
-  'Look under clouds over sunlit land · Try dry ground first':
-    'Cherchez sous les nuages au-dessus des sols secs et ensoleillés',
+  'Look for birds circling over sunlit land':
+    'Repérez les oiseaux qui tournent au-dessus des terres ensoleillées',
   'Low over land? Look upwind of the cloud for lift':
     'À basse altitude, cherchez les ascendances du côté du nuage exposé au vent',
   'No thermals at night · Find lift on windward slopes':
@@ -632,6 +632,7 @@ export const fr = {
   Map: 'Carte',
   'Flight map (M)': 'Carte des vols (M)',
   Sound: 'Son',
+  'Audio variometer': 'Variomètre sonore',
   Music: 'Musique',
   'Toggle sound (F)': 'Activer ou couper le son (F)',
   Pause: 'Pause',

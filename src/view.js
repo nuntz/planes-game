@@ -360,7 +360,7 @@ export function createView(canvas, quality = 'auto') {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
-    land(camera, t, sky, s.time, trafficTime, passes)
+    land(camera, t, sky, s.time, trafficTime, passes, s.run)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)
     wash(player, s, !reducedMotion.matches)

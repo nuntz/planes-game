@@ -468,7 +468,7 @@ function flightHint(s, m, g, climb, mode, sky) {
     if (sky.night > 0.5) return tr('No thermals at night · Find lift on windward slopes')
     if (sky.name === 'Squall') return tr('Beware of downdraughts under rain clouds')
     if (sky.name === 'Mist') return tr('Weak thermals in mist · Try windward slopes')
-    if (sky.name === 'Clear') return tr('Look under clouds over sunlit land · Try dry ground first')
+    if (sky.name === 'Clear') return tr('Look for birds circling over sunlit land')
     return tr('Low over land? Look upwind of the cloud for lift')
   }
   if (s.delivery?.leg && s.delivery.gate < 2) {
