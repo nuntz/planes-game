@@ -36,7 +36,10 @@ import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.j
 import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
-import { dayLength, weatherLength, times, tickWeather, conditions, migrateSky } from './weather.js'
+import {
+  dayLength, weatherLength, weatherStart, missionWeather, skyVersion, times,
+  tickWeather, conditions, migrateSky, selectWeather,
+} from './weather.js'
 import { storageKey } from './backup.js'
 import { platform } from './platform.js'
 import { gameUpdates } from './updates.js'
@@ -56,7 +59,7 @@ const save = {
   edgeBlur: true,
   flightPath: true,
   manual: false,
-  skyVersion: 2,
+  skyVersion,
   dayTime: (dayLength * times.Day) / 24,
   weatherTime: 0,
 }
@@ -259,6 +262,10 @@ function open(name, index) {
 }
 function start(id, plane = s.plane, target = id === s.id ? s.targetTime : undefined) {
   $('toast').textContent = ''
+  // Introduce each weather system on a new route. A restart, challenge
+  // or return to a completed route keeps the pilot's chosen forecast.
+  if (missionWeather[id] && !save.records[id] && id !== s.id && !target)
+    selectWeather(save, weatherStart(missionWeather[id]))
   s = launch(id, plane)
   if (target) s.targetTime = target
   ghost = loadGhost(id, recordsFor(save)[id])
@@ -479,7 +486,7 @@ document.addEventListener('click', (e) => {
     else {
       if (contractSky()?.id) return
       if ('hour' in data) save.dayTime = (Number(data.hour) * dayLength) / 24
-      else save.weatherTime = Number(data.weather) * weatherLength
+      else selectWeather(save, Number(data.weather) * weatherLength)
       conditions(save, sky)
     }
     for (const option of b.parentElement.children) option.setAttribute('aria-pressed', String(option === b))

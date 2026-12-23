@@ -102,7 +102,7 @@ export default async function dynamics(page, shot) {
     localStorage.setItem('planes.airclub.v1', JSON.stringify(save))
   }, {
     flight: launch(-1), visited: fields.map((_, i) => i), audio: false,
-    skyVersion: 2, weatherTime: weatherStart('Breeze'), language: 'fr',
+    skyVersion: 3, weatherTime: weatherStart('Breeze'), language: 'fr',
   })
   await page.setViewportSize({ width: 1120, height: 700 })
   await page.reload()

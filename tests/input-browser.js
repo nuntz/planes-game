@@ -9,6 +9,7 @@ export default async function inputs(page, shot) {
     // Allow the loading screen to paint before taking control of the simulation.
     const request = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (fn) => document.getElementById('hud') ? frames.push(fn) : request(fn)
+    window.pulses = []
     let pad = null
     Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad] })
     window.stepFlight = ({ buttons, axes, frames: count }) => {
@@ -17,6 +18,9 @@ export default async function inputs(page, shot) {
         pad = {
           index: 1,
           mapping: 'standard',
+          vibrationActuator: {
+            playEffect: (type, pulse) => window.pulses.push({ type, ...pulse }),
+          },
           connected: true,
           axes,
           buttons: Array.from({ length: 17 }, (_, i) => ({
@@ -79,6 +83,7 @@ export default async function inputs(page, shot) {
   await frame({}, [0.05, 0.05, 0, 0])
   assert.ok(await page.locator('#launch').isVisible())
   await frame({ 0: 1 })
+  assert.deepEqual(await page.evaluate(() => window.pulses), [])
   await frame({ 5: 1, 7: 0.64 }, [-0.75, -0.5, 0.35, 0], 2)
   await shot('pad-flight')
   await frame({ 9: 1 })
@@ -159,4 +164,19 @@ export default async function inputs(page, shot) {
   await frame({})
   await shot('controller-phone')
   assert.ok(await page.evaluate(() => document.querySelector('#overlay').scrollWidth <= innerWidth))
+
+  // Use a fresh flight to isolate weather pulses from gate and stall cues.
+  await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
+  await frame()
+  await click('#conditions')
+  await page.locator('[data-weather]', { hasText: 'Squall' }).evaluate((el) => el.click())
+  await click('.pause .primary')
+  await button(0)
+  await frame({}, undefined, 4)
+  const pulses = await page.evaluate(() => window.pulses)
+  assert.ok(pulses.some((p) => p.type === 'dual-rumble' && p.duration === 85 && p.weakMagnitude > 0.04))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await frame({}, undefined, 5)
+  assert.deepEqual(await page.evaluate(() => window.pulses), pulses)
 }

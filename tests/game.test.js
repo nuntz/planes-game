@@ -537,12 +537,54 @@ test('a day lasts sixteen minutes and old saves keep their local hour and weathe
   }
 })
 
-test('at least nine in ten weather slots are fair, with long breaks between fronts', () => {
-  const fronts = forecast.flatMap(({ name }, i) => ['Clear', 'Breeze'].includes(name) ? [] : [i])
-  assert.ok(fronts.length <= forecast.length / 10)
-  for (const [i, slot] of fronts.entries()) {
-    const next = fronts[i + 1] ?? fronts[0] + forecast.length
-    assert.ok(next - slot >= 9)
+test('fair spells separate fronts and any ten minutes of flying meet one', () => {
+  const fair = (w) => w.name === 'Clear' || w.name === 'Breeze'
+  assert.ok(forecast.filter(fair).length >= forecast.length * 0.8)
+  for (const [i, weather] of forecast.entries()) {
+    let gap = 0
+    while (gap < forecast.length && fair(forecast[(i + gap + 1) % forecast.length])) gap++
+    if (!fair(weather)) assert.ok(gap >= 4)
+    assert.ok((gap + 1) * weatherLength <= 600)
+  }
+})
+
+test('every v2 slot retains the time, cloud, rain and mist through both halves of a blend', () => {
+  const fair = ['Clear', 'Breeze', 'Clear', 'Clear', 'Breeze', 'Clear', 'Clear', 'Breeze']
+  const old = [...fair, 'Showers', ...fair, 'Clear', 'Mist', ...fair, 'Clear', 'Breeze', 'Squall']
+  for (const [i, name] of old.entries()) for (const offset of [0, 32, 58, 63.5, 64, 69, 71.75]) {
+    const save = { skyVersion: 2, weatherTime: i * 72 + offset, dayTime: 600, driftX: 42, driftZ: 3 }
+    migrateSky(save)
+    const once = { ...save }
+    migrateSky(save)
+    assert.deepEqual(save, once)
+    const sky = conditions(save)
+    const next = old[(i + 1) % old.length]
+    assert.equal(sky.name, offset < 64 ? name : next)
+    assert.equal(sky.hour, 15)
+    assert.equal(sky.weatherTime % 72, offset)
+    assert.deepEqual([sky.driftX, sky.driftZ], [42, 3])
+    const u = Math.max(0, (offset - 56) / 16)
+    const a = forecast.find((w) => w.name === name)
+    const b = forecast.find((w) => w.name === next)
+    for (const key of ['cloud', 'rain', 'mist'])
+      assert.ok(Math.abs(sky[key] - a[key] - (b[key] - a[key]) * u ** 2 * (3 - 2 * u)) < 1e-9)
+  }
+})
+
+test('the wind indicator stays put until a migrated system passes', () => {
+  // Reference vectors from the 30-slot forecast at 0d434ae.
+  for (const [weatherTime, x, z] of [
+    [313, 3.3442395475, 1.2331195448],
+    [567, 1.8787472929, 5.3689965164],
+    [577, 0.1961132871, 3.2722780102],
+    [2108, 12.3234756541, 5.6254222809],
+  ]) {
+    const save = { skyVersion: 2, dayTime: 600, weatherTime }
+    migrateSky(save)
+    const sky = conditions(save)
+    assert.ok(Math.hypot(sky.windX - x, sky.windZ - z) < 1e-8)
+    for (let i = 0; i < 150; i++) tickWeather(save, 1)
+    assert.equal(save.resumeWind, undefined)
   }
 })
 

@@ -30,6 +30,8 @@ export default async function (p, shot) {
       await p.click('[data-next]')
       await p.waitForSelector('#title:text("Bay Patrol")')
       const save = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
+      await p.waitForSelector('#weather:text("Breeze")')
+      await p.waitForSelector('#hint:text("Pause → Weather")')
       assert.equal(save.plane, 3)
       assert.ok(save.records[0].stars)
       break

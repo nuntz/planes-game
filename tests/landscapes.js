@@ -168,7 +168,7 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     await page.evaluate((s) => sessionStorage.setItem('landscape', JSON.stringify(s)), {
       flight,
       weatherTime,
-      skyVersion: 2,
+      skyVersion: 3,
       dayTime: (dayLength * hour) / 24,
     })
     await page.reload()

@@ -83,4 +83,15 @@ export default async function weather(page, shot) {
   await page.waitForSelector('#hint:text("windward slopes")')
   await choose('Squall')
   await page.waitForSelector('#hint:text("downdraughts")')
+  for (const [id, name] of [[12, 'Showers'], [18, 'Squall']]) {
+    await page.keyboard.press('m')
+    await press(page.locator(`#chart [data-map="${id}"]`))
+    await press(page.locator(`[data-launch="${id}"]`))
+    await page.waitForSelector(`#weather:text("${name}")`)
+    await page.waitForSelector('#hint:text("Pause → Weather")')
+    await check('mission-' + name)
+  }
+  await choose('Clear')
+  await page.keyboard.press('Shift+r')
+  await page.waitForSelector('#weather:text("Clear")')
 }

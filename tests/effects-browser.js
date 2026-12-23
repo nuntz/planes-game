@@ -31,7 +31,7 @@ export default async function effects(page, shot) {
       flight,
       quality: 'high',
       audio: false,
-      skyVersion: 2,
+      skyVersion: 3,
       dayTime: (dayLength * hour) / 24,
       weatherTime: weatherStart(weather),
     }

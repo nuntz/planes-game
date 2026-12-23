@@ -1,4 +1,4 @@
-import { windExposure } from './weather.js'
+import { missionWeather, windExposure } from './weather.js'
 import { canTow } from './dynamics.js'
 import { lessonProgress } from './school.js'
 import { lessonPrompt } from './schoolUI.js'
@@ -481,6 +481,11 @@ function flightHint(s, m, g, climb, mode, sky) {
   }
   if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
   if (s.run) return tr('Skim past within 10 m · Boost for more')
+  if (!s.progress && missionWeather[s.id] === sky.name) {
+    if (sky.name === 'Squall') return tr('Dodge dark rain shafts · Pause → Weather')
+    if (sky.name === 'Showers') return tr('Use small corrections · Pause → Weather')
+    return tr('Aim into the wind · Pause → Weather')
+  }
   if (g?.action === 'boost')
     return tr('Hold {key} through the blue ring', {
       key: tr({ keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode]),

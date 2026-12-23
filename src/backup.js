@@ -5,7 +5,7 @@ import { postcards, visitors } from './explore.js'
 import { route, smoke, liveries } from './deliveries.js'
 import { cargoRules, premiums } from './contracts.js'
 import { defaults } from './controls.js'
-import { dayLength, forecast, weatherLength } from './weather.js'
+import { dayLength, forecast, weatherLength, skyVersion } from './weather.js'
 import { modelFor, ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
 import { services, closePass } from './traffic.js'
 import { lanes } from './flyby.js'
@@ -104,7 +104,8 @@ function checkFlight(s, lesson) {
     for (const value of [s.stick.boost, s.stick.brake])
       check(typeof value === 'boolean' || Number.isFinite(value))
   }
-  if (s.crab != null) check(Number.isFinite(s.crab) && Math.abs(s.crab) <= 0.2)
+  for (const angle of [s.crab, s.landing?.crab])
+    if (angle != null) check(Number.isFinite(angle) && Math.abs(angle) <= 0.2)
   if (s.landing?.skid != null) check(Number.isFinite(s.landing.skid) && Math.abs(s.landing.skid) <= 1)
   if (s.cellFloor != null) check(Number.isFinite(s.cellFloor))
   if (s.verticalSpeed != null) check(Number.isFinite(s.verticalSpeed))
@@ -182,10 +183,15 @@ export function parseBackup(text) {
   check(save.edgeBlur === undefined || typeof save.edgeBlur === 'boolean')
   check(save.flightPath === undefined || typeof save.flightPath === 'boolean')
   check(typeof save.audio === 'boolean' && typeof save.music === 'boolean')
-  check(save.skyVersion === undefined || save.skyVersion === 2)
+  check([undefined, 2, skyVersion].includes(save.skyVersion))
   check(numbers(save, ['dayTime', 'weatherTime']) && save.dayTime >= 0 && save.weatherTime >= 0)
   check(save.dayTime < (save.skyVersion ? dayLength : 480))
-  check(save.weatherTime < weatherLength * (save.skyVersion ? forecast.length : 6))
+  const slots = save.skyVersion === skyVersion ? forecast.length : save.skyVersion ? 30 : 6
+  check(save.weatherTime < weatherLength * slots)
+  if (save.resumeWind != null) {
+    const slot = Math.floor(save.weatherTime / weatherLength) + save.resumeWind
+    check(save.skyVersion === skyVersion && count(slot) && slot < 30)
+  }
   check(object(save.controls))
   for (const [key, value] of Object.entries(defaults)) check(typeof save.controls[key] === typeof value)
   check(['drag', 'toggle', 'look'].includes(save.controls.mouseMode))

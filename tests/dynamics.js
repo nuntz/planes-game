@@ -517,6 +517,8 @@ test('each windy front holds its bearing and contract crosswinds stay across the
   for (let elapsed = 0; elapsed < 400; elapsed++) {
     const sky = conditions(clock, {}, { condition: 'Crosswind', wind: {}, elapsed })
     assert.ok(sky.windX > 4 && sky.windZ === 0)
+    assert.equal(sky.turbulence, 1.5)
+    assert.equal(sky.windX, 6 + sky.gust)
   }
 })
 
@@ -741,4 +743,17 @@ test('one moving shaft spends at most 32 m in Assisted, including after a reload
   assert.ok(cross(530, true).loss > 50)
   const run = { ...launch(-1), x: -1560, y: 530, z: -2680, run: true }
   assert.equal(airMotion(run, conditions({ dayTime: 400, weatherTime: weatherStart('Squall') }), 530).cell, 0)
+})
+
+test('assisted First Flight can beat both medal cutoffs in Showers and Squall', () => {
+  for (const name of ['Showers', 'Squall']) {
+    const clock = { dayTime: 400, weatherTime: weatherStart(name) }
+    const s = launch(0)
+    while (!s.done && s.time < silverTime(missions[0])) {
+      const input = control(s)
+      if (s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt, undefined, tickWeather(clock, dt))
+    }
+    assert.ok(s.done && !s.crashes && score(s).stars === 3, name)
+  }
 })

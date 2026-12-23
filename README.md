@@ -180,13 +180,19 @@ An in-game day takes 16 minutes of flight. Watch for stars, lit windows, aircraf
 
 At dusk, look for the red-and-white lighthouse on the east shore of Azure Bay and its twins on two rocky islets to the northwest and northeast. Each beam sweeps the water every 15 seconds. Mist makes the shaft brighter up close and shortens its reach. Watch for pairs of white wing lights as aircraft take off and land. Your own lights follow the wings through a bank or flare and illuminate the runway or water ahead.
 
-Tap the time in the top right or choose **Pause → Weather** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Skies are clear or breezy 90% of the time. Showers, mist and squalls each come around once every 36 minutes, with at least nine minutes of fair flying between fronts. Changes blend in over 16 seconds.
+Tap the time in the top right or choose **Pause → Weather** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. The forecast repeats every 21 minutes 36 seconds. **Showers**, **Mist** and **Squall** each arrive once per cycle. Clear skies and breezes fill five sixths of the cycle, with 4 minutes 48 seconds to 7 minutes 12 seconds of fair flying between fronts. Changes blend in over 16 seconds.
+
+When you start a new route, **Bay Patrol** and **Trade Winds** introduce Breeze, **Canopy Run** starts in Showers and **Coral Circuit** starts in a Squall. You can change the weather before the first gate or during the flight. Restarting the same route keeps your choice.
 
 The wind arrow shows where the air is pushing you relative to your heading. Each front holds a fairly steady direction, with small swings in gusts. Wind strengthens as you climb. At 10 m above the ground you still feel about half its strength, so keep aiming a little into the wind all the way down. **Clear** gives you calm practice. **Crosswind** contracts keep the wind blowing across the runway.
 
-A head-on gust can lift the nose. When it dies away, the wing can stall if you’re flying too slowly. Keep some extra speed on a gusty approach and use small corrections. Gliders react more than jets. Expect bumps inside clouds and around the edges of thermals. In a **Squall**, watch for sudden downdraughts under rain clouds.
+A head-on gust can lift the nose. When it dies away, the wing can stall if you’re flying too slowly. Keep some extra speed on a gusty approach and use small corrections. Gliders react more than jets. Expect bumps inside clouds and around the edges of thermals. In **Showers**, use small corrections to ride out the gusts. A glider can still climb in a weak, narrow thermal. Look upwind of the cloud over sunlit land.
 
-Take off and land into the wind for a shorter ground roll. A tailwind takes more pavement, and wet runways need extra braking room even after the rain stops. In **Manual**, aim into the crosswind until the flight path marker tracks along the strip. Drifting sideways at touchdown can bounce you back into the air and cost **Fragile** cargo smoothness. **Assisted** handles the last correction for you.
+Watch for dark shafts of rain under **Squall** clouds. Fly around them or cross one for a sudden drop, rain on the glass and a surge of wind noise. Thunder follows each flash after the sound has travelled from the bolt. In **Assisted**, one crossing can pull you down at most 32 m, less near the ground. You can still dive or stall, and rising terrain can still get in the way. **Manual** has no drop limit.
+
+In both modes, the camera, controller and airframe sound respond to the gust at your wings. Your device’s reduced motion setting switches off weather shake and weather vibration. Photo mode and replays keep a steady camera. Flyby Run keeps its lighter wind and skips cloud turbulence and downdraughts.
+
+Take off and land into the wind for a shorter ground roll. A tailwind takes more pavement, and wet runways need extra braking room even after the rain stops. In **Manual**, aim into the crosswind until the flight path marker tracks along the strip. Drifting sideways at touchdown can bounce you back into the air and cost **Fragile** cargo smoothness. In **Assisted**, watch the nose turn into the wind on takeoff and final approach. It straightens in the flare. The tyres chirp and a wing dips as you touch down. The rollout takes a little longer where there’s room, with no bounce or extra cargo damage.
 
 You can fly through the clouds. Watch the wisps race past your wings as visibility drops inside a bank. When rain rolls in, the clouds spread out and their bases drop. Lightning in squalls respects the reduced motion setting on your device.
 
@@ -320,7 +326,7 @@ Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successi
 
 Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear on the map until you finish a fresh run. Your existing stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
 
-**Assisted** and **Manual** have separate best times, streaks and ghosts. The selected mode also determines which delivery, daily and Flyby Run records you see. Existing records stay with Assisted. Challenge links show the mode on the start button and select it when you accept. Changing mode during an attempt makes it unranked. You still earn stars, aircraft and delivery rewards.
+**Assisted** and **Manual** have separate best times, streaks and ghosts. The selected mode also determines which delivery, daily and Flyby Run records you see. With the new weather, both modes start a fresh set of race times and ghosts. Challenge links show the mode on the start button and select it when you accept. Changing mode during an attempt makes it unranked. You still earn stars, aircraft and delivery rewards.
 
 Chain every ring in a single streak to earn a **Perfect** badge on the flight map. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
 
@@ -393,7 +399,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs dynamics` checks manual takeoff, resuming a loop, and the glider hangar on desktop and mobile.
 - `node check.mjs inputs` checks mouse steering, button combinations, controller flight and menus, disconnect pause and saved preferences in Chromium using simulated gamepad input.
 - `node check.mjs reactions` captures low passes over sheep, flamingos and gulls, and checks the French runway call with sound off.
-- `node check.mjs effects` captures nine flight views covering the new lighting, weather and aircraft effects. Run `node check.mjs studio` to check the photo sliders and PNG export.
+- `node check.mjs effects` captures lighting, weather and aircraft effects, including a rain shaft on approach and inside the core. Run `node check.mjs studio` to check the photo sliders and PNG export.
 - `node check.mjs blur` compares the centre and edges of a fixed low pass, checks the reduced motion preference and saves a long exposure.
 - `node check.mjs studio` checks cockpit and photo mode, PNG export, instant and saved replays, paused progress and responsive layouts. Add `touch` to run with touch enabled.
 - `node check.mjs touch race` checks a perfect finish, saved ghost, checkpoint splits, quick restart, stick steering, retry and roll taps in Chromium.

@@ -103,8 +103,12 @@ test('backup round trips both checkpoints and best runs without copying unrelate
 })
 
 test('backups accept the extended day and weather cycle only for the new sky clock', () => {
-  const save = { ...pilot(), skyVersion: 2, dayTime: dayLength - 1, weatherTime: forecast.length * weatherLength - 1 }
+  const save = { ...pilot(), skyVersion: 3, dayTime: dayLength - 1, weatherTime: forecast.length * weatherLength - 1 }
   const read = () => parseBackup(exportBackup(save, memory())).save
+  assert.equal(read().weatherTime, save.weatherTime)
+  save.weatherTime = 30 * weatherLength - 1
+  assert.throws(read, /Invalid Planes backup/)
+  save.skyVersion = 2
   assert.equal(read().weatherTime, save.weatherTime)
   delete save.skyVersion
   assert.throws(read, /Invalid Planes backup/)

@@ -31,7 +31,7 @@ export default async function beacon(page, shot) {
     const state = {
       flight,
       audio: false,
-      skyVersion: 2,
+      skyVersion: 3,
       dayTime: (dayLength * hour) / 24,
       weatherTime: weatherStart(weather),
     }
