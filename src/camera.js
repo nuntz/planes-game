@@ -4,21 +4,6 @@ import { fleet } from './planes.js'
 
 export const flightViews = ['Chase', 'Wide', 'Overhead', 'Cockpit']
 
-export function weatherMotion(s, reduced) {
-  const load = reduced || s.parked || s.takeoff ? 0 : s.turbulence || 0
-  return { shake: load * 0.012, vibration: load * 0.65 }
-}
-
-// Flight time keeps the two overlapping frequencies fixed across redraws.
-export function shakeCamera(camera, s, reduced) {
-  const { shake } = weatherMotion(s, reduced)
-  if (!shake) return
-  const t = s.time
-  camera.rotateX(shake * (0.7 * Math.sin(29 * t) + 0.3 * Math.sin(61 * t)))
-  camera.rotateY(shake * 0.55 * Math.sin(41 * t))
-  camera.rotateZ(shake * 1.4 * Math.sin(19 * t))
-}
-
 // A lens in aircraft coordinates. Look input rotates the pilot's head,
 // independently of the airframe's full pitch, roll and heading.
 export function pilotView(camera, plane, yaw, pitch) {
@@ -55,7 +40,10 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
     crash || mode === 'Overhead'
       ? 0
       : bank * 0.48 * Math.max(0, 1 - Math.abs(orbit)) * T.MathUtils.smoothstep(altitude, 35, 80)
-  const theta = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - Math.sin(pitch) * follow
+  // Let the nose move against a steady horizon. Keep the usual camera
+  // response to pilot input and follow only 15% of gust-induced pitch.
+  const viewPitch = pitch - 0.85 * (s.gustPitch ?? 0)
+  const theta = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - Math.sin(viewPitch) * follow
   camera.position.set(
     s.x - Math.sin(heading + lead) * back * Math.cos(theta),
     altitude + Math.sin(theta) * back,

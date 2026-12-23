@@ -11,11 +11,15 @@ export function windExposure(s, clearance) {
   return windProfile(clearance) * clamp(1 - s.shield / 3) * (s.run ? 0.35 : 1)
 }
 
-// One envelope for the airframe, camera and pad. Square the load so light
+// One envelope for airframe sound and controller vibration. Square the load so light
 // gusts barely register. Lee roughness already includes exposure.
 export function turbulence(air) {
   const load = air.exposure * Math.hypot(air.gust, 1.3 * air.draft, 0.65 * air.eddy) + air.rough
   return clamp(load / 7) ** 2
+}
+
+export function weatherVibration(s, reduced) {
+  return reduced || s.parked || s.takeoff ? 0 : (s.turbulence || 0) * 0.65
 }
 
 // Vertical flow turns parallel to the ground near the surface.

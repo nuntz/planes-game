@@ -4,7 +4,7 @@ import { achievements, logDelivery, logStep, pilotLog } from './logbook.js'
 import './pause.css'
 import './studio.css'
 import { wildlife, towerRadio } from './reactions.js'
-import { flightViews, weatherMotion } from './camera.js'
+import { flightViews } from './camera.js'
 import { flightRecorder, ghostClip } from './replay.js'
 import { studioControls, studioSky, savePhoto } from './studio.js'
 import { setLanguage, tr } from './i18n.js'
@@ -38,7 +38,7 @@ import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
 import {
   dayLength, weatherLength, weatherStart, missionWeather, skyVersion, times,
-  tickWeather, conditions, migrateSky, selectWeather,
+  tickWeather, conditions, migrateSky, selectWeather, weatherVibration,
 } from './weather.js'
 import { storageKey } from './backup.js'
 import { platform } from './platform.js'
@@ -920,7 +920,7 @@ function frame(t) {
         // Pulse on simulation tenths. Leave the actuator free for stall warnings.
         if (!s.parked && !s.stalled && !(s.buffet > 0.2) &&
             Math.floor(s.time * 10) !== Math.floor((s.time - step) * 10)) {
-          const { vibration } = weatherMotion(s, view.reducedMotion.matches)
+          const vibration = weatherVibration(s, view.reducedMotion.matches)
           if (vibration > 0.015) buzz(85, vibration)
         }
         if ((s.stalled || s.buffet > 0.2) && t >= stallBuzz) {

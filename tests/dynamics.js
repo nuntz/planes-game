@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { shakeCamera, weatherMotion } from '../src/camera.js'
+import { chaseView } from '../src/camera.js'
+import { playerGear } from '../src/gear.js'
 import { cumulus, cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,7 +8,7 @@ import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlan
 import { airMotion, flyStep, glideSink, minSink, turnRate } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
-import { conditions, dayLength, forecast, windProfile, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
+import { conditions, dayLength, forecast, windProfile, weatherLength, weatherStart, tickWeather, weatherVibration } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
 import { control } from './pilot.js'
 
@@ -698,23 +699,44 @@ test('a slow glider can work the leaning Showers core over sunlit land', () => {
   }
 })
 
-test('local gusts and downdraughts drive repeatable shake and rumble unless motion is reduced', () => {
+test('outside views follow pilot pitch but leave most of a gust on the plane', () => {
+  const camera = new T.PerspectiveCamera(56, 1.6)
+  const plane = new T.Group()
+  plane.userData.span = 6
+  const sky = { windX: 7, windZ: 0, speed: 7, gust: 0, draft: -4 }
+  const start = { ...high(), time: 4, heading: 0 }
+  const level = fly({ ...start }, 0.5)
+  const climb = fly({ ...start }, 0.5, { lift: 0.4 })
+  const gust = fly({ ...start }, 0.5, {}, sky)
+  const both = fly({ ...start }, 0.5, { lift: 0.4 }, sky)
+  assert.ok(gust.pitch < -0.08)
+  assert.ok(Math.abs(both.pitch - both.gustPitch - climb.pitch) < 1e-9)
+  for (const mode of ['Chase', 'Wide', 'Overhead']) {
+    const pitch = (s) => {
+      chaseView(camera, plane, playerGear(s), s, mode, 0, 0, 0)
+      return camera.rotation.x
+    }
+    assert.ok(pitch(climb) - pitch(level) > 0.8 * climb.pitch)
+    assert.ok(Math.abs(pitch(gust) - pitch(level)) < 0.2 * Math.abs(gust.pitch))
+    assert.ok(Math.abs(pitch(both) - pitch(climb)) < 0.2 * Math.abs(gust.pitch))
+  }
+  resetLeg(gust)
+  assert.equal(gust.gustPitch, 0)
+})
+
+test('gusts and downdraughts drive controller rumble unless motion is reduced', () => {
   const s = { ...high(), time: 4 }
   const feel = (gust, draft = 0, reduced = false) => {
     const wing = { ...s }
     advance(wing, {}, dt, undefined, { windX: 7, windZ: 0, speed: 7, gust, draft })
-    const camera = new T.PerspectiveCamera()
-    shakeCamera(camera, wing, reduced)
-    return [camera.quaternion.angleTo(new T.Quaternion()), weatherMotion(wing, reduced).vibration]
+    return weatherVibration(wing, reduced)
   }
   const clear = fly(s, 1, {}, conditions({ dayTime: 400, weatherTime: 0 }))
-  assert.deepEqual(weatherMotion(clear, false), { shake: 0, vibration: 0 })
-  assert.deepEqual(feel(5, -6, true), [0, 0])
-  assert.deepEqual(feel(5), feel(5))
-  for (const i of [0, 1]) {
-    assert.ok(feel(1)[i] > 0 && feel(1)[i] < feel(3)[i] / 5)
-    assert.ok(feel(3)[i] < feel(5)[i] && feel(5)[i] < feel(5, -6)[i])
-  }
+  assert.equal(weatherVibration(clear, false), 0)
+  assert.equal(feel(5, -6, true), 0)
+  assert.ok(feel(1) > 0 && feel(1) < feel(3) / 5)
+  assert.ok(feel(3) < feel(5) && feel(5) < feel(5, -6))
+  assert.equal(feel(5, -6), 0.65)
 })
 
 test('one moving shaft spends at most 32 m in Assisted, including after a reload', () => {

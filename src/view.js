@@ -1,7 +1,7 @@
 import { flyover } from './formation.js'
 import { ringBadges } from './ringSymbols.js'
 import { adaptiveQuality } from './quality.js'
-import { chaseView, pilotView, flightViews, shakeCamera } from './camera.js'
+import { chaseView, pilotView, flightViews } from './camera.js'
 import { cockpit } from './cockpit.js'
 import { sunlight, shadowPass, aircraftLayer, sunlit, updateLandingLights } from './lighting.js'
 import { exploring, guide, discoveryPosition } from './explore.js'
@@ -354,7 +354,6 @@ export function createView(canvas, quality = 'auto') {
     if (lens) lens.place(camera, player, gear, s, studio.time)
     else if (inside) pilotView(camera, player, orbit, lookHeight)
     else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash)
-    if (!studio && !ready && !crash) shakeCamera(camera, s, reducedMotion.matches)
     if (inside) cabin ??= cockpit(scene)
     cabin?.update(inside && player.visible, camera, player, s)
     camera.updateProjectionMatrix()

@@ -1,11 +1,11 @@
 {
   "en": [
-    "Fixed the flickering bands on the water ahead of your plane. Nearby waves still catch the light."
+    "Removed camera shake in rough weather. Gusts still rock the plane, but the horizon stays steadier in outside views."
   ],
   "fr": [
-    "Les bandes qui scintillaient sur l’eau devant l’avion ont disparu. Les vagues proches continuent de refléter la lumière."
+    "La caméra ne tremble plus par mauvais temps. Les rafales font toujours tanguer l’avion, mais l’horizon reste plus stable dans les vues extérieures."
   ],
   "es": [
-    "Ya no aparecen franjas parpadeantes en el agua delante del avión. Las olas cercanas siguen reflejando la luz."
+    "La cámara ya no tiembla con el mal tiempo. Las ráfagas siguen sacudiendo el avión, pero el horizonte se mantiene más estable en las vistas exteriores."
   ]
 }

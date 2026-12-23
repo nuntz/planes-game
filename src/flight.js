@@ -132,7 +132,7 @@ export function resetLeg(s) {
   delete s.arc
   delete s.stick
   delete s.cellFloor
-  s.crab = s.cell = s.turbulence = 0
+  s.crab = s.cell = s.turbulence = s.gustPitch = 0
   delete s.verticalSpeed
   resetStall(s)
   s.drafting = false
@@ -335,7 +335,7 @@ function land(s, altitude, sky, level) {
   resetStall(s)
   s.drafting = false
   delete s.cellFloor
-  s.crab = s.cell = s.turbulence = 0
+  s.crab = s.cell = s.turbulence = s.gustPitch = 0
   delete s.verticalSpeed
   s.afloat = water
   if (water) {

@@ -106,6 +106,7 @@ function aerobatics(s, p, input, dt) {
   const arc = s.arc
   if (!arc) return false
   s.bank *= Math.exp(-6 * dt)
+  if (s.gustPitch) s.gustPitch *= Math.exp(-5 * dt)
   s.rollReady = 1.15
   const end = arc.half ? Math.PI : TAU
   arc.angle = Math.min(end, arc.angle + (s.speed * dt) / arc.radius)
@@ -176,7 +177,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   // With the lift vector tilted, the nose falls unless the pilot
   // supplies back-pressure. The extra load also feeds the drag polar.
   if (s.manual) pitch -= 0.16 * (1 - verticalLift(s.bank))
-  let headGust = 0
+  let headGust = 0, gustPitch = 0
   if (air.exposure) {
     const sin = Math.sin(s.heading),
       cos = Math.cos(s.heading)
@@ -192,7 +193,8 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
     bank += response * (cross * gust * 0.021 + air.eddy * 0.016) + air.rough * air.eddy * 0.005
-    pitch += response * (head * gust * 0.014 + air.pitchDraft * 0.028)
+    gustPitch = response * (head * gust * 0.014 + air.pitchDraft * 0.028)
+    pitch += gustPitch
   }
   // Back pressure keeps the wing loaded through the break, but the
   // elevator can no longer command a full pull. Once flying again,
@@ -208,7 +210,11 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   bank *= 1 - 0.09 * s.buffet
   bank += s.buffet * (0.052 * Math.sin(32 * s.time) + 0.035 * Math.sin(49 * s.time))
   s.bank = mix(s.bank, bank * authority, 1 - Math.exp((-5.58 * authority * dt) / p.rollTime))
-  s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-(s.stalled ? 2.8 : 5) * dt))
+  const pitchResponse = 1 - Math.exp(-(s.stalled ? 2.8 : 5) * dt)
+  s.pitch = mix(s.pitch, pitch, pitchResponse)
+  // Track the wind's share separately for the outside cameras. Keep the
+  // full stall break and recovery visible when they override the elevator.
+  s.gustPitch = mix(s.gustPitch ?? 0, s.stalled || s.unload ? 0 : gustPitch, pitchResponse)
   s.heading = turn(s.heading + dt * authority * turnRate(p, s.speed, s.bank, steer, s.manual))
   return load
 }

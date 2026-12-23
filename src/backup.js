@@ -108,6 +108,7 @@ function checkFlight(s, lesson) {
     if (angle != null) check(Number.isFinite(angle) && Math.abs(angle) <= 0.2)
   if (s.landing?.skid != null) check(Number.isFinite(s.landing.skid) && Math.abs(s.landing.skid) <= 1)
   if (s.cellFloor != null) check(Number.isFinite(s.cellFloor))
+  if (s.gustPitch != null) check(Number.isFinite(s.gustPitch))
   if (s.verticalSpeed != null) check(Number.isFinite(s.verticalSpeed))
   if (s.liftRatio != null) check(Number.isFinite(s.liftRatio) && s.liftRatio >= 0)
   for (const value of [s.buffet, s.separation, s.turbulence, s.cell])
