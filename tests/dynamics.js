@@ -1,10 +1,11 @@
+import { cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
 import { airMotion, glideSink, minSink } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
-import { conditions, forecast, weatherLength } from '../src/weather.js'
+import { conditions, forecast, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
 import { control } from './pilot.js'
 
@@ -351,4 +352,33 @@ test('sideways drift bounces a manual landing and costs Fragile smoothness unles
   assert.ok(drift.s.delivery.smoothness < 100 && drift.s.pitch > 0 && !drift.s.parked)
   assert.equal(contact(true, -0.125).event, 'landed')
   assert.equal(contact(false, 0).event, 'landed')
+})
+
+test('turbulence follows the air mass and intensifies in clouds and at thermal edges', () => {
+  const sky = conditions({ dayTime: 400, weatherTime: weatherStart('Breeze') })
+  const s = { ...high(), x: -1560, z: -2680, y: 520 }
+  const sample = airMotion(s, sky, 500)
+  const moved = { ...s, x: s.x + 350, z: s.z - 140 }
+  assert.notEqual(airMotion(moved, sky, 500).gust, sample.gust)
+  assert.deepEqual(airMotion(moved, { ...sky, driftX: 350, driftZ: -140 }, 500), sample)
+  assert.deepEqual(airMotion({ ...s, time: 42 }, sky, 500), sample)
+  assert.equal(cloudAir(s, sky).turbulence, 0)
+  assert.ok(cloudAir({ ...s, x: s.x + 360 }, sky).turbulence > 0.9)
+  assert.ok(cloudAir({ ...s, y: 986 }, sky).turbulence > 0.9)
+  assert.equal(cloudAir({ ...s, x: s.x + 360 }, { ...sky, night: 1 }).turbulence, 0)
+})
+
+test('the sight and a reloaded flight encounter the same moving gusts', () => {
+  const clock = { dayTime: 400, weatherTime: weatherStart('Squall'), driftX: 13, driftZ: 42 }
+  const sky = conditions(clock)
+  const s = { ...high(), time: 2 }
+  function run(state, weather) {
+    for (let i = 0; i < 120; i++) advance(state, {}, dt, undefined, tickWeather(weather, dt))
+    return state
+  }
+  const actual = run({ ...s }, { ...clock })
+  const hit = aimAtGate(s, { ...actual, heading: 0 }, sky, 52)
+  assert.ok(Math.hypot(hit.point.x - actual.x, hit.point.y - actual.y) < 1)
+  assert.deepEqual(sky, conditions(clock))
+  assert.deepEqual(run(JSON.parse(JSON.stringify(s)), clock), actual)
 })

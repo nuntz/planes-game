@@ -1,7 +1,7 @@
 import { clamp, mix, turn, TAU, flightSurface } from './world.js'
 import { fleet } from './planes.js'
-import { windExposure, verticalWind } from './weather.js'
-import { thermal } from './cloudBanks.js'
+import { windExposure, verticalWind, noise } from './weather.js'
+import { cloudAir } from './cloudBanks.js'
 
 const gravity = 9.81
 
@@ -16,6 +16,15 @@ export const glideSink = (speed) => minSink + 0.002 * (speed - 32) ** 2
 export function airMotion(s, sky, clearance) {
   const wind = sky?.speed || 0
   const exposure = windExposure(s, clearance)
+  const clouds = sky && !s.run && exposure ? cloudAir(s, sky) : null
+  // Two scales of turbulent flow frozen into the moving air mass. Tilt
+  // the sampling planes so climbing through a layer changes the gust too.
+  const x = s.x - (sky?.driftX ?? 0), z = s.z - (sky?.driftZ ?? 0)
+  const strength = (sky?.turbulence ?? 0) * (1 + (clouds?.turbulence ?? 0))
+  const eddy = wind ? noise((x + 0.5 * s.y) / 38, z / 38) : 0
+  const pulse = strength ? noise(x / 95, (z - s.y) / 95) : 0
+  const gust = (sky?.gust ?? 0) + 0.55 * strength * pulse
+  const draft = (sky?.draft ?? 0) + 0.42 * strength * eddy
   let rise = 0,
     rough = 0
   if (exposure && wind && clearance < 430) {
@@ -24,17 +33,18 @@ export function airMotion(s, sky, clearance) {
     const slope = (flightSurface(s.x + dx, s.z + dz) - flightSurface(s.x - dx, s.z - dz)) / 180
     const flow = wind * clamp(slope, -1, 1) * clamp((430 - clearance) / 300)
     rough = Math.max(0, -flow)
-    rise = flow > 0 ? flow : flow * 0.4 + rough * 0.65 * Math.sin(4.3 * s.time)
+    rise = flow > 0 ? flow : flow * 0.4 + rough * 0.65 * eddy
   }
   // Preserve the existing low-altitude thermal fade, including in Clear.
-  const convection = sky && !s.run && clearance > 12
-    ? thermal(s, sky) * clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3)
-    : 0
+  const convection = (clouds?.lift ?? 0) * (clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3))
   return {
+    gust,
+    draft,
+    eddy: strength * eddy,
     exposure: wind ? exposure : 0,
     x: wind ? sky.windX * exposure : 0,
     z: wind ? sky.windZ * exposure : 0,
-    y: convection + exposure * (rise * clamp(clearance / 40) + (wind ? verticalWind(sky, clearance) : 0)),
+    y: convection + exposure * (wind ? verticalWind(rise + draft, clearance) : 0),
     rough: exposure * rough,
   }
 }
@@ -148,17 +158,16 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
     const cross = sky.windX * cos + sky.windZ * sin
     const head = sky.windZ * cos - sky.windX * sin
     const t = s.time - dt
-    const gust = (sky.gust ?? 0) / sky.speed
+    const gust = air.gust / sky.speed
     headGust = head * gust * air.exposure
-    const eddy = sky.gust ? 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t) : 0
     const response =
       air.exposure *
       mix(s.manual ? 0.55 : 0.25, 1, clamp(clearance / 90)) *
       clamp(t) *
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
-    bank += response * (cross * gust * 0.046 + sky.speed * eddy * 0.009) + air.rough * eddy * 0.027
-    pitch += response * (head * gust * 0.014 + (sky.draft ?? 0) * 0.034 + sky.speed * eddy * 0.003)
+    bank += response * (cross * gust * 0.033 + air.eddy * 0.018) + air.rough * air.eddy * 0.005
+    pitch += response * (head * gust * 0.014 + air.draft * 0.028)
   }
   // Back pressure keeps the wing loaded through the break, but the
   // elevator can no longer command a full pull. Once flying again,

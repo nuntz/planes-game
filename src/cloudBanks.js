@@ -1,5 +1,5 @@
 import { clamp, random, TAU } from './math.js'
-import { extent } from './cloudShapes.js'
+import { extent, origin, cloudShapes } from './cloudShapes.js'
 
 export const wrap = (x) => x - 16000 * Math.round(x / 16000)
 
@@ -11,7 +11,7 @@ function layout() {
   function add(x, y, z, shape, scale, rise, yaw, fog = false) {
     const depth = scale * (0.73 + rng() * 0.44)
     const position = { x, y: y + (extent.y / 2 - 5) * scale * rise, z }
-    banks.push({ position, base: y, shape, scale, rise, yaw, depth, fog })
+    banks.push({ position, base: y, shape, scale, rise, yaw, depth, fog, offset: origin(shape) })
   }
   // Frame the first flight with two taller banks and a gap out to sea.
   add(-1560, 865, -2680, 6, 16, 1.08, -0.24)
@@ -59,20 +59,39 @@ export { banks }
 
 // Thermals need the sun on the ground. They weaken through twilight and
 // stop at night, when only slope lift is left.
-export function thermal(s, sky) {
+export function cloudAir(s, sky) {
   const { driftX = 0, driftZ = 0, rain = 0, night = 0 } = sky
-  if (night >= 1) return 0
   const x = s.x - driftX,
     z = s.z - driftZ
+  const air = { lift: 0, turbulence: 0, cell: 0 }
+  const spread = 1 + 0.47 * rain
   for (const bank of cumulus) {
     const ceiling = bank.base - 105 * rain
-    if (s.y >= ceiling) continue
-    const radius = 29 * bank.scale
     const dx = wrap(bank.position.x - x)
-    if (Math.abs(dx) >= radius) continue
+    if (Math.abs(dx) > 60 * bank.scale * spread) continue
     const dz = wrap(bank.position.z - z)
-    const core = 1 - (dx * dx + dz * dz) / (radius * radius)
-    if (core > 0) return 6 * core ** 2 * clamp((ceiling - s.y) / 130) * (1 - 0.8 * rain) * (1 - night)
+    if (Math.abs(dz) > 60 * bank.scale * spread) continue
+    const depth = ceiling - s.y
+    if (depth > 0) {
+      const core = 1 - (dx * dx + dz * dz) / (29 * bank.scale) ** 2
+      const strength = clamp(depth / 130) * (1 - 0.8 * rain) * (1 - night)
+      if (core > 0) air.lift = 6 * core ** 2 * strength
+      const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength
+      const cell = clamp(core) * clamp(depth / 100) * clamp((rain - 0.65) / 0.35)
+      air.cell = Math.max(air.cell, cell)
+      air.turbulence = Math.max(air.turbulence, edge, cell)
+    } else if (sky.turbulence) {
+      // Sample the renderer's density in bank space, including rain
+      // spread, lowered bases and wrapping across the island map.
+      const cos = Math.cos(bank.yaw), sin = Math.sin(bank.yaw)
+      const density = cloudShapes().sample(
+        bank.offset,
+        extent.x / 2 + (dz * sin - dx * cos) / (spread * bank.scale),
+        extent.y / 2 + (s.y - bank.position.y + 105 * rain) / (bank.scale * bank.rise),
+        extent.z / 2 - (dx * sin + dz * cos) / (spread * bank.depth),
+      )
+      air.turbulence = Math.max(air.turbulence, clamp((density + 2) / 6))
+    }
   }
-  return 0
+  return air
 }

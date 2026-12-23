@@ -1,3 +1,4 @@
+import { tickWeather } from './weather.js'
 import { language } from './i18n.js'
 import { bearing, dist, missions, mix, turn } from './world.js'
 import { flyStep } from './dynamics.js'
@@ -28,19 +29,23 @@ export const goldSplit = (m, index) => schedules[m.id][index]
 export const goldTime = (m) => (m.kind === 3 ? m.goal * 1.12 + 6 : schedules[m.id].at(-1))
 export const silverTime = (m) => (m.kind === 3 ? m.goal * 1.45 + 10 : goldTime(m) * 1.4)
 
-// Hold current controls and weather. Sample the same integrator as live
-// flight, without mutating the aircraft, traffic, mission or recording.
+// Hold current controls. Advance a private weather clock and the same
+// integrator as live flight without changing the flight or its contract.
 export function predictFlight(s, sky, seconds, crossing) {
   const next = { ...s, arc: s.arc && { ...s.arc } }
   const input = s.stick || {}
   const wind = sky && { ...sky }
+  const job = s.delivery?.wind && { ...s.delivery, wind: { ...s.delivery.wind } }
   const dt = 1 / 30
   let from = crossing(next, 0)
   for (let i = 1; i <= seconds / dt; i++) {
     const { x, y, z } = next
     next.time += dt
     next.shield = Math.max(0, next.shield - dt)
-    if (wind?.speed && wind.driftX != null) {
+    if (wind?.weatherTime != null) {
+      tickWeather(wind, dt, wind, job)
+      if (job) job.elapsed += dt
+    } else if (wind?.speed && wind.driftX != null) {
       wind.driftX += wind.windX * dt
       wind.driftZ += wind.windZ * dt
     }

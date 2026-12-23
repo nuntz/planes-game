@@ -12,7 +12,7 @@ export function windExposure(s, clearance) {
 }
 
 // Vertical flow turns parallel to the ground near the surface.
-export const verticalWind = (sky, clearance) => (sky.draft ?? 0) * clamp(clearance / 40)
+export const verticalWind = (draft, clearance) => draft * clamp(clearance / 40)
 
 export const dayLength = 16 * 60
 export const times = { Dawn: 6, Day: 10, Sunset: 18, Night: 0 }
@@ -65,6 +65,24 @@ export function migrateSky(save) {
 
 const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
+// Smooth value noise. Integer lattice samples depend only on position,
+// so a sight trace can visit the same patches in any order.
+function sample(i, j) {
+  let n = Math.imul(i, 374761393) + Math.imul(j, 668265263)
+  n = Math.imul(n ^ (n >>> 13), 1274126177)
+  return (n ^ (n >>> 16)) / 2147483648
+}
+
+export function noise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z)
+  const u = smooth(x - i)
+  return mix(
+    mix(sample(i, j), sample(i + 1, j), u),
+    mix(sample(i, j + 1), sample(i + 1, j + 1), u),
+    smooth(z - j),
+  )
+}
+
 // Separate clocks let the same route see different weather each night.
 export function daylight(dayTime, out = {}) {
   const hour = (dayTime * 24) / dayLength
@@ -100,13 +118,18 @@ export function conditions(save, out = {}, job) {
   const wet = !job?.wind && Number.isFinite(save.wetness) ? clamp(save.wetness) : 0
   out.wetness = Math.max(wet, smooth(out.rain * 3))
   out.mist = mix(a.mist, b.mist, blend)
-  const angle = ((weatherTime + (job?.elapsed ?? 0)) * TAU) / (6 * weatherLength)
+  out.weatherTime = weatherTime
+  const t = weatherTime + (job?.elapsed ?? 0)
+  const angle = (t * TAU) / (6 * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
   // Even a pinned contract only veers a few degrees either side of
   // the prevailing bearing, plus a shorter ±12° gust wobble.
   const base = bearings[a.speed ? slot : (slot + 1) % forecast.length]
   const direction = base + 0.08 * Math.sin(angle) + 0.14 * Math.sin(angle * 63) + 0.07 * Math.sin(angle * 123)
-  out.surge = 0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114)
+  // Broad surges move the whole sky. Smaller eddies travel with the
+  // cloud field and are sampled separately at each aircraft.
+  out.turbulence = gust
+  out.surge = noise(t / 3, 17)
   out.gust = gust * out.surge
   out.speed = mix(a.speed, b.speed, blend) + out.gust
   out.windX = out.speed * Math.sin(direction)
@@ -119,7 +142,7 @@ export function conditions(save, out = {}, job) {
   out.windTravel = windTravel
   out.driftX = driftX
   out.driftZ = driftZ
-  out.draft = gust * (0.38 * Math.sin(angle * 91) + 0.14 * Math.sin(angle * 196))
+  out.draft = gust * 0.38 * noise(t / 1.8, 31)
   return out
 }
 
