@@ -30,9 +30,11 @@ export function optics() {
     exhaustCount: { value: 0 },
     backwards: { value: new T.Vector3() },
     droplets: { value: 0 },
+    inside: { value: false },
   }
   let wet = 0
-  function update(camera, player, s, sky, dt, { enabled, motion, studio, snow, clouds }) {
+  function update(camera, player, s, sky, dt, { enabled, motion, studio, snow, clouds, inside = false }) {
+    u.inside.value = inside
     u.inverseProjection.value = camera.projectionMatrixInverse
     u.eyeWorld.value = camera.matrixWorld
     const { x, y, z } = camera.position
@@ -129,6 +131,7 @@ export const refraction =
   rays +
   `
   uniform float time, droplets;
+  uniform bool inside;
   uniform vec3 heat, hotStrip, backwards, exhaust[2], skyBeam;
   uniform int exhaustCount;
 
@@ -190,6 +193,9 @@ export const refraction =
     q/=(.034+.088*seed.x*seed.y)*(1.+.75*max(0.,droplets-1.));
     float r=dot(q,q);
     a*=1.-smoothstep(.58,1.,r);
+    // The panel, controls and window frame are within 1.5 m of the eye.
+    // The transparent canopy leaves the depth of the scenery behind it.
+    if(a<=0. || (inside && length(sightline(uv))<1.5)) return vec4(0.);
     float glint=exp(-32.*dot(q-vec2(-.25,.49),q-vec2(-.25,.49)));
     return vec4(q*vec2(.019/aspect,.019)*a,a*(.48*glint+.12*r),a*.23);
   }

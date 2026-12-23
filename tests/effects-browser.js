@@ -40,6 +40,11 @@ export default async function effects(page, shot) {
     await page.waitForSelector('#title:text("Free flight")')
     await page.waitForSelector('#loading', { state: 'detached' })
     await shot(name)
+    if (name === 'rain-core') {
+      for (let i = 0; i < 3; i++) await page.keyboard.press('c')
+      await page.waitForSelector('#hud.cockpit')
+      await shot('rain-cockpit')
+    }
     if (name === 'mist-sky') {
       // Read the sky before the compositor scales the canvas and overlays the HUD.
       const dark = await page.locator('#world').evaluate(async (canvas) => {

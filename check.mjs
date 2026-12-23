@@ -44,6 +44,15 @@ try {
         ? 'https://game.test/'
         : new URL('dist/AzureAirClub.html', import.meta.url).href
   if (process.argv.includes('clouds') || process.argv.includes('all')) await checkCloudOcclusion(p)
+  if (process.argv.includes('effects') || process.argv.includes('all')) {
+    const results = await renderTest(p, 'cockpit-rain')
+    console.table(results)
+    for (const { panel, glass, error } of results) {
+      assert.equal(error, 0)
+      assert.ok(glass > 0, 'no droplets on the canopy')
+      assert.equal(panel, 0, 'droplets changed the instrument panel')
+    }
+  }
   if (process.argv.includes('water') || process.argv.includes('all')) {
     const { far, ahead, glints, error } = await renderTest(p, 'water')
     console.log('Water', { far, ahead, glints })

@@ -270,7 +270,12 @@ export function colorGrade(renderer) {
     const u = atmosphere.uniforms
     const blur = !!(lens?.aperture || lens?.miniature)
     const depth =
-      blur || !!shutter || u.shafts.value > 0 || u.exhaustCount.value > 0 || u.heat.value.lengthSq() > 0
+      blur ||
+      !!shutter ||
+      u.shafts.value > 0 ||
+      u.exhaustCount.value > 0 ||
+      u.heat.value.lengthSq() > 0 ||
+      (u.inside.value && u.droplets.value > 0)
     finish.material.uniforms.edgeBlur.value = rich && !shutter ? edge : 0
     finish.material.uniforms.exposure.value = 2 ** (lens?.exposure ?? 0)
     renderer.getDrawingBufferSize(size)

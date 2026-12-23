@@ -498,7 +498,7 @@ export function createView(canvas, quality = 'auto') {
     const shutter =
       motion && lens?.shutter ? shutterExposure(studio, s, camera, player, cabin, wingTrails) : null
     const optics = rich && (quality === 'high' || auto.optics)
-    grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds })
+    grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds, inside })
     grade.render(scene, camera, rich, lens, edge, shutter)
     if (ready && !studio) warm(s)
     return { active: crash ? undefined : active, path }
