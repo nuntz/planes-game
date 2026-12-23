@@ -78,7 +78,7 @@ const licenses = await Promise.all(
   ),
 )
 const page = get('index.html')
-  .source.replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
+  .source.replace(/<link rel="(?:manifest|apple-touch-icon|icon)"[^>]*>/g, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
   .replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module" data-game>' + script + '</script>')
   .replace(
@@ -88,9 +88,9 @@ const page = get('index.html')
       licenses.join('\n\n').replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
       '</template></body>',
   )
-await writeFile('dist/Planes.html', page)
+await writeFile('dist/AzureAirClub.html', page)
 
-// Cache exactly the hosted build. Planes.html stays independent of the site.
+// Cache exactly the hosted build. AzureAirClub.html stays independent of the site.
 const files = result.output.map((entry) => entry.fileName)
 files.push('manifest.webmanifest', 'planes-192.png', 'planes-512.png')
 const worker = `const notes = ${JSON.stringify(notes)}\n` + await readFile('src/service-worker.js', 'utf8')
@@ -100,13 +100,13 @@ const assets = files.map((file) => (file === 'index.html' ? './' : file))
 const version = hash.digest('hex').slice(0, 16)
 const candidate = `const version = '${version}', assets = ${JSON.stringify(assets)}\n` + worker
 if (process.argv.includes('--check-release')) {
-  const live = await fetch('https://planes-game.ca/sw.js', {
+  const live = await fetch('https://azureair.club/sw.js', {
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
   })
   if (!live.ok) throw new Error(`Cannot check live release notes (HTTP ${live.status})`)
   checkRelease(await live.text(), candidate)
-  console.log('Release notes checked against planes-game.ca')
+  console.log('Release notes checked against azureair.club')
 } else releaseNotes(candidate)
 await writeFile('dist/sw.js', candidate)

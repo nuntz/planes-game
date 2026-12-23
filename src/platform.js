@@ -1,6 +1,6 @@
 import { $, icon } from './hud.js'
 import { tr } from './i18n.js'
-import { exportBackup, maxBackupSize, parseBackup, restoreBackup } from './backup.js'
+import { exportBackup, maxBackupSize, parseBackup, restoreBackup, storageKey } from './backup.js'
 
 export function platform(save, restored, updates) {
   const root = document.documentElement
@@ -79,14 +79,14 @@ export function platform(save, restored, updates) {
       try {
         await event.prompt()
       } catch {
-        status.textContent = tr('Use the browser menu to install Planes!')
+        status.textContent = tr('Use the browser menu to install Azure Air Club.')
       }
     }
     $('exportSave').onclick = () => {
       try {
         const blob = new Blob([exportBackup(save)], { type: 'application/json' })
         const link = document.createElement('a')
-        link.download = 'Planes-' + new Date().toISOString().slice(0, 10) + '.json'
+        link.download = 'AzureAirClub-' + new Date().toISOString().slice(0, 10) + '.json'
         link.href = URL.createObjectURL(blob)
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -96,15 +96,49 @@ export function platform(save, restored, updates) {
       }
     }
     const input = $('backupFile')
+    const recover = $('recoverSave')
+    recover.hidden = location.origin !== 'https://azureair.club'
+    recover.onclick = () => {
+      const origin = 'https://planes-game.ca'
+      const popup = window.open(origin + '/recover', '_blank', 'popup')
+      const failed = () => {
+        removeEventListener('message', receive)
+        recover.disabled = false
+        status.textContent = tr('Could not read the old save. Go online and allow pop-ups.')
+      }
+      if (!popup) return failed()
+      recover.disabled = true
+      const timeout = setTimeout(failed, 15000)
+      addEventListener('message', receive)
+      function receive(event) {
+        if (event.origin !== origin || event.source !== popup) return
+        clearTimeout(timeout)
+        if (!Array.isArray(event.data)) return failed()
+        removeEventListener('message', receive)
+        recover.disabled = false
+        const entries = new Map(event.data)
+        const old = entries.get(storageKey)
+        if (!old) {
+          status.textContent = tr('No save found for planes-game.ca in this browser.')
+          return
+        }
+        restore(() => exportBackup(JSON.parse(old), { getItem: (key) => entries.get(key) }))
+      }
+    }
     $('importSave').onclick = () => input.click()
-    input.onchange = async () => {
+    input.onchange = () => {
       const file = input.files[0]
       input.value = ''
       if (!file) return
+      restore(() => {
+        if (file.size > maxBackupSize) throw new Error()
+        return file.text()
+      })
+    }
+    async function restore(read) {
       let backup
       try {
-        if (file.size > maxBackupSize) throw new Error()
-        backup = parseBackup(await file.text())
+        backup = parseBackup(await read())
       } catch {
         status.textContent = tr('Invalid backup. Your progress is unchanged.')
         return

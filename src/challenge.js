@@ -21,7 +21,7 @@ export function shareButton(type, id, time, manual = false) {
 }
 
 export async function copyChallenge(button) {
-  const url = new URL(location.protocol === 'file:' ? 'https://planes-game.ca/' : location.href)
+  const url = new URL(location.protocol === 'file:' ? 'https://azureair.club/' : location.href)
   url.search = ''
   url.hash = button.dataset.share
   try {

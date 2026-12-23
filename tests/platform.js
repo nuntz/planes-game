@@ -107,11 +107,11 @@ test('backups accept the extended day and weather cycle only for the new sky clo
   const read = () => parseBackup(exportBackup(save, memory())).save
   assert.equal(read().weatherTime, save.weatherTime)
   save.weatherTime = 30 * weatherLength - 1
-  assert.throws(read, /Invalid Planes backup/)
+  assert.throws(read, /Invalid Azure Air Club backup/)
   save.skyVersion = 2
   assert.equal(read().weatherTime, save.weatherTime)
   delete save.skyVersion
-  assert.throws(read, /Invalid Planes backup/)
+  assert.throws(read, /Invalid Azure Air Club backup/)
 })
 
 test('backup supports free flight, races, flybys and deliveries including scenic legs', () => {
@@ -153,7 +153,7 @@ test('backups retain the logbook, daily challenge, Spanish and trail purchases',
   ]) {
     const value = obj[key]
     obj[key] = invalid
-    assert.throws(parse, /Invalid Planes backup/)
+    assert.throws(parse, /Invalid Azure Air Club backup/)
     obj[key] = value
   }
 })

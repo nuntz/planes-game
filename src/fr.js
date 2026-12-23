@@ -50,7 +50,7 @@ export const fr = {
   'Exit fullscreen': 'Quitter le plein écran',
   'Fullscreen unavailable': 'Plein écran indisponible',
   'Install app': 'Installer le jeu',
-  'Use the browser menu to install Planes!': 'Utilisez le menu du navigateur pour installer Planes !',
+  'Use the browser menu to install Azure Air Club.': 'Utilisez le menu du navigateur pour installer Azure Air Club.',
   'Preparing offline play…': 'Préparation du jeu hors ligne…',
   'Ready to play offline': 'Jeu disponible hors ligne',
   'Offline play unavailable': 'Jeu hors ligne indisponible',
@@ -63,6 +63,9 @@ export const fr = {
   Backup: 'Sauvegarde',
   'Export save': 'Exporter',
   'Import save': 'Importer',
+  'Import from planes-game.ca': 'Importer depuis planes-game.ca',
+  'Could not read the old save. Go online and allow pop-ups.': 'Lecture impossible. Connectez-vous à Internet et autorisez les fenêtres contextuelles.',
+  'No save found for planes-game.ca in this browser.': 'Aucune sauvegarde de planes-game.ca dans ce navigateur.',
   'Export a file before clearing browser data or changing devices.':
     'Exportez un fichier avant d’effacer les données du navigateur ou de changer d’appareil.',
   'Keep the downloaded file somewhere safe.': 'Conservez le fichier téléchargé en lieu sûr.',
@@ -470,7 +473,6 @@ export const fr = {
     'Déplacez le manche pour tourner et monter. Les boutons à droite servent à freiner, à activer le boost et à faire des tonneaux.',
 
   // Pause
-  'Azure Air Club': 'Aéroclub d’Azur',
   Language: 'Langue',
   Close: 'Fermer',
   'Flight controls': 'Commandes de vol',

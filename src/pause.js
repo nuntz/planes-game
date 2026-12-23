@@ -206,6 +206,7 @@ function settings(s, save, hasGhost) {
       </div>
     </div>
     <div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>
+    <button id="recoverSave" class="secondary" hidden>${icon('upload')}${tr('Import from planes-game.ca')}</button>
     ${resume(s)}
     <button id="reviewUpdate" class="secondary" hidden>${icon('download')}${tr('Update available')}</button>
     <div id="offline" role="status"></div>

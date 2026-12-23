@@ -9,7 +9,7 @@ function budget(name, value, limit, unit) {
   assert.ok(value <= limit, name + ' exceeded budget')
 }
 
-const url = new URL('../dist/Planes.html', import.meta.url)
+const url = new URL('../dist/AzureAirClub.html', import.meta.url)
 const build = await readFile(url)
 budget('Offline build', build.length, 1550000, 'bytes')
 budget('Offline build (gzip)', gzipSync(build).length, 640000, 'bytes')

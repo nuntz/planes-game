@@ -428,7 +428,7 @@ export function savePhoto(done) {
     if (!blob) return done(false)
     const link = document.createElement('a')
     link.href = URL.createObjectURL(blob)
-    link.download = 'Planes-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png'
+    link.download = 'AzureAirClub-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png'
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
     done(true)

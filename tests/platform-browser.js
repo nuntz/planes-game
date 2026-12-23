@@ -59,6 +59,9 @@ export default async function platform(page, shot) {
     await page.goto(url, { waitUntil: 'commit' })
     await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0)
     assert.equal(await page.textContent('#loading [role=status]'), 'Loading flight…')
+    assert.equal(await page.title(), 'Azure Air Club')
+    assert.equal(await page.getAttribute('.club img', 'alt'), 'Azure')
+    assert.equal(await page.textContent('.club div'), 'Air Club')
     assert.equal(await page.locator('#hud').count(), 0)
     assert.ok(
       await page.locator('#loading img').evaluateAll((images) =>
@@ -86,6 +89,7 @@ export default async function platform(page, shot) {
     await page.unroute(assets)
     await page.waitForSelector('#marker[data-symbol=ring] svg')
     await page.waitForSelector('#loading', { state: 'detached' })
+    assert.equal(await page.textContent('.brand'), 'Azure Air Club')
     await page.evaluate(async () => {
       for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
     })
@@ -112,6 +116,8 @@ export default async function platform(page, shot) {
     assert.deepEqual(installabilityErrors, [])
     await devtools.detach()
     assert.equal(manifest.display, 'standalone')
+    assert.equal(manifest.name, 'Azure Air Club')
+    assert.equal(manifest.short_name, 'Azure Air Club')
     assert.equal(new URL(manifest.start_url, url).href, url)
     await page.evaluate(() => {
       const event = new Event('beforeinstallprompt', { cancelable: true })
@@ -131,9 +137,12 @@ export default async function platform(page, shot) {
     await page.click('[data-quality=low]')
     const downloaded = page.waitForEvent('download')
     await page.click('#exportSave')
-    const file = await (await downloaded).path()
+    const download = await downloaded
+    assert.match(download.suggestedFilename(), /^AzureAirClub-\d{4}-\d{2}-\d{2}\.json$/)
+    const file = await download.path()
     const original = parseBackup(await readFile(file, 'utf8'))
     assert.equal(original.save.quality, 'low')
+    await checkRecovery(page.context().browser(), original.save)
     await page.click('[data-quality=high]')
     await page.setInputFiles('#backupFile', {
       name: 'bad.json',
@@ -221,5 +230,47 @@ export default async function platform(page, shot) {
     }
   } finally {
     await server.close()
+  }
+}
+
+// Serve the real recovery window and the standalone game on different origins.
+// No requests leave the test browser.
+async function checkRecovery(browser, save) {
+  const { default: worker } = await import('../worker.js')
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    storageState: {
+      cookies: [],
+      origins: [{
+        origin: 'https://planes-game.ca',
+        localStorage: [{ name: storageKey, value: JSON.stringify({ ...save, language: 'fr' }) }],
+      }],
+    },
+  })
+  try {
+    await context.route('**/*', async (route) => {
+      const url = route.request().url()
+      if (url === 'https://azureair.club/') return route.fulfill({ path: 'dist/AzureAirClub.html' })
+      if (url !== 'https://planes-game.ca/recover') return route.abort()
+      const response = await worker.fetch(new Request(url))
+      await route.fulfill({ headers: Object.fromEntries(response.headers), body: await response.text() })
+    })
+    const page = await context.newPage()
+    await page.goto('https://azureair.club/')
+    await page.waitForSelector('#count')
+    await page.keyboard.press('p')
+    await page.click('[data-section=settings]')
+    page.once('dialog', (dialog) => dialog.dismiss())
+    await page.click('#recoverSave')
+    await page.waitForSelector('#recoverSave:enabled')
+    assert.equal(await page.getAttribute('html', 'lang'), 'en')
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.click('#recoverSave')
+    await page.waitForSelector('html[lang=fr] #count')
+    const imported = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
+    assert.equal(imported.quality, save.quality)
+    assert.equal(imported.flight.id, save.flight.id)
+  } finally {
+    await context.close()
   }
 }

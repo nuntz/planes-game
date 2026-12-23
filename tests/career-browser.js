@@ -95,7 +95,7 @@ export default async function career(page, shot) {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: (url) => { window.link = url } } })
   })
   await click('[data-share]')
-  assert.equal(await page.evaluate(() => window.link), 'https://planes-game.ca/#challenge=flight-2-5400')
+  assert.equal(await page.evaluate(() => window.link), 'https://azureair.club/#challenge=flight-2-5400')
   await page.goto(page.url().split('#')[0] + '#challenge=daily-' + job.day + '-7000')
   await click('[data-accept]')
   const linked = (await read()).flight.delivery

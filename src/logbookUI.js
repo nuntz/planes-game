@@ -42,7 +42,7 @@ export function credits(save) {
     <p>${tr('{planes} planes and {cards} postcards. The whole club is yours.', { planes: fleet.length, cards: postcards.length })}</p>
     <div class="roll">
       <label>${tr('Pilot')}</label><strong>${tr('You')} · ${decimal(save.logbook.metres / 1000, 1)} km</strong>
-      <label>${tr('Game')}</label><strong>Planes! · ${tr('Azure Air Club')}</strong>
+      <label>${tr('Game')}</label><strong>Azure Air Club</strong>
       <label>${tr('Graphics and type')}</label><strong>Three.js · Figtree · Barlow Condensed</strong>
       <h2>${tr('Thanks for flying!')}</h2>
     </div>

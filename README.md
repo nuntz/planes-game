@@ -1,4 +1,4 @@
-# PLANES!
+# Azure Air Club
 
 A single-player arcade flying game across nine islands and archipelagos. You start in the air over Azure Bay with a racer, a biplane and a twin prop. Collect 64 more aircraft by completing flights, visiting runways and flying close to other planes.
 
@@ -6,9 +6,11 @@ A single-player arcade flying game across nine islands and archipelagos. You sta
 
 ## Play
 
-Play [PLANES! on Cloudflare](https://planes-game.ca/).
+Play [Azure Air Club](https://azureair.club/).
 
-To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for the development server. `npm run build` creates the static website in `dist`, along with `dist/Planes.html`, a single file that contains the entire game and works offline in any WebGL 2 browser.
+If you played on planes-game.ca, open the new site in the same browser and choose **Pause → Settings → Import from planes-game.ca**. Allow the pop-up, then confirm to replace your current progress, settings and replays. The original save stays on your device. If you installed the old game, install Azure Air Club from the new site for offline play.
+
+To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for the development server. `npm run build` creates the static website in `dist`, along with `dist/AzureAirClub.html`, a single file that contains the entire game and works offline in any WebGL 2 browser.
 
 Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
 
@@ -16,7 +18,7 @@ Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller 
 
 Open the hosted game online and look for **Ready to play offline** in **Pause → Settings**. Once the game is cached, reopen the same address or launch the installed app without a connection. For a local install test, run `npm run build` and `npm run preview` and open the localhost address.
 
-When an update finishes downloading, the game pauses to show what’s new in your chosen language. Choose **Load update** to save your flight and reload, or **Later** to keep playing. You can return to **Pause → Settings → Update available**. Closing every copy of the game also lets the downloaded version take over on the next launch. The standalone `Planes.html` file stays offline and doesn’t check for updates.
+When an update finishes downloading, the game pauses to show what’s new in your chosen language. Choose **Load update** to save your flight and reload, or **Later** to keep playing. You can return to **Pause → Settings → Update available**. Closing every copy of the game also lets the downloaded version take over on the next launch. The standalone `AzureAirClub.html` file stays offline and doesn’t check for updates.
 
 Choose **Install app** when offered, or use your browser’s install menu. On iPhone or iPad, use **Share → Add to Home Screen**. In browsers that support fullscreen, **Pause → Settings → Fullscreen** expands the game and its controls. Return there to exit fullscreen.
 
@@ -42,7 +44,7 @@ Seven achievements track long-term progress. For **Night shift**, land on all ni
 
 ### Language / Langue / Idioma
 
-PLANES! follows your browser’s preferred language for English, French and Spanish. Other languages default to English. Switch at any time under **Pause → Settings → Language**. Your choice is saved on this device, including when playing offline.
+Azure Air Club follows your browser’s preferred language for English, French and Spanish. Other languages default to English. Switch at any time under **Pause → Settings → Language**. Your choice is saved on this device, including when playing offline.
 
 Pour jouer en français, ouvrez **Pause → Settings → Language** et choisissez **Français**. Sur un clavier AZERTY, utilisez **ZQSD** ou les flèches pour piloter, **A** et **E** pour les tonneaux et la **virgule** pour la carte.
 
@@ -384,15 +386,15 @@ GitHub Actions runs on pushes and pull requests. The main job installs locked de
 
 Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. SwiftShader uses the host CPU. The first Ubuntu runner measured a median of 1,941 ms, so `npm run budget -- --github-runner` allows 2,600 ms median and 3,500 ms at the 90th percentile. Both profiles enforce the same size and cold-start limits. GitHub Actions runs `npm run budget -- --size`, which skips the benchmark, because frame times vary too much between its runners. Run the full budget locally before a release. Measure real player performance on the intended hardware.
 
-Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium (Vulkan on Linux). Use `node check.mjs fps path/to/Planes.html` to compare a saved build on the same machine. The benchmark flies the opening course at 1920 × 1080 on High with fixed traffic, visitors and simulation steps. Add `--forest` to either command for a low pass over the trees, meadows and rocks in Azure Bay. Both routes discard 30 warm-up frames, then measure 180 frames including a one-pixel GPU readback. Add `--journey` to fly for 90 seconds instead and count the frames that miss 60 fps while new scenery streams in. The reported FPS measures rendering throughput before display and compositing. Compare the two canvas checksums across runs to check the sampled frames. Add `gpu` to other Chromium checks such as `node check.mjs gpu shadows` to request hardware rendering.
+Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium (Vulkan on Linux). Use `node check.mjs fps path/to/AzureAirClub.html` to compare a saved build on the same machine. The benchmark flies the opening course at 1920 × 1080 on High with fixed traffic, visitors and simulation steps. Add `--forest` to either command for a low pass over the trees, meadows and rocks in Azure Bay. Both routes discard 30 warm-up frames, then measure 180 frames including a one-pixel GPU readback. Add `--journey` to fly for 90 seconds instead and count the frames that miss 60 fps while new scenery streams in. The reported FPS measures rendering throughput before display and compositing. Compare the two canvas checksums across runs to check the sampled frames. Add `gpu` to other Chromium checks such as `node check.mjs gpu shadows` to request hardware rendering.
 
 Run `node check.mjs career` to exercise the logbook, Spanish controls, daily contract, reload, challenge links, credits and wing trails. Use the [first-time pilot playtest](docs/playtesting.md) for human feedback on the learning curve and delivery range.
 
 Before each release, replace the lists in [src/release-notes.json](src/release-notes.json) with short descriptions of what changed for players since the last deployment, including bug fixes. Write the same changes in English, French and Spanish. The incoming service worker carries the notes so older games can display them before reloading.
 
-Run `node build.js --check-release` to check the release without publishing. `npm run deploy` runs this check automatically. It compares the new service worker with the one on planes-game.ca and stops if it cannot verify the live notes or a changed worker lacks a new note in any language. Redeploying the identical worker does not prompt players to reload. Local builds with `npm run build` still work offline.
+Run `node build.js --check-release` to check the release without publishing. `npm run deploy` runs this check automatically. It compares the new service worker with the one on azureair.club and stops if it cannot verify the live notes or a changed worker lacks a new note in any language. Redeploying the identical worker does not prompt players to reload. Local builds with `npm run build` still work offline.
 
-Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. Run `node check.mjs live all` to exercise the deployed game in Chromium.
+Run `npm run deploy` while signed in to the hosting account to rebuild and publish `dist/` to the `planes-game` Worker. The Worker serves azureair.club and permanently redirects planes-game.ca, preserving challenge links. The old origin handles service worker updates to retire its offline cache and opens `/recover` for save imports. Run `node check.mjs live all` to exercise the deployed game in Chromium.
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
 - After `npm run build`, run `node check.mjs platform` to check the loading screen with delayed downloads and reduced motion, Auto on a simulated slow display, mobile ring symbols, fullscreen, a simulated install prompt, file export, invalid and cancelled imports, offline restoration, localized update prompts and offline update activation in Chromium.

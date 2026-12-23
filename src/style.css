@@ -123,8 +123,19 @@ button.glass:hover {
   display: flex;
   align-items: center;
   font: italic 900 54px/0.99 var(--display);
+  text-transform: uppercase;
   letter-spacing: -1px;
   filter: drop-shadow(0 4px 0 #0a2b50) drop-shadow(0 3px 6px #12405c60);
+}
+.brand span {
+  width: 2em;
+  margin-left: .27em;
+  font-size: .5em;
+  line-height: .8;
+  letter-spacing: 0;
+  text-align: center;
+  transform: skewX(-10deg);
+  font-style: normal;
 }
 .brand svg {
   width: 69px;

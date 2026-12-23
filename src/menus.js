@@ -182,14 +182,14 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   })
   const club = fromPause
     ? `<button class="backPause" data-panel="pause">${icon('arrow')}${tr('Pause menu')}</button>`
-    : `<label>${tr('Azure Air Club')}</label>`
+    : `<label>Azure Air Club</label>`
   const head = (title, sub) => `<header><div>${club}<h1>${tr(title)}</h1></div><b>${sub}</b>
  <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
   const records = recordsFor(save)
   if (panel === 'challenge') {
-    html = head('Challenge', tr('Azure Air Club')) + challengeBriefing(selection)
+    html = head('Challenge', 'Azure Air Club') + challengeBriefing(selection)
   } else if (panel === 'logbook') {
     const goals = achievements(save)
     html = head('Logbook', '★ ' + goals.filter((a) => a.earned).length + ' / ' + goals.length) + logbook(save, icon)
@@ -198,7 +198,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   } else if (panel === 'replays') {
     const saved = missions.filter((m) => loadGhost(m.id, records[m.id]))
     html =
-      head('Replays', tr('Azure Air Club')) +
+      head('Replays', 'Azure Air Club') +
       `
       ${selection ? `<button class="primary" data-replay="recent">${icon('play')}${tr('Instant replay')} · ${raceTime(selection)}</button>` : ''}
       <p>${tr('Instant replay keeps up to a minute of your latest flight. Finish a ring course to save your best run on this device.')}</p>

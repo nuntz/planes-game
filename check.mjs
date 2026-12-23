@@ -34,15 +34,15 @@ try {
   const local = process.argv.includes('dev')
   const live = process.argv.includes('live')
   if (ipad && !local && !live) {
-    await p.route('https://game.test/', (route) => route.fulfill({ path: 'dist/Planes.html' }))
+    await p.route('https://game.test/', (route) => route.fulfill({ path: 'dist/AzureAirClub.html' }))
   } else if (!local && !live) await p.context().setOffline(true)
   const url = live
-    ? 'https://planes-game.ca/'
+    ? 'https://azureair.club/'
     : local
       ? 'http://localhost:5173'
       : ipad
         ? 'https://game.test/'
-        : new URL('dist/Planes.html', import.meta.url).href
+        : new URL('dist/AzureAirClub.html', import.meta.url).href
   if (process.argv.includes('clouds') || process.argv.includes('all')) await checkCloudOcclusion(p)
   if (process.argv.includes('water') || process.argv.includes('all')) {
     const { far, ahead, glints, error } = await renderTest(p, 'water')

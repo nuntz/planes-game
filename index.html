@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#176397" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/planes-192.png" />
-    <title>Planes! • Azure Air Club</title>
-    <link rel="icon" href="data:," />
+    <title>Azure Air Club</title>
+    <link rel="icon" href="/planes-192.png" />
   </head>
   <body style="margin: 0; overflow: hidden; background: #70c7f4">
     <style>
@@ -47,7 +47,7 @@
         top: 18%;
         left: 50%;
         transform: translate(-50%, -50%) rotate(-4deg);
-        width: min(80vw, 58vh);
+        width: min(68vw, 47vh);
       }
       #loading .club div {
         display: flex;
@@ -55,7 +55,8 @@
         justify-content: center;
         gap: .8em;
         margin-top: .35em;
-        font-size: min(3.25vw, 2.25vh);
+        font-size: min(4.6vw, 3.15vh);
+        white-space: nowrap;
         font-weight: 900;
         text-shadow: 0 2px #084680;
         letter-spacing: .24em;
@@ -63,7 +64,7 @@
       }
       #loading .club div::before, #loading .club div::after {
         content: '';
-        width: 17%;
+        width: 23%;
         height: .8em;
         background: #ffdb35;
         clip-path: polygon(0 0,100% 0,100% 24%,10% 24%,14% 38%,100% 38%,100% 62%,24% 62%,28% 76%,100% 76%,100% 100%,38% 100%);
@@ -180,8 +181,8 @@
         <use href="#gull" transform="translate(314 207) rotate(-9) scale(.9)"/>
       </svg>
       <div class="club">
-        <img alt="Planes!" src="/src/wordmark.svg?inline" />
-        <div id="clubName">Azure Air Club</div>
+        <img alt="Azure" src="/src/wordmark.svg?inline" />
+        <div>Air Club</div>
       </div>
       <div class="racer" aria-hidden="true">
         <svg viewBox="0 0 800 390" fill="white">
@@ -217,7 +218,7 @@
         <div class="route"></div>
         <div role="status"></div>
         <button type="button" hidden>Try again</button>
-        <noscript>Enable JavaScript to play Planes!</noscript>
+        <noscript>Enable JavaScript to play Azure Air Club.</noscript>
       </div>
     </div>
     <canvas
@@ -233,19 +234,19 @@
         const retry = screen.querySelector('button')
         const messages = {
           en: {
-            club: 'Azure Air Club', loading: 'Loading flight…', building: 'Building islands…',
+            loading: 'Loading flight…', building: 'Building islands…',
             rendering: 'Lighting the sky…', failed: 'Couldn’t load the game.', retry: 'Try again',
-            webgl: 'Planes! needs a browser with WebGL 2 enabled.',
+            webgl: 'Azure Air Club needs a browser with WebGL 2 enabled.',
           },
           fr: {
-            club: 'Aéroclub d’Azur', loading: 'Chargement du vol…', building: 'Création des îles…',
+            loading: 'Chargement du vol…', building: 'Création des îles…',
             rendering: 'Éclairage du ciel…', failed: 'Impossible de charger le jeu.', retry: 'Réessayer',
-            webgl: 'Planes! nécessite un navigateur avec WebGL 2 activé.',
+            webgl: 'Azure Air Club nécessite un navigateur avec WebGL 2 activé.',
           },
           es: {
-            club: 'Aeroclub Azul', loading: 'Cargando vuelo…', building: 'Creando islas…',
+            loading: 'Cargando vuelo…', building: 'Creando islas…',
             rendering: 'Iluminando el cielo…', failed: 'No se pudo cargar el juego.', retry: 'Reintentar',
-            webgl: 'Planes! necesita un navegador con WebGL 2 activado.',
+            webgl: 'Azure Air Club necesita un navegador con WebGL 2 activado.',
           },
         }
         screen.stage = (stage, lang = screen.lang) => {
@@ -253,7 +254,6 @@
           screen.lang = Object.hasOwn(messages, lang) ? lang : 'en'
           const labels = messages[screen.lang]
           screen.className = stage
-          document.getElementById('clubName').textContent = labels.club
           status.textContent = labels[stage]
           retry.textContent = labels.retry
         }

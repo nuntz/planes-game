@@ -2,9 +2,11 @@
 const prefix = 'planes-airclub-'
 const cacheName = prefix + version
 const home = self.registration.scope
+const retiring = self.location.hostname === 'planes-game.ca'
 const files = new Set(assets.map((path) => new URL(path, home).href))
 
 self.addEventListener('install', (event) => {
+  if (retiring) return
   event.waitUntil(
     caches
       .open(cacheName)
@@ -24,11 +26,15 @@ self.addEventListener('activate', (event) => {
       for (const name of await caches.keys())
         if (name.startsWith(prefix) && name !== cacheName) await caches.delete(name)
       await self.clients.claim()
+      // Let the next navigation reach Cloudflare's redirect. Keep localStorage
+      // available for players who import their progress on the new site.
+      if (retiring) await self.registration.unregister()
     })(),
   )
 })
 
 self.addEventListener('fetch', (event) => {
+  if (retiring) return
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)

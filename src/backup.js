@@ -35,7 +35,7 @@ const numbers = (v, keys) => keys.every((key) => Number.isFinite(v[key]))
 const unique = (list, valid) => Array.isArray(list) && new Set(list).size === list.length && list.every(valid)
 const rating = (r) => object(r) && Number.isFinite(r.time) && r.time >= 0 && [1, 2, 3].includes(r.stars)
 function check(ok) {
-  if (!ok) throw new Error('Invalid Planes backup')
+  if (!ok) throw new Error('Invalid Azure Air Club backup')
 }
 
 function checkTarget(target) {
