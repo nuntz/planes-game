@@ -56,13 +56,13 @@ Boosts and fast low passes blur the edges of the view on **High** and **Auto · 
 
 ### Mouse and controller
 
-Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to level out. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and scroll up for a loop or down for an Immelmann. Hold **Alt** and drag to look around.
+Hold the **left mouse button** anywhere in the sky to set the center of a virtual stick. Move a little for a course correction or farther for a tight turn. Release to center the stick. Hold the **right button** to boost or the **middle button** to brake while steering. Scroll up to roll left or down to roll right. Hold **Alt** and scroll up for a loop or down for an Immelmann. Hold **Alt** and drag to look around.
 
-For a controller with a standard browser mapping, press a button to connect. The left stick steers and the right stick looks around. Squeeze the triggers partway for finer speed control. Disconnecting the active controller pauses the flight.
+For a controller with a standard browser mapping, press a button to connect. The left stick steers and the right stick looks around. Squeeze the triggers partway for finer speed control. In Manual, release both triggers for cruise power. Disconnecting the active controller pauses the flight.
 
 | Controller | Action |
 | --- | --- |
-| RT / R2 and LT / L2 | Boost and brake |
+| RT / R2 and LT / L2 | Boost and brake. In Manual, increase or reduce engine power |
 | LB / L1 and RB / R1 | Roll left and right |
 | L3 / R3 | Loop / Immelmann |
 | A / × and B / ○ | Fly or select, and go back in menus |
@@ -75,7 +75,7 @@ Navigate menus with the D-pad or left stick. In **Pause → Controls → Control
 
 ### Keyboard and touch
 
-Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to level out. On touchscreens, drag the stick and use the brake, roll and boost buttons.
+Tap **WASD** or the **arrow keys** for small corrections. Hold a key to build up to a steep climb, dive or tight turn in about half a second. Release to center the stick. On touchscreens, drag the stick and use the brake, roll and boost buttons.
 
 [See all 67 planes side by side](docs/fleet.jpg). Drag a plane in the **Hangar** to see its shape from another angle. Try Kite’s forward-swept wings, Comet’s high tail and Sundog’s little forewings.
 
@@ -83,9 +83,15 @@ Compare cruise, top speed, stall speed, climb and roll time in the **Hangar**. A
 
 Climbing costs airspeed and diving builds it. Carry speed from a dive into your next climb, or save boost for a steep ridge.
 
-**Stalls** can happen above the speed shown in the Hangar. That figure assumes level flight with no cargo. A steep bank, a sharp pull-up or a heavy load asks more of the wings. Watch for **Stall risk**, a shudder in the wings and a light vibration on supported controllers. Ease off the climb and roll out of the turn. If the plane stalls, let the nose drop and release the brakes. Give it room to regain speed before pulling up gently.
+**Manual flight.** Choose **Pause → Settings → Flight mode → Manual**. With neither speed control held, the engine supplies cruise power. Hold Brake for approach power or Boost for extra thrust. Use the same buttons on mouse and touch. The engine takes time to overcome drag. A fast dive or a hard pull changes how long you need to get back to cruise.
 
-**Gliders** launch from the runway and fly unpowered in free flight. With the stick neutral they settle into a steady descent. They sink least a little above stall speed and lose height faster the quicker they fly, so slow down to climb and speed up to cover ground. Look under drifting cumulus clouds over sunlit land. Try Copper Canyon or the dunes of Sunset Keys in the early afternoon. Thermals build and fade under individual clouds, so try the next cloud if the air is still. Expect little lift over water or snow, under heavy cloud cover or in Mist.
+Start turns earlier than in Assisted. The nose drops as you bank. Pull back gently to hold height and watch the airspeed fall as the wings work harder. The turn rate in radians per second is `1.8 × 9.81 × tan(bank) / airspeed`, with speed in m/s. The 1.8 multiplier keeps tight island courses within reach. At 62 m/s and 58° of bank, allow about 135 m for the turn radius.
+
+**Stalls.** In Manual, the slower you fly, the higher you need to hold the nose to stay level. Use the flight path marker to see where you’re going. If you keep the nose on the horizon as you slow down, you’ll sink.
+
+In either mode you can stall above the speed shown in the Hangar. That figure assumes level flight with no cargo. A steep bank, a sharp pull-up or a heavy load asks more of the wings. Watch for **Stall risk**, a shudder in the wings and a light vibration on supported controllers. Ease off the climb and roll out of the turn. If the plane stalls, let the nose drop and release the brakes. Give it room to regain speed before pulling up gently.
+
+**Gliders** launch from the runway and fly unpowered in free flight. In Manual, raise the nose slightly to hold 32 m/s (115 km/h) in still air. At that speed, sink rises from 0.9 m/s with wings level to about 2.4 m/s at full bank. Try a wide circle first and tighten it if the lift is concentrated near the center. In Assisted, the stick returns you to a steady glide. Gliders sink least a little above stall speed and lose height faster the quicker they fly, so slow down to climb and speed up to cover ground. Look under drifting cumulus clouds over sunlit land. Try Copper Canyon or the dunes of Sunset Keys in the early afternoon. Thermals build and fade under individual clouds, so try the next cloud if the air is still. Expect little lift over water or snow, under heavy cloud cover or in Mist.
 
 **Centring a thermal** is easiest in Clear. In wind, start a little upwind of the cloud (opposite the wind arrow) and circle closer to the cloud as you climb. Stronger winds narrow the core and roughen its edges. Watch for the vertical speed readout to turn mint and keep your turns in the rising air. A narrow band of sinking air surrounds it. Thermals fade towards dusk and stop at night. Slopes facing into the wind still give lift. Expect rough air on the far side of a ridge. On missions, Flyby Run and deliveries, use the boost control for a short rechargeable tow. It also counts at blue rings.
 
@@ -101,8 +107,8 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | --- | --- |
 | W / S or ↑ / ↓ | Climb / dive by default, reversed with inverted pitch |
 | A / D or left / right | Turn |
-| Shift | Boost. Release to recharge |
-| Space | Brake and tighten turns |
+| Shift | Boost. Release to recharge and return to cruise power |
+| Space | Brake. In Manual, reduce engine power for approach |
 | Q / E | Roll left / right |
 | K / U | Loop / Immelmann |
 | G | Raise or lower floatplane wheels in Manual mode |
@@ -312,7 +318,7 @@ Aim inside the four arcs for a **Perfect** pass. As you approach, a small arrow 
 
 Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successive ring, up to a full tank. Mint segments mark perfect passes. A gold segment means you cleared the ring outside the center and broke the streak. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
-Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear on the map until you finish a fresh run. Your stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
+Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear on the map until you finish a fresh run. Your existing stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
 
 **Assisted** and **Manual** have separate best times, streaks and ghosts. The selected mode also determines which delivery, daily and Flyby Run records you see. Existing records stay with Assisted. Challenge links show the mode on the start button and select it when you accept. Changing mode during an attempt makes it unranked. You still earn stars, aircraft and delivery rewards.
 
@@ -322,7 +328,7 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. The plane flares automatically, touches down on the main wheels and settles into its rollout. On takeoff, watch the nose wheel lift first. Biplanes and bush planes raise their tails as they gain speed. On land planes, retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
-**Manual runways.** Choose **Pause → Settings → Flight mode → Manual**. Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
+**Manual runways.** Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
 
 **Amphibious floatplanes.** Each pontoon carries a main wheel and a small swivelling nose wheel. The extra weight puts Heavy cargo over the payload limit. In **Assisted**, the default, wheels lower automatically when you line up with a runway and retract after takeoff or for a water landing. The **Auto** indicator shows their position.
 

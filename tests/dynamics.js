@@ -2,7 +2,7 @@ import { cumulus, cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
-import { airMotion, flyStep, glideSink, minSink } from '../src/dynamics.js'
+import { airMotion, flyStep, glideSink, minSink, turnRate } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
 import { conditions, dayLength, forecast, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
@@ -33,7 +33,7 @@ test('manual power balances drag at cruise and reaches maximum speed on one boos
 test('a sustained manual pull spends speed and loses energy to induced drag', () => {
   const s = { ...high(), manual: true }
   const initial = s.y + s.speed ** 2 / 19.62
-  fly(s, 2, { steer: 1, lift: 0.3 })
+  fly(s, 2, { steer: 1, lift: 0.4 })
   assert.ok(s.speed < 58 && s.y > 1300)
   assert.ok(s.y + s.speed ** 2 / 19.62 < initial - 2)
 })
@@ -75,6 +75,76 @@ test('clean sea-level manual lift breaks at the listed speed and sustains the ra
       flyStep(s, { lift }, dt)
     }
     assert.ok(Math.abs(s.speed - speed) < 0.05 && Math.abs(s.verticalSpeed - p.climb) < 0.1, p.name)
+  }
+})
+
+test('manual turns follow actual bank and speed, with no heading kick from the stick', () => {
+  for (const bank of [-1.02, -0.5, 0, 0.5, 1.02]) {
+    for (const speed of [50, 62, 95]) {
+      const expected = 1.8 * 9.81 * Math.tan(bank) / speed
+      const s = { ...high(), manual: true, speed, bank, heading: 0 }
+      advance(s, { steer: bank / 1.02 }, dt)
+      assert.ok(Math.abs(s.heading / dt - expected) < 1e-9)
+      assert.equal(turnRate(fleet[7], speed, bank, -1, true), expected)
+    }
+  }
+})
+
+test('back-pressure holds up a banked nose at the cost of speed', () => {
+  const s = { ...high(), manual: true }
+  const loose = fly({ ...s }, 4, { steer: 1 })
+  const held = fly({ ...s }, 4, { steer: 1, lift: 0.2 })
+  assert.ok(loose.pitch < -0.05 && loose.y < s.y - 15)
+  assert.ok(Math.abs(held.y - s.y) < 4 && held.speed < s.speed - 4)
+})
+
+test('a trimmed glider sinks faster in a tighter circle at the same airspeed', () => {
+  let last = 0
+  for (const bank of [0, 0.51, 1.02]) {
+    const s = { ...high(4), manual: true, bank, speed: 32 }
+    // Settle the pitch at constant speed, so diving to accelerate
+    // cannot account for any of the measured difference in sink.
+    let lift = 0
+    for (let i = 0; i < 600; i++) {
+      s.speed = 32
+      advance(s, { steer: bank / 1.02, lift }, dt)
+      lift += (32 - s.speed) * 0.15
+    }
+    const sink = -s.verticalSpeed
+    assert.ok(Math.abs(sink - glideSink(32, bank)) < 0.05 && sink > last + 0.1)
+    last = sink
+  }
+})
+
+test('manual Firefly can still take gold on every course and Comet can tow through Pursuit', () => {
+  for (const m of missions) {
+    for (const plane of m.kind === 3 ? [0, 4] : [0]) {
+      const s = { ...launch(m.id, plane), manual: true }
+      while (!s.done && s.time < goldTime(m)) {
+        const input = control(s)
+        if (m.kind !== 3 && s.charge > 0.64) input.boost = true
+        // In formation, tap the tow only when falling below leader speed.
+        if (plane === 4 && s.near) input.boost = s.speed < 51
+        for (let j = 0; j < 6; j++) advance(s, input, dt)
+      }
+      assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name + ' ' + fleet[plane].name)
+    }
+  }
+})
+
+test('manual rolls, loops and Immelmanns still qualify at pink rings', () => {
+  for (const action of ['roll', 'loop', 'immelmann']) {
+    const s = { ...launch(2), manual: true, y: 1200 }
+    advance(s, { [action]: 1 }, dt)
+    const reload = JSON.parse(JSON.stringify(s))
+    while ((reload.spin || reload.arc) && reload.time < 12) advance(reload, {}, dt)
+    assert.ok(!reload.arc && !reload.spin && reload.rollReady && !reload.crashes)
+    const index = missions[2].route.findIndex((g) => g.action === 'roll')
+    const gate = missions[2].route[index]
+    Object.assign(reload, gate, { progress: index, z: gate.z + 0.1 * Math.cos(gate.heading),
+      x: gate.x - 0.1 * Math.sin(gate.heading) })
+    advance(reload, {}, dt)
+    assert.equal(reload.progress, index + 1)
   }
 })
 

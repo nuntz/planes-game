@@ -9,7 +9,8 @@ const gravity = 9.81
 // with the square of the extra speed, so slowing down in rising air and
 // running fast between climbs both matter.
 export const minSink = 0.9
-export const glideSink = (speed) => minSink + 0.002 * (speed - 32) ** 2
+export const glideSink = (speed, bank = 0) =>
+  minSink / verticalLift(bank) ** 1.5 + 0.002 * (speed - 32) ** 2
 
 // Sample terrain along the actual wind vector. The lee has a descending
 // mean flow and alternating eddies. High above a ridge both fade away.
@@ -116,7 +117,11 @@ function aerobatics(s, p, input, dt) {
   return true
 }
 
-export function turnRate(p, speed, bank, steer) {
+// Compress coordinated turn radii for the island scale. No instantaneous
+// steering term in Manual: the roll response determines turn entry.
+const turnScale = 1.8
+export function turnRate(p, speed, bank, steer, manual = false) {
+  if (manual) return turnScale * gravity * Math.tan(bank) / Math.max(speed, 1)
   // Arcade lift scale, with a finite rate as control authority fades near stall.
   const authority = clamp((speed - p.stall * 0.65) / (p.stall * 0.45))
   return (0.7 * bank + 0.26 * steer) * p.handling * clamp(62 / speed, 0.5, 1.48) * authority
@@ -133,12 +138,15 @@ const verticalLift = (bank) => Math.max(0.45, Math.cos(bank))
 // The hangar speed is for one g. Banking tilts lift away from vertical,
 // and pulling the nose above the current path asks for extra normal
 // acceleration. Scale the latter to the game's fast pitch response.
-function updateStall(s, p, pitch, dt, headGust) {
+function updateStall(s, p, pitch, lift, dt, headGust) {
   const weight = s.delivery?.cargo === 'Heavy' ? 1.2 : 1
   const pull = clamp(1.6 * (pitch - s.pitch), -0.8, 1.2)
   // The manual polar uses a 1 g reference for steady flight. A pull
   // increases both the requested lift coefficient and induced drag.
-  const load = ((s.manual ? 1 : Math.cos(s.pitch)) + pull) / verticalLift(s.bank)
+  const up = verticalLift(s.bank)
+  const load = s.manual
+    ? 1 + pull + (1 / up - 1) * clamp(lift / 0.18)
+    : (Math.cos(s.pitch) + pull) / up
   // The wing sees a change in dynamic pressure before the aircraft
   // accelerates with the air mass. Never add the prevailing headwind.
   const flow = Math.max(s.speed + headGust, 1)
@@ -159,6 +167,9 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   // Reserve the end of the stick for zoom climbs. The faster types
   // need more than 45 degrees nose-up to reach their best climb.
   if (s.manual && lift > 0 && s.delivery?.cargo !== 'Heavy') pitch += 0.38 * lift ** 3
+  // With the lift vector tilted, the nose falls unless the pilot
+  // supplies back-pressure. The extra load also feeds the drag polar.
+  if (s.manual) pitch -= 0.16 * (1 - verticalLift(s.bank))
   let headGust = 0
   if (air.exposure) {
     const sin = Math.sin(s.heading),
@@ -182,7 +193,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   // hold level until the pilot eases off to prevent repeated zoom climbs.
   if (lift < 0.45) s.unload = false
   const limit = s.stalled ? 0.18 : s.unload ? 0 : Infinity
-  const load = updateStall(s, p, Math.min(pitch, limit), dt, headGust)
+  const load = updateStall(s, p, Math.min(pitch, limit), lift, dt, headGust)
   if (s.stalled) {
     s.unload = lift >= 0.45
     pitch = Math.min(pitch, -0.12 - 0.16 * s.separation)
@@ -192,7 +203,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   bank += s.buffet * (0.052 * Math.sin(32 * s.time) + 0.035 * Math.sin(49 * s.time))
   s.bank = mix(s.bank, bank * authority, 1 - Math.exp((-5.58 * authority * dt) / p.rollTime))
   s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-(s.stalled ? 2.8 : 5) * dt))
-  s.heading = turn(s.heading + dt * authority * turnRate(p, s.speed, s.bank, steer))
+  s.heading = turn(s.heading + dt * authority * turnRate(p, s.speed, s.bank, steer, s.manual))
   return load
 }
 
@@ -214,12 +225,18 @@ function manualAcceleration(s, p, boost, brake, load, draft) {
   // wing cannot keep pulling g, even with the stick held fully back.
   const n = Math.min(load, (s.speed / p.stall) ** 2)
   const wake = 1 - 0.6 * draft
+  // Preserve formation matching only alongside the leader. A glider
+  // can shed excess speed, but still needs a tow to catch up.
+  const matching = s.near && !s.stalled && !s.boost && !brake
+  const match = Math.max(51, 1.15 * p.stall / Math.sqrt(verticalLift(s.bank)))
+  const correction = 0.65 * (match - s.speed)
   if (!p.climb) {
     // Steady gliding drag is already paid for by the sink polar.
     const tow = s.boost ? boost * p.acceleration : 0
     const braking = brake * clamp(1.8 * (p.stall + 7 - s.speed), -32, 0)
-    const pullDrag = 0.18 * Math.max(0, n ** 2 - 1) / q
-    return tow + braking - wake * pullDrag - 1.6 * s.separation
+    const pullDrag = 0.18 * Math.max(0, n ** 2 - 1 / verticalLift(s.bank) ** 2) / q
+    const trim = matching ? Math.min(0, correction) : 0
+    return tow + braking + trim - wake * pullDrag - 1.6 * s.separation
   }
   const k = gravity * p.climb / (p.speed * peak)
   const normal = k * polar(1)
@@ -227,11 +244,13 @@ function manualAcceleration(s, p, boost, brake, load, draft) {
   // Brake selects approach power. The two analogue triggers interpolate
   // either side of normal power, with full boost limited by engine rating.
   const boosted = s.boost ? +boost : 0
-  s.throttle = 1 - 0.57 * brake + boosted * p.acceleration / normal
+  // Size boost to overcome top-speed drag with a small reserve for
+  // reaching the limiter before the shortest charge runs out.
+  const maximum = Math.min(normal + p.acceleration, k * (polar((p.topSpeed / p.speed) ** 2) + 0.3))
+  s.throttle = 1 - 0.57 * brake + boosted * (maximum / normal - 1)
   let thrust = normal * s.throttle
-  if (s.near && !s.stalled && !boosted && !brake) {
-    const match = Math.max(51, 1.15 * p.stall / Math.sqrt(verticalLift(s.bank)))
-    thrust = clamp(drag + 0.65 * (match - s.speed), 0, normal)
+  if (matching) {
+    thrust = clamp(drag + correction, 0, normal)
     s.throttle = thrust / normal
   }
   return thrust - drag + draft * 2.2
@@ -274,7 +293,7 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.12 - 0.046 * Math.max(0, clearance - 2))
   const cushion = clamp((16 - clearance) / 14)
   const gliding = !p.climb && !s.boost
-  const sink = gliding ? glideSink(s.speed) * (1 - 0.45 * cushion) : 0
+  const sink = gliding ? glideSink(s.speed, s.manual ? s.bank : 0) * (1 - 0.45 * cushion) : 0
   const draft = slipstream(s, lead)
   s.drafting = draft > 0.15
   const turnDrag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft)
