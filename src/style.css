@@ -642,6 +642,7 @@ kbd:last-of-type {
 #overlay {
   position: fixed;
   inset: 0;
+  border-top: env(safe-area-inset-top) solid transparent;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
@@ -2060,12 +2061,12 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
   #coach { bottom: 5%; padding: 10px 15px; width: min(380px, 48vw); }
   #coach .cue { font-size: 22px; }
   #coach .tip { font-size: 13px; }
-  #hud:has(#coach:not([hidden])) .instruments { bottom: auto; top: 116px; transform-origin: top right; }
+  #hud:has(#coach:not([hidden])) .instruments { bottom: auto; top: calc(116px + env(safe-area-inset-top)); transform-origin: top right; }
 }
 @media (max-width: 740px) {
   #coach { bottom: max(145px, 20%); width: min(390px, 95vw); }
   #coach .steps b { font-size: 10px; }
-  #hud:has(#coach:not([hidden])) .instruments { top: 85px; }
+  #hud:has(#coach:not([hidden])) .instruments { top: calc(85px + env(safe-area-inset-top)); }
   #hud:has(#coach:not([hidden])) #objective { max-width: 225px; }
   #school { padding: 10px; gap: 7px; }
 }

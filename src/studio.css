@@ -11,7 +11,7 @@ section.replays {
 }
 #studio {
   position: fixed;
-  inset: 0;
+  inset: env(safe-area-inset-top) 0 0;
   outline: none;
   cursor: grab;
   font-size: 14px;
@@ -202,7 +202,7 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
 }
 .thirds,
 .thirds::after {
-  position: absolute;
+  position: fixed;
   inset: 0 33.333%;
   pointer-events: none;
   border-inline: 1px solid #ffffffaa;
@@ -210,6 +210,7 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
 }
 .thirds::after {
   content: '';
+  position: absolute;
   inset: 33.333% -100%;
   border: none;
   border-block: 1px solid #ffffffaa;
@@ -469,7 +470,7 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
 }
 @media (max-aspect-ratio: 4/5) {
   #hud.cockpit .instruments {
-    top: max(92px, 12vh);
+    top: calc(max(92px, 12vh) + env(safe-area-inset-top));
     bottom: auto;
     transform-origin: top right;
   }
