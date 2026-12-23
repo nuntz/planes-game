@@ -69,8 +69,17 @@ export function hints(pause = false) {
 }
 
 export function titleScreen(s) {
-  return `${brand}<div><button class="primary" data-panel="main">${icon('play')}${tr('Press any button')}</button>
-    <button data-continue>${tr('Continue')} · ${detail(s)}</button></div>
+  return `${brand}<div class="titleActions">
+    <button class="primary" data-continue>
+      <kbd class="keyboardHint">${tr('Enter')}</kbd><kbd class="padHint">A / ×</kbd>
+      <span class="mouseHint touchHint">${icon('play')}</span>
+      <span>${tr('Continue')} · ${detail(s)}</span>
+    </button>
+    <button class="secondary" data-panel="main">
+      <span>${tr('Main menu')}</span>
+      <small class="keyboardHint">${tr('Any other key')}</small>
+      <small class="padHint">${tr('Any other button')}</small>
+    </button></div>
     <footer>English · Français · Español<span id="offline"></span></footer>`
 }
 

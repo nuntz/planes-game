@@ -33,25 +33,35 @@ section.title {
   margin-right: .2em;
 }
 :is(.title, .main) .brand span { font-style: italic; transform: none }
-.title .brand + div {
+.titleActions {
   align-self: end;
-  margin-bottom: 4dvh;
+  width: min(100%, 440px);
+  margin-bottom: 3dvh;
+}
+.titleActions button {
+  min-height: 46px;
+  padding-inline: 8px;
+  gap: clamp(6px, 2vw, 12px);
+  font-size: clamp(12px, 3.7vw, 17px);
 }
 .title .primary {
-  font: italic 900 clamp(20px, 3.2dvh, 32px) var(--display);
-  text-transform: uppercase;
-  padding: .42em 1.3em;
-  width: fit-content;
-  margin: auto;
+  min-height: clamp(50px, 6.5dvh, 62px);
+  margin-top: 0;
   box-shadow: 0 5px #b58100, 0 8px 22px #02152a66;
 }
-.title [data-continue] {
-  min-height: 44px;
-  margin-top: 5px;
-  font-size: clamp(13px, 1.1vw, 16px);
-  color: white;
-  font-weight: 750;
-  text-shadow: 0 1px 5px #001125;
+.title .primary:focus-visible { outline-color: var(--ink); outline-offset: -5px }
+.title kbd { margin-right: 0; white-space: nowrap }
+.title .secondary {
+  margin-top: 15px;
+  border-color: #ffffff54;
+  background: #071d39e6;
+}
+.title .secondary:hover { background: #163958 }
+.title small {
+  color: #cde3f7;
+  font-weight: 650;
+  padding-left: .85em;
+  border-left: 1px solid #fff5;
 }
 section.main {
   background: linear-gradient(90deg,#061c39fa, #071e39ba 36%, transparent 78%),
@@ -157,7 +167,7 @@ footer {
   gap: 8px;
 }
 footer span { gap: 8px }
-footer kbd {
+footer kbd, .title kbd {
   font: 900 11px 'Figtree Variable';
   border-radius: 5px;
   padding: 3px 8px;
@@ -222,8 +232,7 @@ body[data-input]:not([data-input=keyboard]) .keyboardHint { display: none }
   .title footer #offline:not(:empty) { margin: auto }
 }
 @media (max-height: 520px) {
-  .title .brand + div { margin: 0 }
-  .title [data-continue] { margin: 0 }
+  .titleActions { margin: 0 }
 }
 @media (max-height: 520px) and (min-width: 731px) {
   #summary { position: sticky; bottom: 8px; align-self: start; top: 8px }

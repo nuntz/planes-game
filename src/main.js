@@ -122,6 +122,7 @@ const observe = wildlife()
 const approach = towerRadio()
 let studio
 const keys = flightKeys()
+let titleShift = null
 const touchKeys = new Map()
 const taps = new Set()
 let stick = { x: 0, y: 0 }
@@ -211,6 +212,7 @@ if (!s.lesson && !s.run && !s.time && !s.explore) {
   persist()
 }
 function clear() {
+  titleShift = null
   keys.clear()
   mouse.clear()
   pads.reset()
@@ -231,6 +233,7 @@ function open(name, index) {
     mainOrigin = ''
   } else if (!name) mainOrigin = ''
   const home = name === 'main' || name === 'title'
+  if (name === 'title' && !device && matchMedia('(pointer: coarse)').matches) useDevice('touch')
   if (home || panel === 'main' || panel === 'title' || name === 'challenge') painted = false
   $('hud').hidden = home || !!mainOrigin
   if (home) $('toast').textContent = ''
@@ -262,7 +265,7 @@ function open(name, index) {
   if (home || panel === 'settings' || panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel) {
     const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'school'].includes(panel)
-    if (panel === 'main' || (panel === 'pause' && selection === 'flight') ||
+    if (home || (panel === 'pause' && selection === 'flight') ||
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
   } else focusFlight()
   persist()
@@ -405,7 +408,7 @@ $('overlay').addEventListener('focusin', (e) => {
   if (device !== 'touch') previewChoice(e.target.closest('[data-choice]'))
 })
 $('overlay').addEventListener('pointermove', (e) => {
-  if (panel !== 'main' || e.pointerType !== 'mouse') return
+  if ((panel !== 'main' && panel !== 'title') || e.pointerType !== 'mouse') return
   useDevice('mouse')
   const button = e.target.closest('[data-choice]')
   if (button) button.focus({ preventScroll: true })
@@ -668,10 +671,17 @@ addEventListener(
       return studio.keydown(e, k)
     }
     if (panel === 'title') {
+      useDevice('keyboard')
+      // Wait for release to distinguish Shift alone from Shift+Tab.
+      if (k === 'ShiftLeft' || k === 'ShiftRight') {
+        if (!e.repeat) titleShift = k
+        return
+      }
+      titleShift = null
+      if (k === 'Tab') return
       e.preventDefault()
       if (e.repeat) return
       wake()
-      useDevice('keyboard')
       return k === 'Enter' ? resumeFlight() : open('main')
     }
     if ((k === 'KeyV' || k === 'KeyI') && (!panel || panel === 'pause')) {
@@ -714,6 +724,7 @@ addEventListener(
     wake()
     if (k === 'KeyF') setSound(true)
     if (k === 'Escape' || k === 'KeyP') {
+      if (panel === 'main') useDevice('keyboard')
       togglePause(k === 'Escape')
       return
     }
@@ -746,8 +757,13 @@ addEventListener(
 addEventListener(
   'keyup',
   (e) => {
-    if (studio) studio.keyup(keyName(e))
-    else keys.release(keyName(e))
+    const k = keyName(e)
+    if (panel === 'title' && k === titleShift) {
+      wake()
+      return open('main')
+    }
+    if (studio) studio.keyup(k)
+    else keys.release(k)
   },
   { capture: true },
 )
@@ -1188,4 +1204,6 @@ if (!offerChallenge() && returning) open('title')
 requestAnimationFrame((t) => {
   frame(t)
   $('loading').finish()
+  // The loading screen keeps the overlay hidden until the first frame.
+  if (panel === 'title') focusMenu($('overlay'))
 })

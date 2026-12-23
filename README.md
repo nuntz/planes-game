@@ -16,7 +16,7 @@ On your first visit, **First Flight** opens in the air over Azure Bay. Press **E
 
 ### Title screen and main menu
 
-On later visits, press a button such as **Space** or tap **Press any button** for the main menu. **Continue** is selected. To resume immediately from the title screen, press **Enter** or **A / ×**, or tap the line naming your saved flight. A challenge link opens its briefing first.
+On later visits, **Continue** is focused first on the title screen. Press **Enter** or **A / ×** to resume your saved flight. Press another key such as **Space** or another controller button to open the **Main menu**. Use **Tab** to move between the two actions, or click or tap either one directly. A challenge link opens its briefing first.
 
 Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to preview it, then tap the action in the summary or tap the row again. **Esc** or **B / ○** returns to the main menu from a mode screen and to the title from the main menu.
 
