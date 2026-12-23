@@ -169,13 +169,17 @@ export function conditions(save, out = {}, job) {
   // the prevailing bearing, plus a shorter ±12° gust wobble.
   const front = a.speed ? system : (system + 1) % previousForecast.length
   const base = bearing(front, resume != null)
-  const direction = base + 0.08 * Math.sin(angle) + 0.14 * Math.sin(angle * 63) + 0.07 * Math.sin(angle * 123)
+  const prevailing = base + 0.08 * Math.sin(angle)
+  const direction = prevailing + 0.14 * Math.sin(angle * 63) + 0.07 * Math.sin(angle * 123)
   // Broad surges move the whole sky. Smaller eddies travel with the
   // cloud field and are sampled separately at each aircraft.
   out.turbulence = gust
   out.surge = noise(t / 3, 17)
   out.gust = gust * out.surge
-  out.speed = mix(a.speed, b.speed, blend) + out.gust
+  const mean = mix(a.speed, b.speed, blend)
+  out.meanX = crosswind ? 6 : mean * Math.sin(prevailing)
+  out.meanZ = crosswind ? 0 : -mean * Math.cos(prevailing)
+  out.speed = mean + out.gust
   out.windX = out.speed * Math.sin(direction)
   out.windZ = -out.speed * Math.cos(direction)
   if (crosswind) {

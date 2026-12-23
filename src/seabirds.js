@@ -2,12 +2,14 @@ import * as T from 'three'
 import { random, clamp, TAU, flightSurface } from './world.js'
 import { gullColonies } from './reactions.js'
 import {
-  cumulus, wrap, cellRadius, cellStrength, solarHeating, thermalCore, coreFraction, coreLift,
+  cumulus, wrap, cellRadius, cellStrength, solarHeating, thermalColumn, axisAt, coreFraction, coreLift,
 } from './cloudBanks.js'
 import { airMotion, glideSink } from './dynamics.js'
+import { thermalWisps } from './thermalWisps.js'
 export { gullColonies }
 
 const range = 2600
+const flockSize = 6
 const orbitRadius = 80
 const circlingSink = glideSink(32, 0.65)
 
@@ -18,20 +20,38 @@ export function soaringCore(bank, sky, observer, heating = solarHeating(sky)) {
   const dz = wrap(bank.position.z - (observer.z - (sky.driftZ ?? 0)))
   // Allow one bank radius for wind lean before sampling the ground.
   if (dx * dx + dz * dz > (range + cellRadius(bank)) ** 2) return
-  const y = 0.45 * bank.base
-  const axis = thermalCore(bank, sky, { x: observer.x, y, z: observer.z }, dx, dz, heating, range)
-  if (!axis) return
+  const column = thermalColumn(bank, sky, observer, dx, dz, heating, range)
+  if (!column) return
+  const { ground, ceiling, lean } = column
+  const y = ground + 165 + 44 * bank.phase
+  if (y + 170 > ceiling) return
+  const axis = axisAt(column, sky, y)
   const distance = Math.hypot(axis.dx, y - observer.y, axis.dz)
   if (distance >= range) return
   const edge = coreFraction(axis, orbitRadius ** 2)
-  if (edge <= 0 || coreLift(axis, edge) <= circlingSink) return
+  const margin = coreLift(axis, edge) - circlingSink
+  if (edge <= 0 || margin <= 0) return
   const x = observer.x + axis.dx, z = observer.z + axis.dz
   const clearance = y - flightSurface(x, z)
-  if (clearance < 150) return
+  if (clearance < 130) return
   // During a front a rain shaft can overpower the thermal. Sample the
   // same downdraught as an unshielded glider, only when cells are active.
   if (cellStrength(sky.rain) && airMotion({ x, y, z, shield: 0 }, sky, clearance).y <= circlingSink) return
-  return { x, y, z, distance }
+  const slope = lean / (ceiling - ground)
+  // Let the flock ride out short gusts. Invert the lift profile to limit
+  // its offset from the instantaneous axis to the spare climbing radius.
+  const peak = coreLift(axis, 1)
+  const room = axis.width * Math.sqrt(1 - Math.sqrt(circlingSink / peak)) - orbitRadius
+  const gustX = (sky.windX ?? 0) - (sky.meanX ?? sky.windX ?? 0)
+  const gustZ = (sky.windZ ?? 0) - (sky.meanZ ?? sky.windZ ?? 0)
+  const shift = Math.min(slope * (ceiling - y), room / (Math.hypot(gustX, gustZ) || 1))
+  return {
+    x, y, z, ground, ceiling,
+    offsetX: gustX * shift, offsetZ: gustZ * shift,
+    slopeX: (sky.windX ?? 0) * slope, slopeZ: (sky.windZ ?? 0) * slope,
+    fade: clamp((range - distance) / 500) * clamp(margin / 0.17),
+    strength: axis.strength,
+  }
 }
 
 // Bend the normal orbit outward and upwards, then ease back onto it.
@@ -78,7 +98,7 @@ export function soar(bird, orbit, i, time, pass, now = time) {
 
 // The body faces -Z. The black-tipped outer wing flexes a little behind
 // the inner wing on each stroke. One instanced draw serves each flock.
-export function seabirds(scene, ground) {
+function birdShape(raptor) {
   const positions = [],
     colors = []
   function triangle(color, a, b, c) {
@@ -89,38 +109,68 @@ export function seabirds(scene, ground) {
   for (const s of [-1, 1]) {
     const shoulder = [s * 0.23, 0.05, -0.49],
       back = [s * 0.18, 0, 0.48]
-    const elbow = [s * 1.43, 0.48, -0.42],
-      feather = [s * 1.29, 0.39, 0.31]
-    const wrist = [s * 2.36, 0.31, 0.17],
-      tip = [s * 3, 0.04, 0.66]
-    triangle(0xffffff, shoulder, elbow, feather)
-    triangle(0xe8efff, shoulder, feather, back)
-    triangle(0xf4fbff, elbow, wrist, feather)
-    triangle(0x243350, feather, wrist, tip)
+    const body = raptor ? 0x442e2b : 0xffffff
+    if (raptor) {
+      // Broad swept wings with splayed dark primaries and a rust-red fan tail.
+      const elbow = [s * 1.7, 0.38, -0.55], aft = [s * 1.6, 0.29, 0.61]
+      triangle(body, shoulder, elbow, aft)
+      triangle(0x775048, shoulder, aft, back)
+      let wrist = elbow
+      for (let i = 0; i < 5; i++) {
+        const tip = [s * (3.21 - i * i * 0.036), 0.42 - i * 0.06, i * 0.25 - 0.27]
+        const notch = [s * (2.69 - i * i * 0.03), 0.34 - i * 0.05, i * 0.24 - 0.19]
+        triangle(0x241e2d, wrist, tip, notch)
+        triangle(0x342630, wrist, notch, aft)
+        wrist = notch
+      }
+      const tail = [s * 0.59, 0.03, 1.19]
+      triangle(0xab5435, back, [0, 0, 0.51], tail)
+      triangle(0x853a28, [0, 0, 0.51], [0, 0, 1.36], tail)
+    } else {
+      const elbow = [s * 1.43, 0.48, -0.42],
+        feather = [s * 1.29, 0.39, 0.31]
+      const wrist = [s * 2.36, 0.31, 0.17],
+        tip = [s * 3, 0.04, 0.66]
+      triangle(body, shoulder, elbow, feather)
+      triangle(0xe8efff, shoulder, feather, back)
+      triangle(0xf4fbff, elbow, wrist, feather)
+      triangle(0x243350, feather, wrist, tip)
+      triangle(0xe2eef7, back, [0, 0, 1.11], [s * 0.44, 0.05, 1.2])
+    }
     for (const y of [-0.19, 0.24]) {
-      triangle(0xffffff, shoulder, back, [0, y, 0])
-      triangle(0xffffff, shoulder, [0, y, 0], [0, 0.12, -1.02])
-      triangle(0xffffff, back, [0, y, 0], [0, 0, 0.92])
+      triangle(body, shoulder, back, [0, y, 0])
+      triangle(body, shoulder, [0, y, 0], [0, 0.12, -1.02])
+      triangle(body, back, [0, y, 0], [0, 0, 0.92])
     }
     triangle(0xffae23, shoulder, [0, 0.12, -1.3], [0, 0.21, -0.89])
-    triangle(0xe2eef7, back, [0, 0, 1.11], [s * 0.44, 0.05, 1.2])
   }
   const shape = new T.BufferGeometry()
   shape.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  return shape
+}
+
+export function seabirds(scene, ground) {
+  const shape = birdShape(false)
+  const phases = new T.InstancedBufferAttribute(new Float32Array(13), 1)
+  for (let i = 0; i < phases.count; i++) phases.setX(i, i * 4.03)
+  shape.setAttribute('phase', phases)
   const material = ground.clone()
   material.onBeforeCompile = (shader) => {
     ground.onBeforeCompile(shader)
     shader.vertexShader =
-      'uniform float time;\n' +
+      'attribute float phase; uniform float time;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       float span = abs(position.x);
-      float phase = float(gl_InstanceID)*4.03;
-      float beat = smoothstep(.0,.72,sin(phase+time*1.17));
-      transformed.y += beat*(span-.2)*.34*sin(phase+time*10.-span*.38);
+      float beat = smoothstep(-.14,.66,sin(phase+time*.98));
+      float stroke = phase+time*(8.8+sin(phase))-.35*span;
+      float angle = beat*.64*sin(stroke)+.06*sin(phase+time*2.);
+      float arm = span>.6 ? span-.23 : 0.;
+      transformed.x += sign(position.x)*arm*(cos(angle)-1.);
+      transformed.y += arm*sin(angle);
     `,
       )
   }
@@ -149,40 +199,59 @@ export function seabirds(scene, ground) {
     return { birds, paths, site }
   })
   // Dark, long-winged silhouettes distinguish soaring birds from coastal gulls.
-  const paths = Array.from({ length: 6 }, (_, i) => {
-    const radius = orbitRadius - (i % 3) * 9
-    return {
-      start: (i * TAU) / 6,
-      rx: radius, rz: radius,
-      rate: 0.23, rise: 0, wave: 0, facing: -1, bank: 0.55,
-    }
+  const paths = cumulus.map((bank) => {
+    const turn = bank.phase < 0.5 ? 1 : -1
+    return Array.from({ length: flockSize }, (_, i) => {
+      const radius = 38 + rng() * (orbitRadius - 38)
+      const speed = 12 + rng() * 5
+      return {
+        start: rng() * TAU,
+        rx: radius, rz: radius * (0.69 + rng() * 0.31),
+        rate: turn * speed / radius,
+        rise: (i - 2.5) * 12 + 7 * rng(),
+        wave: 4 + rng() * 4,
+        facing: -1,
+        bank: turn * Math.atan((speed * speed) / (9.81 * radius)),
+      }
+    })
   })
-  const plumage = ground.clone()
-  plumage.onBeforeCompile = ground.onBeforeCompile
-  plumage.color.set(0x392b32)
-  const soaring = new T.InstancedMesh(shape, plumage, paths.length * cumulus.length)
+  const wisps = thermalWisps(scene)
+  const soaring = new T.InstancedMesh(birdShape(true), material, flockSize * cumulus.length)
+  // Keep the same cadence when another bank enters or leaves the batch.
+  const beats = new T.InstancedBufferAttribute(new Float32Array(soaring.count), 1)
+  soaring.geometry.setAttribute('phase', beats)
   soaring.userData.effect = true
   soaring.frustumCulled = false
   scene.add(soaring)
   const pose = new T.Object3D()
   return (camera, time, weather, now = time, passes, run) => {
     soaring.count = 0
+    wisps.reset()
     const heating = !run && solarHeating(weather)
-    for (const bank of heating ? cumulus : []) {
+    for (let j = 0; heating && j < cumulus.length; j++) {
+      const bank = cumulus[j]
       const center = soaringCore(bank, weather, camera.position, heating)
       if (!center) continue
-      // Preserve a readable wingspan at glide-planning distances.
-      const size = (0.65 + center.distance / 290) * clamp((range - center.distance) / 500)
-      for (const orbit of paths) {
+      wisps.add(center, bank.phase)
+      for (const orbit of paths[j]) {
         soar(pose, orbit, 0, time + 25 * bank.phase)
+        pose.rotation.z += 0.15 * Math.sin(orbit.start + time * 0.71)
+        pose.position.x += center.offsetX + center.slopeX * pose.position.y
+        pose.position.z += center.offsetZ + center.slopeZ * pose.position.y
         pose.position.add(center)
-        pose.scale.setScalar(size)
+        // Preserve a readable wingspan at glide-planning distances.
+        const distance = pose.position.distanceTo(camera.position)
+        const { x, y, z } = pose.position
+        const clearance = clamp((y - flightSurface(x, z) - 35) / 65)
+        pose.scale.setScalar((0.61 + distance / 305) * center.fade * clearance)
         pose.updateMatrix()
+        beats.setX(soaring.count, orbit.start * 4)
         soaring.setMatrixAt(soaring.count++, pose.matrix)
       }
     }
     soaring.visible = soaring.count > 0
     if (soaring.visible) {
+      beats.needsUpdate = true
       soaring.instanceMatrix.clearUpdateRanges()
       soaring.instanceMatrix.addUpdateRange(0, 16 * soaring.count)
       soaring.instanceMatrix.needsUpdate = true

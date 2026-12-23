@@ -28,8 +28,8 @@ export const es = {
   'Boost to start · Pull up at {speed} km/h': 'Usa el impulso · Eleva el morro a {speed} km/h',
   'Beware of downdraughts under rain clouds': 'Cuidado con las corrientes descendentes bajo las nubes de lluvia',
   'Weak thermals in mist · Try windward slopes': 'Térmicas débiles con bruma · Busca laderas de barlovento',
-  'Look for birds circling over sunlit land':
-    'Busca aves que vuelan en círculos sobre terreno soleado',
+  'Birds and rising wisps mark lift over sunlit land':
+    'Las aves y los hilos de vapor señalan térmicas en zonas soleadas',
   'Low over land? Look upwind of the cloud for lift':
     'A baja altura, busca térmicas a barlovento de la nube sobre tierra',
   'No thermals at night · Find lift on windward slopes': 'Sin térmicas de noche · Busca corrientes ascendentes en las laderas de barlovento',

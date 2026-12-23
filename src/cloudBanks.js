@@ -90,11 +90,10 @@ export function solarHeating(sky) {
 
 // dx and dz locate the wrapped bank relative to the observer. Keep the
 // axis relative too, so physics never loses precision adding world coords.
-export function thermalCore(bank, sky, s, dx, dz, heating = solarHeating(sky), range = 0) {
+export function thermalColumn(bank, sky, s, dx, dz, heating, range = 0) {
   const { windX = 0, windZ = 0, speed = 0, rain = 0 } = sky
   const ceiling = bank.base - 105 * rain
-  const depth = ceiling - s.y
-  if (!heating || depth <= 0) return
+  if (!heating) return
   const radius = cellRadius(bank)
   const wind = clamp(speed / 10)
   // Approximate the mean wind halfway up the column. Limit the lean
@@ -116,9 +115,22 @@ export function thermalCore(bank, sky, s, dx, dz, heating = solarHeating(sky), r
   const water = waterLevel(footX, footZ, floor)
   const ground = water ?? floor
   if (ground >= ceiling) return
+  const surface = surfaceHeating(footX, floor, footZ, water)
+  return { dx, dz, lean, ground, ceiling, width, heating, active, surface }
+}
+
+export function axisAt(column, sky, y) {
+  const { dx, dz, lean, ground, ceiling, width, heating, active, surface } = column
+  const depth = ceiling - y
   const offset = lean * clamp(depth / (ceiling - ground))
-  const strength = clamp(depth / 130) * heating * active * surfaceHeating(footX, floor, footZ, water)
-  return { dx: dx - windX * offset, dz: dz - windZ * offset, width, strength }
+  const strength = clamp(depth / 130) * heating * active * surface
+  return { dx: dx - (sky.windX ?? 0) * offset, dz: dz - (sky.windZ ?? 0) * offset, width, strength }
+}
+
+export function thermalCore(bank, sky, s, dx, dz, heating = solarHeating(sky)) {
+  if (s.y >= bank.base - 105 * (sky.rain ?? 0)) return
+  const column = thermalColumn(bank, sky, s, dx, dz, heating)
+  if (column) return axisAt(column, sky, s.y)
 }
 
 export const coreFraction = (axis, distance2) => 1 - distance2 / axis.width ** 2

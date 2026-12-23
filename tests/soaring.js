@@ -5,7 +5,8 @@ import { cloudAir, cumulus, thermalCore } from '../src/cloudBanks.js'
 import { glideSink, minSink } from '../src/dynamics.js'
 import { seabirds, soaringCore } from '../src/seabirds.js'
 import { varioTone } from '../src/vario.js'
-import { fields } from '../src/world.js'
+import { fields, flightSurface } from '../src/world.js'
+import { conditions, weatherStart } from '../src/weather.js'
 
 function overhead(bank, { x, z } = fields[0]) {
   return {
@@ -70,7 +71,7 @@ test('a rain shaft can overwhelm an otherwise working thermal during a front', (
 test('one instanced mesh keeps the circling birds in climbable air and drops resting banks', () => {
   const scene = new T.Scene()
   const draw = seabirds(scene, new T.MeshBasicMaterial())
-  const birds = scene.children.at(-1)
+  const [wisps, birds] = scene.children.slice(-2)
   const pilot = { position: new T.Vector3(fields[0].x, 410, fields[0].z) }
   const sky = { ...overhead(cumulus[0]), speed: 4, windZ: 4 }
   const center = soaringCore(cumulus[0], sky, pilot.position)
@@ -80,6 +81,8 @@ test('one instanced mesh keeps the circling birds in climbable air and drops res
     const weather = { ...sky, thermalPhase: phase }
     draw(pilot, 13, weather)
     assert.ok(birds.isInstancedMesh && birds.visible)
+    assert.equal(wisps.geometry.instanceCount, birds.count / 6)
+    assert.ok(wisps.visible)
     let group = 0
     for (let i = 0; i < birds.count; i++) {
       birds.getMatrixAt(i, matrix)
@@ -91,9 +94,82 @@ test('one instanced mesh keeps the circling birds in climbable air and drops res
   }
   draw(pilot, 13, sky, 13, null, true)
   assert.equal(birds.count, 0)
+  assert.ok(!wisps.visible)
   draw(pilot, 13, { ...sky, night: 1 })
   assert.equal(birds.count, 0)
-  assert.ok(!birds.visible)
+  assert.ok(!birds.visible && !wisps.visible)
+})
+
+test('wisps trace the wind-leaning core from near the surface to below cloud base', () => {
+  const bank = cumulus[0]
+  const scene = new T.Scene()
+  const draw = seabirds(scene, new T.MeshBasicMaterial())
+  const pilot = { position: new T.Vector3(fields[0].x, 430, fields[0].z) }
+  const { column, flow } = scene.children.at(-2).geometry.attributes
+  for (const speed of [0, 4, 8]) {
+    const sky = { ...overhead(bank), speed, windX: speed * 0.8, windZ: speed * 0.6 }
+    draw(pilot, 7, sky)
+    assert.ok(flow.getZ(0) > 0)
+    assert.ok(Math.abs(column.getY(0) + column.getW(0) - bank.base) < 0.001)
+    for (const h of [110, 270, column.getW(0) - 150]) {
+      const point = {
+        x: column.getX(0) + flow.getX(0) * h,
+        y: column.getY(0) + h,
+        z: column.getZ(0) + flow.getY(0) * h,
+      }
+      const axis = thermalCore(bank, sky, point, fields[0].x - point.x, fields[0].z - point.z)
+      assert.ok(Math.hypot(axis.dx, axis.dz) < 0.001)
+    }
+  }
+})
+
+test('low birds bank independently and change relative spacing over a turn', () => {
+  const scene = new T.Scene()
+  const draw = seabirds(scene, new T.MeshBasicMaterial())
+  const pilot = { position: new T.Vector3(fields[0].x, 300, fields[0].z) }
+  const birds = scene.children.at(-1)
+  const sky = overhead(cumulus[0])
+  function sample(time) {
+    draw(pilot, time, sky)
+    return Array.from({ length: 6 }, (_, i) => {
+      const matrix = new T.Matrix4()
+      birds.getMatrixAt(i, matrix)
+      const p = new T.Vector3().setFromMatrixPosition(matrix)
+      const height = p.y - flightSurface(p.x, p.z)
+      assert.ok(height > 95 && height < 265)
+      return { p, bank: new T.Euler().setFromRotationMatrix(new T.Matrix4().extractRotation(matrix), 'YXZ').z }
+    })
+  }
+  const flock = sample(0)
+  const heights = flock.map(({ p }) => p.y)
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 30)
+  assert.equal(new Set(birds.geometry.attributes.phase.array.slice(0, 6)).size, 6)
+  const later = sample(4)
+  assert.ok(flock.some(({ bank }, i) => Math.abs(bank - later[i].bank) > 0.1))
+  const separation = (group, i) => group[0].p.distanceTo(group[i].p)
+  assert.ok(flock.some((_, i) => Math.abs(separation(flock, i) - separation(later, i)) > 10))
+  assert.deepEqual(sample(0), flock)
+})
+
+test('birds ride out gusts without sliding across the core or leaving lift', () => {
+  const bank = cumulus[0]
+  const pilot = { ...fields[0], y: 200 }
+  const weather = { ...overhead(bank), dayTime: 520 }
+  weather.driftX += 185
+  weather.driftZ -= 55
+  let last
+  for (let i = 0; i < 12; i++) {
+    weather.weatherTime = weatherStart('Breeze') + i / 10
+    const sky = conditions(weather)
+    const c = soaringCore(bank, sky, pilot)
+    const x = c.x + c.offsetX, z = c.z + c.offsetZ
+    if (last) assert.ok(Math.hypot(x - last.x, z - last.z) < 1)
+    last = { x, z }
+    for (let a = 0; a < 6.28; a += 0.3) {
+      const p = { x: x + 80 * Math.sin(a), y: c.y, z: z + 80 * Math.cos(a) }
+      assert.ok(cloudAir(p, sky).lift > glideSink(32, 0.65))
+    }
+  }
 })
 
 test('the vario is quiet near zero, steady and low in sink, higher and faster with climb', () => {
