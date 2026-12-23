@@ -163,6 +163,7 @@ export default async function menus(page, url) {
   assert.equal(await page.locator('[data-choice][aria-current]').count(), 1)
 
   // Head for the button at the pace of a real mouse, across the rows below.
+  // Hands move in arcs, so bow the path both ways as well.
   const preview = await page.evaluate(async () => {
     const middle = (selector) => {
       const box = document.querySelector(selector).getBoundingClientRect()
@@ -171,10 +172,10 @@ export default async function menus(page, url) {
     const move = (x, y) => document.elementFromPoint(x, y)
       .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y }))
     const shown = () => document.querySelector('[data-open]').dataset.open
-    const travel = (from, to) => {
+    const travel = (from, to, bow = 0) => {
       const crossed = new Set()
       for (let i = 0; i <= 40; i++) {
-        const x = from[0] + (to[0] - from[0]) * i / 40, y = from[1] + (to[1] - from[1]) * i / 40
+        const x = from[0] + (to[0] - from[0]) * i / 40, y = from[1] + (to[1] - from[1]) * i / 40 + Math.sin(i / 40 * Math.PI) * bow
         const row = document.elementFromPoint(x, y).closest('[data-choice]')
         if (row) crossed.add(row.dataset.choice)
         move(x, y)
@@ -185,7 +186,16 @@ export default async function menus(page, url) {
     move(row[0] + 60, row[1])
     move(...row)
     const crossed = travel(row, middle('[data-open]'))
-    const kept = shown()
+    const kept = [shown()]
+    for (const bow of [-60, 90]) {
+      move(row[0], row[1] - 24)
+      move(row[0], row[1] - 12)
+      move(...row)
+      travel(row, middle('[data-open]'), bow)
+      kept.push(shown())
+    }
+    move(row[0], row[1] - 24)
+    move(...row)
     travel(row, middle('[data-choice=hangar]'))
     const down = shown()
     // Stopping on the way to the button is a choice as well.
@@ -196,7 +206,7 @@ export default async function menus(page, url) {
     return { crossed, kept, down, rested: shown() }
   })
   assert.ok(preview.crossed > 1, 'the path to the button must cross other rows')
-  assert.deepEqual({ ...preview, crossed: 0 }, { crossed: 0, kept: 'tour', down: 'hangar', rested: 'free' })
+  assert.deepEqual({ ...preview, crossed: 0 }, { crossed: 0, kept: ['tour', 'tour', 'tour'], down: 'hangar', rested: 'free' })
   await page.focus('[data-choice=continue]')
   await press('ArrowDown')
   assert.ok(await page.isVisible('[data-open=tour]'))

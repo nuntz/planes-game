@@ -67,7 +67,8 @@ export function hints(pause = false) {
   return `<footer>
     <span class="keyboardHint">${keys('↑ ↓', tr('Enter'), tr('Esc'), 'P')}</span>
     <span class="padHint">${keys('↕', 'A / ×', 'B / ○', tr('Menu'))}</span>
-    ${pause ? '' : `<span class="mouseHint">${tr('Point to preview · Click to select')}</span>
+    ${pause ? '' : `<span class="mouseHint preview">${tr('Point to preview · Click to select')}</span>
+      <span class="mouseHint direct">${tr('Click to select')}</span>
       <span class="touchHint">${tr('Tap to select')}</span><span id="offline"></span>`}
   </footer>`
 }

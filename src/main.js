@@ -497,14 +497,19 @@ $('overlay').addEventListener('focusin', (e) => {
 })
 // The way from a row to its button in the summary often crosses other rows.
 // Hold the preview while the mouse heads there, unless it stops on the way.
-let hover, aim = { x: 0, y: 0, summary: false }
+// Judge the last 12 to 24 pixels, so a curved or unsteady path still counts.
+let hover, past = { x: 0, y: 0 }, recent = past
 function aiming({ clientX: x, clientY: y }) {
-  const dx = x - aim.x, dy = y - aim.y
-  if (Math.hypot(dx, dy) < 5) return aim.summary
+  if (Math.hypot(x - recent.x, y - recent.y) >= 12) {
+    past = recent
+    recent = { x, y }
+  }
   const box = $('summary').getBoundingClientRect()
-  const crossing = y + (dy / dx) * (box.left - x)
-  aim = { x, y, summary: dx > 0 && box.left > x && crossing > box.top - 40 && crossing < box.bottom + 40 }
-  return aim.summary
+  if (box.left <= x) return false
+  const heading = Math.atan2(y - past.y, x - past.x)
+  const towards = (edge) => Math.atan2(edge - y, box.left - x)
+  // Moving straight up or down the rows is a choice, even beside the summary.
+  return Math.abs(heading) < 1.2 && heading > towards(box.top) - 0.6 && heading < towards(box.bottom) + 0.6
 }
 $('overlay').addEventListener('pointermove', (e) => {
   if ((!draft && panel !== 'main' && panel !== 'title') || e.pointerType !== 'mouse') return
