@@ -15,6 +15,8 @@ import { cleared, flybyScore } from './flyby.js'
 import {
   launch,
   park,
+  canCarry,
+  toggleWheels,
   startDelivery,
   advance,
   resetLeg,
@@ -264,6 +266,7 @@ function start(id, plane = s.plane, target = id === s.id ? s.targetTime : undefi
   open('')
 }
 function dispatchJob(offer, target) {
+  if (!canCarry(s.plane, offer)) return open('deliveries', offer)
   const flight = startDelivery(s, courier, offer.from, offer.to, offer)
   if (!flight) return
   if (target) flight.delivery.targetTime = target
@@ -329,6 +332,9 @@ function retry() {
   open('')
   ready = true
 }
+function changeWheels() {
+  if (toggleWheels(s)) go()
+}
 function go() {
   if (ready) {
     ready = false
@@ -391,6 +397,7 @@ document.addEventListener('click', (e) => {
     if (type === 'flight') return start(id, s.plane, target)
     return dispatchJob(dailyContract(id), target)
   }
+  if (b.id === 'wheels' && !crash && !panel) return changeWheels()
   if ('photo' in data) return enterStudio()
   if ('replay' in data) return enterStudio(data.replay)
   if ('camera' in data) {
@@ -535,6 +542,7 @@ document.addEventListener('click', (e) => {
     )
   }
   if ('plane' in data && unlocked(+data.plane, save)) {
+    if (!canCarry(+data.plane, s.delivery)) return
     if (s.afloat && fleet[+data.plane].frame !== 6) {
       toast(tr('Take off before switching to a land plane'))
       return
@@ -616,7 +624,7 @@ addEventListener(
       return
     }
     const fly = flyKeys.includes(k)
-    if (!fly && !['KeyF', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyJ', 'KeyC', 'KeyR'].includes(k)) return
+    if (!fly && !['KeyF', 'KeyG', 'Escape', 'KeyP', 'KeyM', 'KeyH', 'KeyJ', 'KeyC', 'KeyR'].includes(k)) return
     if (!panel || !fly) e.preventDefault()
     if (e.repeat) return
     // Let pilots use keyboard shortcuts without dropping a mouse or stick turn.
@@ -641,6 +649,7 @@ addEventListener(
     if (panel && k === 'KeyR') return raceAgain()
     if (panel || crash) return
     if (k === 'KeyC') changeCamera()
+    if (k === 'KeyG') changeWheels()
     if (k === 'KeyR') {
       if (e.shiftKey && missions[s.id]) start(s.id)
       else retry()
@@ -792,6 +801,7 @@ function pollController(t) {
   if (pressed & buttons.up && !s.run) return open('album')
   if (pressed & buttons.retry && (!ready || s.time)) return retry()
   if (pressed & buttons.camera) changeCamera()
+  if (pressed & buttons.down) changeWheels()
   if (pressed & buttons.loop) taps.add('KeyK')
   if (pressed & buttons.immelmann) taps.add('KeyU')
   if (pressed & (buttons.fly | buttons.loop | buttons.immelmann) || pad.boost > 0.12 || Math.hypot(pad.stick.x, pad.stick.y) > 0.24) go()

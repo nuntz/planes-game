@@ -169,8 +169,8 @@ test('the doors lead the rigid legs, mains lead the nose, and the tires meet the
   }
 })
 
-test('fixed wheels and pontoons never gain a second set of retractable wheels', () => {
-  for (const { id } of fleet.filter(({ frame }) => [1, 6, 9, 12].includes(frame))) {
+test('fixed wheels never gain a second set of retractable wheels', () => {
+  for (const { id } of fleet.filter(({ frame }) => [1, 9, 12].includes(frame))) {
     const plane = airplane(id, true)
     assert.equal(attachGear(plane, fleet[id]), null)
     assert.equal(plane.getObjectByName('landing gear'), undefined)
@@ -285,5 +285,35 @@ test('adding power before touchdown blends the flare into a climb without a heig
       if (!s.parked && !s.takeoff) break
     }
     assert.ok(s.y >= 34)
+  }
+})
+
+test('each float carries a main wheel and a smaller folding nose caster', () => {
+  for (const spec of fleet.filter(({ frame }) => frame === 6)) {
+    const plane = airplane(spec.id, true)
+    const animate = attachGear(plane, spec)
+    const group = plane.getObjectByName('landing gear')
+    const pose = playerGear(park(launch(-1, spec.id), 0))
+    plane.position.y = pose.altitude
+    animate(pose.travel, 0, 0)
+    plane.rotation.y = 0.02
+    animate(1, 0.1, 11)
+    plane.updateMatrixWorld()
+    const tires = group.getObjectsByProperty('name', 'tire')
+    assert.equal(tires.length, 4)
+    for (const x of [-1.28, 1.28]) {
+      const [main, nose] = tires.filter((t) => t.parent.position.x === x)
+      const box = (t) => new T.Box3().setFromObject(t, true)
+      close(box(main).min.y, 18.68, 0.01)
+      close(box(nose).min.y, 18.68, 0.01)
+      assert.ok(box(nose).max.y < box(main).max.y)
+      assert.ok(Math.abs(main.parent.position.z) < 0.5 && nose.parent.position.z < -3)
+      assert.ok(nose.parent.rotation.y > 0 && !main.parent.rotation.y)
+      assert.ok(main.rotation.x && nose.rotation.x)
+    }
+    animate(0.5, 0.2, 40, false)
+    assert.ok(group.getObjectByName('caster').rotation.x < -0.5)
+    animate(0, 2, 40, false)
+    assert.ok(!group.visible)
   }
 })

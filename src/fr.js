@@ -1,5 +1,15 @@
 // English display strings are the keys. Keep game and save identifiers language-independent.
 export const fr = {
+  'Floatplane wheels': 'Roues des hydravions',
+  'Wheels up': 'Roues rentrées',
+  'Wheels down': 'Roues sorties',
+  'Raising wheels': 'Rentrée des roues',
+  'Lowering wheels': 'Sortie des roues',
+  'Wheels up for water, down for runways': 'Roues rentrées sur l’eau, sorties sur piste',
+  'Raise wheels for water': 'Rentrez les roues pour amerrir',
+  'Lower wheels for runway': 'Sortez les roues pour atterrir sur la piste',
+  'Flipped · Wheels down on water': 'Capotage · Roues sorties sur l’eau',
+  'Heavy cargo exceeds the floatplane payload limit.': 'Le fret lourd dépasse la charge utile des hydravions.',
   'Takeoff and landing': 'Décollage et atterrissage',
   Assisted: 'Assistés',
   Manual: 'Manuels',

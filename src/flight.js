@@ -2,18 +2,19 @@ import {
   fields,
   runwaySize,
   runwayIndex,
+  runwayApproach,
   missions,
   dist,
   clamp,
   bearing,
-  height,
+  waterLevel,
   flightSurface,
   mix,
   turn,
 } from './world.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
-import { reach } from './watersheds.js'
+import { floatGear, floatHeight, openWater, waterDrag, wheelContact } from './floats.js'
 import { fleet } from './planes.js'
 import { checkpoint, flightModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
 import { flyStep, resetStall } from './dynamics.js'
@@ -133,6 +134,7 @@ export function resetLeg(s) {
   resetStall(s)
   s.drafting = false
   delete s.gear
+  delete s.waterLevel
   delete s.condensedAt
   delete s.landing
   const m = missions[s.id]
@@ -193,6 +195,8 @@ export function park(s, field) {
   return {
     ...freeFlight(s, field),
     afloat: false,
+    waterLevel: undefined,
+    gear: undefined,
     ...fields[field],
     takeoff: false,
     pitch: 0,
@@ -203,9 +207,13 @@ export function park(s, field) {
     parked: true,
   }
 }
+export function canCarry(plane, delivery) {
+  return fleet[plane].frame !== 6 || delivery?.cargo !== 'Heavy'
+}
+
 export function startDelivery(s, account, from, to, selection) {
   const delivery = dispatch(account, from, to, selection)
-  if (!delivery) return
+  if (!delivery || !canCarry(s.plane, delivery)) return
   return { ...park(s, from), delivery, deliveryField: from, field: to }
 }
 
@@ -217,33 +225,34 @@ function runwayRemaining(s) {
   return half + (s.z - field.z) * Math.sign(Math.cos(s.heading))
 }
 
-// Check both pontoons and leave enough water ahead for the entire stop
-// and subsequent takeoff run, in whatever direction the pilot picked.
-function openWater(s) {
-  const dx = Math.sin(s.heading),
-    dz = -Math.cos(s.heading)
-  for (let d = 0; d <= 280; d += 20)
-    for (const side of [-7, 7]) {
-      const x = s.x + dx * d + dz * side,
-        z = s.z + dz * d - dx * side
-      if (height(x, z) > -12 || reach(x, z)?.y > 0) return false
-    }
+export function toggleWheels(s) {
+  if (fleet[s.plane].frame !== 6 || s.parked || s.takeoff || s.done) return
+  const g = floatGear(s)
+  g.down = !g.down
   return true
 }
 
 // The HUD and flight physics must agree on clearance at both ends of the strip.
 export function landingStatus(s) {
-  if (s.y >= 90) return
-  const remaining = runwayRemaining(s)
   if (s.parked || s.takeoff) return 'ground'
-  if (s.arc || s.spin) return remaining === null ? undefined : 'wings'
+  const floats = fleet[s.plane].frame === 6
+  if (!floats && s.y >= 90) return
+  const remaining = runwayRemaining(s)
+  if (s.arc || s.spin) return remaining === null || s.y >= 90 ? undefined : 'wings'
+  const needsWheels = floats && (s.gear?.travel !== 1 || !s.gear.down)
   if (remaining === null) {
-    if (fleet[s.plane].frame !== 6 || height(s.x, s.z) >= -12) return
-    if (!openWater(s)) return 'shore'
-    if (Math.abs(s.bank) > 0.28 || s.spin) return 'level'
+    if (!floats) return
+    const level = waterLevel(s.x, s.z)
+    if (s.pitch <= 0 && runwayApproach(s) && (level === undefined || s.y - level > 50))
+      return needsWheels ? 'wheelsDown' : undefined
+    if (level === undefined || s.y - level >= 90) return
+    if (s.gear?.travel > 0 || s.gear?.down) return 'wheelsUp'
+    if (Math.abs(s.bank) > 0.28) return 'level'
     if (s.boost || s.speed > 44) return 'waterBrake'
-    return 'water'
+    return openWater(s, level) ? 'water' : 'shore'
   }
+  if (needsWheels && s.y < 155 && s.pitch <= 0) return 'wheelsDown'
+  if (s.y >= 90 || needsWheels) return
   if (Math.abs(Math.sin(s.heading)) >= 0.38) return 'align'
   if (s.manual && Math.abs(s.bank) > 0.22) return 'wings'
   if (s.manual && s.speed > fleet[s.plane].stall + 19) return 'brake'
@@ -272,8 +281,9 @@ function checkContact(s, traffic, sky, obstacles, ground) {
 
 // Capture the entry to the assisted flare on the physics tick. A slow
 // renderer or a save between frames must start at the same height and attitude.
-function land(s, altitude, water) {
-  const y = water ? 1.85 : 20.6
+function land(s, altitude, level) {
+  const water = level !== undefined
+  const y = water ? level + floatHeight : 20.6
   const drop = Math.max(0, altitude - y)
   const duration = water ? 0.12 : s.manual ? 0.02 : clamp(Math.sqrt(drop) * 0.31, 0.24, 1)
   // Use aerodynamic drag until the wheels load up, reserving enough
@@ -293,8 +303,10 @@ function land(s, altitude, water) {
   s.drafting = false
   delete s.verticalSpeed
   s.afloat = water
-  if (water) s.shield = 0
-  else s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
+  if (water) {
+    s.shield = 0
+    s.waterLevel = level
+  } else s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
   s.y = y
   s.parked = true
   s.bank = s.pitch = s.roll = s.spin = 0
@@ -346,6 +358,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const { steer = 0, lift = 0, boost = false, brake = false } = input
   const heavy = s.delivery?.cargo === 'Heavy'
   if (input.manual !== undefined) s.manual = input.manual
+  if (p.frame === 6) floatGear(s, dt)
   const manual = s.manual && !s.afloat
   const departing = manual ? boost && !brake : lift > 0 || boost
   if (s.delivery?.id && (s.delivery.departed || s.takeoff || departing)) s.delivery.elapsed += dt
@@ -366,7 +379,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
       if (m) s.parkedTime = (s.parkedTime || 0) + dt
       else s.time += dt
       const coasting = (s.landing?.coast || 0) * clamp(1 - touchdownAge(s) / 0.3)
-      const drag = s.afloat ? 10 : mix(rolloutDeceleration, 3.5, coasting)
+      const drag = s.afloat ? waterDrag : mix(rolloutDeceleration, 3.5, coasting)
       s.speed = Math.max(0, s.speed - dt * drag)
       s.x += s.speed * dt * Math.sin(s.heading)
       s.z -= s.speed * dt * Math.cos(s.heading)
@@ -375,10 +388,16 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
         return 'delivered'
       }
       if (s.afloat) {
+        const level = waterLevel(s.x, s.z)
+        if (level === undefined) return checkContact(s, traffic, sky, obstacles, true)
+        s.waterLevel = level
+        s.y = level + floatHeight
+        if (!s.speed) s.heading = turn(s.heading + steer * dt * 0.95)
         const hit = checkContact(s, traffic, sky, obstacles, false)
         if (hit) return hit
       }
       if (s.landing && s.landing.x === undefined && touchdownAge(s) >= 0) {
+        if (s.afloat) s.landing.level = s.waterLevel
         s.landing.x = s.x
         s.landing.z = s.z
         return 'touchdown'
@@ -399,21 +418,31 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     return
   }
   if (s.takeoff) {
-    s.speed = Math.min(50, s.speed + dt * (s.afloat ? 12 : heavy ? 15 : 23))
+    s.speed = Math.min(50, s.speed + dt * (s.afloat ? 16 : heavy ? 15 : 23))
     // Flight path angle trails the nose through rotation. Build lift
     // progressively, then blend into the climb without a kink at full speed.
-    const u = clamp((s.speed - 32) / 18)
+    const u = s.afloat ? clamp((s.speed - 26) / 16) : clamp((s.speed - 32) / 18)
     s.pitch = (heavy ? 0.24 : 0.31) * u * u * (3 - 2 * u)
     const run = s.speed * dt * Math.cos(s.pitch)
     s.x += run * Math.sin(s.heading)
     s.z -= run * Math.cos(s.heading)
     s.y += s.speed * dt * Math.sin(s.pitch)
     if (s.afloat) {
-      const contact = checkContact(s, traffic, sky, obstacles, height(s.x, s.z) >= s.y - 1.8)
+      const level = waterLevel(s.x, s.z)
+      // Follow a sloping river until the floats lift free.
+      const change = level - (s.waterLevel ?? 0)
+      if (level !== undefined && Math.abs(change) <= 0.25 * run + 0.01) {
+        if (s.speed <= 26) s.y = level + floatHeight
+        else s.y = Math.max(s.y, level + floatHeight)
+        s.waterLevel = level
+      }
+      const surface = level ?? flightSurface(s.x, s.z)
+      const contact = checkContact(s, traffic, sky, obstacles, surface >= s.y - 1.8)
       if (contact) return contact
     }
-    if (s.y >= 34) {
+    if (s.y >= (s.afloat ? (s.waterLevel ?? 0) + 8 : 34)) {
       s.takeoff = s.afloat = false
+      delete s.waterLevel
       if (s.delivery) s.delivery.departed = true
     }
     return
@@ -421,10 +450,12 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const x0 = s.x,
     y0 = s.y,
     z0 = s.z
-  const alighting = p.frame === 6 && s.y < 31 && (!boost || brake) && landingStatus(s) === 'water'
+  const floats = p.frame === 6
+  const approach = floats && (!boost || brake) &&
+    s.y - flightSurface(s.x, s.z) < 31 && landingStatus(s) === 'water'
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
-  const exposure = flyStep(s, input, dt, sky, leader, alighting)
+  const exposure = flyStep(s, input, dt, sky, leader, approach)
   if (p.propulsion === 'jet') {
     if (!s.boost || boost < 0.97) s.condensedAt = undefined
     else if (s.speed >= 99) s.condensedAt ??= s.time
@@ -439,7 +470,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const onStrip = manual && s.y < 31 && runwayIndex(s) >= 0
   const ground = onStrip ? s.y <= 20.6 : s.y < surface + 6
   if (onStrip && ground && landingStatus(s) === 'flare' && s.verticalSpeed > -12) {
-    if (s.verticalSpeed >= -3.5) return land(s, 20.6, false)
+    if (s.verticalSpeed >= -3.5) return land(s, 20.6)
     // Return part of the impact speed. A pilot can ease off, settle,
     // or add power and climb out without recording a delivery.
     s.y = 20.61
@@ -454,17 +485,19 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   // Preserve the gentle braking assist. At normal cruise, leave low passes
   // alone until the step that would otherwise register a terrain strike.
   if (!manual && (ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear')
-    return land(s, y0, false)
-  const climbingOffWater = p.frame === 6 && s.pitch > 0 && s.y > 2 && s.y < 6 && height(s.x, s.z) < -12
-  const contact = checkContact(
-    s,
-    traffic,
-    sky,
-    obstacles,
-    ground && (surface > 0 || (!alighting && !climbingOffWater)),
-  )
+    return land(s, y0)
+  const level = floats && ground ? waterLevel(s.x, s.z) : undefined
+  const clearance = s.y - surface
+  const wheels = level !== undefined && s.gear.travel > 0
+  const flip = wheels && clearance <= wheelContact(s.gear.travel)
+  const alighting = level !== undefined && (!boost || brake) && landingStatus(s) === 'water'
+  const climbing = level !== undefined && s.pitch > 0 && clearance > 2
+
+  const strike = wheels ? flip : ground && !alighting && !climbing
+  const contact = checkContact(s, traffic, sky, obstacles, strike)
+  if (flip && traffic) traffic.impact.flipLevel = level
   if (contact) return contact
-  if (alighting && s.pitch <= 0 && s.y <= 1.95) return land(s, y0, true)
+  if (alighting && clearance <= floatHeight + 0.1) return land(s, y0, level)
   if (!m) return
   if (m.kind === 3) {
     let a = m.route[s.leg],
@@ -517,9 +550,11 @@ export function freeFlight(s, field = -1) {
   if (s.explore) Object.assign(next, { explore: s.explore, time: s.time })
   if (s.itineraries)
     Object.assign(next, { itineraries: s.itineraries, parkedTime: s.time - next.time + (s.parkedTime || 0) })
+  if (fleet[s.plane].frame === 6 && s.gear) next.gear = { ...s.gear }
   if (s.afloat)
     Object.assign(next, {
       afloat: true,
+      waterLevel: s.waterLevel,
       parked: s.parked,
       takeoff: s.takeoff,
       speed: s.speed,

@@ -201,7 +201,7 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   const arc = aerobatics(s, p, input, dt)
   if (arc) resetStall(s)
   else attitude(s, p, steer, lift, dt, sky, air, clearance)
-  if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.055 - 0.022 * Math.max(0, s.y - 2))
+  if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.12 - 0.046 * Math.max(0, clearance - 2))
   const cushion = clamp((16 - clearance) / 14)
   const gliding = !p.climb && !s.boost
   // At idle the aeroplane settles even with its nose level. A small

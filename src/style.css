@@ -1,4 +1,11 @@
-@import '@fontsource-variable/figtree/index.css';
+/* The Latin subset covers the English, French and Spanish interface. */
+@font-face {
+  font-family: 'Figtree Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+}
 
 @font-face {
   font-family: 'Barlow Condensed';
@@ -1228,6 +1235,38 @@ body[data-input='gamepad'] #touch {
   }
 }
 
+#wheels {
+  position: absolute;
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 99px);
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+#album:not([hidden]) + #wheels {
+  margin-top: 44px;
+}
+#wheels kbd:empty { display: none; }
+#wheels.warning {
+  background: var(--gold);
+  color: var(--ink);
+}
+#wheels:disabled { cursor: default; }
+@media (max-width: 620px), (max-height: 500px) {
+  #wheels {
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 73px);
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  #album:not([hidden]) + #wheels { margin-top: 35px; }
+}
+@media (max-width: 510px) {
+  #wheels { top: calc(max(var(--edge), env(safe-area-inset-top)) + 96px); }
+}
 #album {
   display: flex;
   align-items: center;

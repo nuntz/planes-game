@@ -1,3 +1,4 @@
+import { canCarry } from './flight.js'
 import { shareButton, verdict } from './challenge.js'
 import { tr, decimal, coins } from './i18n.js'
 import { regions } from './world.js'
@@ -30,7 +31,7 @@ function card(item, selected) {
     </button>`
 }
 
-export function board(selection, account, current, icon) {
+export function board(selection, account, current, icon, plane = 0) {
   const { from, to } = selection
   const offer = selection.id ? selection : route(from, to)
   const daily = dailyContract()
@@ -99,6 +100,8 @@ export function board(selection, account, current, icon) {
           current
             ? `<button class="primary" data-panel="">${tr('Resume delivery')}</button>
           <button class="secondary" data-cancel-delivery>${tr('Cancel delivery · No payout')}</button>`
+            : !canCarry(plane, offer)
+            ? `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p><button class="primary" data-panel="hangar">${tr('Hangar')}</button>`
             : `<button class="primary" data-dispatch>${tr('Deliver to {region}', { region: tr(regions[to].name) })} ${icon('arrow')}</button>`
         }
       </div>

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintGeometry, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
-import { clamp, fields, runwaySize, mix, turn } from './world.js'
+import { floatGear, floatHeight, foldAngle, wheelDepth } from './floats.js'
+import { clamp, mix, turn, waterLevel, runwayIndex, runwayApproach } from './world.js'
 
 const extend = 2.6,
   retract = 2.2
@@ -10,26 +11,21 @@ const ease = (t, start, end) => {
   return u * u * (3 - 2 * u)
 }
 
-// Lower on either final, before the threshold. The wider release corridor
-// prevents repeated cycling as the pilot corrects a crosswind approach.
-function approach(s, holding) {
-  if (s.y > (holding ? 185 : 155)) return false
-  const forward = Math.cos(s.heading)
-  return fields.some((field) => {
-    const offset = Math.abs(s.x - field.x),
-      along = s.z - field.z
-    if (holding) return offset < 210 && Math.abs(along) < 1100
-    if (offset < 90 && Math.abs(along) < runwaySize.length / 2 + 45) return true
-    return offset < 145 && Math.abs(along) < 920 && along * forward > 0 && Math.abs(forward) > 0.85
-  })
-}
-
 // Track actuator travel on flight time so a pause, a second render, or a
 // reload cannot advance the mechanism. Reversals start at the current stroke.
 export function playerGear(s) {
+  const spec = fleet[s.plane]
+  if (spec.frame === 6) {
+    const g = floatGear(s)
+    groundPose(s, g, spec)
+    // The bottoms of the floats must clear the pavement even at full load.
+    if (!s.afloat && g.travel && (s.parked || s.takeoff || runwayIndex(s) >= 0))
+      g.altitude += (wheelDepth - 1.92) * g.travel * (1 - ease(g.altitude - 20.6, 0, 3))
+    return g
+  }
   const time = s.time + (s.parkedTime || 0)
   if (!s.gear || s.gear.plane !== s.plane) {
-    const down = !!(s.parked || s.takeoff || approach(s, false))
+    const down = !!(s.parked || s.takeoff || runwayApproach(s, false))
     s.gear = { plane: s.plane, time, travel: Number(down), down }
   }
   const g = s.gear
@@ -41,16 +37,16 @@ export function playerGear(s) {
     g.travel = 1
   } else {
     if (s.takeoff || (s.pitch > 0.12 && s.y > 53)) g.departing = true
-    else if (s.pitch < -0.045 || !approach(s, true)) g.departing = false
+    else if (s.pitch < -0.045 || !runwayApproach(s, true)) g.departing = false
     if (g.departing) g.down = !!s.takeoff && s.y < 31
-    else g.down = approach(s, g.down)
+    else g.down = runwayApproach(s, g.down)
     // A steep late approach has less time before the landing assist takes over.
     const sink = Math.max(0, -Math.sin(s.pitch) * s.speed)
     const seconds = sink > 0 ? Math.max(0.1, (s.y - 31) / sink) : Infinity
     const rate = Math.max(1 / extend, (1 - g.travel) / seconds)
     g.travel = clamp(g.travel + dt * (g.down ? rate : -1 / retract))
   }
-  groundPose(s, g, fleet[s.plane])
+  groundPose(s, g, spec)
   return g
 }
 
@@ -74,7 +70,10 @@ function groundPose(s, g, spec) {
     if (!s.boost && !s.spin && s.pitch <= 0) {
       if (g.down && Math.abs(Math.sin(s.heading)) < 0.38) {
         if (!s.manual) g.pitch = finalPitch(s.pitch, s.y, false)
-      } else if (frame === 6 && s.speed <= 44) g.pitch = finalPitch(s.pitch, s.y, true)
+      } else if (frame === 6 && s.speed <= 44) {
+        const level = waterLevel(s.x, s.z)
+        if (level !== undefined) g.pitch = finalPitch(s.pitch, s.y - level, true)
+      }
     }
     return
   }
@@ -83,7 +82,7 @@ function groundPose(s, g, spec) {
   // rises during the run, while the mains stay on the pavement.
   const speed = s.speed
   const rotate = ease(speed, 18, 36)
-  const climb = ease(speed, 32, 50)
+  const climb = water ? ease(speed, 26, 42) : ease(speed, 32, 50)
   if (water) {
     const onStep = ease(speed, 4, 23)
     g.pitch = 0.087 * onStep * (1 - climb) + s.pitch
@@ -91,7 +90,7 @@ function groundPose(s, g, spec) {
   } else if (s.takeoff) {
     const tail = fixed ? tailDown * (1 - ease(speed, 5, 22)) : 0
     g.pitch = tail + (s.manual ? 0 : 0.14 * rotate * (1 - climb)) + s.pitch
-    if (!s.manual && !fixed && frame !== 6) g.altitude += 0.13 * rotate * (1 - climb)
+    if (!s.manual && !fixed) g.altitude += 0.13 * rotate * (1 - climb)
   } else if (fixed) {
     g.pitch = mix(tailDown, 0.066, ease(speed, 5, 24))
   }
@@ -104,7 +103,7 @@ function groundPose(s, g, spec) {
     const align = weight * (1 - ease(age, 0, l.duration))
     g.bank = l.bank * align
     g.heading += turn(l.heading - s.heading) * align
-    const entry = finalPitch(l.pitch, (water ? 1.85 : 20.6) + l.drop, water)
+    const entry = finalPitch(l.pitch, (water ? floatHeight : 20.6) + l.drop, water)
     const nose = mix(entry, water ? 0.091 : 0.11, ease(age, 0, 0.65 * l.duration))
     g.pitch = mix(g.pitch, nose, weight * (1 - ease(t, 0.1, water ? 0.62 : 1.02)))
     if (t < 0) {
@@ -132,7 +131,6 @@ function groundPose(s, g, spec) {
   // offset away once clear, so handing control back cannot move the plane.
   const grounded = 1 - ease(g.altitude - 20.6, 0, 3)
   if (fixed) g.altitude += (axleHeight(g.pitch) - 1.92) * grounded
-  if (frame === 6 && !water) g.altitude += 0.08 * grounded
 }
 
 // A scheduled flight has known touchdown and liftoff times. Evaluate the
@@ -207,11 +205,75 @@ const saddle = mergeGeometries(
   [-1, 1].map((side) => part(new T.BoxGeometry(0.51, 0.23, 0.43).translate(1.74 * side, -0.11, 0.12), steel)),
 )
 
+function spinWheel(leg, dt, speed, scale, contact) {
+  if (dt < 0 || dt > 0.5) leg.omega = 0
+  if (contact) leg.omega = -speed / (leg.r * scale)
+  else leg.omega *= Math.exp(-Math.max(0, dt) * 2.4)
+  if (dt > 0 && dt <= 0.5) leg.spin = (leg.spin + dt * leg.omega) % (2 * Math.PI)
+  leg.wheel.rotation.x = leg.spin
+}
+
+// The mains fold forward into the stepped hulls. A trailing caster on each bow
+// swings aft into the float and swivels with the taxi turn when loaded.
+const floatMain = hardware(0.31), caster = hardware(0.205)
+function floatLeg(kit) {
+  const { r } = kit
+  return mergeGeometries([
+    axle(0.055, r * 1.3, alloy),
+    ...[-1, 1].map((side) =>
+      part(new T.BoxGeometry(0.048, r + 0.08, 0.083).translate(side * r * 0.51, r / 2, 0), steel)),
+    part(new T.BoxGeometry(r * 1.18, 0.068, 0.086).translate(0, r + 0.045, 0), alloy),
+    rod(0.047, 0.42, r + 0.25, chrome),
+    rod(0.068, 0.19, r + 0.36, steel),
+  ])
+}
+const mainFork = floatLeg(floatMain), casterFork = floatLeg(caster)
+
+function pontoonGear(plane, group) {
+  const legs = [false, true].flatMap((front) => [-1, 1].map((side) => {
+    const { r, wheel: tire } = front ? caster : floatMain
+    const fork = new T.Mesh(front ? casterFork : mainFork, material)
+    const wheel = new T.Mesh(tire, material)
+    wheel.name = 'tire'
+    fork.name = front ? 'caster' : 'strut'
+    fork.position.x = side * 1.28
+    fork.add(wheel)
+    group.add(fork)
+    return { front, fork, wheel, r, spin: 0, omega: 0 }
+  }))
+  let last, yaw
+  return (travel, time, speed, runway = true) => {
+    const dt = last === undefined ? 0 : time - last
+    const rate = dt > 0 && dt < 0.5 ? turn(plane.rotation.y - yaw) / dt : 0
+    last = time
+    yaw = plane.rotation.y
+    group.visible = travel > 0
+    const depth = runway ? (plane.position.y - 18.68) / plane.scale.x : Infinity
+    const pitch = plane.rotation.x
+    const angle = foldAngle(travel)
+    for (const leg of legs) {
+      const { front, fork, r } = leg
+      const z = front ? -3.75 : 0.32
+      const reach = (depth - r - Math.sin(pitch) * z) / Math.cos(pitch)
+      const full = wheelDepth - r + (front ? 0.025 : 0.14)
+      const contact = travel === 1 && reach <= full
+      const fold = front ? -angle : angle
+      const arm = clamp(reach, full - 0.25, full) - 1.6
+      fork.position.z = z - arm * Math.sin(fold)
+      fork.position.y = -1.6 - arm * Math.cos(fold)
+      const swivel = front && contact ? clamp(Math.atan2(-z * rate, Math.max(speed, 2)), -0.55, 0.55) : 0
+      fork.rotation.set(fold, swivel, 0, 'YXZ')
+      spinWheel(leg, dt, speed, plane.scale.x, contact)
+    }
+  }
+}
+
 export function attachGear(plane, spec) {
-  // These airframes already carry fixed wheels or pontoons in their model.
-  if (spec.frame === 6 || fixedGear(spec)) return null
+  if (fixedGear(spec)) return null
   const group = new T.Group()
   group.name = 'landing gear'
+  plane.add(group)
+  if (spec.frame === 6) return pontoonGear(plane, group)
   const mount = new T.Mesh(saddle, material)
   // Bridge the gear pivots to the local wing height on gull wings, and keep
   // both inside the wing where it dips below them.
@@ -219,7 +281,6 @@ export function attachGear(plane, spec) {
   mount.scale.y = (top - hinge + 0.135) / 0.23
   mount.position.y = top
   group.add(mount)
-  plane.add(group)
   if (!doors.has(spec.paint)) doors.set(spec.paint, part(doorShape.clone(), spec.paint))
   const legs = [-1, 1, 0].map((side) => {
     const front = side === 0
@@ -257,7 +318,7 @@ export function attachGear(plane, spec) {
     const depth = runway ? (plane.position.y - 18.68) / plane.scale.x : Infinity
     const pitch = plane.rotation.x
     for (const leg of legs) {
-      const { side, pivot, door, fork, wheel, r } = leg
+      const { side, pivot, door, fork, r } = leg
       const stroke = side ? ease(travel, 0.14, 0.92) : ease(travel, 0.25, 1)
       const angle = ((1 - stroke) * Math.PI) / 2
       if (side) pivot.rotation.z = -side * angle
@@ -272,11 +333,7 @@ export function attachGear(plane, spec) {
       // A short final pull on the main legs nests the tires side by side.
       const tuck = side ? 0.3 * (1 - ease(stroke, 0, 0.35)) : 0
       fork.position.y = -clamp(reach, full - 0.395, full) + tuck
-      if (dt < 0 || dt > 0.5) leg.omega = 0
-      if (contact) leg.omega = -speed / (r * plane.scale.x)
-      else leg.omega *= Math.exp(-Math.max(0, dt) * 2.4)
-      if (dt > 0 && dt <= 0.5) leg.spin = (leg.spin + dt * leg.omega) % (2 * Math.PI)
-      wheel.rotation.x = leg.spin
+      spinWheel(leg, dt, speed, plane.scale.x, contact)
     }
   }
 }

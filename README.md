@@ -68,6 +68,7 @@ For a controller with a standard browser mapping, press a button to connect. The
 | A / × and B / ○ | Fly or select, and go back in menus |
 | X / □ and Y / △ | Retry and change camera |
 | D-pad left, right, up | Flight map, hangar, postcards |
+| D-pad down | Raise or lower floatplane wheels |
 | Menu / Start | Pause or resume |
 
 Navigate menus with the D-pad or left stick. In **Pause → Controls → Controller**, use the D-pad so you can test the stick in the live preview. Adjust the dead zone to eliminate drift, choose a response curve and toggle vibration on supported devices. Mouse and controller pitch are saved separately. The mouse tab also lets you adjust sensitivity, switch to **Toggle** (click to set the center and click again to release) or restore drag-to-look with **Look only**.
@@ -102,6 +103,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Space | Brake and tighten turns |
 | Q / E | Roll left / right |
 | K / U | Loop / Immelmann |
+| G | Raise or lower floatplane wheels |
 | C | Cycle Chase, Wide, Overhead and Cockpit |
 | V | Freeze the flight and open photo mode |
 | I | Watch the last minute of flight |
@@ -255,7 +257,7 @@ No account or score server is involved. Challenges use the local clock and rely 
 | --- | --- |
 | Perishable | Touch down by par. A late arrival pays half. |
 | Fragile | Watch the smoothness meter. Hard turns, rolls, boost and gusts drain it. An empty meter halves your pay. |
-| Heavy | Allow a longer takeoff roll and a slower climb. |
+| Heavy | Choose a land plane. Allow a longer takeoff roll and a slower climb. |
 | Livestock | Keep the animals calm. A roll or a dive steeper than 30° halves your pay. |
 
 On **Low pass** contracts, follow the gold marker through two gates in order. Stay below the indicated altitude above sea level from one gate to the next. Climbing above the ceiling resets the pair. Complete the pass before landing. These routes take you through river valleys, over the fjord or into the caldera.
@@ -308,11 +310,13 @@ Chain every ring in a single streak to earn a **Perfect** badge on the flight ma
 
 In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
 
-**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. The plane flares automatically, touches down on the main wheels and settles into its rollout. On takeoff, watch the nose wheel lift first. Biplanes and bush planes raise their tails as they gain speed. Retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
+**Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. The plane flares automatically, touches down on the main wheels and settles into its rollout. On takeoff, watch the nose wheel lift first. Biplanes and bush planes raise their tails as they gain speed. On land planes, retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
 **Manual runways.** Choose **Pause → Settings → Takeoff and landing → Manual**. Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
 
-**Water landings.** In a floatplane such as Nimbus, find a stretch of open water with about 300 m clear ahead. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Use the climb key or boost to take off along the same heading. Stay clear of boats and the shore.
+**Amphibious floatplanes.** All five floatplanes carry a main wheel and a small swivelling nose wheel in each pontoon. Press **G**, press **D-pad down** or tap the wheels button to change the gear in flight. In both assisted and manual modes, check for **Wheels down** before landing on a runway and **Wheels up** before landing on water. Give the wheels time to move. Touching water with even partially extended wheels flips the plane. The extra weight puts Heavy cargo over the payload limit.
+
+**Water landings.** Try the Alpine Peaks lake, a quiet stretch of river, the Sunset Keys oasis or the shallows around Palm Atoll. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Leave room to stop before the next bend or waterfall. Once you stop, steer to face a clear stretch, then use the climb key or boost to take off. Allow extra room to climb past rocks, boats and high banks.
 
 **Island traffic.** Watch the yellow taxi lines on the east side of each runway. Arriving planes slow down, turn off onto the apron, stop briefly and taxi back for their next flight. Look south of Azure Bay for floatplanes on the water. Trips between islands vary each flight and resume with your save. Traffic keeps moving when you park. Pilots can wait for you to clear the runway or go around on approach.
 
@@ -388,7 +392,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs weather` checks time and weather controls, drift, pausing, reloading, a midnight runway approach and a change in wind. Add `ipad` to use the WebKit tablet profile.
 - `node check.mjs beacon` checks all three lighthouses, night approaches, mist and daylight in WebGL. Add `quick` for the initial view, runway and towers.
 - `node check.mjs shadows` measures how smoothly hangar shadows move across the runway at sunset from a fixed viewpoint. Add `ipad` to check the WebKit tablet profile.
-- `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
+- `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `amphibious` to check the wheel controls, runway landing, flip and elevated lake landing. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `motion` for side views of the flare, touchdown, rotation and liftoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.

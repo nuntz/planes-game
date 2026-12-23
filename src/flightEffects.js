@@ -486,13 +486,17 @@ export function touchdownMist(scene) {
   mist.frustumCulled = false
   scene.add(mist)
   return (s, age, spec, enabled) => {
-    mist.visible = enabled && s.landing?.x !== undefined && age >= 0 && age < 0.9
+    const flip = s.flipLevel !== undefined
+    const contact = flip ? s : s.landing
+    mist.visible = enabled && contact?.x !== undefined && age >= 0 && age < 0.9
     if (!mist.visible) return
-    mist.position.set(s.landing.x, s.afloat ? 0.16 : 18.68, s.landing.z)
+    const level = s.flipLevel ?? contact.level ?? 0
+    mist.position.set(contact.x, s.afloat || flip ? level + 0.16 : 18.68, contact.z)
+    mist.scale.setScalar(flip ? 2.2 : 1)
     mist.rotation.y = -s.heading
     uniforms.age.value = age
     uniforms.track.value = spec.frame === 6 ? 1.28 : fixedGear(spec) ? 1.06 : 1.65
-    uniforms.water.value = s.afloat
+    uniforms.water.value = s.afloat || flip
     uniforms.light.value = 1 - sunlight.night.value * 0.78
   }
 }

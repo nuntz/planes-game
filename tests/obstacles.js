@@ -9,7 +9,7 @@ import { landscape } from '../src/land.js'
 import { createSights } from '../src/sights.js'
 import { landmarks } from '../src/explore.js'
 import { launch, advance, freeFlight } from '../src/flight.js'
-import { height, fields, missions, dist, bearing } from '../src/world.js'
+import { height, waterLevel, fields, missions, dist, bearing } from '../src/world.js'
 import { conditions } from '../src/weather.js'
 import { sailApproach, treeApproach } from './approaches.js'
 
@@ -226,4 +226,20 @@ test('the dam, chapel, outlying beacons and harbour crane have physical silhouet
   assert.equal(pass({ x: -3550, z: -2860, y: 111 }, 50), 'Lighthouse')
   assert.equal(pass({ x: 3080, z: -5260, y: 95 }, 50), 'Lighthouse')
   assert.equal(pass({ x: 6759, z: 977, y: 12 }, 38), 'Harbour')
+})
+
+test('floats ride the Cloudmill and basalt pools without colliding with their water meshes', () => {
+  for (const [x, z, heading] of [[-6150, 144, Math.PI], [-7120, -334, Math.PI / 2]]) {
+    const s = { ...launch(-1, 6), x, z, heading, speed: 31, pitch: -0.19, y: waterLevel(x, z) + 3 }
+    for (let i = 0; i < 200; i++)
+      advance(s, { lift: -1, brake: true }, 1 / 60, null, sky, obstacles)
+    assert.ok(s.afloat && s.parked && !s.speed && !s.crashes)
+    assert.equal(s.y, waterLevel(s.x, s.z) + 1.85)
+    // Both sheltered pools have a clear exit to the west.
+    for (let i = 0; i < Math.round((1.5 * Math.PI - heading) * 60 / 0.95); i++)
+      advance(s, { steer: 1 }, 1 / 60, null, sky, obstacles)
+    for (let i = 0; i < 240; i++)
+      advance(s, { lift: 1 }, 1 / 60, null, sky, obstacles)
+    assert.ok(!s.afloat && !s.takeoff && !s.crashes)
+  }
 })

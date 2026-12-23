@@ -60,7 +60,8 @@ const water = new T.ShaderMaterial({
 function waterCourse(root) {
   const positions = [],
     flow = [],
-    index = []
+    index = [],
+    solids = []
   const slices = 30
   function strip(rows, cleft) {
     let prev
@@ -117,7 +118,10 @@ function waterCourse(root) {
         ]
       })
     }
+    // Floats ride on the reaches. Only the falling curtains block flight.
+    const first = index.length
     strip(rows, cleft)
+    solids.push([first, index.length])
     return start + duration
   }
   function finish() {
@@ -125,6 +129,7 @@ function waterCourse(root) {
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setAttribute('flow', new T.Float32BufferAttribute(flow, 4))
     geometry.setIndex(index)
+    geometry.userData.solids = solids
     const mesh = new T.Mesh(geometry, water)
     mesh.userData.site = true
     root.add(mesh)

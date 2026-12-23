@@ -1,4 +1,5 @@
 import { carve, caldera, volcano, reach } from './watersheds.js'
+import { cascadeLevel } from './cascades.js'
 import { highlands } from './highlands.js'
 import { earthworks, plan } from './settlements.js'
 import { dunes, farmland, relief, lakeLevel, basin, littoral } from './relief.js'
@@ -73,6 +74,20 @@ export function runwayIndex(point) {
   )
 }
 
+// Detect either final, before the threshold. The wider release corridor
+// prevents repeated cycling as the pilot corrects a crosswind approach.
+export function runwayApproach(s, holding = false) {
+  if (s.y > (holding ? 185 : 155)) return false
+  const forward = Math.cos(s.heading)
+  return fields.some((field) => {
+    const offset = Math.abs(s.x - field.x),
+      along = s.z - field.z
+    if (holding) return offset < 210 && Math.abs(along) < 1100
+    if (offset < 90 && Math.abs(along) < runwaySize.length / 2 + 45) return true
+    return offset < 145 && Math.abs(along) < 920 && along * forward > 0 && Math.abs(forward) > 0.85
+  })
+}
+
 // The pavement markings and the aircraft follow the same turnout, from
 // the centerline (u=0) to the stopping point on the east apron (u=1).
 export function turnout(u) {
@@ -82,13 +97,20 @@ export function turnout(u) {
 export const settlements = plan(fields)
 const works = earthworks(settlements)
 export const nearStreet = works.near
-// Height retains submerged beds for shoals, landing depth and the map.
-// Pilots, cameras and altitude warnings use the top surface instead.
+// The hanging lake is painted on a level terrain patch. Elsewhere water
+// has a separate mesh above a submerged bed. Dry ground has no water level.
+export function waterLevel(x, z, floor = height(x, z)) {
+  if (floor === lakeLevel && basin(x, z) <= 1) return lakeLevel
+  const level = reach(x, z)?.y ?? cascadeLevel(x, z, hillSites.mill) ?? 0
+  if (floor < level) return level
+}
+
+// Lava also blocks flight, but cannot support floats.
 export function flightSurface(x, z) {
   const floor = height(x, z)
   if ((x - volcano.x) ** 2 + (z - volcano.z) ** 2 < volcano.lakeRadius ** 2)
     return Math.max(volcano.level, floor)
-  return Math.max(reach(x, z)?.y ?? 0, floor)
+  return waterLevel(x, z, floor) ?? floor
 }
 const summits = highlands((x, z) => works.grade(x, z, naturalHeight(x, z)))
 export const hillSites = summits.sites

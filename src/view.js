@@ -153,7 +153,7 @@ export function createView(canvas, quality = 'auto') {
   const wash = propWash(scene)
   const arrivals = traffic.planes.map((plane, i) => {
     const spec = fleet[services[i].id]
-    const gear = attachGear(plane, spec)
+    const gear = services[i].water ? null : attachGear(plane, spec)
     const lamps = arrivalLights(airTraffic, plane)
     const wash = services[i].water ? floatWake(airTraffic) : null
     const shadow = new T.Mesh(
@@ -287,12 +287,13 @@ export function createView(canvas, quality = 'auto') {
     const view = lens?.mode ?? flightViews[mode]
     const inside = view === 'Cockpit' && !crash
     player.canopy.visible = !inside
-    player.visible = !crash && !lens?.hidePlane
+    const flip = crash?.pose.flipLevel !== undefined
+    player.visible = (!crash || flip) && !lens?.hidePlane
     if (!studio && (ready || crash)) player.surfaces()
-    burst(crash)
+    burst(flip ? null : crash)
     if (!studio) {
       sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
-      mist(s, touchdownAge(s), fleet[s.plane], !crash && !reducedMotion.matches)
+      mist(s, flip ? crash.age : touchdownAge(s), fleet[s.plane], (!crash || flip) && !reducedMotion.matches)
     }
     const gear = replay
       ? { ...s, altitude: s.y, down: s.travel > 0, time: s.at }
@@ -306,9 +307,22 @@ export function createView(canvas, quality = 'auto') {
     const roll = mix(-gear.bank, -0.215, sway) + idle * Math.sin(t * 0.72) * 0.025
     player.position.set(s.x, altitude + idle * 0.09 * Math.sin(t * 3), s.z)
     player.rotation.set(pitch + sway * 0.12, -gear.heading + sway * 0.24, roll, 'YXZ')
+    if (flip) {
+      // The submerged wheels arrest the nose. Let the tail carry forward
+      // over it, then settle upside down while the camera holds on impact.
+      const t = reducedMotion.matches ? 1 : clamp(crash.age / 0.86)
+      const angle = Math.PI * t * (2 - t)
+      const slide = 4 * Math.sin(angle) + 5 * t
+      player.position.set(
+        s.x + slide * Math.sin(s.heading),
+        s.flipLevel + 0.6 + (s.y - s.flipLevel - 0.6) * (1 - t) + 1.25 * Math.sin(angle),
+        s.z - slide * Math.cos(s.heading),
+      )
+      player.rotation.set(pitch * (1 - t) - angle, -s.heading, roll * (1 - t), 'YXZ')
+    }
     player.gear?.(gear.travel, gear.time, s.speed, !!(s.parked || s.takeoff))
     const running = !s.parked || s.speed > 0
-    const rpm = s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1
+    const rpm = flip ? 0 : s.parked ? clamp(s.speed / 40) : s.boost ? 1.25 : 1
     player.propellers?.(dt, rpm, true, replay ? s.at : undefined)
     player.children.forEach((c) => {
       if (c.name === 'thrust' || c.name === 'core') c.visible = running
@@ -322,14 +336,14 @@ export function createView(canvas, quality = 'auto') {
     if (!studio) {
       jetTrail(player, sky, player.userData.propulsion === 'jet')
       const span = player.userData.span
-      const rainbow = !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
+      const rainbow = !crash && !s.parked && exploring(s) && (alwaysRainbow || s.explore?.rainbow > s.time)
       for (const ribbon of ribbons) ribbon(player, rainbow)
       const frame = fleet[s.plane]
       const speed = T.MathUtils.smoothstep(s.speed, frame.speed + 10, frame.topSpeed)
       const power = s.boost ? 1 : speed * 0.58
       const load = Math.max(Math.abs(s.bank) * 0.55, Math.abs(Math.sin(s.roll / 2)))
       const wake = Math.max(power, load * 0.76)
-      const length = s.parked || rainbow ? 0 : (12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
+      const length = crash || s.parked || rainbow ? 0 : (12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
       trails.forEach((fn, i) => fn(player, i ? span : -span, length, wake, undefined, trailColor))
       bank = reducedMotion.matches ? 0 : mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
       angle = reducedMotion.matches ? 0 : mix(angle, power * 7, 1 - Math.exp(-4 * dt))
@@ -360,7 +374,7 @@ export function createView(canvas, quality = 'auto') {
       if (!crash && !studio) traffic.place(s, sky)
       for (const fade of crossings) fade(s)
       for (const update of arrivals) update(trafficTime, s)
-      if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime)
+      if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime, s.waterLevel)
       beacons()
     }
     if (!replay || s.run) propellers.forEach((spin, i) => {

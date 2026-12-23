@@ -12,7 +12,7 @@ import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { pauseMenu } from './pause.js'
-import { score, goldTime } from './flight.js'
+import { canCarry, score, goldTime } from './flight.js'
 import { raceTime, ringCourse, loadGhost, flightModel } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
@@ -213,7 +213,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   } else if (panel === 'graduate') {
     html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
   } else if (panel === 'deliveries') {
-    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon)
+    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon, s.plane)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'trails') {
@@ -314,7 +314,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
       <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
       <div>${tr(a.climb ? 'Boost' : 'Race tow')}<b>${a.boost} s</b></div>
     </div>
-    ${own ? `<button class="primary" data-plane="${a.id}">${tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>` : a.id === flybyPrize ? `<button class="primary" data-run>${tr('Flyby Run')} · ${progress}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`}
+    ${own && !canCarry(a.id, s.delivery) ? `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p>` : own ? `<button class="primary" data-plane="${a.id}">${tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>` : a.id === flybyPrize ? `<button class="primary" data-run>${tr('Flyby Run')} · ${progress}</button>` : `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`}
     ${own ? `<div class="pair"><button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>
       <button class="secondary" data-panel="trails">${tr('Wing trails')}</button></div>` : ''}
    </div>

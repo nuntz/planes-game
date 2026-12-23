@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fields } from '../src/world.js'
 import { launch } from '../src/flight.js'
 import { services } from '../src/traffic.js'
 import { flightPose, timetable } from '../src/itinerary.js'
@@ -24,6 +25,48 @@ export default async function traffic(page, shot) {
     await page.evaluate((data) => sessionStorage.setItem('traffic', JSON.stringify(data)), save)
     await page.reload()
     await page.waitForSelector('#title:text("Free flight")')
+  }
+  if (process.argv.includes('amphibious')) {
+    await approach({ ...fields[0], z: fields[0].z + 330, y: 60, heading: 0, speed: 35 })
+    await page.waitForSelector('#notice:text("Lower wheels")')
+    await page.keyboard.press('g')
+    await page.waitForSelector('#wheels:has-text("Wheels down")')
+    await page.keyboard.down('Space')
+    await page.keyboard.down('s')
+    await page.waitForSelector('#title:text("On runway")')
+    await page.keyboard.up('s')
+    await page.keyboard.up('Space')
+    assert.ok(await page.locator('#wheels').isDisabled())
+    const { width, height } = page.viewportSize()
+    await page.keyboard.down('Alt')
+    await page.mouse.move(width * 0.28, height * 0.53)
+    await page.mouse.down()
+    await page.mouse.move(width * 0.58, height * 0.53)
+    await shot('float-wheels')
+    await page.mouse.up()
+    await page.keyboard.up('Alt')
+
+    const lake = { x: -1500, z: -5810, y: 403, heading: Math.PI / 2, speed: 35 }
+    await approach(lake)
+    await page.click('#wheels')
+    await page.waitForSelector('#notice:text("Raise wheels")')
+    await page.waitForSelector('#wheels:has-text("Wheels down")')
+    await page.keyboard.down('s')
+    await page.waitForSelector('#notice:text("Flipped")')
+    await page.keyboard.up('s')
+    await shot('float-flip')
+
+    await approach(lake)
+    await page.waitForSelector('#notice:text("Open water")')
+    await page.keyboard.down('Space')
+    await page.keyboard.down('s')
+    await page.waitForSelector('#title:text("On water")')
+    await page.keyboard.up('s')
+    await page.keyboard.up('Space')
+    await shot('float-lake')
+    assert.equal(await page.locator('#alt').textContent(), '390')
+    assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
+    return
   }
   const slots = timetable(services, 139)
   if (process.argv.includes('arrivals')) {

@@ -332,14 +332,17 @@ const wash = new T.ShaderMaterial({
   uniforms: sunlight,
   vertexShader: `
     varying vec2 sea, ribbon;
+    varying float level;
     void main(){
       vec4 p=modelMatrix*vec4(position,1.);
       sea=p.xz;
+      level=p.y;
       ribbon=uv;
       gl_Position=projectionMatrix*viewMatrix*p;
     }`,
   fragmentShader: `
     varying vec2 sea,ribbon;
+    varying float level;
     uniform float time,night,cloud,visibility;
     float noise(vec2 p){
       vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -347,7 +350,7 @@ const wash = new T.ShaderMaterial({
       return fract((q.x+q.y)*q.z);
     }
     void main(){
-      float d=length(cameraPosition-vec3(sea.x,0.,sea.y));
+      float d=length(cameraPosition-vec3(sea.x,level,sea.y));
       float u=ribbon.x, v=abs(ribbon.y);
       float swell=sin(sea.y*1.18+time*1.4+.9*sin(sea.x*.84-time));
       vec2 cell=sea*vec2(1.3,2.4)+swell;
@@ -512,9 +515,9 @@ export function floatWake(scene) {
   const trails = [wake(scene, wash), wake(scene, wash)]
   const track = []
   let last = -Infinity
-  return (plane, speed, time) => {
+  return (plane, speed, time, level = 0) => {
     const scale = plane.scale.x
-    const touching = plane.visible && plane.position.y < 2.08 * scale && speed > 1
+    const touching = plane.visible && plane.position.y - level < 2.08 * scale && speed > 1
     if (time < last || time - last > 2) {
       track.length = 0
       last = -Infinity
@@ -523,7 +526,7 @@ export function floatWake(scene) {
       const { x, z } = plane.position,
         angle = plane.rotation.y
       if (track.length && Math.hypot(x - track[0].x, z - track[0].z) > 15) track.length = 0
-      track.unshift({ x, z, c: Math.cos(angle), s: Math.sin(angle), time })
+      track.unshift({ x, z, level, c: Math.cos(angle), s: Math.sin(angle), time })
       last = time
     }
     while (track.length && time - track.at(-1).time > 1.85) track.pop()
@@ -537,7 +540,7 @@ export function floatWake(scene) {
         const u = (time - p.time) / 1.85
         for (let j = 0; j < 2; j++) {
           const offset = (k ? 1 : -1) * 1.28 * scale + (j ? 1 : -1) * 7 * scale
-          position.setXYZ(2 * i + j, p.x + p.c * offset + p.s * scale, 0.16, p.z - p.s * offset + p.c * scale)
+          position.setXYZ(2 * i + j, p.x + p.c * offset + p.s * scale, p.level + 0.16, p.z - p.s * offset + p.c * scale)
           uv.setX(2 * i + j, u)
         }
       }

@@ -143,3 +143,27 @@ export function millRelief(x, z, h) {
   const t = clamp(Math.max((distance - 3) / width, (-x - 441) / 42, (x + 24 - Math.max(0, z - 46) * 0.54) / 12))
   return mix(inner, h, t * t * (3 - 2 * t))
 }
+
+// Only the reaches between the airborne sheets support floats. The bed
+// interpolates across those gaps as well, so test the mesh extents first.
+function onReach(rows, d) {
+  return d >= rows[0][2] && d <= rows.at(-1)[2]
+}
+
+export function cascadeLevel(x, z, mill) {
+  const d = x - springX
+  if (Math.abs(z - springZ) < 50 && (onReach(spring, d) || onReach(basin, d))) {
+    const pool = springBank(x, z)
+    if (pool.bank < 0) return pool.level
+  }
+  const u = x - mill.x, v = z - mill.z
+  if (u < -470 || u > 0 || v < -50 || v > 320) return
+  if (onReach(upper, v) || onReach(shelf, v) || onReach(lower, v)) {
+    const pool = section(millBed, v, u)
+    if (pool.bank < 0) return mill.base + pool.level
+  }
+  if (onReach(westBed, -u)) {
+    const stream = section(westBed, -u, v)
+    if (stream.bank < 0) return mill.base + stream.level
+  }
+}

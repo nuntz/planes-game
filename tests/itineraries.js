@@ -191,7 +191,10 @@ test('open water rejects land planes, excessive speed, bank and short shore appr
     assert.equal(advance(s, {}, 1 / 60), 'crash')
   }
   const s = { ...launch(-1, 6), x: 0, y: 14, z: 0, heading: -Math.PI / 2, speed: 31 }
-  while (height(s.x - 150, s.z) < -12 && s.x > -700) s.x -= 10
+  // Allow a short stop, then reject the same approach one stopping distance from land.
+  s.x = -200
+  assert.equal(landingStatus(s), 'water')
+  s.x = -235
   assert.equal(landingStatus(s), 'shore')
 })
 
@@ -236,24 +239,24 @@ test('go-arounds keep the original ridge clearance through the whole transition'
     }
 })
 
-test('float wakes stay on the sea, fade after takeoff and restart on a new flight', () => {
+test('float wakes stay on the water surface, fade after takeoff and restart on a new flight', () => {
   const scene = new T.Scene(),
     plane = new T.Group(),
     wash = floatWake(scene)
-  for (const t of [55, 0]) {
-    plane.position.set(0, 1.85, 0)
-    wash(plane, 28, t)
+  for (const [t, level] of [[55, 0], [0, 388]]) {
+    plane.position.set(0, level + 1.85, 0)
+    wash(plane, 28, t, level)
     plane.position.z = -2.8
-    wash(plane, 28, t + 0.1)
+    wash(plane, 28, t + 0.1, level)
     assert.equal(scene.children.length, 2)
     for (const trail of scene.children) {
       assert.ok(trail.visible)
-      assert.ok(Math.abs(trail.geometry.attributes.position.getY(0) - 0.16) < 0.001)
+      assert.ok(Math.abs(trail.geometry.attributes.position.getY(0) - level - 0.16) < 0.001)
     }
-    plane.position.y = 30
-    wash(plane, 45, t + 0.2)
+    plane.position.y = level + 30
+    wash(plane, 45, t + 0.2, level)
     assert.ok(scene.children.every((m) => m.visible))
-    wash(plane, 45, t + 3)
+    wash(plane, 45, t + 3, level)
     assert.ok(scene.children.every((m) => !m.visible))
   }
 })

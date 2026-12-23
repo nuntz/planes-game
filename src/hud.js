@@ -115,6 +115,7 @@ export function setupHUD() {
  </nav>
  <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
  <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span data-i18n>Postcards</span><b></b></button>
+ <button id="wheels" class="glass" hidden aria-keyshortcuts="G"><kbd></kbd><span></span></button>
  <button id="radar" data-panel="map" aria-label="Open flight map"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
  <div class="instruments glass">
  <div class="gauges">
@@ -345,6 +346,8 @@ const landingHints = {
   ground: '',
   wings: 'Level your wings',
   flare: 'Ease back to flare',
+  wheelsUp: 'Raise wheels for water',
+  wheelsDown: 'Lower wheels for runway',
   waterBrake: 'Hold brake to land on water',
   shore: 'Shore ahead · Go around',
   level: 'Level your wings to land on water',
@@ -538,6 +541,17 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
         : touch
           ? ''
           : save.climbKey
+  const wheels = $('wheels')
+  wheels.hidden = fleet[s.plane].frame !== 6 || !!crash
+  if (!wheels.hidden) {
+    const { down, travel } = s.gear
+    wheels.disabled = !!(s.takeoff || s.parked)
+    const label = down ? (travel === 1 ? 'Wheels down' : 'Lowering wheels') :
+      (travel === 0 ? 'Wheels up' : 'Raising wheels')
+    setText(wheels.firstChild, mode === 'gamepad' ? '↓' : touch ? '' : 'G')
+    setText(wheels.lastChild, tr(label))
+    wheels.title = tr('Wheels up for water, down for runways')
+  }
   schoolHUD(s, mode, save, ready)
   showBindings(mode === 'touch' ? 'keyboard' : mode)
   const launch = $('launch')
@@ -742,7 +756,9 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     }
   }
   if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
-  const landing = landingHints[landingStatus(s)]
+  const status = landingStatus(s)
+  const landing = landingHints[status]
+  wheels.classList.toggle('warning', status === 'wheelsDown' || status === 'wheelsUp')
   if (landing !== undefined) alert = tr(landing)
   if (s.manual && s.takeoff && !s.afloat && s.speed >= rotationSpeed(s)) alert = tr('Rotate · Pull up')
   if (s.stalled) alert = tr('Stall · Lower the nose')
@@ -752,7 +768,7 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9350) alert = tr('Edge of the archipelago · Turn back')
   if (!ready && s.shield > 0 && !alert) alert = tr('Traffic shield · {time} s', { time: Math.ceil(s.shield) })
   if (crash) {
-    alert = crash.midair ? tr('Midair collision') : tr('Crash')
+    alert = crash.pose.flipLevel !== undefined ? tr('Flipped · Wheels down on water') : crash.midair ? tr('Midair collision') : tr('Crash')
     if (crash.pose.obstacle) alert += ' · ' + tr(crash.pose.obstacle)
     if (m) alert += ' · +4 s'
   }
