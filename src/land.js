@@ -74,7 +74,7 @@ const plumeLength = 275
 const mouthMargin = plumeLength + 65
 // Milliseconds per frame for preparing the tiles ahead.
 const tileBudget = 1.5
-const ocean = new T.ShaderMaterial({
+export const ocean = new T.ShaderMaterial({
   uniforms: { ...sunlight, ...seaMirror },
   vertexShader: `
  uniform mat4 coastMatrix;
@@ -114,7 +114,13 @@ const ocean = new T.ShaderMaterial({
   view/=d;
   vec2 p=pos.xz;
   vec2 sea=p-drift*.48;
-  float swell=sin(sea.x*.032+sea.y*.083+time)+sin(sea.y*.09-time*.82)+sin(sea.x*.016-sea.y*.18+time*.66);
+  // Metres of water covered by a pixel grow rapidly at grazing angles.
+  // Filter each scale before it can alias in both colour and reflections.
+  float pixel=length(fwidth(p));
+  float ripple=1.-smoothstep(.45,3.,pixel);
+  float roll=sin(sea.x*.032+sea.y*.083+time)+sin(sea.y*.09-time*.82+sin(sea.x*.14));
+  float swell=roll*(1.-smoothstep(8.,34.,pixel))
+    +sin(sea.x*.016-sea.y*.18+time*.66+roll)*(1.-smoothstep(3.,12.,pixel));
   float coast=h+swell*1.24;
   float shoal=smoothstep(-110.,-18.,coast);
   vec3 c=mix(vec3(.009,.127,.395),vec3(.012,.73,.68),shoal);
@@ -150,15 +156,16 @@ const ocean = new T.ShaderMaterial({
   w.x+=hash(vec2(floor(w.y),0.));
   float id=hash(floor(w));
   vec2 shape=abs(fract(w)-.5);
-  float stroke=1.-smoothstep(.29,.51,shape.x+shape.y*shape.y*2.5);
-  float crest=sin(p.y*.67 + sin(p.x*.18+time*.9)*1.7 + time*1.3);
+  float stroke=(1.-smoothstep(.29,.51,shape.x+shape.y*shape.y*2.5))*(1.-smoothstep(.2,1.4,pixel));
+  float crest=mix(.62*swell,sin(p.y*.67 + sin(p.x*.18+time*.9)*1.7 + time*1.3),ripple);
   float fleck=smoothstep(.67,.96,id)*smoothstep(.18,.84,crest)*stroke;
+  fleck+=.17*(1.-ripple)*smoothstep(1.5,2.8,swell);
   c+=vec3(.56,.73,.79)*fleck*(1.-smoothstep(450.,1650.,d));
   // Broken strokes of foam travel with the swell in windy weather.
   float breeze=length(wind);
   if(breeze>2. && d<1600.) {
     float front=sea.y*.49+.55*sin(sea.x*.21)+.4*sin(time*.8+sea.x*.09);
-    float cap=smoothstep(.90,1.,sin(front))*smoothstep(.5,2.2,swell);
+    float cap=ripple*smoothstep(.90,1.,sin(front))*smoothstep(.5,2.2,swell);
     c+=vec3(.53,.59,.58)*cap*smoothstep(2.,9.,breeze)*(1.-smoothstep(580.,1600.,d));
   }
   // Convert depth to approximate distance from shore. Advancing crests
@@ -206,7 +213,7 @@ const ocean = new T.ShaderMaterial({
   }
   c=mix(c,sky,(.05+.46*fresnel+.26*mirror)*(1.-.83*min(1.,surf)));
 
-  float chop=sin(dot(p,vec2(.17,.93))+time*1.6+crest);
+  float chop=ripple*sin(dot(p,vec2(.17,.93))+time*1.6+crest);
   vec3 n=normalize(vec3(swell*.026+.018*chop,1.,chop*.08+.06*crest));
   vec3 reflected=reflect(-view,n);
   float spark=3.4*fleck+.49*stroke;

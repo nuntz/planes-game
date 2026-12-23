@@ -44,6 +44,13 @@ try {
         ? 'https://game.test/'
         : new URL('dist/Planes.html', import.meta.url).href
   if (process.argv.includes('clouds') || process.argv.includes('all')) await checkCloudOcclusion(p)
+  if (process.argv.includes('water') || process.argv.includes('all')) {
+    const { far, ahead, glints, error } = await renderTest(p, 'water')
+    console.log('Water', { far, ahead, glints })
+    assert.equal(error, 0)
+    assert.ok(far < 2 && ahead < 3, 'distant water flickers under subpixel camera motion')
+    assert.ok(glints > 100, 'nearby water lost its glints')
+  }
   if (fps) await (await import('./tests/fps.js')).default(p, url)
   else await checks(p, url)
   assert.deepEqual(errors, [])
@@ -101,16 +108,20 @@ async function checks(p, url) {
   if (process.argv.includes('landing')) await (await import('./tests/landing.js')).default(p, shot)
 }
 
-async function checkCloudOcclusion(page) {
+async function renderTest(page, name) {
   const { build } = await import('vite')
   const [{ output }] = await build({
     logLevel: 'error',
     build: {
       write: false,
-      lib: { entry: 'tests/cloud-occlusion.js', name: 'occlusion', formats: ['iife'] },
+      lib: { entry: `tests/${name}.js`, name: 'renderTest', formats: ['iife'] },
     },
   })
-  const results = await page.evaluate(output[0].code + '\nocclusion()')
+  return page.evaluate(output[0].code + '\nrenderTest()')
+}
+
+async function checkCloudOcclusion(page) {
+  const results = await renderTest(page, 'cloud-occlusion')
   console.table(results)
   for (const { leaks, visible, foreground, error } of results) {
     assert.equal(error, 0)
