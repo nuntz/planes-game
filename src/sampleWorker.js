@@ -1,9 +1,15 @@
 import { instruments, sampleRate } from './samples.js'
+import { remix } from './remix.js'
 
-// Build once per session, away from the render loop. Transfer the PCM
-// directly, then release the worker and its synthesis scratch space.
+// Render the score only on demand. Send PCM directly to the audio context.
+let renderSection
+self.onmessage = ({ data: { request, part } }) => {
+  renderSection ??= remix()
+  const samples = renderSection(part)
+  self.postMessage({ request, part, samples, sampleRate }, samples.map((data) => data.buffer))
+}
+
 for (const [name, render] of Object.entries(instruments)) {
   const samples = render()
   self.postMessage({ name, samples, sampleRate }, [samples.buffer])
 }
-self.close()

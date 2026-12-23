@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { instruments, sampleRate } from '../src/samples.js'
+import { remix } from '../src/remix.js'
 import { shoreline, soundscape } from '../src/soundscape.js'
 import { settlements } from '../src/world.js'
 import { plungePools } from '../src/watersheds.js'
@@ -105,4 +106,30 @@ test('all synthesised clips are audible, bounded and fit a small offline buffer 
     bytes += data.byteLength
   }
   assert.ok(bytes < 7 * 1024 * 1024)
+})
+
+test('the full score stays in sync and leaves headroom for the cockpit, including at the loop', () => {
+  const render = remix()
+  const opening = render(0)
+  const variations = new Set()
+  for (let part = -1; part < 12; part++) {
+    const stems = part === 0 ? opening : render(part)
+    const length = sampleRate * (part < 0 ? 4.2 : 7.2)
+    assert.equal(stems.length, 4)
+    for (const stem of stems) {
+      assert.equal(stem.length, length)
+      assert.equal(stem[0], 0)
+      assert.ok(Math.abs(stem.at(-1)) < 0.001)
+    }
+    let peak = 0, energy = 0
+    for (let i = 0; i < length; i++) {
+      const sum = stems[0][i] + stems[1][i] + stems[2][i] * 1.45 + stems[3][i] * 2
+      peak = Math.max(peak, Math.abs(sum))
+      energy += sum * sum
+    }
+    assert.ok(peak < 0.3 && Math.sqrt(energy / length) > 0.01, 'section ' + part)
+    if (part >= 0) variations.add(energy)
+  }
+  assert.ok(variations.size >= 10)
+  assert.deepEqual(render(12), opening)
 })

@@ -1,4 +1,5 @@
 import SampleWorker from './sampleWorker.js?worker&inline'
+import { createScore } from './score.js'
 import { soundscape } from './soundscape.js'
 
 export function createMixer(ctx, output) {
@@ -12,14 +13,16 @@ export function createMixer(ctx, output) {
   // A browser blocking workers can still run the live cockpit synth.
   try {
     const worker = new SampleWorker()
-    worker.onmessage = ({ data: { name, samples, sampleRate } }) => {
+    music = createScore(ctx, output, worker)
+    worker.onmessage = ({ data }) => {
+      if (data.request) return music.accept(data)
+      const { name, samples, sampleRate } = data
       const buffer = ctx.createBuffer(1, samples.length, sampleRate)
       buffer.copyToChannel(samples, 0)
       bank.set(name, buffer)
-      if (name === music) play(name)
       // The first flight frame can precede synthesis. Start a nearby
       // source as soon as its buffer arrives, even on a slow renderer.
-      else if (latest?.[name]) adjust(name, latest[name])
+      if (latest?.[name]) adjust(name, latest[name])
     }
   } catch {}
 
@@ -41,6 +44,7 @@ export function createMixer(ctx, output) {
     }
     if (transmission !== key) return
     stop('radio')
+    music?.dip(bank.get(key).duration)
     play('radio', false, bank.get(key))
   }
 
@@ -72,19 +76,12 @@ export function createMixer(ctx, output) {
     playing.delete(name)
   }
 
-  function score(track) {
-    if (music === track) return
-    stop(music)
-    music = track
-    if (music) play(music)
-  }
-
   function silence() {
     if (!listen) return
     transmission = null
     listen = null
     latest = null
-    for (const name of playing.keys()) if (name !== music) stop(name)
+    for (const name of playing.keys()) stop(name)
   }
 
   function update(s, sky, scene) {
@@ -103,7 +100,7 @@ export function createMixer(ctx, output) {
       v.level *= motion
     }
     for (const name of playing.keys()) {
-      if (name !== music && name !== 'thunder' && name !== 'radio' && !mix[name]) stop(name)
+      if (name !== 'thunder' && name !== 'radio' && !mix[name]) stop(name)
     }
     for (const [name, v] of Object.entries(mix)) adjust(name, v)
   }
@@ -128,5 +125,5 @@ export function createMixer(ctx, output) {
     voice.source.playbackRate.setTargetAtTime(rate, t, 0.06)
     voice.gain.setTargetAtTime(level, t, 0.09)
   }
-  return { update, silence, score, radio }
+  return { update, silence, music, radio }
 }

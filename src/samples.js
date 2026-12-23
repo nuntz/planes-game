@@ -168,19 +168,7 @@ function settlement(port) {
 
 // Original six-eight tune. The finish answers the opening pickup an
 // octave higher, with the same soft mallet and a sustained sixth.
-function theme(finishLine) {
-  const { add, finish } = clip(finishLine ? 3.65 : 8.55)
-  function note(beat, midi, gain, length) {
-    const hz = 440 * 2 ** ((midi - 69) / 12)
-    add(beat * 0.185, length, (t) => {
-      const u = t / length,
-        p = t * hz
-      const strike = 0.38 * wave(p * 2) + 0.19 * wave(p * 4.01)
-      return (
-        gain * clamp(t * 90) * Math.exp(-5 * u) * (wave(p) + 0.25 * wave(p * 1.004) + (1 - u) ** 6 * strike)
-      )
-    })
-  }
+export function theme(finishLine) {
   const lead = finishLine
     ? [
         [0, 72],
@@ -227,21 +215,23 @@ function theme(finishLine) {
         [30, 43, 59, 65],
         [33, 48, 64, 69],
       ]
-  for (const [beat, midi] of lead) {
-    note(beat, midi, 1, 1.55)
-    note(beat + 1.5, midi, 0.16, 1)
-  }
-  for (const [beat, root, third, top] of chords) {
-    note(beat, root, 0.95, 2.3)
-    note(beat + 0.14, third, 0.36, 1.8)
-    note(beat + 0.28, top, 0.32, 1.8)
-  }
-  return finish(finishLine ? 0.034 : 0.026)
+  return { lead, chords }
+}
+
+// Isolate the original mallet strikes so the mixer can cut and stretch
+// the melody and accompaniment independently.
+export function mallet(midi) {
+  const { add, finish } = clip(2.3)
+  const hz = 440 * 2 ** ((midi - 69) / 12)
+  add(0, 2.3, (t) => {
+    const u = t / 2.3, p = t * hz
+    const strike = 0.38 * wave(p * 2) + 0.19 * wave(p * 4.01)
+    return clamp(t * 90) * Math.exp(-5 * u) * (wave(p) + 0.25 * wave(p * 1.004) + (1 - u) ** 6 * strike)
+  })
+  return finish(0.04)
 }
 
 export const instruments = {
-  menu: () => theme(false),
-  finish: () => theme(true),
   surf: () => water('surf'),
   falls: () => water('falls'),
   drops: () => water('drops'),

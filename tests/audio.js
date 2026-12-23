@@ -18,9 +18,13 @@ export default async function audio(page) {
     // Monitor the rendered audio going to the speakers, without changing the game mix.
     const calls = new Set()
     window.radioStarts = 0
+    window.sections = []
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.buffer?.sampleRate === 22050) window.ambient = true
+      if (this.buffer?.sampleRate === 22050 && this.buffer.duration === 7.2) {
+        window.sections.push(args[0])
+      }
       const radio = calls.has(this.buffer)
       const horn =
         !this.loop && this.buffer?.sampleRate === 22050 && Math.abs(this.buffer.duration - 1.7) < 0.01
@@ -91,6 +95,14 @@ export default async function audio(page) {
     await page.click('[data-plane="' + id + '"]')
   }
 
+  // During flight the four layers must start together. A second section
+  // should already be scheduled at the exact end of the first.
+  await page.waitForFunction(() => window.sections.length >= 8)
+  const times = await page.evaluate(() => window.sections.slice(-8))
+  assert.equal(new Set(times.slice(0, 4)).size, 1)
+  assert.equal(new Set(times.slice(4)).size, 1)
+  assert.ok(Math.abs(times[4] - times[0] - 7.2) < 0.001)
+
   const prop = await sample('Racer')
   await page.keyboard.press('h')
   const menu = await sample('Hangar theme')
@@ -124,9 +136,9 @@ export default async function audio(page) {
 
   async function resume(state) {
     await page.evaluate((flight) => sessionStorage.setItem('audioTest', JSON.stringify({ flight })), state)
+    // reloadFlight already starts the plane. An extra Enter here can
+    // activate the focused result button on a one-frame finish.
     await reloadFlight(page)
-    await page.waitForSelector('#count')
-    await page.keyboard.press('Enter')
   }
   const { x, y, z } = plungePools[0]
   await resume({ ...freeFlight(launch(0, 4)), x, y: y + 95, z, heading: Math.PI / 2 })

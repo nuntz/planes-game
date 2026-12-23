@@ -190,7 +190,11 @@ Try a low pass in the glider with headphones. Follow the surf past the gulls in 
 
 Skim past a fishing boat or a group of sailboats below 100 m for a two-blast reply. On approach to any airfield, line up below 185 m to hear the tower call runway 36 from the south or runway 18 from the north. The call uses your selected language. The HUD can show it even with sound off.
 
-Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The Tour, Challenges, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
+Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash.
+
+The club theme follows you from the menus into flight. Try **Boost** or chain centred passes through the rings to bring up the drums and the high notes. Listen for a softer beat in **Free flight** and at night. The music dips for tower calls and gate chimes, picks up where you paused and plays a closing phrase at the finish.
+
+Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
 
 ## Time and weather
 

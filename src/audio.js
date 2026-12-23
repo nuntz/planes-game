@@ -32,7 +32,7 @@ function initialize() {
   output = gain(ctx.destination, 1)
   master = gain(output, 0)
   mixer = createMixer(ctx, output)
-  mixer.score(track)
+  if (track !== 'flight') mixer.music?.play(track)
 
   // Reuse one noise source for the airflow, exhaust rumble and turbine hiss.
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
@@ -164,12 +164,12 @@ function tone(output, type, level = 0) {
 // All channels, including already scheduled chimes, pass through one fader.
 export function audioMode(on, music, panel) {
   enabled = on
-  const browsing = ['main', 'tour', 'challenges', 'intro', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
+  const browsing = ['title', 'main', 'free', 'flightSky', 'tour', 'challenges', 'intro', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
   const finished = ['complete', 'ending', 'delivered', 'graduate', 'runResult'].includes(panel)
-  track = on && music ? (finished ? 'finish' : browsing ? 'menu' : null) : null
+  track = on && music ? (finished ? 'finish' : browsing ? 'menu' : panel ? null : 'flight') : null
   if (!ctx) return
   output.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.015)
-  mixer.score(track)
+  if (track !== 'flight') mixer.music?.play(track)
   if (!on || panel) quiet()
 }
 
@@ -299,13 +299,20 @@ function turbines(v, power, boost, t) {
 
 export function motor(s, audible, sky, scene, call, audioVario) {
   if (!ctx) return
-  if (!enabled || !audible) return quiet()
+  if (!enabled || !audible) {
+    if (track === 'flight') mixer.music?.play(null)
+    return quiet()
+  }
+  if (track === 'flight') {
+    mixer.music?.play(track)
+    mixer.music?.mix(s, sky, fleet[s.plane].propulsion === 'glider')
+  }
   mixer.update(s, sky, scene)
   if (call) mixer.radio(language, call.runway)
   const plane = fleet[s.plane], { propulsion } = plane
   const t = ctx.currentTime
   const running = !s.parked || s.speed > 0
-  master.gain.setTargetAtTime(0.05, t, 0.08)
+  master.gain.setTargetAtTime(track === 'flight' && mixer.music ? 0.041 : 0.05, t, 0.08)
   const load = s.turbulence || 0
   airframe.gain.setTargetAtTime(9 * load, t, 0.045)
   const rush = 1.8 * load + (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
@@ -365,6 +372,7 @@ export function sound(notes) {
 
 export function gateSound(s) {
   if (!ctx || !enabled) return
+  mixer.music?.dip(0.28)
   // Climb a pentatonic scale on successive centered gates. A short sweep
   // of filtered wind gives faster passes a sharper leading edge.
   const root = [392, 523, 587, 659, 784, 880, 1047][Math.min(6, s.streak || 0)]
