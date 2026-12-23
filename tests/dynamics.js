@@ -16,6 +16,52 @@ function fly(s, seconds, input = {}, sky) {
 }
 const high = (plane = 0) => ({ ...launch(-1, plane), y: 1300 })
 
+test('manual power balances drag at cruise and reaches maximum speed on one boost', () => {
+  for (const p of fleet) {
+    if (!p.climb) continue
+    const start = { ...high(p.id), manual: true }
+    for (const ratio of [0.8, 1.2]) {
+      const s = fly({ ...start, speed: ratio * p.speed }, 24)
+      assert.ok(Math.abs(s.speed - p.speed) < 0.1 && !s.crashes, p.name)
+    }
+    const fast = fly(start, p.boost - 0.05, { boost: 1 })
+    assert.equal(fast.speed, p.topSpeed, p.name)
+    assert.ok(fly(fast, 1).speed < p.topSpeed - 2, p.name)
+  }
+})
+
+test('a sustained manual pull spends speed and loses energy to induced drag', () => {
+  const s = { ...high(), manual: true }
+  const initial = s.y + s.speed ** 2 / 19.62
+  fly(s, 2, { steer: 1, lift: 0.3 })
+  assert.ok(s.speed < 58 && s.y > 1300)
+  assert.ok(s.y + s.speed ** 2 / 19.62 < initial - 2)
+})
+
+test('assisted Firefly reproduces all eight pre-Manual First Flight crossings', () => {
+  const s = launch(0)
+  const path = []
+  while (!s.done && s.time < 50) {
+    const input = control(s)
+    if (s.charge > 0.64) input.boost = true
+    for (let i = 0; i < 6; i++) {
+      if (advance(s, input, dt))
+        path.push([s.time, s.x, s.y, s.z, s.speed, s.heading].map((n) => Math.round(n * 1000)))
+    }
+  }
+  // Baseline 904cc4d, milliseconds, millimetres, mm/s and milliradians.
+  assert.deepEqual(path, [
+    [3567, 0, 280000, 784452, 85574, 0],
+    [7767, -45051, 260873, 424640, 82682, -141],
+    [12350, -128239, 235834, 34921, 82011, -218],
+    [17450, -140002, 223943, -410304, 82466, -7],
+    [22783, 18429, 315008, -818987, 79687, 410],
+    [28367, 345528, 442249, -1110430, 77886, 886],
+    [34367, 792038, 578753, -1260314, 77839, 1277],
+    [39583, 1170197, 690630, -1119904, 77227, 2023],
+  ])
+})
+
 test('every class has a usable envelope, with distinct acceleration, climb and roll response', () => {
   for (const p of fleet) {
     assert.ok(p.stall < p.speed && p.speed < p.topSpeed && p.rollTime > 0)

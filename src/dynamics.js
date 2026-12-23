@@ -148,6 +148,7 @@ function updateStall(s, p, pitch, dt, headGust) {
   if (s.liftRatio < 0.84 && s.pitch <= 0) s.stalled = false
   s.buffet = clamp((s.liftRatio - 0.78) / 0.22)
   s.separation = mix(s.separation ?? 0, s.stalled ? 1 : 0, 1 - Math.exp(-4 * dt))
+  return weight * (1 + pull) / verticalLift(s.bank)
 }
 
 function attitude(s, p, steer, lift, dt, sky, air, clearance) {
@@ -176,7 +177,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   // hold level until the pilot eases off to prevent repeated zoom climbs.
   if (lift < 0.45) s.unload = false
   const limit = s.stalled ? 0.18 : s.unload ? 0 : Infinity
-  updateStall(s, p, Math.min(pitch, limit), dt, headGust)
+  const load = updateStall(s, p, Math.min(pitch, limit), dt, headGust)
   if (s.stalled) {
     s.unload = lift >= 0.45
     pitch = Math.min(pitch, -0.12 - 0.16 * s.separation)
@@ -187,10 +188,48 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   s.bank = mix(s.bank, bank * authority, 1 - Math.exp((-5.58 * authority * dt) / p.rollTime))
   s.pitch = mix(s.pitch, pitch, 1 - Math.exp(-(s.stalled ? 2.8 : 5) * dt))
   s.heading = turn(s.heading + dt * authority * turnRate(p, s.speed, s.bank, steer))
+  return load
 }
 
 export function canTow(s) {
   return s.id >= 0 || !!s.delivery || !!s.run
+}
+
+// Manual drag per unit mass is k(q + b n²/q), with q = (V/Vcruise)².
+// Set normal thrust to clean 1 g drag at cruise. Peak excess power
+// occurs at 3q² - (1+b)q - b = 0. Scale that peak to the Hangar climb.
+const induced = 0.06
+const polar = (q, load = 1) => q + induced * load ** 2 / q
+const bestQ = (1 + induced + Math.sqrt((1 + induced) ** 2 + 12 * induced)) / 6
+const peak = Math.sqrt(bestQ) * (polar(1) - polar(bestQ))
+
+function manualAcceleration(s, p, boost, brake, load, draft) {
+  const q = (s.speed / p.speed) ** 2
+  // Limit induced drag when the wing runs out of lift. A separated
+  // wing cannot keep pulling g, even with the stick held fully back.
+  const n = Math.min(load, (s.speed / p.stall) ** 2)
+  const wake = 1 - 0.6 * draft
+  if (!p.climb) {
+    // Steady gliding drag is already paid for by the sink polar.
+    const tow = s.boost ? boost * p.acceleration : 0
+    const braking = brake * clamp(1.8 * (p.stall + 7 - s.speed), -32, 0)
+    const pullDrag = 0.18 * Math.max(0, n ** 2 - 1) / q
+    return tow + braking - wake * pullDrag - 1.6 * s.separation
+  }
+  const k = gravity * p.climb / (p.speed * peak)
+  const normal = k * polar(1)
+  const drag = k * mix(polar(q), polar(q, n), wake) + 1.6 * s.separation
+  // Brake selects approach power. The two analogue triggers interpolate
+  // either side of normal power, with full boost limited by engine rating.
+  const boosted = s.boost ? +boost : 0
+  s.throttle = 1 - 0.5 * brake + boosted * p.acceleration / normal
+  let thrust = normal * s.throttle
+  if (s.near && !s.stalled && !boosted && !brake) {
+    const match = Math.max(51, 1.15 * p.stall / Math.sqrt(verticalLift(s.bank)))
+    thrust = clamp(drag + 0.65 * (match - s.speed), 0, normal)
+    s.throttle = thrust / normal
+  }
+  return thrust - drag + draft * 2.2
 }
 
 function power(s, p, boost, brake, dt) {
@@ -198,6 +237,7 @@ function power(s, p, boost, brake, dt) {
   if (!boost) s.failed = false
   s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
   if (s.charge < 0.003) s.failed = true
+  if (s.manual) return
   // Formation throttle can match the leader on the straight, but must
   // leave enough speed to turn and recover in high wing-loading jets.
   const cruise =
@@ -223,8 +263,9 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   const air = airMotion(s, sky, clearance)
   const thrust = power(s, p, boost, brake, dt)
   const arc = aerobatics(s, p, input, dt)
+  let load = 1
   if (arc) resetStall(s)
-  else attitude(s, p, steer, lift, dt, sky, air, clearance)
+  else load = attitude(s, p, steer, lift, dt, sky, air, clearance)
   if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.12 - 0.046 * Math.max(0, clearance - 2))
   const cushion = clamp((16 - clearance) / 14)
   const gliding = !p.climb && !s.boost
@@ -236,7 +277,9 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   s.drafting = draft > 0.15
   const turnDrag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft)
   const drag = mix(turnDrag, 1.6, s.separation)
-  const acceleration = thrust - drag + (p.climb ? draft * 2.2 : 0)
+  const acceleration = s.manual
+    ? manualAcceleration(s, p, boost, brake, load, draft)
+    : thrust - drag + (p.climb ? draft * 2.2 : 0)
   s.speed = clamp(s.speed + acceleration * dt, p.stall * 0.5, p.topSpeed)
   // With flow separated the aircraft falls away below the nose. Use
   // that path for the energy exchange as well as position.

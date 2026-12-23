@@ -123,7 +123,9 @@ export function motor(s, audible, sky, scene, call) {
   if (call) mixer.radio(language, call.runway)
   const { propulsion, frame } = fleet[s.plane]
   const t = ctx.currentTime
-  const power = s.speed / fleet[s.plane].topSpeed + (s.boost ? 0.16 : 0)
+  const power = s.manual && !s.parked && !s.takeoff && s.throttle != null
+    ? 0.55 * Math.sqrt(s.throttle)
+    : s.speed / fleet[s.plane].topSpeed + (s.boost ? 0.16 : 0)
   const running = !s.parked || s.speed > 0
   master.gain.setTargetAtTime(0.05, t, 0.08)
   const rush = (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
