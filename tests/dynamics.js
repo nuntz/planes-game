@@ -4,7 +4,7 @@ import { advance, launch, park, resetLeg, score, target, pacePlane } from '../sr
 import { airMotion, glideSink, minSink } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
-import { conditions } from '../src/weather.js'
+import { conditions, forecast, weatherLength } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
 import { control } from './pilot.js'
 
@@ -234,5 +234,25 @@ test('three-star pace is achievable with the starter on all 54 routes', () => {
     assert.equal(pacePlane(reference), undefined)
     reference.time = silverTime(m) + 0.01
     assert.equal(score(reference).stars, 1)
+  }
+})
+
+test('each windy front holds its bearing and contract crosswinds stay across the strip', () => {
+  const clock = { dayTime: 400 }
+  for (const [slot, front] of forecast.entries()) {
+    if (!front.speed) continue
+    const angles = []
+    let initial
+    for (let i = -8; i < weatherLength - 8; i += 0.25) {
+      const sky = conditions({ ...clock, weatherTime: slot * weatherLength + i })
+      const angle = Math.atan2(sky.windX, -sky.windZ)
+      initial ??= angle
+      angles.push(turn(angle - initial))
+    }
+    assert.ok(Math.max(...angles) - Math.min(...angles) < Math.PI / 6, front.name)
+  }
+  for (let elapsed = 0; elapsed < 400; elapsed++) {
+    const sky = conditions(clock, {}, { condition: 'Crosswind', wind: {}, elapsed })
+    assert.ok(sky.windX > 4 && sky.windZ === 0)
   }
 })

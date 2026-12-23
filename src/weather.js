@@ -17,14 +17,20 @@ const showers = { name: 'Showers', speed: 5, gust: 2, cloud: 0.78, rain: 0.62, m
 const mist = { name: 'Mist', speed: 1.5, gust: 0.5, cloud: 0.47, rain: 0, mist: 1 }
 const squall = { name: 'Squall', speed: 7, gust: 3.5, cloud: 1, rain: 1, mist: 0.82 }
 
-// Each front gets a long stretch of fair flying on either side. Keep the
-// six-slot wind period so gusts and contract conditions retain their pace.
+// Each front gets a long stretch of fair flying on either side.
 const fair = [clear, breeze, clear, clear, breeze, clear, clear, breeze]
 export const forecast = [
   ...fair, showers,
   ...fair, clear, mist,
   ...fair, clear, breeze, squall,
 ]
+// Bearings point downwind. Adjacent wet and breezy slots belong to
+// the same system. A change of prevailing wind happens in calm air.
+const bearings = forecast.map((_, i) => {
+  const front = forecast[i - 1] === breeze ? i - 1 : i
+  return 1.3 + (front - 1) * 2.35
+})
+
 export const weatherStart = (name) => weatherLength * forecast.findIndex((w) => w.name === name)
 
 // Old checkpoints and imported backups used an eight-minute day and six
@@ -89,7 +95,10 @@ export function conditions(save, out = {}, job) {
   out.mist = mix(a.mist, b.mist, blend)
   const angle = ((weatherTime + (job?.elapsed ?? 0)) * TAU) / (6 * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
-  const direction = angle * 3 - 2.1 + 0.28 * Math.sin(angle * 63) + 0.12 * Math.sin(angle * 123)
+  // Even a pinned contract only veers a few degrees either side of
+  // the prevailing bearing, plus a shorter ±12° gust wobble.
+  const base = bearings[a.speed ? slot : (slot + 1) % forecast.length]
+  const direction = base + 0.08 * Math.sin(angle) + 0.14 * Math.sin(angle * 63) + 0.07 * Math.sin(angle * 123)
   out.surge = 0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114)
   out.speed = mix(a.speed, b.speed, blend) + gust * out.surge
   out.windX = out.speed * Math.sin(direction)
