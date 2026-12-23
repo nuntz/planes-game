@@ -121,11 +121,14 @@ const verticalLift = (bank) => Math.max(0.45, Math.cos(bank))
 // The hangar speed is for one g. Banking tilts lift away from vertical,
 // and pulling the nose above the current path asks for extra normal
 // acceleration. Scale the latter to the game's fast pitch response.
-function updateStall(s, p, pitch, dt) {
+function updateStall(s, p, pitch, dt, headGust) {
   const weight = s.delivery?.cargo === 'Heavy' ? 1.2 : 1
   const pull = clamp(1.6 * (pitch - s.pitch), -0.8, 1.2)
   const load = (Math.cos(s.pitch) + pull) / verticalLift(s.bank)
-  const demand = weight * Math.max(0, load) * (p.stall / Math.max(s.speed, 1)) ** 2
+  // The wing sees a change in dynamic pressure before the aircraft
+  // accelerates with the air mass. Never add the prevailing headwind.
+  const flow = Math.max(s.speed + headGust, 1)
+  const demand = weight * Math.max(0, load) * (p.stall / flow) ** 2
   // The wing takes time to load up, separate and reattach. A quick tap
   // near the limit should feel different from a sustained pull.
   s.liftRatio = mix(s.liftRatio ?? 0, demand, 1 - Math.exp(-9 * dt))
@@ -138,29 +141,31 @@ function updateStall(s, p, pitch, dt) {
 function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   let bank = steer * 1.02
   let pitch = lift * (lift > 0 && s.delivery?.cargo === 'Heavy' ? 0.45 : 0.68)
+  let headGust = 0
   if (air.exposure) {
     const sin = Math.sin(s.heading),
       cos = Math.cos(s.heading)
     const cross = sky.windX * cos + sky.windZ * sin
     const head = sky.windZ * cos - sky.windX * sin
     const t = s.time - dt
-    const gust = 0.58 * (sky.surge ?? 0) + 0.42 * Math.sin(5.1 * t)
-    const eddy = 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t)
+    const gust = (sky.gust ?? 0) / sky.speed
+    headGust = head * gust * air.exposure
+    const eddy = sky.gust ? 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t) : 0
     const response =
       air.exposure *
       mix(s.manual ? 0.55 : 0.25, 1, clamp(clearance / 90)) *
       clamp(t) *
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
-    bank += response * (cross * gust * 0.024 + sky.speed * eddy * 0.009) + air.rough * eddy * 0.027
-    pitch += response * (head * gust * 0.008 + (sky.draft ?? 0) * 0.034 + sky.speed * eddy * 0.003)
+    bank += response * (cross * gust * 0.046 + sky.speed * eddy * 0.009) + air.rough * eddy * 0.027
+    pitch += response * (head * gust * 0.014 + (sky.draft ?? 0) * 0.034 + sky.speed * eddy * 0.003)
   }
   // Back pressure keeps the wing loaded through the break, but the
   // elevator can no longer command a full pull. Once flying again,
   // hold level until the pilot eases off to prevent repeated zoom climbs.
   if (lift < 0.45) s.unload = false
   const limit = s.stalled ? 0.18 : s.unload ? 0 : Infinity
-  updateStall(s, p, Math.min(pitch, limit), dt)
+  updateStall(s, p, Math.min(pitch, limit), dt, headGust)
   if (s.stalled) {
     s.unload = lift >= 0.45
     pitch = Math.min(pitch, -0.12 - 0.16 * s.separation)

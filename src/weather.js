@@ -107,12 +107,13 @@ export function conditions(save, out = {}, job) {
   const base = bearings[a.speed ? slot : (slot + 1) % forecast.length]
   const direction = base + 0.08 * Math.sin(angle) + 0.14 * Math.sin(angle * 63) + 0.07 * Math.sin(angle * 123)
   out.surge = 0.66 * Math.sin(angle * 52) + 0.34 * Math.sin(angle * 114)
-  out.speed = mix(a.speed, b.speed, blend) + gust * out.surge
+  out.gust = gust * out.surge
+  out.speed = mix(a.speed, b.speed, blend) + out.gust
   out.windX = out.speed * Math.sin(direction)
   out.windZ = -out.speed * Math.cos(direction)
   if (crosswind) {
     out.name = 'Crosswind'
-    out.windX = out.speed = 6 + gust * out.surge
+    out.windX = out.speed = 6 + out.gust
     out.windZ = 0
   }
   out.windTravel = windTravel

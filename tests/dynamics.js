@@ -270,3 +270,21 @@ test('the wind at the strip builds through the boundary layer and strengthens al
     assert.ok(Math.abs(sample(10, { run: true }).x / sample(10).x - 0.35) < 1e-8)
   }
 })
+
+test('a headwind lull can stall a slow wing while steady wind only changes ground track', () => {
+  const slow = { ...high(), time: 2, speed: 29, manual: true }
+  const approach = (gust, direction = 1) => {
+    const speed = 11 + gust
+    return fly({ ...slow }, 0.4, { brake: 1 }, { speed, windX: 0, windZ: direction * speed, gust })
+  }
+  const calm = fly({ ...slow }, 0.4, { brake: 1 })
+  const steady = approach(0)
+  assert.equal(steady.speed, calm.speed)
+  assert.equal(steady.liftRatio, calm.liftRatio)
+  assert.ok(steady.z > calm.z && !steady.stalled)
+  const lull = approach(-5)
+  assert.ok(lull.stalled && lull.liftRatio > steady.liftRatio)
+  const surge = approach(5)
+  assert.ok(!surge.stalled && surge.pitch > 0 && surge.liftRatio < steady.liftRatio)
+  assert.ok(approach(5, -1).stalled)
+})
