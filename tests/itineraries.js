@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { advance, flybyRun, launch, landingStatus, park, resetLeg } from '../src/flight.js'
 import { fields, missions, height, dist, turn, bearing } from '../src/world.js'
 import { createTraffic, services } from '../src/traffic.js'
+import { airplane, fleet } from '../src/planes.js'
 import { flightDuration, harbors, flightPose, advanceSchedule, timetable } from '../src/itinerary.js'
 import { conditions, weatherStart } from '../src/weather.js'
 
@@ -13,7 +14,11 @@ test('aircraft keep their wingspan on the apron, on scheduled flights and in eve
   const traffic = createTraffic(139)
   for (const kind of [1, 3]) traffic.place(launch(missions.find((m) => m.kind === kind).id))
   traffic.place(flybyRun(launch(0)))
-  for (const plane of traffic.all) assert.deepEqual(plane.scale.toArray(), [1, 1, 1])
+  for (const plane of traffic.all) {
+    const id = plane.userData.id
+    assert.deepEqual(plane.scale, airplane(id, true).scale)
+    if (fleet[id].type !== 'Airliner') assert.deepEqual(plane.scale.toArray(), [1, 1, 1])
+  }
 
   const field = airfield(fields[0], 0)
   field.updateMatrixWorld()
@@ -22,7 +27,7 @@ test('aircraft keep their wingspan on the apron, on scheduled flights and in eve
   for (const plane of parked) {
     const box = new T.Box3().setFromObject(plane, true)
     const span = box.max.z - box.min.z
-    // The Comet has the longest wings, a little over 18 across.
+    // This field parks light aircraft, including the long-winged Comet.
     assert.ok(span >= 9 && span <= 18.5)
     assert.ok(Math.abs(box.min.y - 18.595) < 0.02)
   }

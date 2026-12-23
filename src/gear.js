@@ -2,13 +2,29 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintGeometry, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
 import { floatGear, floatHeight, foldAngle, wheelDepth } from './floats.js'
-import { clamp, mix, turn, waterLevel, runwayIndex, runwayApproach } from './world.js'
+import { clamp, mix, turn, waterLevel, fields, runwaySize, runwayIndex, runwayApproach } from './world.js'
 
 const extend = 2.6,
   retract = 2.2
 const ease = (t, start, end) => {
   const u = clamp((t - start) / (end - start))
   return u * u * (3 - 2 * u)
+}
+
+// Flight paths use a common reference height of 20.6 m on the runway.
+// Raise the larger airframe by the extra leg length and blend back into
+// the flight path by the time the gear starts to retract.
+export function runwayOffset(s, altitude = s.y) {
+  const scale = fleet[s.plane].modelScale
+  if (scale === 1 || altitude >= 31) return 0
+  const lift = (scale - 1) * 1.92 * (1 - ease(altitude, 21, 31))
+  if (s.parked || s.takeoff) return lift
+  // A low pass across the threshold should also enter the offset smoothly.
+  for (const field of fields) {
+    const edge = Math.max(Math.abs(s.x - field.x) - runwaySize.width / 2, Math.abs(s.z - field.z) - runwaySize.length / 2)
+    if (edge < 45) return lift * (1 - ease(edge, 0, 45))
+  }
+  return 0
 }
 
 // Track actuator travel on flight time so a pause, a second render, or a
@@ -47,6 +63,7 @@ export function playerGear(s) {
     g.travel = clamp(g.travel + dt * (g.down ? rate : -1 / retract))
   }
   groundPose(s, g, spec)
+  g.altitude += runwayOffset(s, g.altitude)
   return g
 }
 
@@ -91,7 +108,7 @@ function groundPose(s, g, spec) {
   } else if (s.takeoff) {
     const tail = fixed ? tailDown * (1 - ease(speed, 5, 22)) : 0
     g.pitch = tail + (s.manual ? 0 : 0.14 * rotate * (1 - climb)) + s.pitch
-    if (!s.manual && !fixed) g.altitude += 0.13 * rotate * (1 - climb)
+    if (!s.manual && !fixed) g.altitude += 0.13 * spec.modelScale * rotate * (1 - climb)
   } else if (fixed) {
     g.pitch = mix(tailDown, 0.066, ease(speed, 5, 24))
   }
@@ -118,7 +135,7 @@ function groundPose(s, g, spec) {
     if (t < 0) {
       // Match the incoming sink rate and arrive with just enough vertical
       // speed to compress the gear. Limit tangents for very shallow passes.
-      const contact = water ? 0.11 : fixed ? 0 : 0.13
+      const contact = water ? 0.11 : fixed ? 0 : 0.13 * spec.modelScale
       const h = Math.max(0, l.drop - contact)
       const u = age / l.duration
       const sink = clamp(-Math.sin(l.pitch) * l.speed * l.duration, 0, 2 * h)
@@ -131,7 +148,7 @@ function groundPose(s, g, spec) {
       // A brief compression and damped return, with a softer response on floats.
       const compression = water
         ? -0.09 * Math.exp(-3 * t) * Math.sin(9 * t)
-        : 0.13 * Math.exp(-7 * t) * (Math.cos(13 * t) - 0.25 * Math.sin(13 * t))
+        : 0.13 * spec.modelScale * Math.exp(-7 * t) * (Math.cos(13 * t) - 0.25 * Math.sin(13 * t))
       if (water) g.altitude += compression * weight
       else g.altitude = mix(g.altitude, s.y + compression, weight)
     }

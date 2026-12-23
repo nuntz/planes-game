@@ -419,7 +419,7 @@ export function gateSparks(scene) {
       sparks.position.copy(s)
       sparks.rotation.set(s.pitch, -s.heading, -s.bank - s.roll, 'YXZ')
       uniforms.speed.value = s.speed
-      uniforms.tip.value.set(plane.userData.span, ...plane.userData.tip)
+      uniforms.tip.value.set(plane.userData.span, ...plane.userData.tip).multiply(plane.scale)
       uniforms.tint.value.set(gateColor(action))
     },
     update(s, enabled) {
@@ -496,7 +496,7 @@ export function touchdownMist(scene) {
     mist.scale.setScalar(flip ? 2.2 : 1)
     mist.rotation.y = -s.heading
     uniforms.age.value = age
-    uniforms.track.value = spec.frame === 6 ? 1.28 : fixedGear(spec) ? 1.06 : 1.65
+    uniforms.track.value = spec.frame === 6 ? 1.28 : fixedGear(spec) ? 1.06 : 1.65 * spec.modelScale
     uniforms.water.value = s.afloat || flip
     uniforms.light.value = 1 - sunlight.night.value * 0.78
   }

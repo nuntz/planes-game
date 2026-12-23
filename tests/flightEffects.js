@@ -90,7 +90,9 @@ test('wingtip vapor stays attached in a roll and never draws a line back to a cr
 test('only a centered pass emits wing sparks, which stay at the passing pose and expire on retry', () => {
   const scene = new T.Scene()
   const effect = gateSparks(scene)
-  const plane = { userData: { span: 6, tip: [0.2, 0.5] } }
+  const plane = new T.Group()
+  plane.userData = { span: 6, tip: [0.2, 0.5] }
+  plane.scale.setScalar(2.5)
   const s = { x: 80, y: 90, z: 10, time: 7, heading: 0.4, pitch: 0, bank: 0, roll: 0, speed: 62 }
   const sparks = scene.children[0]
   effect.emit(s, plane, '')
@@ -103,6 +105,7 @@ test('only a centered pass emits wing sparks, which stay at the passing pose and
   effect.update(s, true)
   assert.equal(sparks.visible, true)
   assert.equal(sparks.position.x, 80)
+  assert.deepEqual(sparks.material.uniforms.tip.value.toArray(), [15, 0.5, 1.25])
   effect.update(s, false)
   effect.update(s, true)
   assert.equal(sparks.visible, false)
@@ -151,7 +154,8 @@ test('the display jets lead their smoke through a climb and replay seeks restore
 
 test('chase camera shifts into a turn but keeps its heading and centres on landing', () => {
   const camera = new T.PerspectiveCamera(56, 1.6)
-  const plane = { userData: { span: 6 } }
+  const plane = new T.Group()
+  plane.userData.span = 6
   const s = { x: 0, z: 1100, plane: 0 }
   function look(altitude, bank, orbit = 0) {
     const gear = { altitude, heading: 0, pitch: 0 }

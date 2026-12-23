@@ -60,6 +60,9 @@ export const fleet = names.map((name, i) => {
   return {
     name,
     frame,
+    // Airliners share the fleet's modelling units. Give their cabins and
+    // wings regional jet dimensions in the world, including in traffic.
+    modelScale: frame === 7 ? 2.5 : 1,
     propulsion: [3, 7, 8, 10].includes(frame) ? 'jet' : frame === 4 ? 'glider' : 'prop',
     paint,
     ...frames[frame],
@@ -299,6 +302,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   root.userData.id = id
   root.userData.propellers = []
   const { frame: f, name, number, propulsion } = fleet[id]
+  root.scale.setScalar(fleet[id].modelScale)
   root.userData.livery = livery
   root.userData.propulsion = propulsion
   const paint = new T.Color(p)

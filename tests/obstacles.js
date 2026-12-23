@@ -51,6 +51,21 @@ test('the lagoon bungalows and jetty are solid with room to fly between the roof
   assert.equal(obstacles.check(s, sky), 'Cabin')
 })
 
+test('scenery collisions reach the scaled airliner cabin and wingtips', () => {
+  const post = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 0.1))
+  const contact = createObstacles((s, sky, visit) => visit(post, 'Post'))
+  const hit = (x, y, z) => {
+    const s = { ...launch(-1, 7), x: 0, y: 100, z: 0, heading: 0 }
+    post.position.set(x, s.y + y, z)
+    contact.begin(s)
+    return contact.check(s, sky)
+  }
+  assert.equal(hit(0, 2, 0), 'Post')
+  assert.equal(hit(0, 3, 0), undefined)
+  assert.equal(hit(18, 1.65, 4.5), 'Post')
+  assert.equal(hit(20, 1.65, 4.5), undefined)
+})
+
 test('cutter collisions follow the moving rig, leaving room beside and above the sails', () => {
   assert.equal(pass(sailApproach()), 'Sailboat')
   assert.equal(pass(sailApproach(38, -3)), 'Sailboat')

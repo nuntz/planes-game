@@ -392,7 +392,11 @@ function depthView(size, width, layer, depth, matrix, distance = 1950, range = 4
   camera.layers.set(layer)
   const map = depthMap(camera, size, depth, matrix)
   return {
-    draw(renderer, scene, center, direction) {
+    draw(renderer, scene, center, direction, scale = 1) {
+      if (camera.zoom !== 1 / scale) {
+        camera.zoom = 1 / scale
+        camera.updateProjectionMatrix()
+      }
       camera.position.copy(center).addScaledVector(direction, distance)
       camera.lookAt(center)
       map.draw(renderer, scene)
@@ -535,7 +539,7 @@ export function shadowPass(renderer, scene, projector) {
   })
   depth.defaultAttributeValues = { region: [0] }
   depth.onBeforeCompile = (shader) => vegetationShader(shader, sunlight)
-  return (position, freeFlight, time, ground = 0, focus = position) => {
+  return (position, freeFlight, time, ground = 0, focus = position, scale = 1) => {
     sunlight.planeCenter.value.copy(position)
     scene.overrideMaterial = depth
     hills(focus, freeFlight, time)
@@ -545,7 +549,7 @@ export function shadowPass(renderer, scene, projector) {
     close(focus, ground)
     depth.polygonOffsetFactor = 1.3
     beacon.draw(renderer, scene, sunlight.beaconPower.value > 0)
-    plane.draw(renderer, scene, position, sunlight.sunDir.value)
+    plane.draw(renderer, scene, position, sunlight.sunDir.value, scale)
     scene.overrideMaterial = null
     renderer.setRenderTarget(null)
   }

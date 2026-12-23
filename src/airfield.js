@@ -12,6 +12,8 @@ import { lighthouseIslets } from './relief.js'
 import { height, runwaySize, TAU, turnout } from './world.js'
 
 const finish = sunlit(new T.MeshLambertMaterial({ vertexColors: true }), true)
+// The simplified fuselage uses inward-facing triangles, as it does in flight.
+const parkedFinish = sunlit(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 // Keep the runway in the airfield batch. Coordinates are local so the
 // touchdown marks and paving joints line up at every airport.
 const runway = finish.clone()
@@ -97,12 +99,12 @@ const white = 0xfffae5,
 
 // Pose the same undercarriage used by arrivals, then bake the stationary
 // parts together. The tire contact plane is the top of the west apron.
-function parkedPlane(id, z) {
+function parkedPlane(id, x, z) {
   const spec = fleet[id]
   const plane = airplane(id, true)
   stationaryPropellers(plane)
   const gear = attachGear(plane, spec)
-  const depth = gear ? 1.81 : axleHeight(tailDown)
+  const depth = gear ? 1.81 * plane.scale.x : axleHeight(tailDown)
   if (!gear) plane.rotation.x = tailDown
   plane.position.y = 18.68 + depth
   gear?.(1, 0, 0)
@@ -115,9 +117,9 @@ function parkedPlane(id, z) {
     g.deleteAttribute('uv')
     parts.push(g.applyMatrix4(part.matrixWorld))
   })
-  const parked = new T.Mesh(mergeGeometries(parts), finish)
+  const parked = new T.Mesh(mergeGeometries(parts), parkedFinish)
   parked.userData.obstacle = 'Parked plane'
-  parked.position.set(-43, 0.095 + depth, z)
+  parked.position.set(x, 0.095 + depth, z)
   parked.rotation.y = -Math.PI / 2
   parked.layers.enable(sceneryLayer)
   return parked
@@ -237,9 +239,19 @@ export function airfield(p, i) {
     const z = j * 100
     box(0xb8bfb9, -59, 0, z + 30, 17, 0.23, 4)
     box(0xb8bfb9, -65, 0, z + 27, 5, 0.23, 6)
+    // Leave floatplanes in the harbors. Give airliners a wide stand
+    // between hangars, clear of the runway edge and the baggage cart.
+    const id = i * 5 + j + 3
+    const parked = fleet[id].frame === 6 ? id + 5 : id
+    const large = fleet[parked].modelScale > 1
+    const x = large ? -47 : -43
+    const stand = large ? (j < 0 ? -150 : 150) : z
+    const width = large ? 21 : 9.5
+    const length = large ? 29 : 13
+    g.add(parkedPlane(parked, x, stand))
     for (const side of [-1, 1]) {
-      box(white, -43, 0.13, z + side * 9.5, 13, 0.05, 0.22)
-      box(white, -36.5, 0.13, z + side * 8, 0.22, 0.05, 3)
+      box(white, x, 0.13, stand + side * width, length, 0.05, 0.22)
+      box(white, x + length / 2, 0.13, stand + side * (width - 1.5), 0.22, 0.05, 3)
     }
   }
   mark('Hangar')
@@ -249,9 +261,6 @@ export function airfield(p, i) {
     for (const s of [-1, 1]) bulbs.push([-52.7, 8.28, z + s * 13, 0xffca7a])
     box(yellow, -45, 0.135, z, 19, 0.12, 0.44)
     box(yellow, -39, 0.135, z, 0.25, 0.12, 17)
-    // Leave the floatplanes in the harbors.
-    const id = i * 5 + j + 3
-    g.add(parkedPlane(fleet[id].frame === 6 ? id + 5 : id, z))
   }
   mark('Control tower')
   controlTower(at(-65, -320), roof, (x, y, z) => bulbs.push([x - 65, y, z - 320, 0xff3827]))

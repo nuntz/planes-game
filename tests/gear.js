@@ -215,10 +215,10 @@ test('a saved flare levels the wings and straightens before one main-wheel conta
   }
 })
 
-test('rotation raises the nose wheel while the mains carry the plane, then unloads both struts', () => {
-  const s = park(launch(0), 0)
-  const plane = airplane(0, true)
-  const gear = attachGear(plane, fleet[0])
+for (const id of [0, 7]) test(fleet[id].name + ' raises the nose wheel before unloading both main struts', () => {
+  const s = park(launch(0, id), 0)
+  const plane = airplane(id, true)
+  const gear = attachGear(plane, fleet[id])
   const tires = plane.getObjectsByProperty('name', 'tire')
   const bottom = (i) => new T.Box3().setFromObject(tires[i], true).min.y
   const step = (n) => {
@@ -229,6 +229,8 @@ test('rotation raises the nose wheel while the mains carry the plane, then unloa
     gear(pose.travel, pose.time, s.speed)
     plane.updateMatrixWorld()
   }
+  step(0)
+  for (const i of [0, 1, 2]) close(bottom(i), 18.68, 0.012)
   step(78)
   assert.ok(plane.rotation.x > 0.09)
   close(s.pitch, 0)
@@ -238,6 +240,30 @@ test('rotation raises the nose wheel while the mains carry the plane, then unloa
   step(30)
   assert.ok(s.pitch > 0 && plane.rotation.x > s.pitch)
   for (const i of [0, 1, 2]) assert.ok(bottom(i) > 19)
+})
+
+test('airliner clearance blends into the approach and follows the wheels through touchdown', () => {
+  const s = { ...launch(-1, 7), ...fields[0], y: 30, pitch: -0.25, speed: 44, heading: 0 }
+  const plane = airplane(7, true)
+  const gear = attachGear(plane, fleet[7])
+  let last = playerGear(s).altitude
+  assert.equal(advance(s, { brake: true }, 1 / 60), 'landed')
+  for (let i = 0; i < 160; i++) {
+    const pose = playerGear(s)
+    assert.ok(Math.abs(pose.altitude - last) < 0.3)
+    last = pose.altitude
+    plane.position.y = last
+    plane.rotation.x = pose.pitch
+    gear(pose.travel, pose.time, s.speed)
+    plane.updateMatrixWorld()
+    const tires = plane.getObjectsByProperty('name', 'tire')
+    for (const tire of tires) {
+      const y = new T.Box3().setFromObject(tire, true).min.y
+      assert.ok(y >= 18.65)
+      if (i === 159) close(y, 18.68, 0.02)
+    }
+    advance(s, {}, 1 / 60)
+  }
 })
 
 test('fixed-wheel planes raise their tails before liftoff and floatplanes rise onto the step', () => {

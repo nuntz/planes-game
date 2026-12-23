@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { airplane } from './planes.js'
+import { runwayOffset } from './gear.js'
 import { Trace } from './traffic.js'
 
 // The scenery builder merges nearby parts into a single draw. Bound short
@@ -98,7 +99,7 @@ export function createObstacles(...sources) {
         .makeEmpty()
         .expandByPoint(start)
         .expandByPoint(trace.end[i])
-        .expandByScalar(trace.hull[i][3])
+        .expandByScalar(trace.radiusAt(i))
       bounds.union(box)
     }
     local.copy(bounds).applyMatrix4(inverse.copy(matrix).invert())
@@ -112,7 +113,7 @@ export function createObstacles(...sources) {
         face.makeEmpty().expandByPoint(triangle.a).expandByPoint(triangle.b).expandByPoint(triangle.c)
         if (!face.intersectsBox(bounds)) continue
         for (let i = 0; i < trace.hull.length; i++) {
-          if (face.intersectsBox(sweeps[i]) && touches(starts[i], trace.end[i], trace.hull[i][3])) {
+          if (face.intersectsBox(sweeps[i]) && touches(starts[i], trace.end[i], trace.radiusAt(i))) {
             hit = label
             return true
           }
@@ -166,8 +167,10 @@ export function createObstacles(...sources) {
   }
   function sample(s) {
     player.position.copy(s)
+    player.position.y += runwayOffset(s)
     player.rotation.set(s.pitch, -s.heading, -s.bank - s.roll, 'YXZ')
     trace.sample(player)
+    player.position.y = s.y // Keep the flight coordinates for the next continuity check.
   }
   function begin(s) {
     step++
@@ -177,7 +180,7 @@ export function createObstacles(...sources) {
       player = airplane(s.plane, true)
       player.userData.id = s.plane
       trace = new Trace(player)
-      trace.radius = Math.max(...trace.hull.map((ball) => ball[3]))
+      trace.radius = Math.max(...trace.hull.map((ball) => ball[3])) * player.scale.x
       for (let i = starts.length; i < trace.hull.length; i++) {
         starts.push(new T.Vector3())
         sweeps.push(new T.Box3())

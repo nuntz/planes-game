@@ -397,7 +397,9 @@ export function createView(canvas, quality = 'auto') {
       const id = pace.plane ?? 1
       if (rival.userData.id !== id) {
         rival.userData.id = id
-        rival.geometry = airplane(id, true).children[0].geometry
+        const model = airplane(id, true)
+        rival.geometry = model.children[0].geometry
+        rival.scale.copy(model.scale)
       }
       rival.material.color.set(pace.plane === undefined ? 0xffce30 : 0x53ffe9)
       rival.material.opacity =
@@ -487,7 +489,7 @@ export function createView(canvas, quality = 'auto') {
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
     scene.traverseVisible(updateTransform)
     if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
-    shadows(player.position, exploring(s), sky.dayTime, ground, focus)
+    shadows(player.position, exploring(s), sky.dayTime, ground, focus, player.scale.x)
     contacts(camera.position)
     reflectSea(camera, t, !!studio)
     const clouds = land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))

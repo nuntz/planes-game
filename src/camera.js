@@ -25,6 +25,7 @@ export function pilotView(camera, plane, yaw, pitch) {
   const airliner = fleet[plane.userData.id].frame === 7
   camera.position
     .set(0, airliner ? 1.65 : 1.49, airliner ? -4.05 : -1.74)
+    .multiply(plane.scale)
     .applyQuaternion(plane.quaternion)
     .add(plane.position)
   camera.quaternion.copy(plane.quaternion)
@@ -41,7 +42,7 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   const back =
     (mode === 'Wide' ? 27 : mode === 'Overhead' ? 15 : 17.6) *
       Math.max(1, 1.33 / camera.aspect) *
-      Math.max(1, plane.userData.span / 6.5) +
+      Math.max(1, plane.userData.span / 6.5) * plane.scale.x +
     (crash?.age || 0) * 10
   const low = gear.down || gear.departing || s.afloat || fleet[s.plane].frame === 6
   const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
@@ -115,7 +116,7 @@ export class PhotoCamera {
       camera.rotation.set(this.pitch, -this.yaw, 0, 'YXZ')
     } else if (this.mode === 'Orbit') {
       const radius =
-        19 * this.distance * Math.max(1, 1.24 / camera.aspect) * Math.max(1, plane.userData.span / 6)
+        19 * this.distance * Math.max(1, 1.24 / camera.aspect) * Math.max(1, plane.userData.span / 6) * plane.scale.x
       camera.rotation.set(this.pitch, -gear.heading - this.yaw, 0, 'YXZ')
       p.set(0, 0, radius).applyQuaternion(camera.quaternion).add(plane.position)
       aboveGround(p, 1)
@@ -125,7 +126,7 @@ export class PhotoCamera {
       // timestamp always gives the same pan, independent of playback speed.
       const shot = Math.floor(seconds / 4)
       const pass = this.clip.sample(Math.min(this.clip.duration, shot * 4 + 2))
-      const side = (shot % 2 ? -1 : 1) * 36 * Math.max(1, 0.95 / camera.aspect)
+      const side = (shot % 2 ? -1 : 1) * 36 * Math.max(1, 0.95 / camera.aspect) * plane.scale.x
       p.set(pass.x + side * Math.cos(pass.heading), pass.y + 6, pass.z + side * Math.sin(pass.heading))
       aboveGround(p, 3)
       camera.lookAt(plane.position)

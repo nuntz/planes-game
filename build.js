@@ -42,7 +42,8 @@ const result = await build({
             chunk.code = chunk.code
               .replace(/\n[ \t]+/g, '\n')
               .replace(/\n\/\/[^\n]*/g, '')
-              .replace(/(?<=\n)[^\n#"'`$<>\\][^\n"'`$<>\\]*[;{](?=\n)/g, (line) => line.replace(/ *([(),=*]) */g, '$1'))
+              .replace(/(?<=\n)[^\n#"'`$<>\\][^\n"'`$\\]*[;{](?=\n)/g, (line) =>
+                line.replace(/ *([(),=*;<>\[\]?:%/]) */g, '$1'))
               // Keep preprocessor lines and includes on their own lines.
               .replace(/(?<=[;{}])\n(?=[a-zA-Z}])/g, '')
       },

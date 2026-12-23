@@ -7,6 +7,7 @@ import { escortPath, flybyApproach } from './trajectory.js'
 import { target } from './flight.js'
 import { inboundSpeed, lanes, resolveFlyby } from './flyby.js'
 import { predictFlight } from './racing.js'
+import { runwayOffset } from './gear.js'
 
 export const closePass = 10
 const range = 66
@@ -19,6 +20,9 @@ export class Trace {
     this.start = this.hull.map(() => new T.Vector3())
     this.end = this.hull.map(() => new T.Vector3())
     this.valid = false
+  }
+  radiusAt(i) {
+    return this.hull[i][3] * this.scale
   }
   sample(mesh) {
     const swap = this.start
@@ -52,7 +56,7 @@ function clearance(a, b) {
       const vv = dx * dx + dy * dy + dz * dz
       const t = vv ? clamp(-(x * dx + y * dy + z * dz) / vv) : 0
       const d = Math.sqrt((x + t * dx) ** 2 + (y + t * dy) ** 2 + (z + t * dz) ** 2)
-      best = Math.min(best, d - a.hull[i][3] * a.scale - b.hull[j][3] * b.scale)
+      best = Math.min(best, d - a.radiusAt(i) - b.radiusAt(j))
       if (best <= 0) return best
     }
   }
@@ -170,11 +174,12 @@ export function createTraffic(seed) {
       } else if (fixedGear(fleet[services[i].id])) {
         p.rotation.x += tailDown * (1 - T.MathUtils.smoothstep(state.speed, 10, 25))
         p.position.y += (axleHeight(p.rotation.x) - 1.81) * (1 - T.MathUtils.smoothstep(state.y, 20.5, 23))
-      } else if (state.y < 23) {
+      } else if (state.y < 31) {
         const load = T.MathUtils.smoothstep(state.pitch, 0, 0.11)
         const age = clock - f.start
         const compression = state.phase === 'rollout' ? 0.15 * Math.exp(-5 * age) * Math.sin(12 * age) : 0
-        p.position.y += (0.24 * load - compression) * (1 - T.MathUtils.smoothstep(state.y, 20.5, 23))
+        p.position.y += 1.81 * (p.scale.x - 1) * (1 - T.MathUtils.smoothstep(state.y, 20.5, 31))
+        p.position.y += (0.24 * load - compression) * p.scale.x * (1 - T.MathUtils.smoothstep(state.y, 20.5, 23))
       }
       p.visible = p.position.distanceToSquared(s) < 6300 ** 2
       // Scheduled pilots crab into a crosswind to hold their ground track,
@@ -218,6 +223,7 @@ export function createTraffic(seed) {
       player.userData.id = s.plane
     }
     player.position.copy(s)
+    player.position.y += runwayOffset(s)
     player.rotation.set(s.pitch, -s.heading, -s.bank - s.roll, 'YXZ')
   }
 
@@ -236,9 +242,10 @@ export function createTraffic(seed) {
     if (path?.hull !== player.userData.hull) path = new Trace(player)
     path.valid = false
     path.sample(player)
+    const sweep = 10 * Math.max(player.scale.x, plane.scale.x)
     for (let i = 0; i < path.end.length; i++) {
-      path.start[i].z += 10
-      path.end[i].z -= 10
+      path.start[i].z += sweep
+      path.end[i].z -= sweep
     }
     const [x, y] = lanes[course.indexOf(plane)]
     approach.position.set(x, 1440 + y, plane.position.z)

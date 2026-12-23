@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Raycaster, Vector3 } from 'three'
+import { Box3, Group, Raycaster, Vector3 } from 'three'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
 import { build } from '../src/builds.js'
+import { regatta, sailingRoutes } from '../src/marine.js'
 
 // The full-size model uses a canvas only for wing paint and lamp halos.
 function model(t, id) {
@@ -36,6 +37,27 @@ function model(t, id) {
 const panels = (plane) => plane.children.filter((c) => c.userData.hinge)
 const aft = (mesh) => new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
 
+test('every airliner is longer than the largest sailboat in both flight and traffic', (t) => {
+  const boats = []
+  regatta(new Group(), sailingRoutes()[0], 0, boats)
+  const size = (object) => new Box3().setFromObject(object, true).getSize(new Vector3())
+  // Boats face +X and aircraft face -Z before their first flight update.
+  const longest = Math.max(...boats.map((boat) => size(boat).x))
+  for (const { id, name, type } of fleet) {
+    if (type !== 'Airliner') continue
+    const player = model(t, id)
+    // Box3 includes hidden exhaust plumes extending behind the tail.
+    player.remove(...player.children.filter((part) => part.name === 'core' || part.name === 'thrust'))
+    const traffic = airplane(id, true)
+    assert.deepEqual(player.scale, traffic.scale)
+    for (const plane of [player, traffic]) {
+      const { x, z } = size(plane)
+      assert.ok(z > longest && z < 33, name)
+      assert.ok(x > 30 && x < 41, name)
+    }
+  }
+})
+
 test('each canopy has a clear sightline and can be hidden independently of the hangar model', (t) => {
   for (const { frame, id, name } of fleet) {
     const plane = model(t, id)
@@ -51,7 +73,7 @@ test('each canopy has a clear sightline and can be hidden independently of the h
       const ray = cockpit === 'open'
         ? new Raycaster(new Vector3(side * 0.08, 1.14, -6), new Vector3(0, 0, 1))
         : frame === 7
-        ? new Raycaster(new Vector3(side * 0.21, 0.64, -6), new Vector3(0, 0, 1))
+        ? new Raycaster(new Vector3(side * 0.21, 0.64, -6).multiply(plane.scale), new Vector3(0, 0, 1))
         // The flying wings' cockpits sit almost flush with their backs.
         : new Raycaster(new Vector3(side * 0.7, cockpit === 'flush' ? 0.66 : 0.9, -0.73), new Vector3(-side, 0, 0))
       assert.equal(ray.intersectObjects(parts, false)[0]?.object.name, 'canopy', name)
@@ -250,9 +272,9 @@ test('landing lamps shine clear of the airframe ahead of every aircraft', (t) =>
     const lamps = plane.children.filter((part) => part.name === 'landing')
     assert.equal(lamps.length, 2, name)
     // The halo sits just ahead of the glass. Pilots see it from below and ahead.
-    for (const { position, children: [halo] } of lamps)
+    for (const { children: [halo] } of lamps)
       for (const pitch of [0, -0.1, -0.3]) {
-        const beam = new Raycaster(position.clone().add(halo.position), new Vector3(0, pitch, -1).normalize())
+        const beam = new Raycaster(halo.getWorldPosition(new Vector3()), new Vector3(0, pitch, -1).normalize())
         assert.equal(beam.intersectObjects(airframe, false).length, 0, name)
       }
   }

@@ -49,6 +49,8 @@ function showPlane(id, finish, still = false) {
   const { scene, camera, renderer } = preview
   if (preview.plane) scene.remove(preview.plane)
   const plane = airplane(id, false, finish)
+  // The showroom lights and turntable are sized in model coordinates.
+  plane.scale.setScalar(1)
   stationaryPropellers(plane)
   // Allow for the nearer tip swinging past the camera on a long-span glider.
   camera.position.set(0, 5.9, 13.25).multiplyScalar(Math.max(1, plane.userData.span / 6.55))
