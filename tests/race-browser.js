@@ -79,14 +79,42 @@ export default async function race(page, shot) {
   await page.click('[data-pace="best"]')
   await page.click('.pause .primary')
   await page.keyboard.down('Shift')
-  await step(17)
+  await step(4)
+  // The initial straight approach is already perfect. Leave the center clear.
+  assert.equal(await page.isVisible('#aim'), false)
+  assert.equal(await page.isVisible('#flightPath'), false)
+  assert.equal(await page.isVisible('#correction'), false)
+  await step(13)
   await page.keyboard.up('Shift')
   await page.waitForSelector('#split strong:text("Perfect")')
+  // Flying straight would cross high and right of the second center.
+  // The arrow points from its tail back down and left toward the arcs.
+  const arrow = async () => {
+    await page.waitForSelector('#correction')
+    return page.locator('#correction path').evaluate((path) => {
+      const { a, b } = path.getScreenCTM()
+      return { dx: -a, dy: -b, length: path.getBBox().width, color: getComputedStyle(path).fill }
+    })
+  }
+  const first = await arrow()
+  assert.ok(first.dx < 0 && first.dy > 0)
   assert.equal(await page.textContent('#refill'), '+10%')
   assert.equal(await page.locator('#segments .perfect').count(), 1)
   assert.match(await page.textContent('#split'), /Best/)
   assert.match(await page.textContent('#clock'), /Best/)
   await shot('perfect')
+  // A tap left brings the prediction nearer the center. Steer back
+  // past the rim for the gold warning, then restart as usual.
+  await page.keyboard.down('ArrowLeft')
+  await step(1)
+  await page.keyboard.up('ArrowLeft')
+  await step(1)
+  assert.ok((await arrow()).length < first.length)
+  await page.keyboard.down('ArrowRight')
+  await step(2)
+  await page.keyboard.up('ArrowRight')
+  await step(1)
+  assert.notEqual((await arrow()).color, first.color)
   await page.keyboard.press('Escape')
   await page.click('[data-section="settings"]')
   await page.click('[data-pace="gold"]')
@@ -110,6 +138,8 @@ export default async function race(page, shot) {
   await step(14)
   await page.mouse.up()
   await page.waitForSelector('#recover')
+  assert.equal(await page.isVisible('#correction'), false)
+  assert.equal(await page.isVisible('#aim'), false)
   await shot('miss-phone')
   await press('#recover')
   await page.waitForSelector('#launch')

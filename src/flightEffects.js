@@ -209,13 +209,14 @@ export function precisionTarget() {
     mesh,
     place(gate, radius, distance, centered) {
       mesh.visible = distance > 60 && distance < 850
-      if (!mesh.visible) return
+      if (!mesh.visible) return 0
       mesh.position.copy(gate)
       mesh.rotation.y = -gate.heading
       mesh.scale.setScalar(radius * sweetSpot)
       uniforms.locked.value = Number(centered)
       uniforms.opacity.value =
         T.MathUtils.smoothstep(distance, 60, 145) * (1 - T.MathUtils.smoothstep(distance, 640, 850))
+      return uniforms.opacity.value
     },
   }
 }

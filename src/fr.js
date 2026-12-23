@@ -119,6 +119,7 @@ export const fr = {
   'Swipe across the sky to look around. Tap the clock to change the weather.': 'Balayez le ciel pour regarder autour de vous. Touchez l’heure pour changer la météo.',
   Graphics: 'Graphismes',
   'Edge blur': 'Flou périphérique',
+  'Flight path marker': 'Vecteur vitesse',
   Auto: 'Auto',
   Light: 'Léger',
   High: 'Élevé',
@@ -474,7 +475,7 @@ export const fr = {
     'Destination : {region}. Suivez le repère doré et alignez-vous face au nord ou au sud pour atterrir.',
   'Pass within 10 m to refill half your boost. Chain close passes for up to ×5. Five near misses unlock Sundog.':
     'Passez à moins de 10 m pour récupérer 50 % de boost. Enchaînez les frôlements pour atteindre ×5. Cinq frôlements débloquent Sundog.',
-  'Aim inside the arcs to recharge boost.': 'Visez entre les arcs pour recharger le boost.',
+  'Follow the arrow through the arcs to recharge boost.': 'Suivez la flèche et passez entre les arcs pour recharger le boost.',
   'New best': 'Nouveau record',
   'Near misses': 'Frôlements',
   Closest: 'Au plus près',

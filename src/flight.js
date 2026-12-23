@@ -582,8 +582,8 @@ export function flyby(s, visited) {
 }
 export function runway(s, visited) {
   if (s.delivery?.leg && s.delivery.gate < 2) return s.delivery.leg.markers[s.delivery.gate]
-  let id = s.delivery?.to ?? s.field
-  if (id < 0 || id === undefined) {
+  let id = s.delivery?.to ?? s.field ?? -1
+  if (id < 0) {
     let distance = Infinity
     fields.forEach((p, i) => {
       let d = Math.hypot(s.x - p.x, s.z - p.z)

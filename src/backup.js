@@ -169,6 +169,7 @@ export function parseBackup(text) {
   check(['W', 'S'].includes(save.climbKey) && (save.language === undefined || languages.includes(save.language)))
   check(save.manual === undefined || typeof save.manual === 'boolean')
   check(save.edgeBlur === undefined || typeof save.edgeBlur === 'boolean')
+  check(save.flightPath === undefined || typeof save.flightPath === 'boolean')
   check(typeof save.audio === 'boolean' && typeof save.music === 'boolean')
   check(save.skyVersion === undefined || save.skyVersion === 2)
   check(numbers(save, ['dayTime', 'weatherTime']) && save.dayTime >= 0 && save.weatherTime >= 0)

@@ -26,7 +26,7 @@ import { attachGear, playerGear, trafficGear } from './gear.js'
 import { zone } from './contracts.js'
 import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
-import { aimAtGate, ringCourse } from './racing.js'
+import { aimAtGate, ringCourse, sweetSpot } from './racing.js'
 import { warmup } from './warmup.js'
 
 function updateTransform(object) {
@@ -216,7 +216,7 @@ export function createView(canvas, quality = 'auto') {
     pose = 1
   function project(point) {
     const a = v.copy(point).applyMatrix4(camera.matrixWorldInverse)
-    if (a.z > 0) return null
+    if (a.z >= -1e-6) return null
     a.applyMatrix4(camera.projectionMatrix)
     return { x: (a.x + 1) * innerWidth * 0.5, y: (1 - a.y) * innerHeight * 0.5 }
   }
@@ -235,6 +235,7 @@ export function createView(canvas, quality = 'auto') {
       alwaysRainbow,
       trailColor,
       blurEdges = false,
+      velocity,
       passes,
       pace,
       lookHeight = 0,
@@ -456,19 +457,29 @@ export function createView(canvas, quality = 'auto') {
       }
     })
     targetZone.mesh.visible = false
-    if (active && m) {
-      const sight = ringCourse(m) && aimAtGate(s, active.g, sky, m.radius)
-      active.centered = sight?.centered
-      if (ringCourse(m) && !ready && !crash && !s.parked && !s.takeoff)
-        targetZone.place(active.g, m.radius, active.d, !!active.centered)
-      active.aim = project(
-        sight?.point || {
+    if (active && m && !ready && !crash && !s.parked && !s.takeoff) {
+      if (ringCourse(m)) {
+        const sight = aimAtGate(s, active.g, sky, m.radius)
+        const opacity = targetZone.place(active.g, m.radius, active.d, !!sight?.centered)
+        if (opacity && active.pos && sight && !sight.centered) {
+          // Anchor the arrow to the scoring circle on the predicted side of
+          // the miss. Project in the gate plane so oblique approaches and
+          // banked cockpit views keep the same alignment as the arcs.
+          const error = sight.offset / m.radius
+          const edge = project(v.lerpVectors(active.g, sight.point, sweetSpot / error))
+          if (edge) active.correction = { edge, error, opacity }
+        }
+      } else {
+        active.aim = project({
           x: s.x + 300 * Math.sin(s.heading) * Math.cos(s.pitch),
           z: s.z - 300 * Math.cos(s.heading) * Math.cos(s.pitch),
           y: s.y + 300 * Math.sin(s.pitch),
-        },
-      )
+        })
+      }
     }
+    // Project a direction, independent of camera position or zoom distance.
+    // Free flight can have no target at all after visiting every airfield.
+    const path = velocity && !s.parked && !s.takeoff && project(v.copy(camera.position).add(velocity))
     const focus = lens?.mode === 'Free' ? camera.position : player.position
     const rich = sunlight.rich.value
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
@@ -487,7 +498,7 @@ export function createView(canvas, quality = 'auto') {
     grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds })
     grade.render(scene, camera, rich, lens, edge, shutter)
     if (ready && !studio) warm(s)
-    return crash ? undefined : active
+    return { active: crash ? undefined : active, path }
   }
   function pass(s) {
     sparks.emit(s, livePlane, missions[s.id].route[s.progress - 1].action)

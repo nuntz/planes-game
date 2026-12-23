@@ -80,6 +80,7 @@ function pilot() {
 test('backup round trips both checkpoints and best runs without copying unrelated storage', () => {
   const save = pilot()
   save.edgeBlur = false
+  save.flightPath = false
   const storage = memory()
   storage.setItem('unrelated', 'private')
   const best = launch(0)
@@ -158,6 +159,7 @@ test('broken files and unsafe nested fields are rejected before any storage chan
   for (const damage of [
     (b) => b.version++,
     (b) => (b.save.edgeBlur = 'yes'),
+    (b) => (b.save.flightPath = 'yes'),
     (b) => (b.save.flight.plane = 999),
     (b) => (b.save.flight.progress = 9),
     (b) => (b.save.flight.x = null),

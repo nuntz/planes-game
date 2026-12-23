@@ -11,6 +11,7 @@ import {
   settlements,
   height,
   flightSurface,
+  runwayApproach,
   bearing,
   clamp,
   turn,
@@ -21,7 +22,7 @@ import { exploring, landmarks, postcards, discoveryPosition } from './explore.js
 import { chartColor } from './land.js'
 import { network } from './routes.js'
 import { ringGlyph } from './ringSymbols.js'
-import { split, raceTime, ringCourse } from './racing.js'
+import { split, raceTime, ringCourse, sweetSpot } from './racing.js'
 import { flybyScore, lanes, maxMultiplier } from './flyby.js'
 
 export const $ = (id) => document.getElementById(id)
@@ -106,6 +107,11 @@ export function setupHUD() {
    <i>${icon('school')}</i><span><b data-i18n>Flight school</b><small data-i18n>Takeoff & landing</small></span>${icon('arrow')}
  </button>
  <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
+ <svg id="correction" aria-hidden="true" hidden><path/></svg>
+ <svg id="flightPath" aria-hidden="true" hidden viewBox="0 0 36 24">
+   <path id="vector" d="M23 13a5 5 0 1 0-10 0 5 5 0 1 0 10 0M3 13h10m10 0h10M18 8V3"/>
+   <use href="#vector"/>
+ </svg>
  <canvas id="compass" width="680" height="118"></canvas>
  <nav>
  <button class="glass" data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span data-i18n>Hangar</span><b id="total"></b></button>
@@ -514,8 +520,23 @@ function schoolHUD(s, mode, save, ready) {
   setText(coach.querySelector('strong'), title)
   setText(coach.querySelector('.tip'), tip)
 }
+function showCorrection(cue, center) {
+  const arrow = $('correction')
+  arrow.toggleAttribute('hidden', !cue)
+  if (!cue) return
+  const { edge, error, opacity } = cue
+  const angle = Math.atan2(edge.y - center.y, edge.x - center.x)
+  // Grow from a small pointer just outside Perfect to full length at
+  // the rim. Keep length independent of how close the ring looks.
+  const amount = clamp((error - sweetSpot) / (1 - sweetSpot))
+  const length = 14 + Math.min(34, innerHeight * 0.05) * amount
+  arrow.firstChild.setAttribute('d', `M5 10L14 3V8H${length}V12H14V17Z`)
+  arrow.style.transform = `translate(${edge.x}px, ${edge.y}px) rotate(${angle}rad)`
+  arrow.style.fill = error >= 1 ? gold : 'white'
+  arrow.style.opacity = opacity
+}
 let old = ''
-export function updateHUD(s, active, save, ready, crash, traffic, sky, record, device, connected) {
+export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky, record, device, connected) {
   $('album').hidden = !exploring(s)
   if (exploring(s)) setText($('album').lastElementChild, save.cards.length + ' / ' + postcards.length)
   setText($('localTime'), fmt(sky.hour * 60).padStart(5, '0'))
@@ -692,16 +713,13 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
       : record ? tr('Best') + ' ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
     clock.classList.toggle('personal', !!record)
   }
-  $('aim').hidden = ready || !m || !active?.aim || s.parked || s.takeoff || (active.d < 30 && m.kind !== 3)
-  if (active?.aim) {
-    $('aim').classList.toggle('centered', !!active.centered)
-    $('aim').style.top = active.aim.y + 'px'
-    $('aim').style.left = active.aim.x + 'px'
-  }
   compass(s)
   radar(s, g, traffic, save.cards)
+  const status = landingStatus(s)
+  let vector = !m && path
   const marker = $('marker')
   marker.hidden = !active || s.parked || s.takeoff
+  let correction
   let alert = ''
   let retry = ''
   if (active && !s.parked && !s.takeoff) {
@@ -717,6 +735,10 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
     const edge = action || danger ? 88 : g.region !== undefined || symbol ? 60 : 48
     const outside =
       !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
+    // Keep visible mission targets clear. Allow the flight path marker
+    // when the pilot breaks away to land with a mission still in progress.
+    if (path && outside && s.pitch <= 0 && (status || runwayApproach(s))) vector = path
+    if (!outside) correction = active.correction
     const x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
     // Leave the objective panel clear on narrow portrait screens.
     const top = innerHeight <= 520 ? 54 : symbol && innerWidth < 620 ? 165 : 109
@@ -759,8 +781,15 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
         alert = tr('{reason} · {key} to retry (+4 s)', { reason: retry, key: mode === 'gamepad' ? 'X' : 'R' })
     }
   }
+  showCorrection(correction, active?.pos)
+  $('flightPath').toggleAttribute('hidden', !vector)
+  if (vector) $('flightPath').style.transform = `translate(${vector.x}px,${vector.y}px)`
+  $('aim').hidden = !active?.aim || !!vector || (active.d < 30 && m.kind !== 3)
+  if (active?.aim) {
+    $('aim').style.top = active.aim.y + 'px'
+    $('aim').style.left = active.aim.x + 'px'
+  }
   if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
-  const status = landingStatus(s)
   const landing = landingHints[status]
   wheels.classList.toggle('warning', status === 'wheelsDown' || status === 'wheelsUp')
   if (landing !== undefined) alert = tr(landing)

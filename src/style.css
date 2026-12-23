@@ -1122,18 +1122,39 @@ body[data-input='gamepad'] #touch {
   border-radius: 50%;
   border: 2px solid white;
 }
-#aim.centered i {
-  background: #63ffdb;
-  box-shadow:
-    0 0 0 3px #063959c9,
-    0 0 10px #63ffdb;
-}
 #aim:before,
 #aim:after {
   content: '';
   height: 2px;
   width: 15px;
   background: #fff;
+}
+#flightPath {
+  position: absolute;
+  top: -13px;
+  left: -18px;
+  width: 36px;
+  height: 24px;
+  fill: none;
+  stroke: #092341;
+  stroke-width: 4px;
+  stroke-linecap: round;
+  opacity: 0.78;
+}
+#flightPath use {
+  stroke: #afffe8;
+  stroke-width: 2px;
+}
+#correction {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  width: 52px;
+  height: 20px;
+  transform-origin: left center;
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-linejoin: round;
 }
 #ping {
   position: fixed;

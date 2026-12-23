@@ -1,14 +1,17 @@
 {
   "en": [
-    "Gliders now settle into a steadier descent. They sink least just above stall speed and lose height faster the quicker they fly, so slow down to climb and speed up to cover ground.",
-    "Thermals under the clouds now fade at dusk and stop at night. After dark, look for lift on windward slopes."
+    "On ring courses, an arrow replaces the center cursor. It turns gold if you’re going to miss, gets shorter as you line up and disappears when the arcs turn mint green.",
+    "In free flight and deliveries, a small circle with wings shows your direction of travel, including wind drift. You can hide it under Settings → Flight path marker.",
+    "Gliders sink least just above stall speed and lose height faster at higher speeds. Thermals fade at dusk. At night, look for lift on windward slopes."
   ],
   "fr": [
-    "Les planeurs descendent maintenant de façon plus marquée. Ils chutent le moins juste au-dessus de la vitesse de décrochage et perdent de l’altitude plus vite en accélérant : ralentissez pour monter, accélérez pour avancer.",
-    "Les ascendances sous les nuages faiblissent maintenant au crépuscule et cessent la nuit. Dans l’obscurité, cherchez les ascendances sur les pentes au vent."
+    "Dans les missions avec anneaux, une flèche remplace le curseur central. Elle devient dorée si vous risquez de manquer l’anneau, raccourcit à mesure que vous vous alignez et disparaît quand les arcs deviennent vert menthe.",
+    "En vol libre et lors des livraisons, un petit cercle ailé indique votre trajectoire en tenant compte du vent. Vous pouvez le masquer dans Réglages → Vecteur vitesse.",
+    "Les planeurs perdent le moins d’altitude juste au-dessus de la vitesse de décrochage et descendent plus vite en accélérant. Les thermiques faiblissent au crépuscule. La nuit, cherchez les ascendances sur les pentes au vent."
   ],
   "es": [
-    "Los planeadores ahora descienden de forma más marcada. Pierden menos altura justo por encima de la velocidad de pérdida y más cuanto más rápido vuelan: frena para subir y acelera para avanzar.",
-    "Las corrientes ascendentes bajo las nubes ahora se debilitan al atardecer y desaparecen de noche. A oscuras, busca corrientes ascendentes en las laderas de barlovento."
+    "En las misiones con aros, una flecha sustituye al cursor central. Se vuelve dorada si vas a fallar el aro, se acorta a medida que te alineas y desaparece cuando los arcos se vuelven de color verde menta.",
+    "En vuelo libre y en las entregas, un pequeño círculo con alas indica tu trayectoria teniendo en cuenta el viento. Puedes ocultarlo en Ajustes → Vector de velocidad.",
+    "Los planeadores pierden menos altura justo por encima de la velocidad de pérdida y descienden más rápido al acelerar. Las térmicas se debilitan al atardecer. De noche, busca corrientes ascendentes en las laderas de barlovento."
   ]
 }

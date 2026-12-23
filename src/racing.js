@@ -67,7 +67,8 @@ export function aimAtGate(s, g, sky, radius) {
   const hit = predictFlight(s, sky, 6, side)
   if (!hit) return
   const point = { x: hit.x, y: hit.y, z: hit.z }
-  return { point, centered: dist(point, g) <= radius * sweetSpot }
+  const offset = dist(point, g)
+  return { point, offset, centered: offset <= radius * sweetSpot }
 }
 
 // Splits include penalties. A retry keeps earlier gates but breaks the chain.

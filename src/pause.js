@@ -75,7 +75,7 @@ function flight(s, save, sky, camera) {
               'Pass within 10 m to refill half your boost. Chain close passes for up to ×5. Five near misses unlock Sundog.',
             )
           : mission
-            ? tr(mission.description) + (ringCourse(mission) ? ' ' + tr('Aim inside the arcs to recharge boost.') : '')
+            ? tr(mission.description) + (ringCourse(mission) ? ' ' + tr('Follow the arrow through the arcs to recharge boost.') : '')
             : s.field >= 0
               ? tr('Fly over a runway below 110 m to earn a plane')
               : tr('Follow the turquoise diamonds to collect postcards.')
@@ -186,6 +186,7 @@ function settings(s, save, hasGhost) {
       ['high', 'High'],
     ])}
     ${row('edgeblur', 'Edge blur', save.edgeBlur === false ? 'off' : 'on', toggle)}
+    ${row('flightpath', 'Flight path marker', save.flightPath === false ? 'off' : 'on', toggle)}
     ${row('runway', 'Takeoff and landing', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}

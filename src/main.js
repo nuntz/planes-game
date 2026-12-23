@@ -54,6 +54,7 @@ const save = {
   pace: 'best',
   quality: 'auto',
   edgeBlur: true,
+  flightPath: true,
   manual: false,
   skyVersion: 2,
   dayTime: (dayLength * times.Day) / 24,
@@ -451,6 +452,7 @@ document.addEventListener('click', (e) => {
     'pace' in data ||
     'music' in data ||
     'edgeblur' in data ||
+    'flightpath' in data ||
     'runway' in data ||
     'quality' in data
   ) {
@@ -460,6 +462,8 @@ document.addEventListener('click', (e) => {
       save.manual = data.runway === 'manual'
     } else if ('edgeblur' in data) {
       save.edgeBlur = data.edgeblur === 'on'
+    } else if ('flightpath' in data) {
+      save.flightPath = data.flightpath === 'on'
     } else if ('quality' in data) {
       save.quality = data.quality
       view.setQuality(save.quality)
@@ -840,6 +844,7 @@ let elapsed = 0,
   stallBuzz = 0,
   saveAt = 0,
   painted = false
+const velocity = { x: 0, y: 0, z: 0 }
 addEventListener('resize', () => { painted = false })
 function frame(t) {
   let dt = clamp((t - last) / 1000, 0, 0.2)
@@ -892,8 +897,15 @@ function frame(t) {
         if (!command) break
         tickWeather(save, step, sky, contractSky())
         // Reserve the training corridor. Other pilots remain visible.
-        const { x, z } = s
+        const { x, y, z } = s
         const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
+        // Use the last physics step, including wind and sink. Ignore any
+        // rounding remainder after the final full step of the frame.
+        if (step > 1e-8) {
+          velocity.x = (s.x - x) / step
+          velocity.y = (s.y - y) / step
+          velocity.z = (s.z - z) / step
+        }
         logStep(log, s, event, sky, step, x, z)
         if ((s.stalled || s.buffet > 0.2) && t >= stallBuzz) {
           buzz(s.stalled ? 180 : 90, s.stalled ? 0.38 : 0.26 * s.buffet)
@@ -1031,7 +1043,7 @@ function frame(t) {
           : pacePlane(s)
     const live = !ready && !panel && !crash
     const passes = observe(s, sky, live)
-    const active = view.render(pose, elapsed, dt, sky, courier.equipped, {
+    const guidance = view.render(pose, elapsed, dt, sky, courier.equipped, {
       ready,
       mode,
       orbit,
@@ -1040,6 +1052,7 @@ function frame(t) {
       alwaysRainbow: save.rainbow,
       trailColor,
       blurEdges: live && save.edgeBlur,
+      velocity: live && save.flightPath && !s.run && !s.lesson ? velocity : null,
       passes,
       pace,
       lookHeight,
@@ -1057,7 +1070,7 @@ function frame(t) {
         3200,
       )
     motor(s, live, sky, view.soundScene, call)
-    updateHUD(pose, active, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
+    updateHUD(pose, guidance, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)
     painted = true
   }
   requestAnimationFrame(frame)

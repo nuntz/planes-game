@@ -119,6 +119,8 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 
 Press **C**, use **Y / △** on a controller or tap the eye button in **Pause → Flight** to change views. **Cockpit** follows the aircraft through a full roll. Use the right stick, Alt-drag or swipe to look out a side window or down at the controls.
 
+The **flight path marker** is a small mint circle with wings. It shows your current direction of travel over the ground, including wind drift, climb and sink. In a crosswind it can sit to one side of the nose. It appears in free flight and deliveries, and when you turn away from a mission target to land. It gives you a reference on approach without predicting where you’ll touch down. Hide it under **Pause → Settings → Flight path marker**.
+
 Each of the 67 aircraft has its own cockpit. The windscreen and panel follow the airframe, and the trim matches your current paint. Try Sunbeam’s brass gauges on walnut, Firefly’s carbon dash or Gull’s glass flight deck. Every panel shows speed, attitude, altitude and heading. On navigation screens, the top points along your heading, each ring adds 2 km and the small rectangles mark runways.
 
 Press **V** or choose **Pause → Photo mode** to freeze the world. Drag to orbit the plane. Scroll or pinch to move closer. Choose **Free** to detach at the current angle, then fly the camera down a valley or ahead of the plane.
@@ -300,7 +302,7 @@ Each of the 54 flights awards a different aircraft on first completion. Pick a r
 
 Look for a white symbol beside the distance to the active ring. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost gates also carry a badge you can see ahead of time. Look for a chequered rim at the finish.
 
-Aim inside the four white arcs for a **Perfect** pass. The arcs and sight turn mint when your current path and the wind line you up within 30% of the ring radius from center. A check mark on a pink or blue ring tells you when your roll or boost is ready.
+Aim inside the four arcs for a **Perfect** pass. As you approach, a small arrow beside the arcs shows which way to steer. It’s gold if your current controls and the wind would take you outside the ring, white if you’d pass inside the rim. The arrow gets shorter as you line up. Within 30% of the ring radius from center, it disappears and the arcs turn mint. A check mark on a pink or blue ring tells you when your roll or boost is ready.
 
 Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successive ring, up to a full tank. Mint segments mark perfect passes. A gold segment means you cleared the ring outside the center and broke the streak. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
