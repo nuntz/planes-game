@@ -60,6 +60,13 @@ export default async function landing(page, shot) {
 
   // The same 130 m of pavement can stop a cruising Firefly only when dry.
   await page.addInitScript(({ key, flight }) => {
+    // With a level nose on short final, the slow manual wing should
+    // settle on the runway without the assisted flare or a dive input.
+    if (sessionStorage.getItem('manualFinal')) {
+      Object.assign(flight, { y: 27, speed: 36, z: flight.z + 310, manual: true })
+      localStorage.setItem(key, JSON.stringify({ flight, manual: true, audio: false }))
+      return
+    }
     const wetness = Number(sessionStorage.getItem('wetStrip') || 0)
     sessionStorage.setItem('wetStrip', '1')
     localStorage.setItem(key, JSON.stringify({ flight, audio: false, wetness }))
@@ -68,6 +75,17 @@ export default async function landing(page, shot) {
   await page.waitForSelector('#notice:text("Clear to land")')
   await page.reload()
   await page.waitForSelector('#notice:text("Runway too short")')
+  await page.evaluate(() => sessionStorage.setItem('manualFinal', '1'))
+  await page.reload()
+  await page.waitForSelector('#hud')
+  await page.keyboard.down('Space')
+  await page.waitForSelector('#title:text("On runway")')
+  await page.keyboard.up('Space')
+  await page.keyboard.press('p')
+  const manual = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).flight, key)
+  assert.ok(manual.parked && !manual.crashes && manual.manual && !manual.penalty)
+  assert.equal(manual.landing.drop, 0)
+  assert.ok(manual.landing.speed > 30 && manual.landing.speed < 41)
 }
 
 // Hold the side view and advance on the flight clock rather than wall time.

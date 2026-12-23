@@ -2,7 +2,7 @@ import { cumulus, cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
-import { airMotion, glideSink, minSink } from '../src/dynamics.js'
+import { airMotion, flyStep, glideSink, minSink } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
 import { conditions, dayLength, forecast, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
@@ -36,6 +36,46 @@ test('a sustained manual pull spends speed and loses energy to induced drag', ()
   fly(s, 2, { steer: 1, lift: 0.3 })
   assert.ok(s.speed < 58 && s.y > 1300)
   assert.ok(s.y + s.speed ** 2 / 19.62 < initial - 2)
+})
+
+test('a slow manual approach needs nose-up trim, then breaks and recovers when unloaded', () => {
+  const final = { ...high(), speed: 36, manual: true }
+  const level = fly({ ...final }, 0.5, { brake: 1 })
+  assert.equal(level.pitch, 0)
+  assert.ok(level.verticalSpeed < -3)
+  const held = fly({ ...final }, 0.5, { lift: 0.17, brake: 1 })
+  assert.ok(held.pitch > 0.1 && Math.abs(held.verticalSpeed) < 0.5)
+  while (!held.stalled && held.time < 15) advance(held, { lift: 0.3, brake: 1 }, dt)
+  assert.ok(held.stalled && held.pitch > 0.16 && held.buffet === 1)
+  fly(held, 4)
+  assert.ok(!held.stalled && held.speed > 48 && held.separation < 0.001)
+})
+
+test('clean sea-level manual lift breaks at the listed speed and sustains the rated climb', () => {
+  for (const p of fleet) {
+    for (const factor of [0.999, 1.001]) {
+      const s = { ...high(p.id), manual: true, y: 0, speed: p.stall * factor, liftRatio: 1 }
+      flyStep(s, {}, dt)
+      assert.equal(!!s.stalled, factor < 1, p.name)
+    }
+    if (!p.climb) continue
+    // Trim at best climb speed. Hold the same pitch as the test stand
+    // measures vertical speed and any change in kinetic energy.
+    const speed = 0.635 * p.speed
+    const liftRatio = (p.stall / speed) ** 2
+    const trim = (p.stall / p.speed) ** 2
+    const pitch = Math.asin(p.climb / speed) + 0.21 * (liftRatio - trim) / (1 - trim)
+    let lift = 0
+    while (0.68 * lift + 0.38 * lift ** 3 < pitch) lift += 0.0001
+    assert.ok(lift < 1)
+    const s = { ...high(p.id), y: 0, speed, pitch, liftRatio, manual: true }
+    for (let i = 0; i < 120; i++) {
+      s.y = 0
+      s.time += dt
+      flyStep(s, { lift }, dt)
+    }
+    assert.ok(Math.abs(s.speed - speed) < 0.05 && Math.abs(s.verticalSpeed - p.climb) < 0.1, p.name)
+  }
 })
 
 test('assisted Firefly reproduces all eight pre-Manual First Flight crossings', () => {

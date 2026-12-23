@@ -136,7 +136,9 @@ const verticalLift = (bank) => Math.max(0.45, Math.cos(bank))
 function updateStall(s, p, pitch, dt, headGust) {
   const weight = s.delivery?.cargo === 'Heavy' ? 1.2 : 1
   const pull = clamp(1.6 * (pitch - s.pitch), -0.8, 1.2)
-  const load = (Math.cos(s.pitch) + pull) / verticalLift(s.bank)
+  // The manual polar uses a 1 g reference for steady flight. A pull
+  // increases both the requested lift coefficient and induced drag.
+  const load = ((s.manual ? 1 : Math.cos(s.pitch)) + pull) / verticalLift(s.bank)
   // The wing sees a change in dynamic pressure before the aircraft
   // accelerates with the air mass. Never add the prevailing headwind.
   const flow = Math.max(s.speed + headGust, 1)
@@ -148,12 +150,15 @@ function updateStall(s, p, pitch, dt, headGust) {
   if (s.liftRatio < 0.84 && s.pitch <= 0) s.stalled = false
   s.buffet = clamp((s.liftRatio - 0.78) / 0.22)
   s.separation = mix(s.separation ?? 0, s.stalled ? 1 : 0, 1 - Math.exp(-4 * dt))
-  return weight * (1 + pull) / verticalLift(s.bank)
+  return weight * load
 }
 
 function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   let bank = steer * 1.02
   let pitch = lift * (lift > 0 && s.delivery?.cargo === 'Heavy' ? 0.45 : 0.68)
+  // Reserve the end of the stick for zoom climbs. The faster types
+  // need more than 45 degrees nose-up to reach their best climb.
+  if (s.manual && lift > 0 && s.delivery?.cargo !== 'Heavy') pitch += 0.38 * lift ** 3
   let headGust = 0
   if (air.exposure) {
     const sin = Math.sin(s.heading),
@@ -222,7 +227,7 @@ function manualAcceleration(s, p, boost, brake, load, draft) {
   // Brake selects approach power. The two analogue triggers interpolate
   // either side of normal power, with full boost limited by engine rating.
   const boosted = s.boost ? +boost : 0
-  s.throttle = 1 - 0.5 * brake + boosted * p.acceleration / normal
+  s.throttle = 1 - 0.57 * brake + boosted * p.acceleration / normal
   let thrust = normal * s.throttle
   if (s.near && !s.stalled && !boosted && !brake) {
     const match = Math.max(51, 1.15 * p.stall / Math.sqrt(verticalLift(s.bank)))
@@ -269,10 +274,7 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.12 - 0.046 * Math.max(0, clearance - 2))
   const cushion = clamp((16 - clearance) / 14)
   const gliding = !p.climb && !s.boost
-  // At idle the aeroplane settles even with its nose level. A small
-  // positive pitch in ground effect lets the pilot bleed off the sink.
-  const idleSink = s.manual && !arc ? 3 * brake * clamp((40 - clearance) / 20) : 0
-  const sink = (gliding ? glideSink(s.speed) : idleSink) * (1 - 0.45 * cushion)
+  const sink = gliding ? glideSink(s.speed) * (1 - 0.45 * cushion) : 0
   const draft = slipstream(s, lead)
   s.drafting = draft > 0.15
   const turnDrag = s.bank ** 2 * (gliding ? 1.3 : 7) * (1 - 0.6 * draft)
@@ -283,7 +285,12 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   s.speed = clamp(s.speed + acceleration * dt, p.stall * 0.5, p.topSpeed)
   // With flow separated the aircraft falls away below the nose. Use
   // that path for the energy exchange as well as position.
-  const path = s.pitch - 0.26 * s.separation
+  // Measure incidence relative to the trimmed cruise attitude. The
+  // filtered lift demand reaches the break at about 12 degrees above
+  // trim. Scripted arcs already specify their tangent and reset stall.
+  const trim = (p.stall / p.speed) ** 2
+  const alpha = s.manual ? 0.21 * clamp((s.liftRatio - trim) / (1 - trim)) : 0
+  const path = s.pitch - alpha - 0.26 * s.separation
   const horizontal = s.speed * Math.cos(path)
   const vertical = s.speed * Math.sin(path)
   const rise = Math.min(2450 - s.y, (vertical < 0 ? vertical * (1 - 0.38 * cushion) : vertical) * dt)
