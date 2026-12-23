@@ -22,18 +22,22 @@ function aboveGround(p, height) {
   p.y = Math.max(p.y, flightSurface(p.x, p.z) + height)
 }
 
-export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank, crash) {
+export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank, crash, reduced = false) {
   const { altitude, pitch } = gear
+  const t = crash && !reduced ? crash.age : 0
+  const pull = 1 - Math.exp(-t * 3)
+  const sweep = (s.bank < 0 ? -1 : 1) * 0.59 * pull * t
+  const kick = t * Math.exp(-11 * t)
   const back =
     (mode === 'Wide' ? 27 : mode === 'Overhead' ? 15 : 17.6) *
       Math.max(1, 1.33 / camera.aspect) *
       Math.max(1, plane.userData.span / 6.5) * plane.scale.x +
-    (crash?.age || 0) * 10
+    (pull * 10 + t * 3 - kick * 55) * plane.scale.x
   const low = gear.down || gear.departing || s.afloat || fleet[s.plane].frame === 6
   const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
   // Follow the half roll around to the outbound heading, including
   // during replay where only the final aircraft attitude is available.
-  const heading = (gear.course ?? gear.heading) + orbit + (Math.cos(pitch) < 0 ? gear.bank : 0)
+  const heading = (gear.course ?? gear.heading) + orbit + sweep + (Math.cos(pitch) < 0 ? gear.bank : 0)
   // Slide slightly into the turn so the nose leads the tail while the
   // sight stays on course. Release the offset for manual looks and landings.
   const lead =
@@ -43,7 +47,8 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   // Let the nose move against a steady horizon. Keep the usual camera
   // response to pilot input and follow only 15% of gust-induced pitch.
   const viewPitch = pitch - 0.85 * (s.gustPitch ?? 0)
-  const theta = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - Math.sin(viewPitch) * follow
+  const chase = 0.31 - lookHeight + (mode === 'Overhead' ? 0.38 : 0) - Math.sin(viewPitch) * follow
+  const theta = mix(chase, 0.36, pull)
   camera.position.set(
     s.x - Math.sin(heading + lead) * back * Math.cos(theta),
     altitude + Math.sin(theta) * back,
@@ -51,7 +56,15 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   )
   aboveGround(camera.position, 3)
   const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
-  camera.rotation.set(-look + 0.166, -heading, bank, 'YXZ')
+  camera.rotation.set(-look + 0.166 - 0.085 * pull, -heading, bank * (1 - pull), 'YXZ')
+  if (t) {
+    // Follow the wreck's forward momentum as the camera swings out.
+    const travel = (s.flipLevel !== undefined ? 5 : clamp(s.speed * 0.065, 2, 7)) * plane.scale.x * pull
+    camera.rotateY(Math.sin(sweep + orbit) * travel / back)
+    const down = s.splashLevel === undefined ? 0 : Math.atan2(altitude - s.splashLevel, back)
+    camera.rotateX(kick * Math.sin(t * 55) - down * (1 - Math.exp(-18 * t)) * 0.74)
+    camera.rotateZ(kick * Math.sin(t * 32))
+  }
 }
 
 export class PhotoCamera {

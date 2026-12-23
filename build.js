@@ -50,6 +50,16 @@ const result = await build({
       },
     },
     {
+      // Three registers every shader by name, even when its material is
+      // tree-shaken. We use Phong and Lambert, so let Rollup drop the
+      // lighting and transmission chunks exclusive to Standard and Physical.
+      name: 'unused-physical-shaders',
+      transform(code, id) {
+        if (!id.endsWith('/three/build/three.module.js')) return
+        return code.replace(/^\s*(?:lights_physical|transmission)_\w+: \w+,/gm, '')
+      },
+    },
+    {
       // Minified code has line breaks only inside its templates. Drop the
       // indentation and comments of the shaders, which the minifier keeps, and
       // the spaces inside plain statements. Preprocessor lines need theirs.

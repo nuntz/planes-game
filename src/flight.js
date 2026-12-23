@@ -280,7 +280,7 @@ function checkContact(s, traffic, sky, obstacles, ground) {
   const encounter = ground || obstacle ? undefined : traffic?.check(s, sky)
   if (ground || obstacle || encounter === 'collision') {
     s.crashes++
-    if (traffic) traffic.impact = { ...s, obstacle }
+    if (traffic) traffic.impact = { ...s, obstacle, splashLevel: ground ? waterLevel(s.x, s.z) : undefined }
     resetLeg(s)
     traffic?.reset(s)
     return encounter === 'collision' ? 'collision' : 'crash'

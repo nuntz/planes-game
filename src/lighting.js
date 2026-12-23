@@ -66,6 +66,7 @@ export const sunlight = {
   cloud: { value: 0 },
   cloudMask: { value: null },
   immersion: { value: 0 },
+  blast: { value: new T.Vector4(0, 0, 0, 0) },
   flash: { value: 0 },
   drift: { value: new T.Vector2() },
   wash: { value: new T.Vector3() },
@@ -184,6 +185,7 @@ uniform highp sampler2DShadow hillsDepth, nextDepth, closeDepth, wingDepth;
 uniform mat4 hillsMatrix, nextMatrix, closeMatrix, wingMatrix;
 uniform float shadowBlend, closeStrength;
 uniform vec3 sunDir, planeCenter;
+uniform vec4 blast;
 uniform float time, rain, visibility, lamps;
 ${skyGradientGLSL}
 uniform vec2 drift;
@@ -300,6 +302,11 @@ export function sunlit(material, windows = false) {
       shader.fragmentShader.replace('#include <fog_fragment>', '').replace(
         '#include <opaque_fragment>',
         `outgoingLight *= lightFilter(sunPosition);
+        if(blast.w>0.) {
+          vec3 delta = sunPosition-blast.xyz;
+          float glow = max(0.,1.-dot(delta,delta)*blast.w);
+          outgoingLight += vec3(1.65,.32,.038)*glow*glow*(.24+diffuseColor.rgb);
+        }
         #if defined(LAMBERT) || defined(PHONG)
         outgoingLight += vec3(1.,.94,.78)*(.10+diffuseColor.rgb*.77)*landingLight(sunPosition);
         float beam = beaconLight(sunPosition);

@@ -993,7 +993,9 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
       root.userData.propellers.push([x, twin ? y : 0, z])
     }
   }
-  root.add(simple ? new T.Mesh(mergeGeometries(parts), mat) : new T.Mesh(finished(parts), aged))
+  const shellMesh = simple ? new T.Mesh(mergeGeometries(parts), mat) : new T.Mesh(finished(parts), aged)
+  shellMesh.name = 'skin'
+  root.add(shellMesh)
   root.userData.span = span
   root.userData.hull = hull
   cache.set(key, root)

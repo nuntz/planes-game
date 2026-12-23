@@ -291,7 +291,6 @@ export function createView(canvas, quality = 'auto') {
     const flip = crash?.pose.flipLevel !== undefined
     player.visible = (!crash || flip) && !lens?.hidePlane
     if (!studio && (ready || crash)) player.surfaces()
-    burst(flip ? null : crash)
     if (!studio) {
       sparks.update(s, !crash && !ready && !s.done && !reducedMotion.matches)
       mist(s, flip ? crash.age : touchdownAge(s), fleet[s.plane], (!crash || flip) && !reducedMotion.matches)
@@ -334,6 +333,7 @@ export function createView(canvas, quality = 'auto') {
       }
     })
     player.updateMatrixWorld()
+    burst(crash, player, reducedMotion.matches)
     if (!studio) {
       jetTrail(player, sky, player.userData.propulsion === 'jet')
       const span = player.userData.span
@@ -353,7 +353,7 @@ export function createView(canvas, quality = 'auto') {
     camera.fov = inside ? 72 : 56 + angle
     if (lens) lens.place(camera, player, gear, s, studio.time)
     else if (inside) pilotView(camera, player, orbit, lookHeight)
-    else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash)
+    else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash, reducedMotion.matches)
     if (inside) cabin ??= cockpit(scene)
     cabin?.update(inside && player.visible, camera, player, s)
     camera.updateProjectionMatrix()

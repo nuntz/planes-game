@@ -1001,8 +1001,8 @@ function frame(t) {
             s.delivery.crashed = true
           }
           buzz(290, 0.86)
-          if (save.audio) impactSound()
           crash = { pose: view.traffic.impact, age: 0, owner: s, midair: event === 'collision' }
+          if (save.audio) impactSound(crash.pose.splashLevel !== undefined)
           clear()
           persist()
           break

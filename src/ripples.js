@@ -40,4 +40,5 @@ export function ripples(root, spots) {
   mesh.userData.effect = true
   mesh.userData.site = true
   root.add(mesh)
+  return mesh
 }

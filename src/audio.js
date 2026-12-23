@@ -386,16 +386,42 @@ export function tyreSound(skid) {
   source.stop(t + 0.5)
 }
 
-export function impactSound() {
+export function impactSound(water) {
   if (!ctx || !enabled) return
-  const t = ctx.currentTime,
-    source = ctx.createBufferSource()
-  source.buffer = noiseBuffer
-  const volume = gain(output, 0.24)
-  volume.gain.exponentialRampToValueAtTime(0.0001, t + 1.2)
-  const rumble = filter(volume, 'lowpass', 2500)
-  rumble.frequency.exponentialRampToValueAtTime(95, t + 0.54)
-  source.connect(rumble)
-  source.start(t)
-  source.stop(t + 1.2)
+  const now = ctx.currentTime
+  function burst(delay, attack, duration, level, from, to, type) {
+    const t = now + delay
+    const source = ctx.createBufferSource()
+    source.buffer = noiseBuffer
+    const volume = gain(output, 0)
+    volume.gain.setValueAtTime(0, t)
+    volume.gain.linearRampToValueAtTime(level, t + attack)
+    volume.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    const band = filter(volume, type, from)
+    band.frequency.setValueAtTime(from, t)
+    band.frequency.exponentialRampToValueAtTime(to, t + duration * 0.62)
+    source.connect(band)
+    source.start(t, delay * 2)
+    source.stop(t + duration)
+  }
+  burst(0, 0.004, 0.31, 0.23, 4200, 380, 'lowpass')
+  burst(0.035, 0.043, 1.29, 0.58, 820, 80, 'lowpass')
+  if (water) {
+    burst(0.05, 0.22, 1.28, 0.29, 780, 4300, 'bandpass')
+    burst(0.59, 0.13, 0.74, 0.15, 3600, 900, 'bandpass')
+    return
+  }
+  const bass = ctx.createOscillator()
+  bass.frequency.setValueAtTime(144, now)
+  bass.frequency.exponentialRampToValueAtTime(37, now + 0.34)
+  const boom = gain(output, 0)
+  boom.gain.linearRampToValueAtTime(0.21, now + 0.023)
+  boom.gain.exponentialRampToValueAtTime(0.0001, now + 1.2)
+  bass.connect(boom)
+  bass.start(now)
+  bass.stop(now + 1.2)
+  // Secondary ignition and the lighter crackle of flying fragments.
+  burst(0.26, 0.024, 0.88, 0.38, 1700, 155, 'lowpass')
+  for (let i = 0; i < 8; i++)
+    burst(0.12 + i * 0.092 + 0.03 * Math.cos(i * 4), 0.003, 0.17, 0.09 - i * 0.008, 4600, 720, 'bandpass')
 }
