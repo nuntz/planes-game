@@ -40,17 +40,18 @@ export function skyDome() {
     return vec2(dot(v,east),dot(v,cross(east,axis)));
   }
 
+  // Both discs span the same angle. Only the low sun flattens.
+  const float radius=.05;
   vec3 sunshine(vec3 sky, vec3 v, float g, float pixel) {
     float low=1.-smoothstep(.13,.53,solar.y);
-    float radius=mix(.056,.102,low);
     vec2 p=face(v,solar);
     float d=length(p);
-    float r=d/radius;
+    float r=length(vec2(p.x,p.y*(1.+.13*low)))/radius;
     float aa=.68*pixel/radius;
     vec3 warmth=mix(vec3(1.,.88,.6),vec3(1.,.43,.095),low);
     float power=1.-smoothstep(.30,.99,night);
     // A broad warm aureole and a narrow, intensely lit inner fringe.
-    float gap=max(0.,r-1.);
+    float gap=max(0.,d/.062-1.);
     vec3 glow=warmth*(.27*pow(g,14.)+.33*exp2(-1.75*gap));
     glow+=mix(vec3(1.,.96,.76),vec3(1.,.69,.18),low)*.65*exp2(-7.*gap);
     if (d<.56 && r>.94) {
@@ -60,7 +61,7 @@ export function skyDome() {
       float dust=sin(19.*a+.1*time)*sin(31.*a-.14*time);
       float flare=(.18*sharp+.66*pow(rays,35.)+.085*dust)*exp2(-gap*.97);
       float band=exp2(-abs(p.y)*117.)*exp2(-d*6.);
-      glow+=warmth*(flare+1.3*band)*(1.-smoothstep(.26,.55,d));
+      glow+=warmth*.36*(flare+1.3*band)*(1.-smoothstep(.26,.55,d));
       // A faint spectrum around the sun in high ice haze.
       if(rich) {
         vec3 ring=(d-vec3(.363,.375,.387))*48.;
@@ -70,12 +71,12 @@ export function skyDome() {
     sky+=glow*power;
     if(r>1.+aa) return sky;
 
-    // Amber near the limb, lemon and hot ivory toward the crown.
+    // The lower limb reddens first near the horizon.
     float limb=sqrt(max(0.,1.-r*r));
     float height=.5+.5*p.y/radius;
-    vec3 gold=mix(vec3(1.65,.33,.036),vec3(2.45,1.14,.32),smoothstep(0.,.78,height));
-    gold+=vec3(.25,.38,.63)*smoothstep(.28,1.,height)*limb;
-    vec3 disc=mix(vec3(2.1,1.85,1.28),gold,low)*(.79+.21*limb);
+    vec3 hot=mix(vec3(2.1,1.85,1.28),vec3(2.5,1.22,.40),low);
+    hot=mix(hot,vec3(2.1,.60,.12),low*.6*(1.-smoothstep(0.,.9,height)));
+    vec3 disc=hot*(.74+.26*limb);
     if(low>.01) {
       // Wind draws thin horizontal veils across the low sun.
       vec2 h=vec2(v.x*7.-drift.x*.00024,v.y*103.);
@@ -99,9 +100,12 @@ export function skyDome() {
     float bowl=1.-smoothstep(.68-w,.68+w,r);
     return (.22-.26*wall)*rim+(.21*wall-.13)*bowl;
   }
-  vec3 moonlight(vec2 q, float aa) {
+  vec3 moonlight(vec2 q, float aa, vec3 sky) {
     vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q))));
-    float light=dot(n,vec3(-.62,.37,.692));
+    // Keep the gibbous phase, turning its bright side toward the sun.
+    vec2 s2=normalize(face(solar,lunar));
+    const float e=2.34;
+    float light=dot(n,vec3(s2*sin(e),-cos(e)));
     vec2 p=q*(1.21-.21*n.z);
     float stone=wisps(p*7.)*.63+wisps(p*18.)*.37;
     vec2 coast=p+.115*vec2(stone-.5,wisps(p*9.)-.5);
@@ -112,7 +116,7 @@ export function skyDome() {
     seas=min(seas,sea(coast,vec2(.43,.11),vec2(.24,.2)));
     seas=min(seas,sea(coast,vec2(.74,.36),vec2(.105,.14)));
     float maria=1.-smoothstep(.74,1.13,seas+.42*(stone-.5));
-    vec3 rock=mix(vec3(1.16,1.12,.98),vec3(.44,.6,.72),maria);
+    vec3 rock=mix(vec3(1.10,1.08,1.02),vec3(.56,.58,.62),maria);
     rock*=.91+.36*(stone-.5);
     if(rich) {
       vec2 delta=p-vec2(-.19,-.54);
@@ -127,26 +131,28 @@ export function skyDome() {
       rock+=crater(p,vec2(.12,-.36),.062,aa);
       rock+=crater(p,vec2(.72,-.07),.09,aa);
     }
-    float lit=smoothstep(-.08,.12,light);
-    vec3 earthshine=vec3(.048,.115,.27);
-    vec3 direct=mix(vec3(.33,.49,.8),vec3(1.,1.04,1.18),smoothstep(-.09,.67,light));
-    return rock*mix(earthshine,direct,lit)+vec3(.2,.37,.59)*pow(1.-n.z,3.);
+    float lit=smoothstep(-.03,.07,light);
+    float warm=.7*(1.-smoothstep(.1,.45,lunar.y));
+    vec3 direct=mix(vec3(1.,1.02,1.08),vec3(1.12,.93,.70),warm)*(.86+.14*smoothstep(0.,.8,light));
+    vec3 earthshine=rock*vec3(.06,.09,.19);
+    return mix(max(sky,earthshine),rock*direct,lit);
   }
 
   vec3 moonrise(vec3 sky, vec3 v, float m, float pixel) {
-    float radius=.086;
-    vec2 q=face(v,lunar)/radius;
-    float r=length(q);
+    vec2 p=face(v,lunar);
+    float d=length(p);
+    float r=d/radius;
     float aa=.68*pixel/radius;
-    float gap=max(0.,r-1.);
+    float gap=max(0.,d/.07-1.);
     float strength=smoothstep(.23,.94,night);
     vec3 bloom=vec3(.19,.41,.86)*(.25*pow(m,24.)+.20*exp2(-1.8*gap));
     bloom+=vec3(.43,.79,1.)*.48*exp2(-7.*gap);
-    float halo=(r-4.25)*3.2;
+    float halo=(d-.3655)/.027;
     bloom+=vec3(.016,.034,.055)*exp2(-halo*halo);
-    sky+=strength*bloom;
+    bloom=mix(bloom,vec3(dot(bloom,vec3(.2126,.7152,.0722))),.3);
+    sky+=strength*.85*bloom;
     if(r>1.+aa) return sky;
-    return mix(sky,moonlight(q,aa),strength*(1.-smoothstep(1.-aa,1.+aa,r)));
+    return mix(sky,moonlight(p/radius,aa,sky),strength*(1.-smoothstep(1.-aa,1.+aa,r)));
   }
 
   void main(){

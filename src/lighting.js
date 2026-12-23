@@ -252,7 +252,8 @@ vec3 lightFilter(vec3 p) {
   }
   float bankShadow=cloudShadow(p);
   vec3 shadow = mix(vec3(.36,.51,.79), vec3(.49,.44,.65), dusk);
-  return mix(vec3(1.), shadow, max(relief, plane)*(1.-.8*cloud)) * (1.-bankShadow*vec3(.32,.245,.16)*(1.-cloud));
+  return mix(vec3(1.), shadow, max(relief, plane)*(1.-.8*cloud))
+       * (1.-smoothstep(.1,.7,bankShadow)*vec3(.58,.50,.38)*(1.-cloud));
 }
 `
 
