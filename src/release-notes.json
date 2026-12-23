@@ -1,17 +1,17 @@
 {
   "en": [
-    "On ring courses, an arrow replaces the center cursor. It turns gold if you’re going to miss, gets shorter as you line up and disappears when the arcs turn mint green.",
-    "In free flight and deliveries, a small circle with wings shows your direction of travel, including wind drift. You can hide it under Settings → Flight path marker.",
-    "Gliders sink least just above stall speed and lose height faster at higher speeds. Thermals fade at dusk. At night, look for lift on windward slopes."
+    "Wind holds a steadier direction, strengthens as you climb and reaches the runway. Take off and land into the wind for a shorter roll. Wet runways need more room to stop.",
+    "A head-on gust can lift the nose. Keep a little extra speed in case the wind drops. Expect bumps in clouds and around thermals, and downdraughts in a Squall.",
+    "In Manual, aim into the crosswind to keep your flight path along the runway. Drifting sideways at touchdown can cause a bounce and cost Fragile cargo smoothness."
   ],
   "fr": [
-    "Dans les missions avec anneaux, une flèche remplace le curseur central. Elle devient dorée si vous risquez de manquer l’anneau, raccourcit à mesure que vous vous alignez et disparaît quand les arcs deviennent vert menthe.",
-    "En vol libre et lors des livraisons, un petit cercle ailé indique votre trajectoire en tenant compte du vent. Vous pouvez le masquer dans Réglages → Vecteur vitesse.",
-    "Les planeurs perdent le moins d’altitude juste au-dessus de la vitesse de décrochage et descendent plus vite en accélérant. Les thermiques faiblissent au crépuscule. La nuit, cherchez les ascendances sur les pentes au vent."
+    "Le vent garde une direction plus stable, se renforce en altitude et souffle jusqu’à la piste. Décollez et atterrissez face au vent pour raccourcir le roulage. Sur piste mouillée, prévoyez plus de distance pour freiner.",
+    "Une rafale de face peut lever le nez de l’avion. Gardez un peu de vitesse en réserve si le vent faiblit. Attention aux turbulences dans les nuages et autour des thermiques, et aux courants descendants par temps de grain.",
+    "Avec les décollages et atterrissages manuels, orientez le nez vers le vent pour suivre l’axe de la piste. Une dérive latérale au toucher des roues peut provoquer un rebond et secouer le fret fragile."
   ],
   "es": [
-    "En las misiones con aros, una flecha sustituye al cursor central. Se vuelve dorada si vas a fallar el aro, se acorta a medida que te alineas y desaparece cuando los arcos se vuelven de color verde menta.",
-    "En vuelo libre y en las entregas, un pequeño círculo con alas indica tu trayectoria teniendo en cuenta el viento. Puedes ocultarlo en Ajustes → Vector de velocidad.",
-    "Los planeadores pierden menos altura justo por encima de la velocidad de pérdida y descienden más rápido al acelerar. Las térmicas se debilitan al atardecer. De noche, busca corrientes ascendentes en las laderas de barlovento."
+    "El viento mantiene un rumbo más estable, aumenta al subir y llega hasta la pista. Despega y aterriza contra el viento para acortar el recorrido. En pista mojada necesitas más espacio para frenar.",
+    "Una ráfaga de frente puede levantar el morro. Mantén algo de velocidad de reserva por si amaina el viento. Hay turbulencias en las nubes y alrededor de las térmicas, y corrientes descendentes durante una borrasca.",
+    "En modo Manual, apunta el morro hacia el viento para seguir el eje de la pista. Si te desplazas de lado al tocar tierra, puedes rebotar y perder suavidad con la carga frágil."
   ]
 }

@@ -174,7 +174,11 @@ At dusk, look for the red-and-white lighthouse on the east shore of Azure Bay an
 
 Tap the time in the top right or choose **Pause → Weather** to jump to dawn, day, sunset or night. You can also choose clear skies, a breeze, showers, mist or a squall. The cycles continue from your selection outside delivery contracts. Skies are clear or breezy 90% of the time. Showers, mist and squalls each come around once every 36 minutes, with at least nine minutes of fair flying between fronts. Changes blend in over 16 seconds.
 
-The arrow beside the wind speed points where the air is pushing you relative to your heading. Aim a little into the wind to stay on course. Gusts can tip a wing, turn the plane or lift the nose. Make small corrections with the stick or short key taps. Gliders react more than jets, and the effects ease near the ground so you can line up for landing. Choose **Clear** for calm practice or **Squall** for the strongest gusts.
+The wind arrow shows where the air is pushing you relative to your heading. Each front holds a fairly steady direction, with small swings in gusts. Wind strengthens as you climb. At 10 m above the ground you still feel about half its strength, so keep aiming a little into the wind all the way down. **Clear** gives you calm practice. **Crosswind** contracts keep the wind blowing across the runway.
+
+A head-on gust can lift the nose. When it dies away, the wing can stall if you’re flying too slowly. Keep some extra speed on a gusty approach and use small corrections. Gliders react more than jets. Expect bumps inside clouds and around the edges of thermals. In a **Squall**, watch for sudden downdraughts under rain clouds.
+
+Take off and land into the wind for a shorter ground roll. A tailwind takes more pavement, and wet runways need extra braking room even after the rain stops. In **Manual**, aim into the crosswind until the flight path marker tracks along the strip. Drifting sideways at touchdown can bounce you back into the air and cost **Fragile** cargo smoothness. **Assisted** handles the last correction for you.
 
 You can fly through the clouds. Watch the wisps race past your wings as visibility drops inside a bank. When rain rolls in, the clouds spread out and their bases drop. Lightning in squalls respects the reduced motion setting on your device.
 
