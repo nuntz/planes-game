@@ -4,14 +4,9 @@ export const floatHeight = 1.85
 export const wheelDepth = 2.48
 export const waterDrag = 18
 
-// Shared by the wheel animation and the first point of water contact.
+// The contact model animates the same folding struts as the visible plane.
 export function foldAngle(travel) {
   return (1 - travel * travel * (3 - 2 * travel)) * Math.PI / 2
-}
-
-export function wheelContact(travel) {
-  const axle = wheelDepth + 0.14 - 0.31
-  return Math.max(floatHeight + 0.1, 1.6 + (axle - 1.6) * Math.cos(foldAngle(travel)) + 0.31)
 }
 
 // A coastal final may cross water for several hundred metres. Keep the

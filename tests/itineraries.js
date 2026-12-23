@@ -193,6 +193,8 @@ test('floatplanes can stop on open water and take off on their original heading'
 test('open water rejects land planes, excessive speed, bank and short shore approaches', () => {
   for (const changes of [{ plane: 0 }, { speed: 73 }, { bank: 0.7 }, { spin: 1 }]) {
     const s = { ...launch(-1, 6), x: 3150, y: 6, z: -3000, heading: 0, pitch: -0.1, speed: 32, ...changes }
+    assert.equal(advance(s, {}, 1 / 60), undefined)
+    s.y = 1.5
     assert.equal(advance(s, {}, 1 / 60), 'crash')
   }
   const s = { ...launch(-1, 6), x: 0, y: 14, z: 0, heading: -Math.PI / 2, speed: 31 }

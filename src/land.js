@@ -324,6 +324,47 @@ function clearing(x, z, r) {
 }
 const corridor = (x, z, r) => nearRoute(x, z, r) || nearStreet(x, z, r)
 const L = 1500
+// Query the triangles that were actually drawn, including subdivisions
+// along river banks. Only the two hillsides in each grid cell are indexed,
+// leaving rocks, trees and skirts to their own collision rules.
+function terrainSampler(ix, iz, m, ranges, geometry) {
+  const positions = geometry.attributes.position.array, indices = geometry.index.array
+  let last = -1
+  function sample(x, z, k) {
+    const a = indices[k] * 3, b = indices[k + 1] * 3, c = indices[k + 2] * 3
+    const x0 = positions[a], z0 = positions[a + 2]
+    const bx = positions[b] - x0, bz = positions[b + 2] - z0
+    const cx = positions[c] - x0, cz = positions[c + 2] - z0
+    const det = bx * cz - bz * cx
+    const u = ((x - x0) * cz - (z - z0) * cx) / det
+    const v = ((z - z0) * bx - (x - x0) * bz) / det
+    if (u >= 0 && v >= 0 && u + v <= 1) {
+      last = k
+      const y = positions[a + 1]
+      return y + u * (positions[b + 1] - y) + v * (positions[c + 1] - y)
+    }
+  }
+  return (x, z) => {
+    if (last >= 0) {
+      const y = sample(x, z, last)
+      if (y !== undefined) return y
+    }
+    // Jitter moves a vertex by at most 0.285 of a cell.
+    const col = (x / L - ix) * m, row = (z / L - iz) * m
+    for (let j = Math.max(0, Math.floor(row - 0.285)); j <= Math.min(m - 1, row + 0.285); j++)
+      for (let i = Math.max(0, Math.floor(col - 0.285)); i <= Math.min(m - 1, col + 0.285); i++) {
+        const start = (j * m + i) * 4
+        for (let r = start; r < start + 4; r += 2)
+          for (let k = ranges[r]; k < ranges[r + 1]; k += 3) {
+            const y = sample(x, z, k)
+            if (y !== undefined) return y
+          }
+      }
+    // Triangles entirely below sea level are omitted by the tile builder.
+    return -Infinity
+  }
+}
+
 // Yields between short stretches of work so a build can span several frames.
 function* tile(ix, iz, near) {
   // Keep the rocky summits under the towers even on the coarse distant grid.
@@ -380,6 +421,7 @@ function* tile(ix, iz, near) {
     depth = [],
     index = [],
     grid = []
+  const ranges = near && new Uint32Array(m * m * 4)
   const slopeAt = slopeField(ix * L, iz * L, L)
   // Resolve the steep banks and flat foundations that are narrower
   // than the shared slope lattice. Blend back into it at the outskirts.
@@ -652,6 +694,8 @@ function* tile(ix, iz, near) {
           // Preserve the original terrain jitter sequence for tree placement.
           if (!(y < 14 && slope > 0.76)) rng()
           rng()
+          const range = ((j - 1) * m + i - 1) * 4 + (face === cell[0] ? 0 : 2)
+          if (near) ranges[range] = faces.length
           const code = terrainStart + r.id
           if (
             nearMillStream(cx, cz, spacing * 1.5) ||
@@ -664,6 +708,7 @@ function* tile(ix, iz, near) {
           )
             hillside(a, b, c, color, code)
           else tri(a, b, c, color, code)
+          if (near) ranges[range + 1] = faces.length
         }
       }
       if (fine && h > 3 && h < 39) {
@@ -787,7 +832,11 @@ function* tile(ix, iz, near) {
       [i * (m + 1) + m, m + 1],
     ]) skirt(grid[k], grid[k + step])
   yield
-  if (faces.length) root.add(geometry({ pos, colors, normals, zones, faces, solids }))
+  if (faces.length) {
+    const mesh = geometry({ pos, colors, normals, zones, faces, solids })
+    if (near) root.terrain = terrainSampler(ix, iz, m, ranges, mesh.geometry)
+    root.add(mesh)
+  }
   yield
   trees.addTo(
     root,
@@ -984,6 +1033,10 @@ export function landscape(scene, boats) {
       spin(s.time, sky)
       visit(tower, 'Wind turbine')
     }
+  }
+  update.solids.terrain = (x, z) => {
+    const tile = getTile(Math.floor(x / L), Math.floor(z / L), true)
+    return tile.terrain?.(x, z) ?? -Infinity
   }
   return update
 }

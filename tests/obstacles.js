@@ -44,7 +44,7 @@ test('the lagoon bungalows and jetty are solid with room to fly between the roof
   assert.equal(pass(approach, 30), 'Cabin')
   assert.equal(pass({ ...approach, y: 24 }, 30), undefined)
   assert.equal(pass({ ...approach, x: -138 }, 30), undefined)
-  // The deck is below the normal six-metre water clearance.
+  // Sweep just above the water, through the deck.
   const s = { ...launch(0), x: -138, z: 5612, y: 4.5 }
   obstacles.begin(s)
   s.z -= 6
@@ -249,8 +249,10 @@ test('a level flight clears the Copper Narrows tunnel but the roof is solid', ()
 })
 
 test('inland water and lava stop a descent above the carved floor', () => {
-  assert.equal(pass({ x: 1338, z: -810, y: 412 }, 1), 'Ground')
-  assert.equal(pass({ x: 2650, z: 2930, y: 471 }, 1), 'Ground')
+  for (const [x, z, level] of [[1338, -810, 408], [2650, 2930, 467]]) {
+    assert.equal(pass({ x, z, y: level + 4 }, 1), undefined)
+    assert.equal(pass({ x, z, y: level + 1.5 }, 1), 'Ground')
+  }
 })
 
 test('the dam, chapel, outlying beacons and harbour crane have physical silhouettes', () => {
@@ -275,4 +277,18 @@ test('floats ride the Cloudmill and basalt pools without colliding with their wa
       advance(s, { lift: 1 }, 1 / 60, null, sky, obstacles)
     assert.ok(!s.afloat && !s.takeoff && !s.crashes)
   }
+})
+
+test('low passes follow the visible hillside between terrain vertices', () => {
+  const x = 357, z = 500
+  const floor = obstacles.terrain(x, z)
+  assert.ok(height(x, z) > floor + 6)
+  const ray = new T.Raycaster(new T.Vector3(x, 100, z), new T.Vector3(0, -1, 0))
+  const tile = scene.children.find(part => part.terrain && part.terrain(x, z) === floor)
+  const hits = ray.intersectObject(tile.children.find(part => part.geometry.attributes.region))
+  assert.ok(hits.some(hit => Math.abs(hit.point.y - floor) < 0.001))
+  const pilot = { ...launch(-1, 10), x, z, y: floor + 6, heading: 0, shield: 1 }
+  assert.equal(advance(pilot, {}, 1 / 60, undefined, undefined, obstacles), undefined)
+  pilot.y = floor
+  assert.equal(advance(pilot, {}, 1 / 60, undefined, undefined, obstacles), 'crash')
 })

@@ -279,6 +279,7 @@ function pontoonGear(plane, group) {
     const fork = new T.Mesh(front ? casterFork : mainFork, material)
     const wheel = new T.Mesh(tire, material)
     wheel.name = 'tire'
+    wheel.userData.radius = r
     fork.name = front ? 'caster' : 'strut'
     fork.position.x = side * 1.28
     fork.add(wheel)
@@ -345,6 +346,7 @@ function monowheel(plane, group, spec) {
   fork.position.set(0, -rise, arm)
   const wheel = new T.Mesh(monoTire, material)
   wheel.name = 'tire'
+  wheel.userData.radius = mainRadius
   fork.add(wheel)
   pivot.add(fork)
   const bay = new T.Mesh(well, material)
@@ -423,6 +425,7 @@ export function attachGear(plane, spec) {
     const fork = new T.Mesh(kit.lower, material)
     const wheel = new T.Mesh(kit.wheel, material)
     wheel.name = 'tire'
+    wheel.userData.radius = kit.r
     fork.add(wheel)
     pivot.add(fork)
     const door = new T.Mesh(doors.get(spec.paint), material)

@@ -56,6 +56,8 @@ test('waterfall lips, dry land and the lava lake do not support floats', () => {
   const lip = valleys[0].sections[770]
   assert.equal(landingStatus(approach(lip.x, lip.z, Math.PI / 2)), 'shore')
   const lava = approach(volcano.x, volcano.z, 0, 6)
+  assert.equal(advance(lava, {}, dt), undefined)
+  lava.y = volcano.level + 1.9
   assert.equal(advance(lava, {}, dt), 'crash')
 })
 

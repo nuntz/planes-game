@@ -4,6 +4,7 @@ import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
 
 export default async function landing(page, shot) {
+  if (process.argv.includes('peregrine')) return peregrine(page, shot)
   if (process.argv.includes('motion')) return motion(page, shot)
   // Approach beyond the old cutoff, with First Flight still in progress.
   const key = 'planes.airclub.v1'
@@ -138,4 +139,45 @@ async function motion(page, shot) {
   await page.mouse.up()
   await step(13, 'climb')
   assert.ok(Number(await page.locator('#alt').textContent()) > 34)
+}
+
+// Check both low passes in the built game, including streamed terrain,
+// aircraft rendering, real keyboard input and the saved flight.
+async function peregrine(page, shot) {
+  const key = 'planes.airclub.v1'
+  await page.addInitScript(key => {
+    localStorage.setItem(key, sessionStorage.getItem('peregrine'))
+  }, key)
+  for (const runway of [false, true]) {
+    const position = runway ? { ...fields[0], y: 21.4, speed: 57, pitch: -0.05 } : { x: 3150, z: -3000, y: 3 }
+    const flight = { ...launch(-1, 10), ...position, heading: 0, manual: true }
+    await page.evaluate(flight => {
+      sessionStorage.setItem('peregrine', JSON.stringify({
+        flight, plane: 10, manual: true, audio: false, quality: 'low', weatherTime: 0, dayTime: 205,
+        records: { 7: { time: 54, stars: 2 } },
+      }))
+    }, flight)
+    await reloadFlight(page)
+    await page.waitForSelector('#title:text("Free flight")')
+    if (runway) {
+      await page.waitForSelector('#notice:text("Ease back to flare")')
+      await page.keyboard.down('Space')
+      await page.waitForSelector('#title:text("On runway")')
+      await page.keyboard.up('Space')
+    } else {
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => {
+        window.lowFrames = (window.lowFrames || 0) + 1
+        return window.lowFrames >= 12
+      })
+      assert.equal(await page.textContent('#alt'), '3')
+    }
+    await shot(runway ? 'peregrine-rollout' : 'peregrine-sea')
+    await page.keyboard.press('p')
+    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).flight, key)
+    assert.equal(saved.plane, 10)
+    assert.ok(saved.manual && !saved.crashes && saved.z < flight.z - 5)
+    if (runway) assert.ok(saved.parked && saved.landing.speed > 49)
+    else assert.ok(!saved.parked && saved.y > 2 && saved.y < 4)
+  }
 }

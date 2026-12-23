@@ -580,7 +580,9 @@ test('runway advice and rollout share the same wind, wet grip and stopping margi
       const status = landingStatus(s, sky)
       const event = advance(s, { brake: 1 }, dt, undefined, sky)
       if (status === 'short') {
-        assert.equal(event, 'crash')
+        assert.equal(event, undefined) // Rejection still leaves room to go around.
+        s.y = 20.7
+        assert.equal(advance(s, { brake: 1 }, dt, undefined, sky), 'crash')
         return
       }
       assert.equal(status, 'clear')

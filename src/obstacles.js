@@ -201,5 +201,5 @@ export function createObstacles(...sources) {
       if (hit) return hit
     }
   }
-  return { begin, check }
+  return { begin, check, terrain: sources.find(source => source.terrain)?.terrain }
 }

@@ -28,6 +28,7 @@ import { goldSplit } from '../src/racing.js'
 import './studio.js'
 import './cockpit.js'
 import './gear.js'
+import './clearance.js'
 import './floats.js'
 import './surfaces.js'
 import './itineraries.js'
@@ -514,7 +515,10 @@ test('landing still rejects grass, sideways approaches, boost and overruns', () 
     { z: p.z - 430 },
   ]) {
     const s = { ...launch(-1), ...p, y: 24, speed: 31, pitch: -0.2, heading: 0, ...change }
-    assert.equal(advance(s, { boost: !!s.boost }, 1 / 60), 'crash')
+    const input = { boost: !!s.boost }
+    assert.equal(advance(s, input, 1 / 60), undefined)
+    s.y = 20
+    assert.equal(advance(s, input, 1 / 60), 'crash')
   }
 })
 

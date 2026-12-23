@@ -106,8 +106,7 @@ export function waterLevel(x, z, floor = height(x, z)) {
 }
 
 // Lava also blocks flight, but cannot support floats.
-export function flightSurface(x, z) {
-  const floor = height(x, z)
+export function flightSurface(x, z, floor = height(x, z)) {
   if ((x - volcano.x) ** 2 + (z - volcano.z) ** 2 < volcano.lakeRadius ** 2)
     return Math.max(volcano.level, floor)
   return waterLevel(x, z, floor) ?? floor

@@ -368,7 +368,7 @@ In **free flight**, explore without a timer. Choose **Fly there** to track an un
 
 **Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. The plane flares automatically, touches down on the main wheels and settles into its rollout. On takeoff, watch the nose wheel lift first. Biplanes and bush planes raise their tails as they gain speed. On land planes, retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
-**Manual runways.** Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
+**Manual runways.** Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. You can touch down at cruise speed if you have enough runway to stop. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
 
 **Amphibious floatplanes.** Each pontoon carries a main wheel and a small swivelling nose wheel. The extra weight puts Heavy cargo over the payload limit. In **Assisted**, the default, wheels lower automatically when you line up with a runway and retract after takeoff or for a water landing. The **Auto** indicator shows their position.
 
@@ -385,6 +385,8 @@ In **Manual**, press **G**, press **D-pad down** or tap the wheels button to cha
 ![The Azure Bay steam train crossing the viaduct after dark, with its headlight shining along the rails](docs/azure-bay-express.jpg)
 
 In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a middle stop and reverse at the end stations. Watch the white headlights switch to red as the other cab takes the lead. Each line has a footpath from one platform to a road. Follow delivery trucks through the forks in Azure Bay and Lavender Cape, or look for cars rounding the turning circles in Emerald Reach and Polar Sound. Headlights and lit carriage windows stand out after sunset.
+
+**Low passes.** The altimeter reads height above sea level. When you skim the water or cross a ridge, leave room for the lowest part of the plane. Banking lowers one wingtip, and a propeller or extended wheel can touch before the fuselage does.
 
 **Watch for traffic.** Red dots on the radar show planes near your altitude. Cruising planes bank into turns, climb ahead of ridges and descend on the far side. Wingtip strikes count. After a collision or terrain crash you automatically respawn with three seconds of protection from traffic and scenery. You still need to clear the ground and water. Missions keep your progress and add four seconds. The translucent pace plane is a ghost and is safe to cross.
 
@@ -457,7 +459,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs beacon` checks all three lighthouses, night approaches, mist and daylight in WebGL. Add `quick` for the initial view, runway and towers.
 - `node check.mjs shadows` measures how smoothly hangar shadows move across the runway at sunset from a fixed viewpoint. Add `ipad` to check the WebKit tablet profile.
 - `node check.mjs traffic` checks floatplane splashdown, reload and takeoff. Add `amphibious` to check the wheel controls, runway landing, flip and elevated lake landing. Add `arrivals` to capture inter-island traffic on final approach and on the ground or water.
-- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `motion` for side views of the flare, touchdown, rotation and liftoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.
+- `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `peregrine` to check a 3 m sea pass and a manual runway landing in Peregrine. Add `motion` for side views of the flare, touchdown, rotation and liftoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
 - `node check.mjs flyby` checks the approach cue, boost bonus, scorecard, instant replay, restart and saved best score.

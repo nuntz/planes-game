@@ -132,7 +132,9 @@ test('water impacts follow the surface and reduced motion suppresses shrapnel, w
   const player = airplane(0, true)
   for (const [x, z, level] of [[0, 700, 0], [-1350, -5810, 388]]) {
     const s = { ...launch(-1), x, z, y: level + 5, pitch: -0.3 }
-    const traffic = { reset() {} }
+    const traffic = { reset() {}, check() {} }
+    assert.equal(advance(s, {}, 1 / 60, traffic), undefined)
+    s.y = level + 2.4
     assert.equal(advance(s, {}, 1 / 60, traffic), 'crash')
     assert.equal(traffic.impact.splashLevel, level)
     const crash = { pose: traffic.impact, age: 0.27 }

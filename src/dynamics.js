@@ -296,10 +296,9 @@ function power(s, p, boost, brake, dt) {
 // Shared by live physics and sight prediction. Time has already advanced.
 // Only air-relative vertical travel spends energy. Moving air carries the
 // whole aircraft, so a thermal can lift a glider without slowing it down.
-export function flyStep(s, input, dt, sky, lead, alighting = false) {
+export function flyStep(s, input, dt, sky, lead, alighting = false, clearance = s.y - flightSurface(s.x, s.z)) {
   const p = fleet[s.plane]
   const { steer = 0, lift = 0, boost = 0, brake = 0 } = input
-  const clearance = s.y - flightSurface(s.x, s.z)
   const air = airMotion(s, sky, clearance)
   const thrust = power(s, p, boost, brake, dt)
   const arc = aerobatics(s, p, input, dt)

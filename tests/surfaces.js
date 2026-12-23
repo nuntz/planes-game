@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Group, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { launch } from '../src/flight.js'
+import { surfaceContact } from '../src/clearance.js'
 import { airfield } from '../src/airfield.js'
 import { photoPlanes } from '../src/photoPlanes.js'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
@@ -351,4 +353,25 @@ test('browsing the hangar releases the paint of planes seen earlier and keeps th
   }
   assert.deepEqual([...released], [0])
   assert.ok(skin(20).geometry !== first.geometry)
+})
+
+test('Peregrine surface contact follows the detailed player mesh within ten centimetres', (t) => {
+  const plane = model(t, 10)
+  for (const [pitch, bank] of [[0, 0], [-0.45, 0], [0, 0.6], [0.1, -1.2], [0, Math.PI]]) {
+    plane.rotation.set(pitch, 0, -bank, 'YXZ')
+    plane.updateMatrixWorld()
+    const v = new Vector3()
+    let bottom = Infinity
+    plane.traverseVisible(part => {
+      if (!part.isMesh || part.material.transparent) return
+      const pos = part.geometry.attributes.position
+      for (let i = 0; i < pos.count; i++)
+        bottom = Math.min(bottom, v.fromBufferAttribute(pos, i).applyMatrix4(part.matrixWorld).y)
+    })
+    const s = { ...launch(-1, 10), x: 3150, z: -3000, y: 0, pitch, bank, heading: 0 }
+    s.y = -bottom + 0.1
+    assert.equal(surfaceContact(s), undefined)
+    s.y = -bottom - 0.1
+    assert.equal(surfaceContact(s).level, 0)
+  }
 })

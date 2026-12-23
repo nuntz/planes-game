@@ -15,8 +15,10 @@ import {
 import { windExposure, turbulence } from './weather.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
-import { floatGear, floatHeight, openWater, runwayFinal, waterDrag, wheelContact } from './floats.js'
+import { floatGear, floatHeight, openWater, runwayFinal, waterDrag } from './floats.js'
 import { fleet } from './planes.js'
+import { playerGear } from './gear.js'
+import { surfaceContact } from './clearance.js'
 import { checkpoint, modelFor, trackModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
 import { flyStep, resetStall } from './dynamics.js'
 
@@ -268,19 +270,18 @@ export function landingStatus(s, sky) {
   if (s.y >= 90 || needsWheels) return
   if (Math.abs(Math.sin(s.heading)) >= 0.38) return 'align'
   if (s.manual && Math.abs(s.bank) > 0.22) return 'wings'
-  if (s.manual && s.speed > fleet[s.plane].stall + 19) return 'brake'
   // Allow the speed picked up on final, but still require room to stop.
   if (s.boost || s.speed > fleet[s.plane].speed + 6) return 'brake'
   if (rollout(s, sky).spare < 0) return 'short'
   if (s.manual && sky?.windX && Math.abs(sideSpeed(s, sky)) > 2.5) return 'drift'
   return s.manual ? 'flare' : 'clear'
 }
-function checkContact(s, traffic, sky, obstacles, ground) {
+function checkContact(s, traffic, sky, obstacles, ground, splashLevel) {
   const obstacle = ground || s.shield ? undefined : obstacles?.check(s, sky)
   const encounter = ground || obstacle ? undefined : traffic?.check(s, sky)
   if (ground || obstacle || encounter === 'collision') {
     s.crashes++
-    if (traffic) traffic.impact = { ...s, obstacle, splashLevel: ground ? waterLevel(s.x, s.z) : undefined }
+    if (traffic) traffic.impact = { ...s, obstacle, splashLevel: ground ? splashLevel : undefined }
     resetLeg(s)
     traffic?.reset(s)
     return encounter === 'collision' ? 'collision' : 'crash'
@@ -454,6 +455,11 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   }
   s.shield = Math.max(0, (s.shield || 0) - dt)
   if ((!s.takeoff || s.afloat) && !s.shield) obstacles?.begin(s)
+  // Include room for sloping ground under the outboard wing. Only build
+  // and transform the contact geometry when the flight is close to terrain.
+  const range = 32 * p.modelScale
+  const initial = s.takeoff ? Infinity : s.y - flightSurface(s.x, s.z)
+  const from = initial < range ? { ...playerGear(s), x: s.x, z: s.z } : undefined
   s.time += dt
   if (s.takeoff && manual) {
     s.crab = 0
@@ -490,7 +496,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
         s.waterLevel = level
       }
       const surface = level ?? flightSurface(s.x, s.z)
-      const contact = checkContact(s, traffic, sky, obstacles, surface >= s.y - 1.8)
+      const contact = checkContact(s, traffic, sky, obstacles, surface >= s.y - 1.8, level)
       if (contact) return contact
     }
     if (s.y >= (s.afloat ? (s.waterLevel ?? 0) + 8 : 34)) {
@@ -505,11 +511,10 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     y0 = s.y,
     z0 = s.z
   const floats = p.frame === 6
-  const approach = floats && (!boost || brake) &&
-    s.y - flightSurface(s.x, s.z) < 31 && landingStatus(s, sky) === 'water'
+  const approach = floats && (!boost || brake) && initial < 31 && landingStatus(s, sky) === 'water'
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
-  const air = flyStep(s, input, dt, sky, leader, approach)
+  const air = flyStep(s, input, dt, sky, leader, approach, initial)
   // Show only the correction left for the assist if the pilot already
   // points into wind. The captured pose continues smoothly into the flare.
   s.crab = 0
@@ -531,17 +536,23 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     s.heading = bearing(s, { x: 0, z: 0 })
     s.bank = 0
   }
-  const surface = flightSurface(s.x, s.z)
-  const onStrip = manual && s.y < 31 && runwayIndex(s) >= 0
-  const ground = onStrip ? s.y <= 20.6 : s.y < surface + 6
-  const status = onStrip && ground && landingStatus(s, sky)
-  if ((status === 'flare' || status === 'drift') && s.verticalSpeed > -12) {
+  const clearance = s.y - flightSurface(s.x, s.z)
+  const onStrip = s.y < 31 && runwayIndex(s) >= 0
+  const status = onStrip && landingStatus(s, sky)
+  // Keep the assisted flare window independent of physical contact. A
+  // rejected approach can still pass low or climb away without touching.
+  if (!manual && status === 'clear' && (clearance < 6 || s.speed <= 49) && s.pitch < 0.05)
+    return land(s, y0, sky)
+  let ground
+  if (from || clearance < range) ground = surfaceContact(s, obstacles?.terrain, from)
+  else if (s.y <= 185 || s.gear?.travel) playerGear(s)
+  if (ground?.runwayWheel && (status === 'flare' || status === 'drift') && s.verticalSpeed > -12) {
     if (status === 'flare' && s.verticalSpeed >= -3.5) return land(s, 20.6, sky)
     const side = status === 'drift' ? Math.min(9, Math.abs(sideSpeed(s, sky)) + 1) : 0
     const impact = Math.max(-s.verticalSpeed, side)
     // Return part of the impact speed. A pilot can ease off, settle,
     // or add power and climb out without recording a delivery.
-    s.y = 20.61
+    s.y += ground.depth + 0.01
     s.pitch = Math.atan2(0.58 * impact, s.speed)
     s.speed *= 0.93
     if (s.delivery?.cargo === 'Fragile') {
@@ -550,20 +561,13 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     }
     return 'bounce'
   }
-  // Preserve the gentle braking assist. At normal cruise, leave low passes
-  // alone until the step that would otherwise register a terrain strike.
-  if (!manual && (ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s, sky) === 'clear')
-    return land(s, y0, sky)
-  const level = floats && ground ? waterLevel(s.x, s.z) : undefined
-  const clearance = s.y - surface
-  const wheels = level !== undefined && s.gear.travel > 0
-  const flip = wheels && clearance <= wheelContact(s.gear.travel)
+  const level = floats && clearance < 6 ? waterLevel(s.x, s.z) : undefined
+  const waterHit = ground?.level !== undefined
+  const flip = floats && waterHit && s.gear.travel > 0
   const alighting = level !== undefined && (!boost || brake) && landingStatus(s, sky) === 'water'
-  const climbing = level !== undefined && s.pitch > 0 && clearance > 2
-
-  const strike = wheels ? flip : ground && !alighting && !climbing
-  const contact = checkContact(s, traffic, sky, obstacles, strike)
-  if (flip && traffic) traffic.impact.flipLevel = level
+  const strike = waterHit && alighting && !flip ? undefined : ground
+  const contact = checkContact(s, traffic, sky, obstacles, !!strike, strike?.level)
+  if (flip && traffic) traffic.impact.flipLevel = ground.level
   if (contact) return contact
   if (alighting && clearance <= floatHeight + 0.1) return land(s, y0, sky, level)
   if (!m) return
