@@ -102,7 +102,7 @@ export function cloudAir(s, sky) {
       // to about one radius so the cloud remains a useful landmark.
       const lean = radius * windProfile(ceiling / 2) * 0.1 * (speed > 8 ? 8 / speed : 1)
       const width = radius * (1 - 0.3 * wind)
-      if (dx * dx + dz * dz > (width + speed * lean) ** 2) continue
+      if (dx * dx + dz * dz > (Math.SQRT2 * width + speed * lean) ** 2) continue
 
       // Project once per nearby bank, in the same wrapped copy as the
       // aircraft. Every altitude in the column shares that ground source.
@@ -114,9 +114,16 @@ export function cloudAir(s, sky) {
       const offset = lean * clamp(depth / (ceiling - ground))
       const distance2 = (dx - windX * offset) ** 2 + (dz - windZ * offset) ** 2
       const core = 1 - distance2 / width ** 2
-      if (core <= 0) continue
+      if (core <= -1) continue
       const strength = clamp(depth / 130) * heating * surfaceHeating(footX, floor, footZ, water)
-      air.lift = 6 * core ** 2 * strength
+      // A soft sink ring from 1 to √2 radii. Overlapping rings never
+      // stack or cancel a neighbouring climb.
+      if (core < 0) {
+        const ring = -4 * core * (1 + core)
+        if (air.lift <= 0) air.lift = Math.min(air.lift, -1.2 * ring ** 2 * strength)
+        continue
+      }
+      air.lift = Math.max(air.lift, 6 * core ** 2 * strength)
       const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength * (1 + 0.8 * wind)
       air.turbulence = Math.max(air.turbulence, edge)
     } else if (sky.turbulence) {

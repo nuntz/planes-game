@@ -155,6 +155,23 @@ test('lift follows the upwind foot over dry land, water and snow', () => {
   assert.ok(cloudAir(bay, wind).lift > 0.9 * land)
 })
 
+test('a shallow sink ring fades with the thermal and spares Flyby Run', () => {
+  const sky = thermalSky()
+  const radius = banks[0].scale * 29
+  const s = { ...launch(0), ...fields[0], y: 520, x: fields[0].x + 1.22 * radius }
+  const sink = airMotion(s, sky, 500).y
+  assert.ok(sink < -1 && sink >= -1.5)
+  assert.ok(airMotion(s, { ...sky, mist: 1 }, 500).y > sink * 0.15)
+  assert.equal(airMotion(s, sky, 12).y, 0)
+  assert.equal(airMotion(s, { ...sky, night: 1 }, 500).y, 0)
+  assert.equal(airMotion({ ...s, run: true }, sky, 500).y, 0)
+  assert.equal(airMotion({ ...s, x: fields[0].x + 1.5 * radius }, sky, 500).y, 0)
+  // A powered aircraft crossing the entire ring at cruise loses only metres.
+  const pass = { ...s, x: fields[0].x + radius, heading: Math.PI / 2 }
+  fly(pass, 0.45 * radius / pass.speed, {}, sky)
+  assert.ok(pass.y < s.y && pass.y > s.y - 3)
+})
+
 test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
   const sky = thermalSky()
   const calm = fly(high(4), 4, { boost: true }, sky)
