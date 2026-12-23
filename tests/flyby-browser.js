@@ -40,7 +40,8 @@ export default async function flyby(page, shot) {
   await step(5)
   await page.waitForSelector('#marker[data-approach="close"]')
   await shot('flyby-close')
-  await step(8)
+  // The pass scores once the tails separate, a frame after closest approach.
+  await step(9)
   await page.keyboard.up('Shift')
   await page.waitForSelector('#split strong:text("pts")')
   const run = (await read()).flight
