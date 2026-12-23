@@ -141,17 +141,31 @@ test('wind moves the low core upwind, narrows it and roughens its edges', () => 
   assert.ok(sample(-160 + 315, 200, { ...sky, windZ: 8, speed: 8 }).lift <= 0)
 })
 
+test('lift follows the upwind foot over dry land, water and snow', () => {
+  const lift = (x, z) => cloudAir({ x, y: 650, z }, thermalSky({ x, z })).lift
+  const land = lift(fields[0].x, fields[0].z)
+  assert.ok(lift(-6000, 6000) > land && lift(4300, 470) > land)
+  for (const [x, z] of [[0, 0], [4540, 70], [-1350, -5810], [-6000, -6000]]) {
+    assert.ok(lift(x, z) < 0.3 * land)
+  }
+  // Bank and aircraft over the bay, but the westerly puts the foot on land.
+  const bay = { x: -185, y: 650, z: 540 }
+  const wind = { ...thermalSky(bay), windX: 5, speed: 5 }
+  assert.ok(lift(bay.x, bay.z) < 0.3 * land)
+  assert.ok(cloudAir(bay, wind).lift > 0.9 * land)
+})
+
 test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
-  const sky = conditions({ dayTime: 400, weatherTime: 0, driftX: 260, driftZ: -100 })
+  const sky = thermalSky()
   const calm = fly(high(4), 4, { boost: true }, sky)
   assert.ok(calm.y < 1295 && !calm.boost && calm.charge === 1)
-  const s = { ...high(4), x: -1300, z: -2780, y: 520 }
-  assert.ok(airMotion({ ...s, x: s.x + 16000 }, sky, 100).y > 5)
+  const s = { ...high(4), ...fields[0], y: 520 }
+  assert.ok(airMotion(s, { ...sky, driftX: sky.driftX + 16000 }, 100).y > 5)
   const dark = { ...s }
   fly(s, 1, {}, sky)
   assert.ok(s.y > 523 && s.verticalSpeed > 3)
   // Thermals stop after dark. Slope lift does not depend on the sun.
-  const night = conditions({ dayTime: 0, weatherTime: 0, driftX: 260, driftZ: -100 })
+  const night = conditions({ ...sky, dayTime: 0 })
   assert.equal(night.night, 1)
   assert.ok(fly(dark, 1, {}, night).verticalSpeed < -2)
   const slope = { ...high(), x: 700, z: -170, y: 400 }
@@ -399,7 +413,7 @@ test('turbulence follows the air mass and intensifies in clouds and at thermal e
   assert.deepEqual(airMotion(moved, { ...sky, driftX: 350, driftZ: -140 }, 500), sample)
   assert.deepEqual(airMotion({ ...s, time: 42 }, sky, 500), sample)
   assert.equal(cloudAir(s, sky).turbulence, 0)
-  assert.ok(cloudAir({ ...s, x: s.x - 400 }, sky).turbulence > 0.9)
+  assert.ok(cloudAir({ ...s, x: s.x - 400 }, sky).turbulence > 0.25)
   assert.ok(cloudAir({ ...s, y: 986 }, sky).turbulence > 0.9)
   assert.equal(cloudAir({ ...s, x: s.x - 400 }, { ...sky, night: 1 }).turbulence, 0)
 })

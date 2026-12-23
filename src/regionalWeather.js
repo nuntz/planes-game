@@ -1,16 +1,11 @@
 import * as T from 'three'
 import { sunlight } from './lighting.js'
-import { dunes, oasis } from './relief.js'
+import { dunes, oasis, snowCover } from './relief.js'
 import { height, random, regionAt, runwayIndex } from './world.js'
 import { puffGLSL } from './vapor.js'
 
 const smooth = T.MathUtils.smoothstep
-export function snowCover({ x, y, z }) {
-  const north = smooth(-z, 2760, 3240)
-  const polar = smooth(-x, 2720, 3280)
-  const alpine = (1 - smooth(x, 2650, 3050)) * smooth(y, 235, 505)
-  return north * Math.max(polar, alpine)
-}
+export { snowCover }
 
 function particles(scene, count, vertex, fragment) {
   const geometry = new T.BufferGeometry()

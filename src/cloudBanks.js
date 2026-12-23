@@ -1,4 +1,6 @@
 import { clamp, random, TAU } from './math.js'
+import { height, regionAt, waterLevel } from './world.js'
+import { dunes, oasis, snowCover } from './relief.js'
 import { windProfile } from './weather.js'
 import { extent, origin, cloudShapes } from './cloudShapes.js'
 
@@ -58,6 +60,13 @@ function layout() {
 const { banks, cumulus } = layout()
 export { banks }
 
+function surfaceHeating(x, y, z, water) {
+  // Even at sea a well-centred, slow glider can just climb in fair weather.
+  if (water != null) return 0.27
+  const dry = regionAt(x, z).id === 4 ? 1 : dunes(x, z) * clamp((oasis(x, z) - 1.5) / 0.5)
+  return (1 + 0.15 * dry) * (1 - 0.88 * snowCover({ x, y, z }))
+}
+
 // Thermals need the sun on the ground. They weaken through twilight and
 // stop at night, when only slope lift is left.
 export function cloudAir(s, sky) {
@@ -92,11 +101,22 @@ export function cloudAir(s, sky) {
       // Approximate the mean wind halfway up the column. Limit the lean
       // to about one radius so the cloud remains a useful landmark.
       const lean = radius * windProfile(ceiling / 2) * 0.1 * (speed > 8 ? 8 / speed : 1)
-      const offset = lean * clamp(depth / ceiling)
+      const width = radius * (1 - 0.3 * wind)
+      if (dx * dx + dz * dz > (width + speed * lean) ** 2) continue
+
+      // Project once per nearby bank, in the same wrapped copy as the
+      // aircraft. Every altitude in the column shares that ground source.
+      const footX = s.x + dx - windX * lean, footZ = s.z + dz - windZ * lean
+      const floor = height(footX, footZ)
+      const water = waterLevel(footX, footZ, floor)
+      const ground = water ?? floor
+      if (ground >= ceiling) continue
+      const offset = lean * clamp(depth / (ceiling - ground))
       const distance2 = (dx - windX * offset) ** 2 + (dz - windZ * offset) ** 2
-      const core = 1 - distance2 / (radius * (1 - 0.3 * wind)) ** 2
-      const strength = clamp(depth / 130) * heating
-      if (core > 0) air.lift = 6 * core ** 2 * strength
+      const core = 1 - distance2 / width ** 2
+      if (core <= 0) continue
+      const strength = clamp(depth / 130) * heating * surfaceHeating(footX, floor, footZ, water)
+      air.lift = 6 * core ** 2 * strength
       const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength * (1 + 0.8 * wind)
       air.turbulence = Math.max(air.turbulence, edge)
     } else if (sky.turbulence) {

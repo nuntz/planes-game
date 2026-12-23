@@ -16,6 +16,19 @@ const towers = [
   [7450, 5160, 136, 120, 217],
 ]
 
+// Shared by the airborne snow effects and heating at the surface.
+function smooth(value, low, high) {
+  const t = fade((value - low) / (high - low))
+  return t * t * (3 - 2 * t)
+}
+
+export function snowCover({ x, y, z }) {
+  const north = smooth(-z, 2760, 3240)
+  const polar = smooth(-x, 2720, 3280)
+  const alpine = (1 - smooth(x, 2650, 3050)) * smooth(y, 235, 505)
+  return north * Math.max(polar, alpine)
+}
+
 export function dunes(x, z) {
   return fade(Math.min((x - 3250) / 500, (5520 - x) / 440, (1770 - Math.abs(z)) / 540))
 }
