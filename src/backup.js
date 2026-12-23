@@ -104,6 +104,8 @@ function checkFlight(s, lesson) {
     for (const value of [s.stick.boost, s.stick.brake])
       check(typeof value === 'boolean' || Number.isFinite(value))
   }
+  if (s.crab != null) check(Number.isFinite(s.crab) && Math.abs(s.crab) <= 0.2)
+  if (s.landing?.skid != null) check(Number.isFinite(s.landing.skid) && Math.abs(s.landing.skid) <= 1)
   if (s.cellFloor != null) check(Number.isFinite(s.cellFloor))
   if (s.verticalSpeed != null) check(Number.isFinite(s.verticalSpeed))
   if (s.liftRatio != null) check(Number.isFinite(s.liftRatio) && s.liftRatio >= 0)
@@ -137,7 +139,7 @@ function checkFlight(s, lesson) {
   }
   if (s.gear) check(numbers(s.gear, ['time', 'travel']))
   if (s.landing) check(numbers(s.landing, ['start', 'duration', 'speed', 'pitch', 'heading', 'bank']))
-  if (s.landing?.brake != null) check(Number.isFinite(s.landing.brake) && s.landing.brake >= 12 && s.landing.brake <= 18)
+  if (s.landing?.brake != null) check(Number.isFinite(s.landing.brake) && s.landing.brake >= (s.landing.skid ? 9 : 12) && s.landing.brake <= 18)
   const clock = s.time + (s.parkedTime ?? 0)
   check(Number.isFinite(clock) && clock >= 0 && clock < 1e8)
   if (s.itineraries != null) {

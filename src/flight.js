@@ -2,6 +2,7 @@ import {
   fields,
   runwaySize,
   runwayIndex,
+  runwayApproach,
   missions,
   dist,
   clamp,
@@ -131,7 +132,7 @@ export function resetLeg(s) {
   delete s.arc
   delete s.stick
   delete s.cellFloor
-  s.cell = s.turbulence = 0
+  s.crab = s.cell = s.turbulence = 0
   delete s.verticalSpeed
   resetStall(s)
   s.drafting = false
@@ -308,7 +309,18 @@ function land(s, altitude, sky, level) {
   // Lock the braking estimate for this roll, even if the contract sky
   // clears on delivery. Keep entry airspeed for scoring the approach.
   const roll = water ? null : rollout(s, sky)
+  // Bleed speed more gently while straightening. Only spend pavement
+  // left after reserving the full coast and the usual five-metre margin.
+  const cross = water || s.manual ? 0 : (sky?.windX ?? 0) * windExposure(s, 2.6)
+  const drift = cross ? sideSpeed(s, sky) : 0
+  const skid = Math.sign(cross * Math.cos(s.heading)) * clamp((Math.abs(cross) + Math.abs(drift)) / 9)
+  if (skid) {
+    const room = Math.max(0, roll.spare - roll.speed * (duration + 0.3))
+    const stopping = roll.speed ** 2 / (2 * roll.brake)
+    roll.brake /= 1 + Math.min(0.32 * Math.abs(skid), room / Math.max(1, stopping))
+  }
   s.landing = {
+    skid,
     start: s.time + (s.parkedTime || 0),
     duration,
     coast: water ? 0 : clamp(roll.spare / (Math.max(roll.speed, 1) * (duration + 0.3))),
@@ -318,11 +330,12 @@ function land(s, altitude, sky, level) {
     pitch: s.pitch,
     bank: turn(s.bank + s.roll),
     heading: s.heading,
+    crab: s.crab,
   }
   resetStall(s)
   s.drafting = false
   delete s.cellFloor
-  s.cell = s.turbulence = 0
+  s.crab = s.cell = s.turbulence = 0
   delete s.verticalSpeed
   s.afloat = water
   if (water) {
@@ -443,6 +456,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   if ((!s.takeoff || s.afloat) && !s.shield) obstacles?.begin(s)
   s.time += dt
   if (s.takeoff && manual) {
+    s.crab = 0
     groundRoll(s, input, dt, sky)
     if (runwayIndex(s) < 0 && s.y < 24) {
       // A runway excursion must also reset a delivery before departure.
@@ -455,6 +469,9 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     const head = s.afloat ? 0 : runwayWind(s, sky)
     s.speed = Math.min(50 - head, s.speed + dt * (s.afloat ? 16 : heavy ? 15 : 23))
     const airspeed = s.speed + head
+    // Pose the nose into wind without steering the wheels off centre.
+    s.crab = s.afloat ? 0 : -clamp((sky?.windX ?? 0) * Math.cos(s.heading) / 72, -0.15, 0.15)
+      * clamp(s.speed / 26) * clamp((34 - s.y) / 7)
     // Flight path angle trails the nose through rotation. Build lift
     // progressively, then blend into the climb without a kink at full speed.
     const u = s.afloat ? clamp((s.speed - 26) / 16) : clamp((airspeed - 32) / 18)
@@ -493,6 +510,15 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
   const air = flyStep(s, input, dt, sky, leader, approach)
+  // Show only the correction left for the assist if the pilot already
+  // points into wind. The captured pose continues smoothly into the flare.
+  s.crab = 0
+  if (!manual && sky?.windX && s.y < 110 && s.pitch < 0.05 && !s.spin && !s.arc &&
+      Math.abs(Math.sin(s.heading)) < 0.38 && runwayApproach(s)) {
+    const cross = sky.windX * windExposure(s, s.y - 18)
+    const remaining = cross ? clamp(1 + s.speed * Math.sin(s.heading) / cross) : 0
+    s.crab = -clamp(cross / s.speed, -0.2, 0.2) * Math.cos(s.heading) * remaining * clamp((110 - s.y) / 55)
+  }
   s.cell = air.cell
   s.turbulence = turbulence(air)
   if (p.propulsion === 'jet') {

@@ -30,7 +30,7 @@ import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
-import { audioMode, motor, wake, sound, impactSound, gateSound } from './audio.js'
+import { audioMode, motor, wake, sound, tyreSound, impactSound, gateSound } from './audio.js'
 import { recordPose, replayPose, saveGhost, loadGhost, finishMission, recordsFor, flybyKey, timingRecord } from './racing.js'
 import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
 import { flightMouse } from './mouse.js'
@@ -963,6 +963,7 @@ function frame(t) {
         }
         if (event === 'landed') persist()
         if (event === 'touchdown') {
+          if (save.audio) tyreSound(s.landing.skid)
           beep([392, 523, 659])
           buzz(85, s.afloat ? 0.15 : 0.23)
           if (s.delivery) {

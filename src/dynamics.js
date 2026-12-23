@@ -187,7 +187,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
     headGust = head * gust * air.exposure
     const response =
       air.exposure *
-      mix(s.manual ? 0.55 : 0.25, 1, clamp(clearance / 90)) *
+      mix(s.manual ? 0.55 : 0.38, 1, clamp(clearance / 90)) *
       clamp(t) *
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)

@@ -200,6 +200,22 @@ export function gateSound(s) {
   source.stop(t + 0.46)
 }
 
+export function tyreSound(skid) {
+  if (!ctx || !enabled || !skid) return
+  const t = ctx.currentTime
+  const source = ctx.createBufferSource()
+  source.buffer = noiseBuffer
+  const volume = gain(output, 0)
+  volume.gain.linearRampToValueAtTime(0.32 * Math.abs(skid), t + 0.025)
+  volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.48)
+  const squeal = filter(volume, 'bandpass', 1700)
+  squeal.Q.value = 4
+  squeal.frequency.exponentialRampToValueAtTime(430, t + 0.35)
+  source.connect(squeal)
+  source.start(t)
+  source.stop(t + 0.5)
+}
+
 export function impactSound() {
   if (!ctx || !enabled) return
   const t = ctx.currentTime,

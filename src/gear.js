@@ -65,7 +65,8 @@ function groundPose(s, g, spec) {
   g.altitude = s.y
   g.pitch = s.pitch
   g.bank = s.bank + s.roll
-  g.heading = s.heading
+  g.course = s.heading
+  g.heading = g.course + (s.crab || 0)
   if (!s.parked && !s.takeoff) {
     if (!s.boost && !s.spin && s.pitch <= 0) {
       if (g.down && Math.abs(Math.sin(s.heading)) < 0.38) {
@@ -102,7 +103,15 @@ function groundPose(s, g, spec) {
     const weight = l.power === undefined ? 1 : 1 - ease(g.time - l.power, 0, 0.5)
     const align = weight * (1 - ease(age, 0, l.duration))
     g.bank = l.bank * align
-    g.heading += turn(l.heading - s.heading) * align
+    // Let the chase camera follow the course through the flare while
+    // the nose straightens and slips independently in front of it.
+    g.course += turn(l.heading - s.heading) * align
+    g.heading = g.course + mix(s.crab || 0, l.crab || 0, align)
+    if (l.skid && t > 0) {
+      const slip = weight * l.skid * Math.exp(-4.2 * t)
+      g.bank += 0.12 * slip * Math.sin(16 * t)
+      g.heading += 0.09 * slip * Math.sin(11 * t)
+    }
     const entry = finalPitch(l.pitch, (water ? floatHeight : 20.6) + l.drop, water)
     const nose = mix(entry, water ? 0.091 : 0.11, ease(age, 0, 0.65 * l.duration))
     g.pitch = mix(g.pitch, nose, weight * (1 - ease(t, 0.1, water ? 0.62 : 1.02)))

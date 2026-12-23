@@ -47,7 +47,7 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   const follow = low ? mix(0.29, 0.85, T.MathUtils.smoothstep(altitude, 22, 52)) : 0.85
   // Follow the half roll around to the outbound heading, including
   // during replay where only the final aircraft attitude is available.
-  const heading = gear.heading + orbit + (Math.cos(pitch) < 0 ? gear.bank : 0)
+  const heading = (gear.course ?? gear.heading) + orbit + (Math.cos(pitch) < 0 ? gear.bank : 0)
   // Slide slightly into the turn so the nose leads the tail while the
   // sight stays on course. Release the offset for manual looks and landings.
   const lead =

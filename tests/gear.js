@@ -317,3 +317,46 @@ test('each float carries a main wheel and a smaller folding nose caster', () => 
     assert.ok(!group.visible)
   }
 })
+
+test('assisted crab, scrub and takeoff stay on the strip in either direction', () => {
+  const dt = 1 / 60
+  for (const sign of [-1, 1]) for (const wetness of [0, 1]) {
+    function approach(windX, room = 740) {
+      const sky = { windX, windZ: 0, speed: Math.abs(windX), wetness }
+      const heading = sign === 1 ? 0 : Math.PI
+      const z = fields[0].z + sign * (room - 440)
+      const s = { ...launch(-1), ...fields[0], heading, z, y: room < 200 ? 24 : 48, speed: 43, pitch: -0.25 }
+      const events = []
+      for (let i = 0; i < 600; i++) {
+        const event = advance(s, { brake: 1, lift: -0.45 }, dt, undefined, sky)
+        if (event) events.push(event)
+        const pose = playerGear(s)
+        close(pose.course, heading)
+        if (windX && !s.landing) assert.ok(Math.sin(pose.heading) * windX < 0)
+        if (event === 'landed' && windX) {
+          assert.ok(Math.sin(pose.heading) * windX < 0)
+          close(s.landing.heading, heading) // Payout uses the unassisted alignment.
+        }
+        if (event === 'touchdown') close(Math.sin(pose.heading), 0, 0.02)
+        if (windX && Math.abs(touchdownAge(s) - 0.1) < 0.01) assert.ok(Math.abs(pose.bank) > 0.02)
+        if (s.parked && !s.speed) break
+      }
+      assert.deepEqual(events, ['landed', 'touchdown'])
+      assert.ok(s.parked && !s.speed && !s.crashes)
+      const travel = (z - s.z) * sign
+      assert.ok(travel <= room - 5)
+      if (room > 200 && windX) {
+        const centre = s.x
+        for (let i = 0; i < 60; i++) advance(s, { lift: 1 }, dt, undefined, sky)
+        assert.ok(s.takeoff && Math.sin(playerGear(s).heading) * windX < 0)
+        close(s.x, centre)
+      }
+      return travel
+    }
+    const calm = approach(0)
+    for (const wind of [-12, -6, 6, 12]) {
+      assert.ok(approach(wind) > calm + 3)
+      approach(wind, 88)
+    }
+  }
+})
