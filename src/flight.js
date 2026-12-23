@@ -11,7 +11,7 @@ import {
   mix,
   turn,
 } from './world.js'
-import { windExposure } from './weather.js'
+import { windExposure, turbulence } from './weather.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { floatGear, floatHeight, openWater, runwayFinal, waterDrag, wheelContact } from './floats.js'
@@ -130,6 +130,7 @@ export function resetLeg(s) {
   }
   delete s.arc
   delete s.stick
+  s.turbulence = 0
   delete s.verticalSpeed
   resetStall(s)
   s.drafting = false
@@ -319,6 +320,7 @@ function land(s, altitude, sky, level) {
   }
   resetStall(s)
   s.drafting = false
+  s.turbulence = 0
   delete s.verticalSpeed
   s.afloat = water
   if (water) {
@@ -489,6 +491,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
   const air = flyStep(s, input, dt, sky, leader, approach)
+  s.turbulence = turbulence(air)
   if (p.propulsion === 'jet') {
     if (!s.boost || boost < 0.97) s.condensedAt = undefined
     else if (s.speed >= 99) s.condensedAt ??= s.time

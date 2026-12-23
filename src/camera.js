@@ -4,6 +4,21 @@ import { fleet } from './planes.js'
 
 export const flightViews = ['Chase', 'Wide', 'Overhead', 'Cockpit']
 
+export function weatherMotion(s, reduced) {
+  const load = reduced || s.parked || s.takeoff ? 0 : s.turbulence || 0
+  return { shake: load * 0.012, vibration: load * 0.65 }
+}
+
+// Flight time keeps the two overlapping frequencies fixed across redraws.
+export function shakeCamera(camera, s, reduced) {
+  const { shake } = weatherMotion(s, reduced)
+  if (!shake) return
+  const t = s.time
+  camera.rotateX(shake * (0.7 * Math.sin(29 * t) + 0.3 * Math.sin(61 * t)))
+  camera.rotateY(shake * 0.55 * Math.sin(41 * t))
+  camera.rotateZ(shake * 1.4 * Math.sin(19 * t))
+}
+
 // A lens in aircraft coordinates. Look input rotates the pilot's head,
 // independently of the airframe's full pitch, roll and heading.
 export function pilotView(camera, plane, yaw, pitch) {

@@ -1,3 +1,5 @@
+import * as T from 'three'
+import { shakeCamera, weatherMotion } from '../src/camera.js'
 import { cumulus, cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -691,5 +693,24 @@ test('a slow glider can work the leaning Showers core over sunlit land', () => {
     const z = fields[0].z + sky.windZ * lean / 2 + 110 * Math.cos(a)
     const { lift } = cloudAir({ x, y: 410, z }, sky)
     assert.ok(lift > glideSink(32, 0.7) && lift < 3.1, String(lift))
+  }
+})
+
+test('local gusts and downdraughts drive repeatable shake and rumble unless motion is reduced', () => {
+  const s = { ...high(), time: 4 }
+  const feel = (gust, draft = 0, reduced = false) => {
+    const wing = { ...s }
+    advance(wing, {}, dt, undefined, { windX: 7, windZ: 0, speed: 7, gust, draft })
+    const camera = new T.PerspectiveCamera()
+    shakeCamera(camera, wing, reduced)
+    return [camera.quaternion.angleTo(new T.Quaternion()), weatherMotion(wing, reduced).vibration]
+  }
+  const clear = fly(s, 1, {}, conditions({ dayTime: 400, weatherTime: 0 }))
+  assert.deepEqual(weatherMotion(clear, false), { shake: 0, vibration: 0 })
+  assert.deepEqual(feel(5, -6, true), [0, 0])
+  assert.deepEqual(feel(5), feel(5))
+  for (const i of [0, 1]) {
+    assert.ok(feel(1)[i] > 0 && feel(1)[i] < feel(3)[i] / 5)
+    assert.ok(feel(3)[i] < feel(5)[i] && feel(5)[i] < feel(5, -6)[i])
   }
 })

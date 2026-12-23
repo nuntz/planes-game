@@ -1,3 +1,4 @@
+import { random } from './math.js'
 import { language } from './i18n.js'
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
@@ -5,7 +6,7 @@ import { createMixer } from './mixer.js'
 
 let enabled = true,
   track
-let ctx, output, mixer, master, prop, jet, wind, windPan, windTone, rain, noiseBuffer
+let ctx, output, mixer, master, prop, jet, wind, windPan, windTone, rain, airframe, noiseBuffer
 let unavailable = false
 export function wake() {
   if (unavailable || !enabled) return
@@ -32,7 +33,8 @@ function initialize() {
   // Reuse one noise source for the airflow, exhaust rumble and turbine hiss.
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
   const data = noiseBuffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const rng = random(817)
+  for (let i = 0; i < data.length; i++) data[i] = rng() * 2 - 1
   const noise = ctx.createBufferSource()
   noise.buffer = noiseBuffer
   noise.loop = true
@@ -43,6 +45,10 @@ function initialize() {
   windTone = filter(wind, 'bandpass', 620)
   noise.connect(windTone)
 
+  airframe = gain(master, 0)
+  const rattle = filter(airframe, 'bandpass', 115)
+  rattle.Q.value = 2
+  noise.connect(rattle)
   rain = gain(master, 0)
   noise.connect(filter(rain, 'highpass', 3200))
 
@@ -128,7 +134,9 @@ export function motor(s, audible, sky, scene, call) {
     : s.speed / fleet[s.plane].topSpeed + (s.boost ? 0.16 : 0)
   const running = !s.parked || s.speed > 0
   master.gain.setTargetAtTime(0.05, t, 0.08)
-  const rush = (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
+  const load = s.turbulence || 0
+  airframe.gain.setTargetAtTime(9 * load, t, 0.045)
+  const rush = 1.8 * load + (sky?.speed || 0) * (0.08 + 0.045 * (sky?.surge || 0))
   // The airflow sweeps across the stereo field with the wings and peaks
   // inverted. Tie the envelope to attitude so it pauses with the flight.
   const roll = (1 - Math.cos(s.roll)) * 0.5

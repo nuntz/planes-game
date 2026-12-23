@@ -4,7 +4,7 @@ import { achievements, logDelivery, logStep, pilotLog } from './logbook.js'
 import './pause.css'
 import './studio.css'
 import { wildlife, towerRadio } from './reactions.js'
-import { flightViews } from './camera.js'
+import { flightViews, weatherMotion } from './camera.js'
 import { flightRecorder, ghostClip } from './replay.js'
 import { studioControls, studioSky, savePhoto } from './studio.js'
 import { setLanguage, tr } from './i18n.js'
@@ -914,6 +914,12 @@ function frame(t) {
           velocity.z = (s.z - z) / step
         }
         logStep(log, s, event, sky, step, x, z)
+        // Pulse on simulation tenths. Leave the actuator free for stall warnings.
+        if (!s.parked && !s.stalled && !(s.buffet > 0.2) &&
+            Math.floor(s.time * 10) !== Math.floor((s.time - step) * 10)) {
+          const { vibration } = weatherMotion(s, view.reducedMotion.matches)
+          if (vibration > 0.015) buzz(85, vibration)
+        }
         if ((s.stalled || s.buffet > 0.2) && t >= stallBuzz) {
           buzz(s.stalled ? 180 : 90, s.stalled ? 0.38 : 0.26 * s.buffet)
           stallBuzz = t + 200
