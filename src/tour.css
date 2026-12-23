@@ -38,8 +38,8 @@ button.flightRow:hover, .regionTabs button:hover { background: #fff3 }
 .chapters em { font: italic 800 1.65em var(--display) }
 .flightRow.cleared b, .radio b { color: #70ffe1 }
 .locked, .locked em { color: #b6d3ea }
-.flightRow[aria-pressed=true], .chosen { border-color: var(--gold); background: #ffcc3223 }
-.flightRow[aria-pressed=true] b, .chosen b { color: var(--gold) }
+.flightRow[aria-current], .chosen { border-color: var(--gold); background: #ffcc3223 }
+.flightRow[aria-current] b, .chosen b { color: var(--gold) }
 .chapterStory .flightRow { min-height: 3.45em; background-color: #dfedff10 }
 .chapterStory .minor { font-size: .86em; margin-bottom: 0 }
 .regionTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: .42em; margin-bottom: .45em }

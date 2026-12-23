@@ -332,7 +332,7 @@ function open(name, index) {
     if (previous !== panel) $('overlay').scrollTop = 0
     const back = ['hangar', 'flightSky', 'paste'].includes(previous)
     const selector = back ? (previous === 'paste' ? '[data-paste]' : `[data-panel="${previous}"]`)
-      : '.flightRow[aria-pressed=true]'
+      : '.flightRow[aria-current]'
     $('overlay').querySelector(selector)?.focus({ preventScroll: !back })
   } else if (panel) {
     const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'school'].includes(panel)
@@ -867,7 +867,7 @@ addEventListener(
     }
     if (panel && (k === 'Enter' || k === 'Space' || k === 'Tab')) {
       useDevice('keyboard')
-      if (k === 'Enter' && document.activeElement.matches('.flightRow[aria-pressed=true]')) {
+      if (k === 'Enter' && document.activeElement.matches('.flightRow[aria-current]')) {
         e.preventDefault()
         if (!e.repeat) $('overlay').querySelector('.flightDetail .primary')?.click()
         return
@@ -1089,7 +1089,7 @@ function pollController(t) {
     const button = focusMenu($('overlay'), nav)
     if (pressed & buttons.fly) {
       if (panel === 'free' && button?.matches('[aria-pressed=true]')) $('overlay').querySelector('[data-fly]').click()
-      else if (button?.matches('.flightRow[aria-pressed=true]')) $('overlay').querySelector('.flightDetail .primary')?.click()
+      else if (button?.matches('.flightRow[aria-current]')) $('overlay').querySelector('.flightDetail .primary')?.click()
       else button?.click()
     }
     return

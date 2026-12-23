@@ -25,7 +25,7 @@ export function instructions(job) {
 
 function card(item, selected) {
   return `<button class="item ${selected ? 'selected' : ''}" data-contract="${item.slot}"
-      data-destination="${item.to}" aria-pressed="${selected}">
+      data-destination="${item.to}" ${selected ? 'aria-current="true"' : ''}>
       <span>${tr(regions[item.to].name)}${item.leg ? ' · ' + tr('Low pass') : ''}<small>${tr(item.cargo)} · ${tr(item.condition)} ${factor(premiums[item.condition])}</small></span>
       <span>${time(item.par)}<small>${decimal(item.distance / 1000, 1)} km</small></span>
     </button>`
@@ -47,7 +47,7 @@ export function board(selection, account, current, icon, plane = 0, manual = fal
   return `
     <div class="columns">
       <div class="dispatchInfo">
-        ${current ? '' : `<button class="item daily ${offer.day === daily.day ? 'selected' : ''}" data-daily aria-pressed="${offer.day === daily.day}">
+        ${current ? '' : `<button class="item daily ${offer.day === daily.day ? 'selected' : ''}" data-daily ${offer.day === daily.day ? 'aria-current="true"' : ''}>
           <span>${tr('Daily contract')} · ${dateLabel(daily.day)} UTC
           <small>${tr(regions[daily.from].name)} → ${tr(regions[daily.to].name)}</small>
           <small>${tr(daily.cargo)} · ${tr(daily.condition)} · ${time(daily.par)}</small>

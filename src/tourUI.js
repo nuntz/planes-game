@@ -103,7 +103,7 @@ export function tourPanel(s, save, draft) {
       const { reached, complete, finished, flights } = chapterState(records, i)
       const status = reached && complete ? tr('Complete')
         : reached || finished ? finished + ' / ' + flights.length : tr('Locked')
-      return `<button class="flightRow ${!reached ? 'locked' : complete ? 'cleared' : ''}" data-chapter="${i}" aria-pressed="${i === draft.region}">
+      return `<button class="flightRow ${!reached ? 'locked' : complete ? 'cleared' : ''}" data-chapter="${i}" ${i === draft.region ? 'aria-current="true"' : ''}>
         <em>${i + 1}</em><span>${reached ? title(i) : tr('Locked')}<small>${tr(regions[i].name)}</small></span><b>${status}</b>
       </button>`
     }).join('')}</div>
@@ -177,7 +177,7 @@ export function challengesPanel(s, save, draft) {
       <div class="regionTabs">${available.map(r => `<button data-race-region="${r.id}" aria-pressed="${r.id === draft.region}">${tr(r.name)}</button>`).join('') || tr(regions[0].name)}</div>
       ${chapterFlights[draft.region].map((m, j) => {
         const done = save.records[m.id], record = records[m.id]
-        return `<button class="flightRow ${done ? '' : 'locked'}" data-race="${m.id}" aria-pressed="${m.id === draft.id}">
+        return `<button class="flightRow ${done ? '' : 'locked'}" data-race="${m.id}" ${m.id === draft.id ? 'aria-current="true"' : ''}>
           <em>${number(j)}</em><span>${tr(m.name)}<small>${tr(m.type)}${record?.longest === m.goal ? ' · ' + tr('Perfect') : ''}</small></span>
           ${done ? `<b>${time(record)}</b>${stars(record?.stars ?? 0)}` : `<b>${icon('lock')}${tr('Finish in the Tour')}</b>`}
         </button>`

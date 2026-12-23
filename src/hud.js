@@ -91,7 +91,7 @@ export function localizeHUD() {
 }
 
 let touchControls
-export const brand = `<div class="brand"><svg viewBox="0 0 76 44" fill="currentColor"><path d="M1 9h25l5 5H6zm8 8h20l5 5H14zm8 8h14l3 5H22zM75 9H50l-5 5h25zm-8 8H47l-5 5h20zm-8 8H45l-3 5h12z"/><path d="M35 9q3-16 6 0l1 8 14 12v3l-14-5-1 9 4 5v2l-7-2-7 2v-2l4-5-1-9-14 5v-3l14-12z"/></svg>Azure <span>Air Club</span></div>`
+export const brand = `<div class="brand"><svg viewBox="0 0 76 44" aria-hidden="true" fill="currentColor"><path d="M1 9h25l5 5H6zm8 8h20l5 5H14zm8 8h14l3 5H22zM75 9H50l-5 5h25zm-8 8H47l-5 5h20zm-8 8H45l-3 5h12z"/><path d="M35 9q3-16 6 0l1 8 14 12v3l-14-5-1 9 4 5v2l-7-2-7 2v-2l4-5-1-9-14 5v-3l14-12z"/></svg>Azure <span>Air Club</span></div>`
 
 export function setupHUD() {
   touchControls = matchMedia('(pointer: coarse), (max-width: 720px)')

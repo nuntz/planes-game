@@ -61,7 +61,7 @@ export default async function (page, shot) {
   await page.click('[data-select="' + flybyPrize + '"]')
   await page.click('[data-plane="' + flybyPrize + '"]')
   await page.keyboard.press('p')
-  await page.waitForSelector('.currentFlight h2 small:text("Sundog")')
+  await page.waitForSelector('.flightArt small:text("Sundog")')
   await page.click('[data-retry]')
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.press('p')

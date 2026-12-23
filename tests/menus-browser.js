@@ -44,6 +44,13 @@ export default async function menus(page, url) {
     })
     assert.deepEqual(wrapped, [])
   }
+  // One top heading per screen, and rows that describe a selection, not a switch.
+  async function outline(title) {
+    assert.deepEqual(await page.locator('#overlay h1').allTextContents(), [title])
+    assert.equal(await page.locator('#overlay :is(.flightRow, [data-contract], [data-daily])[aria-pressed]').count(), 0)
+    assert.ok(await page.locator('#overlay :is(.flightRow, [data-contract], [data-daily])[aria-current]').count() > 0)
+    assert.equal(await page.locator('#overlay svg:not([aria-hidden])').count(), 0)
+  }
   // Move the stick without pressing a button, so the title stays open.
   async function controller() {
     await page.evaluate(async () => {
@@ -141,6 +148,7 @@ export default async function menus(page, url) {
   assert.ok(await page.isHidden('#launch'))
   await press('Escape')
   await capture('pause')
+  assert.equal(await page.textContent('.pause h2'), 'Trade Winds')
   const paused = await read()
   assert.ok(paused.flight.time > flight.time && paused.flight.progress === flight.progress)
   for (let i = 0; i < 6; i++) await press('ArrowDown')
@@ -195,6 +203,7 @@ export default async function menus(page, url) {
   await press('Enter')
   await click('[data-intro]')
   await page.waitForSelector('.tour')
+  await outline('Tour')
   assert.match(await page.innerText('.flightDetail .primary'), /^Resume flight · 4 \/ 21/)
   assert.equal((await page.innerText('.flightDetail [data-launch]')).trim(), 'Restart flight')
   await capture('tour-resume')
@@ -215,6 +224,7 @@ export default async function menus(page, url) {
   for (const mode of ['deliveries', 'challenges']) {
     await click('[data-choice=' + mode + ']')
     assert.match(await page.innerText('#overlay'), /Starting replaces your current flight/)
+    await outline(mode === 'deliveries' ? 'Deliveries' : 'Challenges')
     await back('.main')
   }
   await page.focus('[data-choice=continue]')

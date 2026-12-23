@@ -67,7 +67,7 @@ function flight(s, sky, camera, input) {
     <h1>${tr('Paused')}</h1></div><b>${fmt(job?.elapsed ?? s.time + s.penalty)}</b></header>
     <div class="currentFlight">
       <div class="flightArt"><div id="aircraft" aria-hidden="true"></div>
-        <h2>${tr(flightName(s))}<small>${fleet[s.plane].name} · ${tr(hint)}</small></h2><b>${progress}</b>
+        <div><h2>${tr(flightName(s))}</h2><small>${fleet[s.plane].name} · ${tr(hint)}</small></div><b>${progress}</b>
       </div>
       ${resume(s)}
       ${s.unloading || (!s.lesson && job && !job.departed) ? '' : `<div class="retryActions">${retry}</div>`}
