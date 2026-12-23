@@ -49,7 +49,7 @@ export default async function freeSetup(page) {
   }, { key: storageKey, fixture })
   await page.reload()
   await page.waitForSelector('.title')
-  await press('Space')
+  await press('m')
   for (let i = 0; i < 5; i++) await press('ArrowDown')
   await page.waitForSelector('[data-open=free]')
   const original = await read()

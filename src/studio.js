@@ -404,6 +404,7 @@ export function studioControls(clip, title, close) {
     return { clip, lens, time, step, save, pose: clip?.sample(time) }
   }
   return {
+    close: () => act('exit'),
     keydown,
     keyup: (key) => keys.delete(key),
     controller,

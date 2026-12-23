@@ -31,7 +31,7 @@ function card(item, selected) {
     </button>`
 }
 
-export function board(selection, account, current, icon, plane = 0, manual = false) {
+export function board(selection, account, current, icon, plane = 0, manual = false, warning = '') {
   const scores = manual ? account.manualBests ?? {} : account
   const { from, to } = selection
   const offer = selection.id ? selection : route(from, to)
@@ -103,7 +103,7 @@ export function board(selection, account, current, icon, plane = 0, manual = fal
           <button class="secondary" data-cancel-delivery>${tr('Cancel delivery · No payout')}</button>`
             : !canCarry(plane, offer)
             ? `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p><button class="primary" data-panel="hangar">${tr('Hangar')}</button>`
-            : `<button class="primary" data-dispatch>${tr('Deliver to {region}', { region: tr(regions[to].name) })} ${icon('arrow')}</button>`
+            : `${warning}<button class="primary" data-dispatch>${tr('Deliver to {region}', { region: tr(regions[to].name) })} ${icon('arrow')}</button>`
         }
       </div>
     </div>`

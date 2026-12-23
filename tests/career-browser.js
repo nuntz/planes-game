@@ -77,7 +77,7 @@ export default async function career(page, shot) {
   await page.addInitScript(({ key, save }) => localStorage.setItem(key, JSON.stringify(save)), { key: storageKey, save })
   await page.reload()
   await page.waitForSelector('.title')
-  await page.keyboard.press('Space')
+  await page.keyboard.press('m')
   await click('[data-choice=logbook]')
   await click('[data-panel=credits]')
   await fits()

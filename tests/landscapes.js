@@ -202,6 +202,7 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     await shot(kind === 'network' ? 'network-map' : 'watersheds')
     await page.keyboard.press('Escape')
     await page.click('[data-choice=continue]')
+    await page.keyboard.press('Enter')
   }
   await page.setViewportSize(original)
 }

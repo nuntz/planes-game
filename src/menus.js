@@ -14,7 +14,7 @@ import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { freePanel, refreshSetup } from './freeFlightUI.js'
-import { titleScreen, mainMenu } from './home.js'
+import { titleScreen, mainMenu, replaces } from './home.js'
 import { pauseMenu, settings } from './pause.js'
 import { canCarry, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
@@ -204,8 +204,8 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   const records = recordsFor(save)
   if (panel === 'title') html = titleScreen(s)
   else if (panel === 'free') html = freePanel(draft, s, save, regionChart())
-  else if (panel === 'tour') html = tourPanel(save, draft)
-  else if (panel === 'challenges') html = challengesPanel(save, draft)
+  else if (panel === 'tour') html = tourPanel(s, save, draft)
+  else if (panel === 'challenges') html = challengesPanel(s, save, draft)
   else if (panel === 'flightSky') html = skyPanel(draft)
   else if (panel === 'paste') html = pastePanel()
   else if (panel === 'intro' || panel === 'ending') html = storyPage(selection, panel === 'ending')
@@ -242,7 +242,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   } else if (panel === 'graduate') {
     html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
   } else if (panel === 'deliveries') {
-    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon, s.plane, save.manual)
+    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon, s.plane, save.manual, replaces(s))
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'trails') {

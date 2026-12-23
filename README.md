@@ -16,11 +16,11 @@ On your first visit, **First Flight** opens in the air over Azure Bay. Press **E
 
 ### Title screen and main menu
 
-On later visits, **Continue** is focused first on the title screen. Press **Enter** or **A / ×** to resume your saved flight. Press another key such as **Space** or another controller button to open the **Main menu**. Use **Tab** to move between the two actions, or click or tap either one directly. A challenge link opens its briefing first.
+On later visits, **Continue** is focused first on the title screen. Press **Enter**, **Space** or **A / ×** to return to your saved flight. The plane waits in the air until you take the controls. Press any other letter, number or arrow key, or another controller button, to open the **Main menu**. Use **Tab** to move between the actions and the three languages, or click or tap one directly. A challenge link opens its briefing first.
 
-Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to preview it, then tap the action in the summary or tap the row again. **Esc** or **B / ○** returns to the main menu from a mode screen and to the title from the main menu.
+Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to open it. **Esc**, **B / ○** or the browser’s **Back** button returns to the main menu from a mode screen and to the title from the main menu. From the title, **Back** leaves the game.
 
-**Tour** opens the current chapter of the club’s story. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run and challenge links. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
+**Tour** opens the current chapter of the club’s story, with **Resume flight** first if you’re partway through its next flight. Starting a different flight replaces the saved one, and each mode warns you first. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run and challenge links. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
 
 ### Install, offline play and fullscreen
 

@@ -51,6 +51,17 @@ body {
   user-select: none;
   touch-action: none;
 }
+/* Pinch zoom belongs to the menus. In flight, both thumbs are on the controls. */
+body:has(> #overlay:not([hidden])) { touch-action: manipulation }
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 button {
   padding: 0;
   color: inherit;
@@ -647,7 +658,7 @@ kbd:last-of-type {
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 18px;
-  touch-action: pan-y;
+  touch-action: manipulation;
   overflow: auto;
 }
 #update,
@@ -836,7 +847,7 @@ p {
   padding-right: 8px;
   scrollbar-color: #ffcf32 #0b223f;
   scrollbar-width: thin;
-  touch-action: pan-y;
+  touch-action: manipulation;
 }
 #fleet .item {
   text-align: left;

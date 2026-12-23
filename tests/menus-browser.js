@@ -99,13 +99,46 @@ export default async function menus(page, url) {
   assert.ok(await page.isHidden('#hud'))
   await titleScreens()
   assert.deepEqual((await read()).flight, flight)
-  for (const key of ['Space', 'Shift']) {
+  for (const key of ['m', 'Shift']) {
     await press(key)
     assert.ok(await page.isVisible('[data-choice=continue]:focus'))
     await press('Escape')
   }
+  for (const key of ['F2', 'CapsLock', 'PageDown', 'End']) {
+    await press(key)
+    assert.ok(await page.isVisible('.title'), key + ' belongs to the browser')
+  }
+  for (const key of ['Enter', 'Space']) {
+    await page.focus('.title .secondary')
+    await press(key)
+    assert.ok(await page.isVisible('.main'), key + ' must press the focused button')
+    await press('Escape')
+  }
+  for (const [lang, label] of [['fr', 'Continuer'], ['es', 'Continuar'], ['en', 'Continue']]) {
+    await click('.title [data-language=' + lang + ']')
+    assert.ok(await page.isVisible('.title [data-language=' + lang + '][aria-pressed=true]:focus'))
+    assert.match(await page.innerText('[data-continue]'), new RegExp('^' + label + ' · ', 'm'))
+    assert.equal(await page.getAttribute('html', 'lang'), lang)
+    await fit()
+  }
+  assert.equal(await page.locator('[role=heading][aria-level="1"]').innerText().then(t => t.replace(/\s+/g, ' ').toLowerCase()), 'azure air club')
+  assert.ok(await page.evaluate(() => document.querySelector('#world').inert), 'the hidden game must stay out of the tab order')
+
+  // Continue holds the plane until the player takes over. Pause does not.
+  await page.focus('[data-continue]')
+  await press('Space')
+  await page.waitForSelector('#launch:visible')
+  await page.waitForTimeout(500)
+  await press('p')
+  assert.equal((await read()).flight.time, flight.time)
+  await press('p')
+  await page.waitForSelector('#launch:visible')
   await press('Enter')
   await page.waitForSelector('#clock b:not(:empty)')
+  await press('p')
+  await press('p')
+  await page.waitForSelector('#overlay', { state: 'hidden' })
+  assert.ok(await page.isHidden('#launch'))
   await press('Escape')
   await capture('pause')
   const paused = await read()
@@ -117,16 +150,82 @@ export default async function menus(page, url) {
   assert.ok(await page.isVisible('[data-choice=continue]:focus'))
   assert.match(await page.innerText('.profile'), /205 coins.*11 \/ 67 planes.*14/s)
   assert.equal(await page.textContent('[data-choice=deliveries] b'), 'New')
+  assert.equal(await page.locator('#overlay h1').textContent(), 'Main menu')
+  assert.equal(await page.locator('[data-choice][aria-pressed], #summary[aria-live]').count(), 0)
+  assert.equal(await page.locator('[data-choice][aria-current]').count(), 1)
+
+  // Head for the button at the pace of a real mouse, across the rows below.
+  const preview = await page.evaluate(async () => {
+    const middle = (selector) => {
+      const box = document.querySelector(selector).getBoundingClientRect()
+      return [box.x + box.width / 2, box.y + box.height / 2]
+    }
+    const move = (x, y) => document.elementFromPoint(x, y)
+      .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y }))
+    const shown = () => document.querySelector('[data-open]').dataset.open
+    const travel = (from, to) => {
+      const crossed = new Set()
+      for (let i = 0; i <= 40; i++) {
+        const x = from[0] + (to[0] - from[0]) * i / 40, y = from[1] + (to[1] - from[1]) * i / 40
+        const row = document.elementFromPoint(x, y).closest('[data-choice]')
+        if (row) crossed.add(row.dataset.choice)
+        move(x, y)
+      }
+      return crossed.size
+    }
+    const row = middle('[data-choice=tour]')
+    move(row[0] + 60, row[1])
+    move(...row)
+    const crossed = travel(row, middle('[data-open]'))
+    const kept = shown()
+    travel(row, middle('[data-choice=hangar]'))
+    const down = shown()
+    // Stopping on the way to the button is a choice as well.
+    move(...row)
+    const free = middle('[data-choice=free]')
+    move(free[0] + 90, free[1])
+    await new Promise(resolve => setTimeout(resolve, 400))
+    return { crossed, kept, down, rested: shown() }
+  })
+  assert.ok(preview.crossed > 1, 'the path to the button must cross other rows')
+  assert.deepEqual({ ...preview, crossed: 0 }, { crossed: 0, kept: 'tour', down: 'hangar', rested: 'free' })
+  await page.focus('[data-choice=continue]')
   await press('ArrowDown')
   assert.ok(await page.isVisible('[data-open=tour]'))
   await press('Enter')
   await click('[data-intro]')
   await page.waitForSelector('.tour')
-  await press('Escape')
+  assert.match(await page.innerText('.flightDetail .primary'), /^Resume flight · 4 \/ 21/)
+  assert.equal((await page.innerText('.flightDetail [data-launch]')).trim(), 'Restart flight')
+  await capture('tour-resume')
+  // Another sky needs a new start, with the same warning as other flights.
+  await click('.tour [data-panel=flightSky]')
+  await click('[data-hour="0"]')
+  await click('.flightSky .primary')
+  assert.ok(await page.isVisible('.flightDetail .primary[data-launch="6"]'))
+  assert.match(await page.innerText('.flightDetail'), /Starting replaces your current flight/)
+  const back = async (selector) => {
+    await page.evaluate(() => history.back())
+    await page.waitForSelector(selector)
+  }
+  await back('.main')
   assert.ok(await page.isVisible('[data-choice=tour]:focus'))
-  await press('ArrowUp')
+  await back('.title')
+  await press('m')
+  for (const mode of ['deliveries', 'challenges']) {
+    await click('[data-choice=' + mode + ']')
+    assert.match(await page.innerText('#overlay'), /Starting replaces your current flight/)
+    await back('.main')
+  }
+  await page.focus('[data-choice=continue]')
   assert.deepEqual((await read()).flight, paused.flight)
   await press('Enter')
+  await page.waitForSelector('#launch:visible')
+  await press('Enter')
+  await page.waitForSelector('#clock b:not(:empty)')
+  await back('.pause')
+  await page.evaluate(() => history.back())
+  await page.waitForSelector('#overlay', { state: 'hidden' })
   await page.waitForSelector('#clock b:not(:empty)')
   await press('p')
   const resumed = await read()
@@ -138,8 +237,9 @@ export default async function menus(page, url) {
   await capture('pause')
   await page.tap('.pause [data-panel=main]')
   await capture('main')
+  assert.ok(await page.isHidden('#summary'))
+  assert.match(await page.getAttribute('meta[name=viewport]', 'content'), /viewport-fit=cover$/, 'menus must allow pinch zoom')
   await page.tap('[data-choice=logbook]')
-  await page.tap('[data-open=logbook]')
   await click('.logbook [data-panel=album]')
   await press('Escape')
   await press('Escape')
@@ -152,15 +252,20 @@ export default async function menus(page, url) {
     await click('[data-choice=settings]')
     await click('[data-language=' + lang + ']')
     await press('Escape')
+    await page.setViewportSize({ width: 1280, height: 800 })
     for (const row of await page.locator('[data-choice]').all()) {
       await row.hover()
+      await page.waitForSelector('[data-open=' + await row.getAttribute('data-choice') + ']')
       await fit()
-      assert.equal(await row.getAttribute('data-choice'), await page.getAttribute('[data-open]', 'data-open'))
       assert.doesNotMatch(await page.innerText('.main'), /Continue\b|Flight school|New\b|Daily contract|Press any|Resume flight|Tap to|Move focus|Point to|Settings|Sky\b|Chapter|Challenges/)
     }
     for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size)
       await fit()
+      const small = await page.locator('.main').evaluate(node => [...node.querySelectorAll('*')]
+        .filter(el => el.getClientRects().length && (parseFloat(getComputedStyle(el).fontSize) < 12
+          || (el.matches('button') && el.getBoundingClientRect().height < 43.5))).map(el => el.textContent.trim().slice(0, 40)))
+      assert.deepEqual(small, [], 'text and rows must stay large enough at ' + size.width + 'x' + size.height)
     }
     assert.match(await page.textContent('[data-choice=continue]'), new RegExp(label))
     await press('Escape')
@@ -173,12 +278,24 @@ export default async function menus(page, url) {
     await page.setViewportSize({ width: 390, height: 844 })
     await checkTitle(menu, 'A / ×', otherButton)
     await page.tap('[data-continue]')
+    assert.match(await page.getAttribute('meta[name=viewport]', 'content'), /maximum-scale=1$/)
+    await page.tap('#launch')
     await page.waitForSelector('#clock b:not(:empty)')
     await press('p')
     await fit()
     assert.equal((await page.innerText('[data-panel=main]')).trim(), quit)
     await click('[data-panel=main]')
   }
+  await page.evaluate(() => {
+    window.write = Storage.prototype.setItem
+    Storage.prototype.setItem = () => { throw new Error('Storage is full') }
+  })
+  await press('Escape')
+  assert.match(await page.innerText('.title #saveError'), /No se pudo guardar.*Ajustes/)
+  await fit()
+  await page.evaluate(() => { Storage.prototype.setItem = window.write })
+  await press('m')
+  assert.equal(await page.textContent('.main #saveError'), '')
   await page.goto(url + '?briefing#challenge=flight-2-6532')
   await page.waitForSelector('[data-accept]')
   assert.ok(await page.isHidden('.title'))

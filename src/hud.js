@@ -592,7 +592,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   schoolHUD(s, mode, save, ready)
   showBindings(mode === 'touch' ? 'keyboard' : mode)
   const launch = $('launch')
-  launch.hidden = !ready || !!crash || s.parked || s.takeoff || s.done || !!$('toast').textContent
+  launch.hidden = !ready || !!crash || s.parked || s.done || !!$('toast').textContent
   if (!launch.hidden)
     setText(
       launch.lastChild,

@@ -1,23 +1,23 @@
 {
   "en": [
-    "Choose Continue on the new title screen or main menu to resume your saved flight.",
-    "Pause is simpler. Choose Quit to main menu, then Pilot for your logbook, postcards and replays.",
+    "Choose Continue on the new title screen or main menu to return to your saved flight. Your plane waits in the air until you take the controls.",
+    "Pause is simpler. Choose Quit to main menu, then Pilot for your logbook, postcards and replays. Your browser’s Back button also steps back through the menus.",
     "In Free flight, choose your plane, start, time and weather. See what’s left to discover in each region.",
-    "The Tour follows nine story chapters in order, starting at your first unfinished flight.",
+    "The Tour follows nine story chapters in order, starting at your first unfinished flight. Resume a flight there, or restart it.",
     "Find finished flights and stars in Challenges. Try time attack, Flyby Run or a friend’s link. You keep every plane, record and ghost."
   ],
   "fr": [
-    "Sur le nouvel écran titre ou dans le menu principal, choisissez Continuer pour reprendre votre vol.",
-    "La pause se simplifie. Choisissez Quitter vers le menu principal, puis Pilote pour le carnet de vol, les cartes postales et les rediffusions.",
+    "Sur le nouvel écran titre ou dans le menu principal, choisissez Continuer pour retrouver votre vol. Votre avion attend en l’air que vous preniez les commandes.",
+    "La pause se simplifie. Choisissez Quitter vers le menu principal, puis Pilote pour le carnet de vol, les cartes postales et les rediffusions. Le bouton Retour du navigateur permet aussi de revenir en arrière dans les menus.",
     "En Vol libre, choisissez avion, départ, heure et météo. Voyez ce qu’il reste à découvrir par région.",
-    "La Tournée suit les neuf chapitres de l’histoire dans l’ordre, dès votre premier vol inachevé.",
+    "La Tournée suit les neuf chapitres de l’histoire dans l’ordre, dès votre premier vol inachevé. Vous pouvez y reprendre un vol en cours ou le recommencer.",
     "Retrouvez vos vols terminés et vos étoiles dans Défis. Essayez le contre-la-montre, le Défi de précision ou le lien d’un ami. Vous gardez vos avions, records et fantômes."
   ],
   "es": [
-    "Elige Continuar en la nueva pantalla de título o en el menú principal para retomar tu vuelo guardado.",
-    "La pausa es más sencilla. Elige Salir al menú principal y abre Piloto para ver el diario de vuelo, las postales y las repeticiones.",
+    "Elige Continuar en la nueva pantalla de título o en el menú principal para volver a tu vuelo guardado. Tu avión espera en el aire hasta que tomes los mandos.",
+    "La pausa es más sencilla. Elige Salir al menú principal y abre Piloto para ver el diario de vuelo, las postales y las repeticiones. El botón Atrás del navegador también retrocede por los menús.",
     "En Vuelo libre, elige avión, salida, hora y tiempo. Consulta qué te queda por descubrir en cada región.",
-    "La Gira sigue los nueve capítulos de la historia en orden desde tu primer vuelo pendiente.",
+    "La Gira sigue los nueve capítulos de la historia en orden desde tu primer vuelo pendiente. Desde allí puedes continuar un vuelo a medias o reiniciarlo.",
     "Tus vuelos completados y estrellas están en Desafíos. Prueba la contrarreloj, Pasadas o el enlace de un amigo. Conservas tus aviones, récords y fantasmas."
   ]
 }

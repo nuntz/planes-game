@@ -78,7 +78,7 @@ export const es = {
   'Esc': 'Esc',
   'Menu': 'Menú',
   'Point to preview · Click to select': 'Pasa el cursor para ver detalles · Haz clic para elegir',
-  'Tap to preview · Tap again to select': 'Toca para ver detalles · Vuelve a tocar para elegir',
+  'Free up storage space, or export your save in Settings.': 'Libera espacio de almacenamiento o exporta tu partida en Ajustes.',
   'Aircraft': 'Avión',
   'Runways': 'Pistas',
   'Flights': 'Vuelos',

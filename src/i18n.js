@@ -3,6 +3,7 @@ import { es } from './es.js'
 
 const translations = { en: {}, es, fr }
 export const languages = Object.keys(translations)
+export const languageNames = [['en', 'English'], ['fr', 'Français'], ['es', 'Español']]
 export let language = 'en'
 
 export function setLanguage(preference) {

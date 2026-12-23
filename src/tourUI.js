@@ -4,7 +4,7 @@ import { missions, regions } from './world.js'
 import { fleet } from './planes.js'
 import { icon } from './hud.js'
 import { conditions } from './weather.js'
-import { skyLabel } from './home.js'
+import { skyLabel, inProgress, replaces, progress as rings } from './home.js'
 import { modeHeader, footer, skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
 import { flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost } from './racing.js'
@@ -15,6 +15,15 @@ const chapterLabel = i => tr('Chapter {n}', { n: i + 1 }) + ' · ' + tr(regions[
 const time = record => record?.time == null ? '—' : raceTime(record.time)
 const title = i => tr(chapters[i][0])
 const start = id => `<button class="primary" data-launch="${id}">${tr('Start flight')} ${icon('arrow')}</button>`
+
+// Offer the saved checkpoint first. A different plane or sky needs a new start.
+function tourStart(id, s, draft) {
+  if (s.id !== id || !inProgress(s)) return replaces(s) + start(id)
+  const resume = (kind, mark = '') =>
+    `<button class="${kind}" data-panel="">${tr('Resume flight')} · ${rings(s)} ${mark}</button>`
+  if (draft.changed) return replaces(s) + start(id) + resume('secondary')
+  return resume('primary', icon('arrow')) + `<button class="secondary" data-launch="${id}">${tr('Restart flight')}</button>`
+}
 
 export function storyPage(index, final) {
   return `<label>${chapterLabel(index)}</label>
@@ -53,7 +62,7 @@ export function skyPanel(draft) {
     <button class="primary" data-panel="${draft.mode}">${tr('Back')} ${icon('arrow')}</button></article>`
 }
 
-function chapterDetails(save, draft, next) {
+function chapterDetails(s, save, draft, next) {
   const i = draft.region
   const { reached, flights } = chapterState(save.records, i)
   const active = i === next?.region.id
@@ -76,14 +85,14 @@ function chapterDetails(save, draft, next) {
       “${tr(chapters[i][2])}”</div>
       ${flightChoices(draft)}
       <p class="prize">${tr('Finish to earn {plane} and continue the story.', { plane: fleet[next.id + 3].name })}</p>
-      ${start(next.id)}`
+      ${tourStart(next.id, s, draft)}`
       : `<label>${tr('Tour')}</label><h2>${tr(!next ? 'Tour complete' : !reached ? 'Locked' : 'Chapter complete')}</h2>
         ${next ? `<button class="primary" data-chapter="${next.region.id}">${tr('Next flight')} · ${tr(next.name)}</button>` : ''}`}
     <button class="secondary" data-attack="${flights.find(m => save.records[m.id])?.id ?? ''}">${tr('Replay finished flights in Challenges')}</button>
   </article>`
 }
 
-export function tourPanel(save, draft) {
+export function tourPanel(s, save, draft) {
   const records = save.records, next = nextFlight(records)
   const progress = (next ? tr('Chapter {n} of {total}', { n: tourPosition(records) + 1, total: regions.length }) : tr('Tour complete')) +
     ' · ' + Object.keys(records).length + ' / ' + missions.length + ' ' + tr('flights')
@@ -98,7 +107,7 @@ export function tourPanel(save, draft) {
         <em>${i + 1}</em><span>${reached ? title(i) : tr('Locked')}<small>${tr(regions[i].name)}</small></span><b>${status}</b>
       </button>`
     }).join('')}</div>
-    ${chapterDetails(save, draft, next)}
+    ${chapterDetails(s, save, draft, next)}
   </div>${footer(draft.mode, draft.shortcut)}`
 }
 
@@ -113,13 +122,13 @@ export function selectRace(draft, records, region, id) {
 }
 
 const stat = (name, value) => `<div>${tr(name)}<strong>${value}</strong></div>`
-function sideCards(save) {
+function sideCards(s, save) {
   return `<div class="sideCards"><article>
     <label>${tr('Score attack')}</label><h2>${tr('Flyby Run')}</h2>
     <p>${tr('Fly close to oncoming planes. Chain near misses to multiply your score.')}</p>
     <div class="scorecard">${stat('Best', (save[flybyKey(save)] ?? 0) + ' pts')}
       ${stat('Longest streak', '×' + (save[flybyKey(save) + 'Streak'] ?? 0))}</div>
-    <button class="primary" data-run>${tr('Start run')} ${icon('arrow')}</button>
+    ${replaces(s)}<button class="primary" data-run>${tr('Start run')} ${icon('arrow')}</button>
   </article>
   <article>
     <label>${tr('With friends')}</label><h2>${tr('Challenge link')}</h2>
@@ -136,7 +145,7 @@ export function pastePanel() {
     <button class="secondary" data-panel="challenges">${tr('Back')}</button>`
 }
 
-function raceDetail(save, draft, record) {
+function raceDetail(s, save, draft, record) {
   const m = missions[draft.id]
   const header = `<label>${tr(m.type)} · ${tr(m.region.name)}</label><h2>${tr(m.name)}</h2>`
   if (!save.records[m.id]) return header + `<p>${tr('Finish this flight in the Tour to unlock time attack.')}</p>
@@ -149,20 +158,20 @@ function raceDetail(save, draft, record) {
   return header + `<div class="scorecard">${stat(previous ? 'Previous model' : 'Your best', time(record))}${stat('Gold time', '★ ' + raceTime(gold))}${stat('To gold', gap)}</div>
     ${flightChoices(draft)}
     ${ringCourse(m) ? option('Ghost', tr({ gold: 'Gold pace', best: 'My best', off: 'Off' }[pace]), 'data-ghost') : ''}
-    ${start(m.id)}
+    ${replaces(s)}${start(m.id)}
     <div class="pair">
       ${ghost ? `<button class="secondary" data-replay="${m.id}">${tr('Watch best run')}</button>` : ''}
       ${previous || record?.time == null ? '' : shareButton('flight', m.id, record.time, save.manual)}
     </div>`
 }
 
-export function challengesPanel(save, draft) {
+export function challengesPanel(s, save, draft) {
   const records = recordsFor(save), available = raceRegions(save.records)
   const golds = missions.filter(m => records[m.id]?.time < goldTime(m)).length
   const progress = '★ ' + starCount(save.records) + ' / ' + missions.length * 3 + ' · ' +
     golds + ' ' + tr('gold times') + ' · ' + tr(save.manual ? 'Manual' : 'Assisted')
   return `${modeHeader(save, 'Challenges', progress)}
-    <div class="campaign">${sideCards(save)}
+    <div class="campaign">${sideCards(s, save)}
     <div class="timeAttack">
       <label>${tr('Time attack')} · ${tr('Flights finished in the Tour')}</label>
       <div class="regionTabs">${available.map(r => `<button data-race-region="${r.id}" aria-pressed="${r.id === draft.region}">${tr(r.name)}</button>`).join('') || tr(regions[0].name)}</div>
@@ -174,6 +183,6 @@ export function challengesPanel(save, draft) {
         </button>`
       }).join('')}
     </div>
-    <article class="flightDetail">${raceDetail(save, draft, records[draft.id])}</article>
+    <article class="flightDetail">${raceDetail(s, save, draft, records[draft.id])}</article>
   </div>${footer(draft.mode, draft.shortcut)}`
 }

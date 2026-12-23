@@ -69,13 +69,15 @@ export default async function tour(page) {
     localStorage.setItem(key, sessionStorage.tourTest)
     delete sessionStorage.tourTest
   }, storageKey)
-  async function seed(state, key = 'Space') {
+  async function seed(state, key = 'm') {
     await page.evaluate(save => { sessionStorage.tourTest = JSON.stringify(save) }, {
       audio: false, courier: { coins: 340, completed: 8 }, ...state,
     })
     await page.reload()
     await visible('.title')
     await press(key)
+    // Continue holds a plane in the air until the player takes over.
+    if (key === 'Enter' && await page.isHidden('#overlay')) await press(key)
   }
 
   await press('m')

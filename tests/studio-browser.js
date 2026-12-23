@@ -132,7 +132,7 @@ export default async function studio(page, shot) {
   )
   await page.reload()
   await page.waitForSelector('.title')
-  await press('Space')
+  await press('m')
   await click('[data-choice=challenges]')
   const saved = await read()
   await click('[data-replay="0"]')

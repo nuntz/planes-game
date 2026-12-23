@@ -189,6 +189,8 @@ function persist() {
       } catch {}
     }
     if ($('saveHint')) $('saveHint').textContent = tr('Progress could not be saved on this device')
+    else if ($('saveError')) $('saveError').textContent =
+      tr('Progress could not be saved on this device') + '. ' + tr('Free up storage space, or export your save in Settings.')
     else toast(tr('Progress could not be saved on this device'))
     return false
   }
@@ -248,6 +250,22 @@ function flightSetup(mode, index) {
   return setup
 }
 
+// Menus can be pinched larger. Capping the scale returns to full size for the
+// flight, where two thumbs on the controls must not zoom the page.
+const viewport = document.querySelector('meta[name=viewport]')
+const scale = viewport.content.replace(/, maximum-scale=1$/, '')
+function allowZoom(allowed) {
+  viewport.content = scale + (allowed ? '' : ', maximum-scale=1')
+}
+// Keep one history entry under the title so the browser's Back button can
+// step through the menus, then leave the game from the title.
+let place = history.state ?? 0
+function holdBack() {
+  if (panel === 'title' || place) return
+  history.pushState(1, '')
+  place = 1
+}
+
 function open(name, index) {
   const previous = panel
   if (!name && missions[s.id] && !s.targetTime && !s.attack && !openFlight(save.records, s.id)) {
@@ -278,7 +296,8 @@ function open(name, index) {
   $('hud').hidden = home || !!mainOrigin || name === 'ending'
   if (home) $('toast').textContent = ''
   clear()
-  $('hud').inert = !!name
+  $('hud').inert = $('world').inert = !!name
+  allowZoom(!!name)
   $('split').hidden = true
   if (!name && s.done) {
     s = freeFlight(s)
@@ -321,6 +340,7 @@ function open(name, index) {
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
   } else focusFlight()
   persist()
+  holdBack()
 }
 function applySky() {
   save.dayTime = draft.dayTime
@@ -426,6 +446,7 @@ function go() {
     recordPose(s)
     $('toast').textContent = ''
     beep([440, 660])
+    holdBack()
   }
 }
 // Keep the source panel mounted, including its scroll position and selection.
@@ -446,11 +467,13 @@ function enterStudio(source) {
   const previous = document.activeElement
   clear()
   $('world').inert = true
+  allowZoom(false)
   $('hud').hidden = $('overlay').hidden = true
   studio = studioControls(clip, title, () => {
     studio = null
     clear()
-    $('world').inert = false
+    $('world').inert = !!panel
+    allowZoom(!!panel)
     $('hud').hidden = !!mainOrigin
     $('overlay').hidden = !panel
     painted = false
@@ -464,24 +487,48 @@ function enterStudio(source) {
 
 function previewChoice(button) {
   if (!button || button.dataset.choice === selection) return
-  $('overlay').querySelector('[data-choice][aria-pressed=true]').setAttribute('aria-pressed', 'false')
-  button.setAttribute('aria-pressed', 'true')
+  $('overlay').querySelector('[data-choice][aria-current]').removeAttribute('aria-current')
+  button.setAttribute('aria-current', 'true')
   selection = button.dataset.choice
   $('summary').innerHTML = summary(selection, s, save)
 }
 $('overlay').addEventListener('focusin', (e) => {
   if (device !== 'touch') previewChoice(e.target.closest('[data-choice]'))
 })
+// The way from a row to its button in the summary often crosses other rows.
+// Hold the preview while the mouse heads there, unless it stops on the way.
+let hover, aim = { x: 0, y: 0, summary: false }
+function aiming({ clientX: x, clientY: y }) {
+  const dx = x - aim.x, dy = y - aim.y
+  if (Math.hypot(dx, dy) < 5) return aim.summary
+  const box = $('summary').getBoundingClientRect()
+  const crossing = y + (dy / dx) * (box.left - x)
+  aim = { x, y, summary: dx > 0 && box.left > x && crossing > box.top - 40 && crossing < box.bottom + 40 }
+  return aim.summary
+}
 $('overlay').addEventListener('pointermove', (e) => {
   if ((!draft && panel !== 'main' && panel !== 'title') || e.pointerType !== 'mouse') return
   useDevice('mouse')
+  if (panel !== 'main') return
+  clearTimeout(hover)
   const button = e.target.closest('[data-choice]')
-  if (button) button.focus({ preventScroll: true })
+  const wait = aiming(e)
+  if (!button) return
+  const preview = () => device === 'mouse' && button.focus({ preventScroll: true })
+  if (wait) hover = setTimeout(preview, 250)
+  else preview()
 })
 
 function resumeFlight() {
   open('')
   if (!panel) go()
+}
+// Coming from a menu, hold an airborne plane until the player takes the controls.
+function continueFlight() {
+  open('')
+  if (panel) return
+  if (s.parked || s.lesson || s.unloading) go()
+  else ready = true
 }
 
 function chooseSky(target, data) {
@@ -506,8 +553,8 @@ function backPanel() {
 
 document.addEventListener('click', (e) => {
   if (studio || updates.dialog.contains(e.target)) return
-  if (panel === 'title') return e.target.closest('[data-continue]') ? resumeFlight() : open('main')
   const b = e.target.closest('button')
+  if (panel === 'title' && !b?.dataset.language) return b && 'continue' in b.dataset ? continueFlight() : open('main')
   if (!b) {
     if (e.target === $('overlay') && !['main', 'intro', 'ending'].includes(panel)) open(backPanel())
     return
@@ -516,11 +563,7 @@ document.addEventListener('click', (e) => {
   if (device !== 'gamepad' && e.detail && !data.choice) b.blur()
   const choice = data.choice || data.open
   if (choice) {
-    if (data.choice && selection !== choice && device === 'touch') {
-      b.focus({ preventScroll: true })
-      return previewChoice(b)
-    }
-    if (choice === 'continue') return resumeFlight()
+    if (choice === 'continue') return continueFlight()
     mainOrigin = choice
     // Free flight starts from the current position, even during a lesson.
     if (s.lesson && choice !== 'free') s = save.flight ?? launch(firstUnfinished(), save.plane)
@@ -573,6 +616,7 @@ document.addEventListener('click', (e) => {
     }
     if ('region' in data) draft.region = +data.region
     if ('here' in data) draft.here = data.here === '1'
+    if ('hour' in data || 'weather' in data) draft.changed = true
     chooseSky(draft, data)
     refreshSetup(draft, save)
     return
@@ -605,7 +649,7 @@ document.addEventListener('click', (e) => {
     save.language = setLanguage(data.language)
     localizeHUD()
     painted = false
-    open(mainOrigin ? 'settings' : 'pause', 'settings')
+    open(panel === 'title' ? 'title' : mainOrigin ? 'settings' : 'pause', 'settings')
     $('overlay').querySelector('[data-language][aria-pressed="true"]').focus()
     return
   }
@@ -671,7 +715,8 @@ document.addEventListener('click', (e) => {
   if ('panel' in data) {
     if (mainOrigin && !data.panel) {
       if (save.lesson) s = save.lesson
-      return resumeFlight()
+      if (draft?.shortcut) return resumeFlight()
+      return continueFlight()
     }
     open(data.panel, b.id === 'conditions' ? 'weather' : undefined)
   }
@@ -731,6 +776,7 @@ document.addEventListener('click', (e) => {
       }
     }
     if (draft) {
+      if (draft.plane !== +data.plane) draft.changed = true
       draft.plane = +data.plane
       return open(draft.mode)
     }
@@ -805,11 +851,14 @@ addEventListener(
         return
       }
       titleShift = null
-      if (k === 'Tab') return
-      e.preventDefault()
-      if (e.repeat) return
+      // Leave Tab, function, lock and page keys to the browser.
+      const press = k === 'Enter' || k === 'Space'
+      if (!press && e.key?.length !== 1 && !/^(Key|Digit|Arrow|Escape)/.test(k)) return
+      if (e.repeat) return e.preventDefault()
       wake()
-      return k === 'Enter' ? resumeFlight() : open('main')
+      if (press && $('overlay').contains(document.activeElement)) return
+      e.preventDefault()
+      return press ? focusMenu($('overlay')).click() : open('main')
     }
     if ((k === 'KeyV' || k === 'KeyI') && (!panel || panel === 'pause')) {
       e.preventDefault()
@@ -1028,7 +1077,7 @@ function pollController(t) {
   if (studio) return studio.controller(pad)
   const pressed = pad.pressed
   if (panel === 'title') {
-    if (pressed & buttons.fly) return resumeFlight()
+    if (pressed & buttons.fly) return focusMenu($('overlay')).click()
     if (pressed) open('main')
     return
   }
@@ -1339,11 +1388,23 @@ function offerChallenge() {
   if (!challenge || studio) return
   if (mainOrigin && save.lesson) s = save.lesson
   mainOrigin = ''
-  open('challenge', challenge)
   history.replaceState(null, '', location.href.split('#')[0])
+  place = 0
+  open('challenge', challenge)
   return true
 }
 addEventListener('hashchange', offerChallenge)
+addEventListener('popstate', () => {
+  const back = (history.state ?? 0) < place
+  place = history.state ?? 0
+  // A challenge link typed into this tab also arrives here.
+  if (!back || parseChallenge(location.hash)) return
+  if (updates.dialog.open) updates.dialog.close()
+  else if (studio) studio.close()
+  else if (panel === 'title') return history.back()
+  else togglePause()
+  holdBack()
+})
 if (!offerChallenge() && returning) open('title')
 requestAnimationFrame((t) => {
   frame(t)

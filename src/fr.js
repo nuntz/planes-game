@@ -79,7 +79,7 @@ export const fr = {
   'Esc': 'Échap',
   'Menu': 'Menu',
   'Point to preview · Click to select': 'Survolez pour voir les détails · Cliquez pour choisir',
-  'Tap to preview · Tap again to select': 'Touchez pour voir les détails · Retouchez pour choisir',
+  'Free up storage space, or export your save in Settings.': 'Libérez de l’espace de stockage ou exportez votre progression dans Réglages.',
   'Aircraft': 'Avion',
   'Runways': 'Pistes',
   'Flights': 'Vols',

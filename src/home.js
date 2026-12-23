@@ -1,25 +1,26 @@
-import { tr, language, decimal, coins } from './i18n.js'
+import { tr, language, languageNames, decimal, coins } from './i18n.js'
 import { regions, missions, regionAt } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
 import { nextFlight, starCount } from './tour.js'
 import { flybyKey } from './racing.js'
-import { postcards } from './explore.js'
+import { exploring, postcards } from './explore.js'
 import { lessonOffer } from './school.js'
 import { launch } from './flight.js'
 import { conditions, dayLength } from './weather.js'
 import { brand, icon, fmt } from './hud.js'
 
+// The third column introduces each mode, on screen and to screen readers.
 const entries = [
   ['continue', 'Continue'],
-  ['tour', 'Tour'],
-  ['deliveries', 'Courier'],
-  ['challenges', 'Challenges'],
-  ['school', 'Flight school'],
-  ['free', 'Free flight'],
-  ['hangar', 'Hangar'],
-  ['logbook', 'Pilot'],
-  ['settings', 'Settings'],
+  ['tour', 'Tour', 'Follow the club’s story through nine chapters. Earn a plane on each flight.'],
+  ['deliveries', 'Courier', 'Carry cargo between islands for coins and promotions.'],
+  ['challenges', 'Challenges', 'Race your finished flights, beat a friend’s time or start a Flyby Run.'],
+  ['school', 'Flight school', 'You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.'],
+  ['free', 'Free flight', 'Choose your starting point, plane and sky.'],
+  ['hangar', 'Hangar', 'Compare aircraft and choose your paint and wing trails.'],
+  ['logbook', 'Pilot', 'Check your logbook, browse postcards and watch replays.'],
+  ['settings', 'Settings', 'Set your language, graphics and sound. Back up your progress.'],
 ]
 
 export function flightName(s) {
@@ -32,7 +33,10 @@ function locationLine(s) {
   return job ? tr(regions[job.from].name) + ' → ' + tr(regions[job.to].name) : tr(regionAt(s.x, s.z).name)
 }
 
-const progress = (s) => Math.floor(s.progress) + ' / ' + missions[s.id].goal
+// Free flight has nothing to lose, and a finished flight is already recorded.
+export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.delivery)
+export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')}</p>` : ''
+export const progress = (s) => Math.floor(s.progress) + ' / ' + missions[s.id].goal
 const detail = (s) => tr(flightName(s)) + ' · ' +
   (missions[s.id] ? tr(missions[s.id].unit) + ' ' + progress(s) : locationLine(s))
 export const skyLabel = (sky) => fmt(sky.hour * 60).padStart(5, '0') + ' · ' + tr(sky.name)
@@ -64,12 +68,15 @@ export function hints(pause = false) {
     <span class="keyboardHint">${keys('↑ ↓', tr('Enter'), tr('Esc'), 'P')}</span>
     <span class="padHint">${keys('↕', 'A / ×', 'B / ○', tr('Menu'))}</span>
     ${pause ? '' : `<span class="mouseHint">${tr('Point to preview · Click to select')}</span>
-      <span class="touchHint">${tr('Tap to preview · Tap again to select')}</span><span id="offline"></span>`}
+      <span class="touchHint">${tr('Tap to select')}</span><span id="offline"></span>`}
   </footer>`
 }
 
+// A failed save fills this in once the menu is on screen.
+const saveError = '<p id="saveError" role="alert"></p>'
+
 export function titleScreen(s) {
-  return `${brand}<div class="titleActions">
+  return `<div role="heading" aria-level="1">${brand}</div><div class="titleActions">
     <button class="primary" data-continue>
       <kbd class="keyboardHint">${tr('Enter')}</kbd><kbd class="padHint">A / ×</kbd>
       <span class="mouseHint touchHint">${icon('play')}</span>
@@ -80,7 +87,10 @@ export function titleScreen(s) {
       <small class="keyboardHint">${tr('Any other key')}</small>
       <small class="padHint">${tr('Any other button')}</small>
     </button></div>
-    <footer>English · Français · Español<span id="offline"></span></footer>`
+    ${saveError}
+    <footer><div class="languages" role="group" aria-label="${tr('Language')}">${languageNames.map(([id, name]) =>
+      `<button data-language="${id}" lang="${id}" aria-pressed="${id === language}">${name}</button>`).join('')}</div>
+    <span id="offline"></span></footer>`
 }
 
 export function summary(key, s, save) {
@@ -94,27 +104,28 @@ export function summary(key, s, save) {
   const mission = missions[s.id]
   const sky = conditions(save, {}, s.delivery ?? (s.unloading && (s.lesson?.bill ?? courier.last)))
   const next = nextFlight(records)
+  const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
       tr(mission?.description ?? (s.lesson ? 'Takeoff & landing' : s.delivery?.cargo ?? (s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
       [mission ? [mission.unit, progress(s)] : plane,
         ['Time', fmt(s.delivery?.elapsed ?? s.time + s.penalty)], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
-    tour: ['Tour', tr('Follow the club’s story through nine chapters. Earn a plane on each flight.'),
+    tour: ['Tour', about,
       next ? tr(next.region.name) + ' · ' + tr(next.name) : tr('Tour complete'),
       [flights, ['Regions', regions.length], planes], 'Tour'],
-    deliveries: ['Courier', tr('Carry cargo between islands for coins and promotions.'), tr('Daily contract'),
+    deliveries: ['Courier', about, tr('Daily contract'),
       [['Deliveries', courier.completed], ['Streak', courier.streak ?? 0], ['Rank', tr(rank(courier).name)]], 'Deliveries'],
-    challenges: ['Challenges', tr('Race your finished flights, beat a friend’s time or start a Flyby Run.'), '',
+    challenges: ['Challenges', about, '',
       [flights, ['Stars', starCount(records)], ['Flyby Run', save[flybyKey(save)] ?? 0]], 'Challenges'],
-    school: ['Flight school', tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.'), '',
+    school: ['Flight school', about, '',
       [['Aircraft', fleet[0].name], ['Distance', decimal(lessonOffer.distance / 1000, 1) + ' km'], ['Par', fmt(lessonOffer.par)]], 'Flight school'],
-    free: ['Free flight', tr('Choose your starting point, plane and sky.'), tr('Follow the turquoise diamonds to collect postcards.'),
+    free: ['Free flight', about, tr('Follow the turquoise diamonds to collect postcards.'),
       [runways, cards, ['Weather', tr(sky.name)]], 'Set up flight'],
-    hangar: ['Hangar', tr('Compare aircraft and choose your paint and wing trails.'), '',
+    hangar: ['Hangar', about, '',
       [plane, planes, ['Liveries', courier.owned.length + ' / ' + liveries.length]], 'Hangar'],
-    logbook: ['Pilot', tr('Check your logbook, browse postcards and watch replays.'), '',
+    logbook: ['Pilot', about, '',
       [['Air time', fmt(logbook.seconds)], ['Landings', logbook.landings], cards], 'Logbook'],
-    settings: ['Settings', tr('Set your language, graphics and sound. Back up your progress.'), '',
+    settings: ['Settings', about, '',
       [['Language', language.toUpperCase()], mode, ['Sound', tr(save.audio ? 'On' : 'Off')]], 'Settings'],
   }
   const [title, first, second, stats, button] = pages[key]
@@ -150,12 +161,15 @@ export function mainMenu(s, save, active) {
     ['Logbook', 'Postcards', 'Replays'].map((text) => tr(text)).join(' · '),
     ['Graphics', 'Sound', 'Language'].map((text) => tr(text)).join(' · '),
   ]
-  return `<div class="mast">${brand}
+  return `<div class="mast"><h1 class="unseen">${tr('Main menu')}</h1>${brand}
     ${profile(save, stars)}</div>
     <div class="choices" role="group" aria-label="${tr('Main menu')}">
-    ${entries.map(([id, text], i) => `<button class="item" data-choice="${id}" aria-pressed="${id === active}">
+    ${entries.map(([id, text, about], i) => `<button class="item" data-choice="${id}" ${id === active ? 'aria-current="true"' : ''}
+      ${about ? `aria-describedby="about-${id}"` : ''}>
       ${tr(text)}${id === 'deliveries' && fresh ? '<b>' + tr('New') + '</b>' : ''}<small>${details[i]}</small></button>`).join('')}
     </div>
-    <article id="summary" aria-live="polite">${summary(active, s, save)}</article>
+    <div hidden>${entries.filter((entry) => entry[2]).map(([id, , about]) => `<span id="about-${id}">${tr(about)}</span>`).join('')}</div>
+    <article id="summary">${summary(active, s, save)}</article>
+    ${saveError}
     ${hints()}`
 }

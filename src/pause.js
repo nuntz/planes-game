@@ -1,4 +1,4 @@
-import { tr, language } from './i18n.js'
+import { tr, language, languageNames } from './i18n.js'
 import { fleet } from './planes.js'
 import { missions, regions, regionAt } from './world.js'
 import { times, weatherPresets, conditions } from './weather.js'
@@ -124,11 +124,7 @@ function row(key, title, value, choices) {
 
 export function settings(s, save, hasGhost, home = false) {
   return `<div class="preferences">
-    ${row('language', 'Language', language, [
-      ['en', 'English'],
-      ['fr', 'Français'],
-      ['es', 'Español'],
-    ])}
+    ${row('language', 'Language', language, languageNames)}
     ${row('quality', 'Graphics', save.quality, [
       ['auto', 'Auto'],
       ['low', 'Light'],

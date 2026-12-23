@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mainMenu, titleFlight, titleScreen, summary } from '../src/home.js'
+import { tourPanel } from '../src/tourUI.js'
 import { today, migrateCourier } from '../src/deliveries.js'
 import { thermalHint } from '../src/freeFlightUI.js'
 import { conditions, dayLength, weatherStart } from '../src/weather.js'
@@ -104,6 +105,24 @@ test('Main menu reads progress across modes and only flags an unplayed daily con
   assert.match(titleScreen(startLesson()), /Continue · Flight school/)
   assert.match(titleScreen(freeFlight(s)), /Continue · Free flight/)
   assert.match(titleScreen(flybyRun(s)), /Continue · Flyby Run/)
+})
+
+test('Tour resumes the saved flight first and warns before replacing another', () => {
+  const save = { records: Object.fromEntries([0, 1, 2, 3, 4, 5].map((id) => [id, { stars: 1 }])), visited: [], cards: [],
+    courier: migrateCourier({}), manual: false }
+  const draft = { mode: 'tour', region: 1, plane: 0, dayTime: 0, weatherTime: 0 }
+  const detail = (s, extra) => tourPanel(s, save, { ...draft, ...extra }).split('flightDetail')[1]
+  const fresh = launch(6)
+  assert.match(detail(fresh), /class="primary" data-launch="6"/)
+  assert.doesNotMatch(detail(fresh), /Resume flight|Starting replaces/)
+  const saved = { ...launch(6), time: 30, progress: 4.7 }
+  assert.match(detail(saved), /class="primary" data-panel="">Resume flight · 4 \/ 21[\s\S]+class="secondary" data-launch="6">Restart flight/)
+  assert.doesNotMatch(detail(saved), /Starting replaces/)
+  assert.match(detail(saved, { changed: true }), /Starting replaces[\s\S]+class="primary" data-launch="6"[\s\S]+class="secondary" data-panel="">Resume flight/)
+  const other = { ...launch(2), time: 12 }
+  assert.match(detail(other), /Starting replaces[\s\S]+class="primary" data-launch="6"/)
+  assert.doesNotMatch(detail({ ...other, done: true }), /Starting replaces/)
+  assert.doesNotMatch(detail({ ...freeFlight(fresh), time: 90 }), /Starting replaces/)
 })
 
 test('The title fly-by stops moving with reduced motion', () => {

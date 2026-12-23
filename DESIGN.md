@@ -258,7 +258,7 @@ Clocks, distances and scores that update use tabular numerals.
 
 **In flight**, information keeps to the corners: brand and objective top left, navigation top right, minimap bottom left, gauges bottom right, compass top centre. The launch button and feedback sit low in the centre. The middle of the view belongs to the flight. Screen edges use the fluid edge margin (clamp(18px, 2.25vw, 40px), 11px on small screens) and always respect the device's safe areas.
 
-**The title and main menu** are full-bleed. The title centres its wordmark above and two stacked actions below, leaving the racer clear between them. The main menu lists its rows down the left and places one summary panel at the lower right.
+**The title and main menu** are full-bleed. The title centres its wordmark above and two stacked actions below, leaving the racer clear between them. The main menu lists its rows down the left and places one summary panel at the lower right. At 730px wide or less the summary goes away and the rows take its space. The title footer holds the three languages as buttons, with the current one underlined in mint.
 
 **Mode screens** (Free flight, Tour, Challenges) fill the viewport up to 1600px, with a header strip, up to three columns and a hint line at the bottom. Column gaps are 1.65vw. Type inside scales from the screen's own size, clamp(13px, 1.12vw, 17px).
 
@@ -271,7 +271,7 @@ Clocks, distances and scores that update use tabular numerals.
 ### Named Rules
 **The Clear Flight Line Rule.** Nothing covers the centre of the view while the player is flying. Timing and feedback sit outside the reticle.
 
-**The Same Screen, Four Inputs Rule.** Keyboard, mouse, controller and touch share one layout. Only the hints change. New controls are at least 44px high.
+**The Same Screen, Four Inputs Rule.** Keyboard, mouse, controller and touch share one layout. Only the hints change. Touch opens a main menu row on the first tap, because a finger can't point without choosing. New controls are at least 44px high, and menu text is at least 12px.
 
 ## Elevation & Depth
 
@@ -337,7 +337,8 @@ Controls should feel quick and confident. They respond in 160ms, lift 2px under 
 - **Keycaps:** white keys with navy text, followed by the action in plain words. The hint line shows only the prompts for the input in use.
 
 ### Navigation
-- **Main menu:** large slanted rows. Moving to a row selects it, fills it gold and previews it in the summary panel. A thin rule separates ways to fly from everything else.
+- **Main menu:** large slanted rows. Moving to a row selects it, fills it gold and previews it in the summary panel. The preview holds while the mouse crosses other rows on its way to the summary button. A thin rule separates ways to fly from everything else.
+- **Saved flights:** offer Resume flight in gold with its progress, and Restart flight below it as a secondary button. Before any other start, say "Starting replaces your current flight." above the button.
 - **Mode header:** a mint "Main menu" link with a back arrow, the screen title, one line of progress, then the profile strip of rank, coins, planes and stars.
 - **Pause tabs:** the active tab has mint text, a faint mint glow and a 3px underline.
 

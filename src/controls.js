@@ -144,7 +144,7 @@ export function focusMenu(host, direction) {
   if (!buttons.includes(current)) {
     target =
       host.querySelector('.free #chart [aria-pressed=true], .flightRow[aria-pressed=true], .flightSky [aria-pressed=true]') ||
-      host.querySelector('[data-choice][aria-pressed=true]') ||
+      host.querySelector('[data-choice][aria-current]') ||
       host.querySelector('[data-device][aria-pressed="true"]') ||
       host.querySelector('[data-section][aria-pressed="true"]:not([data-section="flight"])') ||
       host.querySelector('.settings [data-language][aria-pressed=true]') ||
@@ -185,9 +185,10 @@ export function focusMenu(host, direction) {
   } else if (current.hasAttribute('data-choice')) {
     if (direction === 'down') target = current.nextElementSibling
     if (direction === 'up') target = current.previousElementSibling
-    if (direction === 'right') target = host.querySelector('[data-open]')
+    // Narrow phones have no summary beside the rows.
+    if (direction === 'right') target = buttons.find((b) => b.hasAttribute('data-open'))
   } else if (current.hasAttribute('data-open') && direction) {
-    target = host.querySelector('[data-choice][aria-pressed=true]')
+    target = host.querySelector('[data-choice][aria-current]')
   } else if (direction) {
     const vertical = direction === 'up' || direction === 'down'
     const sign = direction === 'up' || direction === 'left' ? -1 : 1
