@@ -20,7 +20,7 @@ On later visits, **Continue** is focused first on the title screen. Press **Ente
 
 Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to preview it, then tap the action in the summary or tap the row again. **Esc** or **B / ○** returns to the main menu from a mode screen and to the title from the main menu.
 
-**Tour** opens the flight map. **Courier** opens deliveries and marks a new daily contract. **Challenges** starts Flyby Run. Choose **Flight school** for a guided delivery or **Free flight** to explore from your current position. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
+**Tour** opens the flight map. **Courier** opens deliveries and marks a new daily contract. **Challenges** starts Flyby Run. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
 
 ### Install, offline play and fullscreen
 
@@ -271,7 +271,17 @@ Trees, rocks, cabins, airfield buildings, parked aircraft, turbine blades and bo
 
 Try a low pass along the boardwalk at Carousel Pier, then head north up Azure Bay to see the sailboats. In the mountains, follow the cable cars to Highwind Castle or follow the stream inland from the Mist Isles coast, past two cascades to the millpond. Look for the compass roses on the racing sails and the white gulls on the Scarlet Gull’s red canvas. Its radar marker follows the ship around its circuit.
 
-Choose **Main menu → Free flight** to continue from your current position. Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcards** to track it, then select it again to return to runway guidance. In free flight, discoveries refill boost and give you rainbow trails for 18 seconds. Collect all 18 cards to unlock permanent rainbow trails in free flight.
+### Free flight setup
+
+Choose **Main menu → Free flight**. The map starts in your current region. Select a region to see its runway, landmark clue and night landing record. The chance encounter count covers all nine islands. The list below it groups the missing cards by the sky they need.
+
+- **On the runway** starts you on a runway you’ve already visited.
+- **Fly there** keeps your current position and guides you to an unvisited runway. Fly over the strip below 110 m to earn its plane and unlock runway starts.
+- **Where I am** keeps your current position without tracking a runway, regardless of the region selected.
+
+Choose **Change plane** to pick an owned aircraft in the hangar. Set the time and weather to see how much thermal lift to expect over the region’s land. Use **← / →** to change an option and **↑ / ↓** to move between groups, or use the D-pad or left stick. Press **Enter** or **A / ×** on a selected option, or choose **Fly**, to start. Starting replaces your current flight. Returning to the main menu discards the setup and keeps your flight and sky unchanged.
+
+Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcards** to track it, then select it again to return to runway guidance. In free flight, discoveries refill boost and give you rainbow trails for 18 seconds. Collect all 18 cards to unlock permanent rainbow trails in free flight.
 
 ## Inter-island deliveries
 
@@ -399,6 +409,8 @@ GitHub Actions runs on pushes and pull requests. The main job installs locked de
 Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. SwiftShader uses the host CPU. The first Ubuntu runner measured a median of 1,941 ms, so `npm run budget -- --github-runner` allows 2,600 ms median and 3,500 ms at the 90th percentile. Both profiles enforce the same size and cold-start limits. GitHub Actions runs `npm run budget -- --size`, which skips the benchmark, because frame times vary too much between its runners. Run the full budget locally before a release. Measure real player performance on the intended hardware.
 
 Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium (Vulkan on Linux). Use `node check.mjs fps path/to/AzureAirClub.html` to compare a saved build on the same machine. The benchmark flies the opening course at 1920 × 1080 on High with fixed traffic, visitors and simulation steps. Add `--forest` to either command for a low pass over the trees, meadows and rocks in Azure Bay. Both routes discard 30 warm-up frames, then measure 180 frames including a one-pixel GPU readback. Add `--journey` to fly for 90 seconds instead and count the frames that miss 60 fps while new scenery streams in. The reported FPS measures rendering throughput before display and compositing. Compare the two canvas checksums across runs to check the sampled frames. Add `gpu` to other Chromium checks such as `node check.mjs gpu shadows` to request hardware rendering.
+
+Run `node check.mjs free` to check Free flight setup, starts, sky changes, cancellation, and phone layouts in all three languages. Screenshots go in `node_modules/.cache/planes-check/free/`.
 
 Run `node check.mjs menus` to verify first launch, Continue, quitting and resuming, the main menu, phone layouts, French and Spanish, and challenge links. The desktop and phone screenshots go in `node_modules/.cache/planes-check/menus/`.
 

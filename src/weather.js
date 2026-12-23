@@ -48,6 +48,9 @@ const previousForecast = [
 // including its approach, so pinned contract gusts keep their pacing.
 const systems = [0, 1, 2, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 27, 28, 29]
 export const forecast = systems.map((slot) => previousForecast[slot])
+// Pause and Free flight use the first slot of each named front as a preset.
+export const weatherPresets = forecast.flatMap(({ name }, i) =>
+  forecast.findIndex(w => w.name === name) === i ? [[i, name]] : [])
 export const skyVersion = 3
 export const missionWeather = { 1: 'Breeze', 6: 'Breeze', 12: 'Showers', 18: 'Squall' }
 

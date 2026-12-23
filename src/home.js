@@ -108,8 +108,8 @@ export function summary(key, s, save) {
       tr('Starting replaces your current flight.'), [['Best', save[flybyKey(save)] ?? 0], ['Near misses', save.nearMisses], ['Planes', lanes.length]], 'Start flight'],
     school: ['Flight school', tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.'), '',
       [['Aircraft', fleet[0].name], ['Distance', decimal(lessonOffer.distance / 1000, 1) + ' km'], ['Par', fmt(lessonOffer.par)]], 'Flight school'],
-    free: ['Free flight', tr('Explore at your own pace from your current position.'), tr('Follow the turquoise diamonds to collect postcards.'),
-      [runways, cards, ['Weather', tr(conditions(save).name)]], 'Start flight'],
+    free: ['Free flight', tr('Choose your starting point, plane and sky.'), tr('Follow the turquoise diamonds to collect postcards.'),
+      [runways, cards, ['Weather', tr(sky.name)]], 'Set up flight'],
     hangar: ['Hangar', tr('Compare aircraft and choose your paint and wing trails.'), '',
       [plane, planes, ['Liveries', courier.owned.length + ' / ' + liveries.length]], 'Hangar'],
     logbook: ['Pilot', tr('Check your logbook, browse postcards and watch replays.'), '',
@@ -126,6 +126,14 @@ export function summary(key, s, save) {
     <button class="primary" data-open="${key}">${tr(button)} ${icon('arrow')}</button>`
 }
 
+const ownedPlanes = save => tr('{count} / {total} planes', { count: fleetSize(save), total: fleet.length })
+
+export function profile(save, stars) {
+  const { courier } = save
+  return `<div class="profile"><span>${icon('school')}${tr(rank(courier).name)}</span><span>${coins(courier.coins)}</span>
+    <span>${ownedPlanes(save)}</span>${stars == null ? '' : `<span aria-label="${tr('Stars')}">★ ${stars}</span>`}</div>`
+}
+
 export function mainMenu(s, save, active) {
   const { courier, records } = save
   const stars = Object.values(records).reduce((sum, r) => sum + (r.stars ?? 0), 0)
@@ -133,7 +141,7 @@ export function mainMenu(s, save, active) {
   const fresh = courier.playedDay !== day && ![courier.daily, courier.manualBests?.daily, courier.last, s.delivery, save.flight?.delivery]
     .some((job) => job?.day === day)
   const next = missions.find((m) => !records[m.id])
-  const owned = tr('{count} / {total} planes', { count: fleetSize(save), total: fleet.length })
+  const owned = ownedPlanes(save)
   const details = [
     detail(s), next ? tr('Chapter {n} of {total}', { n: next.region.id + 1, total: regions.length }) : tr('Tour complete'),
     tr(s.delivery && !s.lesson ? 'Current delivery' : fresh ? 'Daily contract ready' : 'Deliveries'),
@@ -143,8 +151,7 @@ export function mainMenu(s, save, active) {
     ['Graphics', 'Sound', 'Language'].map((text) => tr(text)).join(' · '),
   ]
   return `<div class="mast">${brand}
-    <div class="profile"><span>${icon('school')}${tr(rank(courier).name)}</span><span>${coins(courier.coins)}</span>
-    <span>${owned}</span><span aria-label="${tr('Stars')}">★ ${stars}</span></div></div>
+    ${profile(save, stars)}</div>
     <div class="choices" role="group" aria-label="${tr('Main menu')}">
     ${entries.map(([id, text], i) => `<button class="item" data-choice="${id}" aria-pressed="${id === active}">
       ${tr(text)}${id === 'deliveries' && fresh ? '<b>' + tr('New') + '</b>' : ''}<small>${details[i]}</small></button>`).join('')}

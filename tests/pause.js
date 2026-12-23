@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mainMenu, titleFlight, titleScreen, summary } from '../src/home.js'
 import { today, migrateCourier } from '../src/deliveries.js'
+import { thermalHint } from '../src/freeFlightUI.js'
+import { conditions, dayLength, weatherStart } from '../src/weather.js'
 import { pauseMenu } from '../src/pause.js'
 import { launch, flybyRun, freeFlight } from '../src/flight.js'
 import { startLesson } from '../src/school.js'
@@ -119,4 +121,13 @@ test('The title fly-by stops moving with reduced motion', () => {
   view.reducedMotion.matches = true
   draw(view, 1, true)
   assert.deepEqual(poses[1], poses[2])
+})
+
+test('Free flight thermal guidance follows the terrain, sunlight and forecast', () => {
+  const sky = (hour, name) => conditions({ dayTime: hour * dayLength / 24, weatherTime: weatherStart(name) })
+  assert.equal(thermalHint(0, sky(10, 'Clear')), 'Strong over sunlit land')
+  assert.equal(thermalHint(6, sky(10, 'Clear')), 'Weak over snow')
+  assert.equal(thermalHint(0, sky(10, 'Mist')), 'Weak over land')
+  assert.equal(thermalHint(0, sky(10, 'Showers')), 'Moderate over land')
+  assert.equal(thermalHint(4, sky(0, 'Clear')), 'None at night')
 })

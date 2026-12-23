@@ -52,11 +52,12 @@ const result = await build({
     {
       // Three registers every shader by name, even when its material is
       // tree-shaken. We use Phong and Lambert, so let Rollup drop the
-      // shaders exclusive to Standard, Physical, Toon and MatCap materials.
+      // shaders exclusive to unused materials, including normal visualizers,
+      // dashed lines and ShadowMaterial (ordinary mesh shadows use shadowmap).
       name: 'unused-material-shaders',
       transform(code, id) {
         if (!id.endsWith('/three/build/three.module.js')) return
-        return code.replace(/^\s*(?:lights_physical|envmap_physical|transmission|meshphysical|meshmatcap|meshtoon|lights_toon|gradientmap)_\w+: [\w$]+,/gm, '')
+        return code.replace(/^\s*(?:lights_physical|envmap_physical|transmission|meshphysical|meshmatcap|meshtoon|lights_toon|gradientmap|meshnormal|linedashed|shadow|shadowmask)_\w+: [\w$]+,/gm, '')
       },
     },
     {

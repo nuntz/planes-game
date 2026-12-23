@@ -13,6 +13,8 @@ export default async function exploration(page, shot) {
   await press('[data-panel=main]')
   await press('[data-choice=free]')
   if (touch) await press('[data-open=free]')
+  await press('[data-here="1"]')
+  await press('[data-fly]')
   await page.waitForSelector('#album')
   const save = await read()
   assert.equal(save.flight.explore.events.length, 1)
@@ -72,6 +74,8 @@ export default async function exploration(page, shot) {
   await press('[data-panel=main]')
   await press('[data-choice=free]')
   if (touch) await press('[data-open=free]')
+  await press('[data-here="1"]')
+  await press('[data-fly]')
   await page.waitForSelector('#album b:text("1 / 18")')
   assert.deepEqual((await read()).flight.explore.events, mission.explore.events)
   const base = {

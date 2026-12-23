@@ -67,7 +67,7 @@ export { banks, cumulus }
 export const cellRadius = (bank) => 29 * bank.scale
 export const cellStrength = (rain) => clamp((rain - 0.65) / 0.35)
 
-function surfaceHeating(x, y, z, water) {
+export function surfaceHeating(x, y, z, water) {
   // Even at sea a well-centred, slow glider can just climb in fair weather.
   if (water != null) return 0.27
   const dry = regionAt(x, z).id === 4 ? 1 : dunes(x, z) * clamp((oasis(x, z) - 1.5) / 0.5)

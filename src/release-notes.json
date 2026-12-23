@@ -1,14 +1,14 @@
 {
   "en": [
-    "Returning pilots now see the title screen. Choose Continue to resume your saved flight or pick a mode from the main menu.",
-    "Pause now focuses on your flight. Choose Quit to main menu to save your place. Find your logbook, postcards and replays under Pilot."
+    "Choose your plane, time and weather in Free flight. Start on a runway you’ve visited, fly towards a new one or stay where you are.",
+    "Pick a region to check thermals, postcard clues and night landings. Your choices take effect when you select Fly."
   ],
   "fr": [
-    "À votre retour, l’écran titre s’affiche. Choisissez Continuer pour reprendre votre vol ou sélectionnez un mode dans le menu principal.",
-    "Le menu de pause se concentre sur le vol en cours. Quitter vers le menu principal sauvegarde votre vol. Retrouvez votre carnet de vol, vos cartes postales et vos rediffusions sous Pilote."
+    "En vol libre, choisissez votre avion, l’heure et la météo. Partez d’une piste visitée, rejoignez une nouvelle piste en vol ou gardez votre position.",
+    "Choisissez une région pour consulter les thermiques, les indices des cartes postales et les atterrissages de nuit. Vos choix s’appliquent quand vous sélectionnez Voler."
   ],
   "es": [
-    "Al volver, verás la pantalla de título. Elige Continuar para retomar tu vuelo guardado o selecciona un modo en el menú principal.",
-    "El menú de pausa se centra en el vuelo actual. Salir al menú principal guarda tu vuelo. Encontrarás tu diario de vuelo, tus postales y tus repeticiones en Piloto."
+    "Elige avión, hora y tiempo en Vuelo libre. Sal de una pista visitada, vuela hacia una nueva o continúa donde estás.",
+    "Elige una región para consultar las térmicas, las pistas de las postales y los aterrizajes nocturnos. Tus opciones se aplican al seleccionar Volar."
   ]
 }

@@ -143,12 +143,26 @@ export function focusMenu(host, direction) {
   let target
   if (!buttons.includes(current)) {
     target =
+      host.querySelector('.free #chart [aria-pressed=true]') ||
       host.querySelector('[data-choice][aria-pressed=true]') ||
       host.querySelector('[data-device][aria-pressed="true"]') ||
       host.querySelector('[data-section][aria-pressed="true"]:not([data-section="flight"])') ||
       host.querySelector('.settings [data-language][aria-pressed=true]') ||
       host.querySelector('.primary') ||
       buttons[0]
+  } else if (current.closest('.free')) {
+    const group = current.closest('[role=group]')
+    if (direction === 'left' || direction === 'right') {
+      if (!group) return current
+      const options = [...group.querySelectorAll('button')]
+      const step = direction === 'left' ? -1 : 1
+      target = options[(options.indexOf(current) + step + options.length) % options.length]
+      if (!target.matches('[aria-pressed=true]')) target.click()
+    } else {
+      const stops = buttons.filter(b => !b.hasAttribute('aria-pressed') || b.matches('[aria-pressed=true]'))
+      const index = stops.indexOf(group?.querySelector('[aria-pressed=true]') ?? current)
+      target = stops[index + (direction === 'up' ? -1 : 1)]
+    }
   } else if (direction === 'right' && current.matches('.retryActions button:not(:last-child)')) {
     target = current.nextElementSibling
   } else if (direction === 'left' && current.matches('.retryActions button:not(:first-child)')) {

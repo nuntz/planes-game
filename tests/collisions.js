@@ -66,5 +66,7 @@ export default async function (page, shot) {
   await page.keyboard.press('p')
   await page.click('[data-panel=main]')
   await page.click('[data-choice=free]')
+  await page.click('[data-here="1"]')
+  await page.click('[data-fly]')
   await page.waitForSelector('#title:text("Free flight")')
 }

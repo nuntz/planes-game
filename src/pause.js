@@ -1,7 +1,7 @@
 import { tr, language } from './i18n.js'
 import { fleet } from './planes.js'
 import { missions, regions, regionAt } from './world.js'
-import { times, forecast, conditions } from './weather.js'
+import { times, weatherPresets, conditions } from './weather.js'
 import { ringCourse } from './racing.js'
 import { icon, fmt } from './hud.js'
 import { flightName, hints, skyLabel } from './home.js'
@@ -101,12 +101,8 @@ function weather(s, sky, contract) {
     </div></div>
     <h2>${tr('Weather')}</h2>
     <div class="conditions"><div role="group" aria-label="${tr('Weather')}">
-      ${forecast
-        .map(({ name }, i) =>
-          forecast.findIndex((w) => w.name === name) === i
-            ? `<button ${locked} data-weather="${i}" aria-pressed="${sky.name === name}">${icon(symbols[name])}${tr(name)}</button>`
-            : '',
-        )
+      ${weatherPresets
+        .map(([i, name]) => `<button ${locked} data-weather="${i}" aria-pressed="${sky.name === name}">${icon(symbols[name])}${tr(name)}</button>`)
         .join('')}
     </div></div>
     ${resume(s)}
