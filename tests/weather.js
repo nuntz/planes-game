@@ -40,7 +40,6 @@ export default async function weather(page, shot) {
   assert.ok(saved.windTravel > 5 && Math.hypot(saved.driftX, saved.driftZ) > 5)
   assert.ok(Math.abs(saved.flight.bank) + Math.abs(saved.flight.pitch) > 0.001)
   await page.waitForTimeout(530)
-  await page.keyboard.press('p')
   assert.equal((await read()).dayTime, saved.dayTime)
   assert.equal((await read()).windTravel, saved.windTravel)
   await page.reload()
