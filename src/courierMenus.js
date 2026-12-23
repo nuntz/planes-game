@@ -1,3 +1,4 @@
+import { stars } from './stars.js'
 import { canCarry } from './flight.js'
 import { shareButton, verdict } from './challenge.js'
 import { tr, decimal, coins } from './i18n.js'
@@ -7,7 +8,6 @@ import { dailyContract, dateLabel, smoke, liveries, livery, nextTier, rank, rank
 import { cargoRules, premiums, routeBest, streakFactor } from './contracts.js'
 import { raceTime } from './racing.js'
 
-const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 const time = (seconds) => raceTime(seconds).slice(0, -3)
 const factor = (value) => '×' + decimal(value, 2)
 const bestLine = (best) => (best ? tr('Best') + ' ' + raceTime(best.time) + ' · ' + stars(best.stars) : '')
@@ -91,7 +91,7 @@ export function board(selection, account, current, icon, plane = 0, manual = fal
             offer.id
               ? `<br>${tr(cargoRules[offer.cargo])}
           ${!current && offer.day == null && offer.leg ? '<br>' + instructions(offer) : ''}
-          <br>★★★ ${time(offer.par)}${offer.cargo === 'Perishable' ? '' : ' · ★★ ' + time(offer.par * 1.25)}
+          <br>${stars(3)} ${time(offer.par)}${offer.cargo === 'Perishable' ? '' : ' · ' + stars(2) + ' ' + time(offer.par * 1.25)}
           ${best ? '<br>' + bestLine(best) : ''}
           <br>${tr('Touch down between the green bars for +25.')}`
               : ''

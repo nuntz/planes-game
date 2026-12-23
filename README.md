@@ -339,7 +339,7 @@ Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned
 
 The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a plane and sky, then press **Start flight**. Each first finish earns a different aircraft. Choose **Next flight** to fly it on the next leg. The hangar lets you preview locked planes, return to the Tour or switch to an owned plane midair.
 
-The story picks up at the first unfinished flight. Older saves keep every plane, star, record and ghost, including flights finished out of order. In **Challenges**, choose a region with a finished flight and select a course to race again. Use **← / →** to change regions, **↑ / ↓** to choose a flight and **Enter** or **A / ×** to start. Both modes record times and stars. Starting another flight replaces your current attempt.
+The story picks up at the first unfinished flight. Older saves keep every plane, star, record and ghost. Flights finished out of order count toward chapter progress and can be replayed in **Challenges**. A chapter’s title and story stay hidden until you finish all earlier chapters. In **Challenges**, choose a region with a finished flight and select a course to race again. Use **← / →** to change regions, **↑ / ↓** to choose a flight and **Enter** or **A / ×** to start. Both modes record times and stars. Starting another flight replaces your current attempt.
 
 - **Circuit** — Cross gold rings in order.
 - **Roundup** — Approach the circling planes in order. Each one breaks out of its orbit and joins your V formation.

@@ -1,3 +1,4 @@
+import { stars } from './stars.js'
 import { tr, decimal } from './i18n.js'
 import { missions, regions } from './world.js'
 import { fleet } from './planes.js'
@@ -11,7 +12,6 @@ import { chapters, chapterState, chapterFlights, ending, nextFlight, starCount, 
 
 const number = i => String(i + 1).padStart(2, '0')
 const chapterLabel = i => tr('Chapter {n}', { n: i + 1 }) + ' · ' + tr(regions[i].name)
-const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n)
 const time = record => record?.time == null ? '—' : raceTime(record.time)
 const title = i => tr(chapters[i][0])
 const start = id => `<button class="primary" data-launch="${id}">${tr('Start flight')} ${icon('arrow')}</button>`
@@ -55,11 +55,11 @@ export function skyPanel(draft) {
 
 function chapterDetails(save, draft, next) {
   const i = draft.region
-  const { open, flights, complete } = chapterState(save.records, i)
+  const { reached, flights } = chapterState(save.records, i)
   const active = i === next?.region.id
-  const story = open ? tr(chapters[i][1]) : tr('Finish chapter {n} to open this part of the story.', { n: i })
+  const story = reached ? tr(chapters[i][1]) : tr('Finish chapter {n} to open this part of the story.', { n: i })
   return `<article class="chapterStory">
-    <label>${chapterLabel(i)}</label><h2>${open ? title(i) : tr('Locked')}</h2>
+    <label>${chapterLabel(i)}</label><h2>${reached ? title(i) : tr('Locked')}</h2>
     <p>${story}</p>
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]
@@ -77,7 +77,7 @@ function chapterDetails(save, draft, next) {
       ${flightChoices(draft)}
       <p class="prize">${tr('Finish to earn {plane} and continue the story.', { plane: fleet[next.id + 3].name })}</p>
       ${start(next.id)}`
-      : `<label>${tr('Tour')}</label><h2>${tr(!next ? 'Tour complete' : complete ? 'Chapter complete' : open ? 'Next flight' : 'Locked')}</h2>
+      : `<label>${tr('Tour')}</label><h2>${tr(!next ? 'Tour complete' : !reached ? 'Locked' : 'Chapter complete')}</h2>
         ${next ? `<button class="primary" data-chapter="${next.region.id}">${tr('Next flight')} · ${tr(next.name)}</button>` : ''}`}
     <button class="secondary" data-attack="${flights.find(m => save.records[m.id])?.id ?? ''}">${tr('Replay finished flights in Challenges')}</button>
   </article>`
@@ -91,10 +91,11 @@ export function tourPanel(save, draft) {
   <div class="campaign">
     <div class="chapters"><label>${tr('Chapters')}</label>
     ${chapters.map((_, i) => {
-      const { open, complete, finished, flights } = chapterState(records, i)
-      const status = !open ? tr('Locked') : complete ? tr('Complete') : finished + ' / ' + flights.length
-      return `<button class="flightRow ${!open ? 'locked' : complete ? 'cleared' : ''}" data-chapter="${i}" aria-pressed="${i === draft.region}">
-        <em>${i + 1}</em><span>${open ? title(i) : tr('Locked')}<small>${tr(regions[i].name)}</small></span><b>${status}</b>
+      const { reached, complete, finished, flights } = chapterState(records, i)
+      const status = reached && complete ? tr('Complete')
+        : reached || finished ? finished + ' / ' + flights.length : tr('Locked')
+      return `<button class="flightRow ${!reached ? 'locked' : complete ? 'cleared' : ''}" data-chapter="${i}" aria-pressed="${i === draft.region}">
+        <em>${i + 1}</em><span>${reached ? title(i) : tr('Locked')}<small>${tr(regions[i].name)}</small></span><b>${status}</b>
       </button>`
     }).join('')}</div>
     ${chapterDetails(save, draft, next)}
@@ -169,7 +170,7 @@ export function challengesPanel(save, draft) {
         const done = save.records[m.id], record = records[m.id]
         return `<button class="flightRow ${done ? '' : 'locked'}" data-race="${m.id}" aria-pressed="${m.id === draft.id}">
           <em>${number(j)}</em><span>${tr(m.name)}<small>${tr(m.type)}${record?.longest === m.goal ? ' · ' + tr('Perfect') : ''}</small></span>
-          ${done ? `<b>${time(record)}</b><strong>${stars(record?.stars ?? 0)}</strong>` : `<b>${icon('lock')}${tr('Finish in the Tour')}</b>`}
+          ${done ? `<b>${time(record)}</b>${stars(record?.stars ?? 0)}` : `<b>${icon('lock')}${tr('Finish in the Tour')}</b>`}
         </button>`
       }).join('')}
     </div>

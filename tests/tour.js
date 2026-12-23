@@ -20,7 +20,7 @@ test('each Tour prefix opens exactly one new flight, through the final chapter',
     for (const { id } of missions) assert.equal(openFlight(records, id), id <= n)
     for (const { id } of regions) {
       const state = chapterState(records, id)
-      assert.equal(state.open, id * 6 <= n)
+      assert.equal(state.reached, id * 6 <= n)
       assert.equal(state.complete, (id + 1) * 6 <= n)
       assert.equal(state.finished, Math.max(0, Math.min(6, n - id * 6)))
     }
@@ -33,10 +33,22 @@ test('out-of-order records remain open, without skipping a gap or opening adjace
   const records = Object.freeze({ 0: { stars: 2 }, 2: { stars: 3 }, 6: {}, 53: { stars: 1 } })
   assert.equal(nextFlight(records).id, 1)
   assert.deepEqual(missions.filter(m => openFlight(records, m.id)).map(m => m.id), [0, 1, 2, 6, 53])
-  assert.equal(chapterState(records, 1).open, true)
-  assert.equal(chapterState(records, 8).open, false)
+  assert.equal(chapterState(records, 1).reached, false)
+  assert.equal(chapterState(records, 8).reached, false)
   assert.equal(starCount(records), 6)
   assert.equal(nextFlight({ ...records, 1: {} }).id, 3)
+})
+
+test('a replayable flight does not reveal a chapter until every earlier flight is done', () => {
+  const records = { 30: { stars: 2 } }
+  assert.equal(openFlight(records, 30), true)
+  assert.equal(chapterState(records, 5).finished, 1)
+  assert.equal(chapterState(records, 5).reached, false)
+  for (let id = 0; id < 29; id++) records[id] = { stars: 1 }
+  assert.equal(chapterState(records, 5).reached, false)
+  records[29] = { stars: 3 }
+  assert.equal(chapterState(records, 5).reached, true)
+  assert.equal(nextFlight(records).id, 31)
 })
 
 test('each chapter has a translated title, story and radio message', () => {

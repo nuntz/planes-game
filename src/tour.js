@@ -59,7 +59,7 @@ export function chapterState(records, index) {
   const finished = flights.filter(m => records[m.id]).length
   return {
     flights, finished, complete: finished === flights.length,
-    open: openFlight(records, flights[0].id),
+    reached: index <= tourPosition(records),
   }
 }
 

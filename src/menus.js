@@ -1,3 +1,4 @@
+import { stars } from './stars.js'
 import { tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
 import { credits, logbook } from './logbookUI.js'
@@ -383,7 +384,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       ) +
       `
    <div class="reward">
-   <div id="showroom"></div><div class="stars" aria-label="${tr('{count} out of 3 stars', { count: result.stars })}">${[1, 2, 3].map((i) => `<span class="${result.stars >= i ? 'lit' : ''}">★</span>`).join('')}</div>
+   <div id="showroom"></div>${stars(result.stars)}
    <h2>${earned ? tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name }) : tr(m.name)}</h2>
    ${verdict(s.targetTime, result.time)}
    <div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>

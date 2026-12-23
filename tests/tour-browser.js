@@ -38,15 +38,25 @@ export default async function tour(page) {
     assert.deepEqual(overflow, [])
     assert.doesNotMatch(await text('#overlay'), /undefined|NaN|\{\w+\}/)
   }
-  async function capture(name) {
+  async function capture(name, focus) {
     await page.evaluate(() => document.fonts.ready)
     for (const size of [desktop, phone]) {
       await page.setViewportSize(size)
       const path = folder + '/' + name + '-' + size.width + 'x' + size.height
       await fit()
+      if (name.startsWith('regions-')) {
+        const grid = await page.locator('.regionTabs').evaluate(el => ({
+          columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+          widths: [...el.children].map(button => button.offsetWidth),
+        }))
+        assert.equal(grid.columns, size === phone ? 2 : 3)
+        assert.ok(Math.max(...grid.widths) - Math.min(...grid.widths) <= 1)
+      }
       await page.locator('#overlay').evaluate(el => { el.scrollTop = 0 })
+      if (size === phone && focus)
+        await page.locator(focus).evaluate(el => el.scrollIntoView({ block: 'center' }))
       await page.screenshot({ path: path + '.png', animations: 'disabled' })
-      if (size === phone && await page.isVisible('.campaign')) {
+      if (size === phone && !focus && await page.isVisible('.campaign')) {
         await page.locator('#overlay').evaluate(el => { el.scrollTop = el.scrollHeight })
         await page.screenshot({ path: path + '-details.png', animations: 'disabled' })
       }
@@ -161,6 +171,58 @@ export default async function tour(page) {
   await click('[data-choice=challenges]')
   await click('[data-run]')
   await visible('#title:text("Flyby Run")')
+
+  // Earlier chapters still gate the story even if a friend link earned a plane.
+  const skipped = { ...records(18), 30: records(31)[30] }
+  await seed({ records: skipped, tourIntros: [0, 1, 2, 3] })
+  await click('[data-choice=tour]')
+  await click('.chapters [data-chapter="5"]')
+  assert.match(await text('.chapters [data-chapter="5"]'), /Locked[\s\S]*1 \/ 6/)
+  assert.match(await text('.chapterStory'), /Finish chapter 5 to open this part of the story/)
+  for (const line of chapters[5]) assert.ok(!(await text('.tour')).includes(line))
+  assert.equal(await page.locator('.intro, .radio').count(), 0)
+  assert.equal(await page.locator('.flightRows .cleared').count(), 1)
+  assert.equal(await page.locator('.flightRows .locked').count(), 5)
+  await capture('unreached', '.chapterStory h2')
+  await click('[data-attack]')
+  await visible('[data-launch="30"]')
+  assert.deepEqual((await read()).records, skipped)
+  assert.ok(!(await read()).tourIntros.includes(5))
+  await capture('replay-unreached', '.timeAttack')
+  await seed({ records: records(31) })
+  await click('[data-choice=tour]')
+  assert.equal(await text('.intro p'), chapters[5][1])
+  await click('[data-intro]')
+  await visible('[data-launch="31"]')
+
+  for (const language of ['en', 'fr', 'es']) {
+    for (const count of [1, 5, 9]) {
+      const scores = records(count * 6)
+      scores[0] = { model: modelFor(false), stars: 1, time: goldTime(missions[0]) * 1.6 }
+      scores[2] = { model: modelFor(false), stars: 3, time: goldTime(missions[2]) - 1 }
+      await seed({ records: scores, language })
+      await click('[data-choice=challenges]')
+      const tabs = page.locator('[data-race-region]')
+      assert.equal(await tabs.count(), count)
+      const ratings = page.locator('.timeAttack .stars')
+      for (let i = 0; i < 3; i++) {
+        const row = ratings.nth(i)
+        assert.equal(await row.locator('span').count(), 3)
+        assert.equal(await row.locator('.lit').count(), i + 1)
+        if (language === 'en') assert.equal(await row.getAttribute('aria-label'), (i + 1) + ' out of 3 stars')
+      }
+      const colors = await ratings.first().locator('span').evaluateAll(nodes => nodes.map(el => getComputedStyle(el).color))
+      assert.notEqual(colors[0], colors[1])
+      await capture('regions-' + language + '-' + count, '.timeAttack')
+      if (count === 5) {
+        await tabs.nth(2).focus()
+        await press('ArrowRight')
+        assert.ok(await page.isVisible('[data-race-region="3"]:focus'))
+        await press('ArrowLeft')
+        assert.ok(await page.isVisible('[data-race-region="2"]:focus'))
+      }
+    }
+  }
 
   await seed({ records: { 0: { model: modelFor(false), stars: 1, time: 140 } } })
   await click('[data-choice=challenges]')

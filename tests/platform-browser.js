@@ -10,6 +10,19 @@ export default async function platform(page, shot) {
   // Start one release behind. Switch to the real build for the update so
   // these checks exercise both worker versions without rewriting dist.
   const notes = JSON.parse(await readFile('src/release-notes.json', 'utf8'))
+  const checkDialog = async language => {
+    assert.deepEqual(await page.locator('#update li').allTextContents(), notes[language])
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size)
+      await page.evaluate(() => document.fonts.ready)
+      const fits = await page.locator('#update').evaluate(el =>
+        el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth &&
+        el.getBoundingClientRect().bottom <= innerHeight)
+      assert.ok(fits, language + ' update should fit at ' + size.width)
+      const name = 'update-' + language + '-' + size.width + 'x' + size.height
+      await page.screenshot({ path: 'node_modules/.cache/planes-check/updates/' + name + '.png' })
+    }
+  }
   const previous = (await readFile('dist/sw.js', 'utf8'))
     .replace(/const version = '[^']+'/, "const version = 'previous'")
     .replace(/^const notes = .*$/m, 'const notes = {"en":["Old release"]}')
@@ -172,7 +185,7 @@ export default async function platform(page, shot) {
     // Chromium's network emulation changes requests without firing online.
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await page.waitForSelector('#update[open]')
-    assert.deepEqual(await page.locator('#update li').allTextContents(), notes.en)
+    await checkDialog('en')
     const clock = await page.textContent('#clock')
     await page.keyboard.press('m')
     await shot('platform-update')
@@ -194,7 +207,7 @@ export default async function platform(page, shot) {
     await settings()
     await page.click('[data-language=es]')
     await page.click('#reviewUpdate')
-    assert.deepEqual(await page.locator('#update li').allTextContents(), notes.es)
+    await checkDialog('es')
     await page.getByRole('button', { name: 'Más tarde' }).click()
     await page.click('[data-language=fr]')
     const checkpoint = (await read()).flight
@@ -203,7 +216,7 @@ export default async function platform(page, shot) {
     await page.context().setOffline(true)
     await page.reload()
     await page.waitForSelector('#update[open]')
-    assert.deepEqual(await page.locator('#update li').allTextContents(), notes.fr)
+    await checkDialog('fr')
     await shot('platform-update-fr')
     const updated = page.waitForEvent('response', (r) => r.request().isNavigationRequest())
     await page.getByRole('button', { name: 'Mettre à jour' }).click()

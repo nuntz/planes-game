@@ -1001,7 +1001,14 @@ p {
   height: 210px !important;
 }
 .stars {
-  color: var(--gold);
+  display: inline-flex;
+  gap: .08em;
+  white-space: nowrap;
+}
+.reward > .stars {
+  display: flex;
+  justify-content: center;
+  gap: 0;
   font-size: 30px;
   letter-spacing: 5px;
 }
@@ -1676,16 +1683,18 @@ button.postcard:hover {
 }
 .stars .lit {
   color: var(--gold);
+}
+.reward > .stars .lit {
   text-shadow: 0 0 15px #ffce3466;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .stars .lit {
+  .reward > .stars .lit {
     animation: star 420ms 160ms both;
   }
-  .stars .lit:nth-child(2) {
+  .reward > .stars .lit:nth-child(2) {
     animation-delay: 310ms;
   }
-  .stars .lit:nth-child(3) {
+  .reward > .stars .lit:nth-child(3) {
     animation-delay: 460ms;
   }
 }
@@ -1910,10 +1919,10 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
 .deliveries .routes {
   margin-top: 7px;
 }
-.deliveries .item span:first-child {
+.deliveries .item > span:first-child {
   text-align: left;
 }
-.deliveries .item span:last-child {
+.deliveries .item > span:last-child {
   margin-left: auto;
   text-align: right;
   white-space: nowrap;

@@ -163,6 +163,8 @@ export function focusMenu(host, direction) {
       target.click()
       target = host.querySelector('.flightRow[aria-pressed=true]')
     }
+  } else if (current.hasAttribute('data-race-region') && (direction === 'left' || direction === 'right')) {
+    target = direction === 'left' ? current.previousElementSibling : current.nextElementSibling
   } else if (current.closest('.free, .flightSky')) {
     const group = current.closest('[role=group]')
     if (direction === 'left' || direction === 'right') {
