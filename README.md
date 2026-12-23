@@ -172,6 +172,8 @@ In Polar Sound, fly south through the ice arch at Penguin Passage. Look for two 
 
 ## Sound
 
+Take Firefly into a climb, then ease into a dive. Listen for the engine note to drop as you lose airspeed and rise again as the propeller spins faster. Try the same manoeuvre in Cyclone with **Assisted** flight. The jet spools up to hold speed in the climb and eases off in the dive. In **Manual**, the turbine holds a steady note at constant throttle.
+
 Try **Boost** in four biplanes. Rocket’s inline engine revs up smoothly. Sunbeam’s exposed radial crackles between beats, while Wren’s cowling muffles the exhaust. Typhoon’s rotary gets louder with little change in pitch. In a jet, listen for the turbine winding up and down after you press and release **Boost**.
 
 Try a low pass in the glider with headphones. Follow the surf past the gulls in Azure Bay, listen for village bells and rigging at the quays, or follow the roar up a waterfall. Train wheels slow as you reach a station. Listen for steam whistles, diesel horns and the low call of the Scarlet Gull. Passing aircraft change pitch as they approach and recede. Turn the camera to hear which side they’re on.
@@ -399,7 +401,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
 - After `npm run build`, run `node check.mjs platform` to check the loading screen with delayed downloads and reduced motion, Auto on a simulated slow display, mobile ring symbols, fullscreen, a simulated install prompt, file export, invalid and cancelled imports, offline restoration, localized update prompts and offline update activation in Chromium.
 - After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, open the livery preview and restore First Flight.
-- After `npm run build`, run `node check.mjs audio` to render the fleet at idle, cruise and full boost in an `OfflineAudioContext`. It checks engine levels, spectra and peaks across plane changes, then tests the horn, radio, waterfall, music, mute and pause in offline Chromium.
+- After `npm run build`, run `node check.mjs audio` to render the fleet at idle, cruise and full boost in an `OfflineAudioContext`. It checks engine levels, spectra and peaks across plane changes and compares pitch in climbs, level flight and dives in both flight modes. It then tests the horn, radio, waterfall, music, mute and pause in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.
 - `node check.mjs dynamics` checks manual takeoff, resuming a loop, and the glider hangar on desktop and mobile.

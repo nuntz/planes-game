@@ -1,10 +1,10 @@
-import { random, clamp, TAU } from './math.js'
+import { random, clamp, mix, TAU } from './math.js'
 import { language } from './i18n.js'
 import { build } from './builds.js'
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
 import { varioTone } from './vario.js'
-import { canTow } from './dynamics.js'
+import { assistedTrim, canTow } from './dynamics.js'
 import { createMixer } from './mixer.js'
 
 let enabled = true,
@@ -225,18 +225,29 @@ function voice({ name, frame, propulsion }) {
   }
 }
 
-// Assisted flight holds cruise power until the pilot moves a trigger.
-// A dive can drive the blades faster without opening the throttle.
-function enginePower(s, plane) {
+function enginePower(s, plane, boost) {
   if (s.parked) return 0
   if (s.takeoff) return 0.9
   if (s.manual && s.throttle != null) return 0.55 * Math.sqrt(s.throttle)
+  if (!s.speed) return 0
   const cruise = plane.speed / plane.topSpeed
-  if (s.boost) return cruise + (1.16 - cruise) * (s.stick?.boost ?? 1)
-  return s.speed ? cruise * (1 - 0.65 * (s.stick?.brake || 0)) : 0
+  // Assisted jets spool up as the speed governor adds thrust in a climb.
+  // Limit its influence so even a steep dive leaves room to throttle back.
+  const trim = plane.propulsion === 'jet' ? 0.12 * Math.tanh(assistedTrim(s, plane) / 4) : 0
+  if (boost) return mix(cruise + trim, 1.16, boost)
+  return mix(cruise + trim, cruise * 0.35, s.stick?.brake || 0)
 }
 
-function pistons(v, power, speed, t) {
+function propSpeed(s, plane, power, boost) {
+  if (s.parked || s.takeoff || !s.speed) return power
+  // Slower airflow loads the blades in a climb. A dive can drive the
+  // shaft faster without opening the throttle. Reserve part of the boost
+  // revs for the airspeed gained as the plane accelerates to top speed.
+  const flow = clamp((s.speed - plane.speed) / 18, -1, 1)
+  return Math.max(0, power + 0.18 * (flow - boost))
+}
+
+function pistons(v, power, rpm, speed, t) {
   // Fade between mixes without restarting oscillators or resetting their phase.
   if (prop.voice !== v) {
     prop.voice = v
@@ -247,7 +258,7 @@ function pistons(v, power, speed, t) {
     prop.sub.level.setTargetAtTime(v.sub, t, 0.07)
     prop.exhaust.setTargetAtTime(v.exhaust, t, 0.07)
   }
-  const hz = v.idle + v.range * power
+  const hz = v.idle + v.range * rpm
   const lag = 0.035
   prop.cutoff.setTargetAtTime(v.cutoff * (1 + 1.3 * power), t, lag)
   prop.pulse.pitch.setTargetAtTime(hz / v.cylinders, t, lag)
@@ -318,11 +329,12 @@ export function motor(s, audible, sky, scene, call, audioVario) {
 
   // Crossfade the buses, keeping the outgoing voice at its last pitch.
   const v = running && propulsion !== 'glider' ? (voices[s.plane] ??= voice(plane)) : null
-  const power = enginePower(s, plane)
+  const boost = s.boost ? (s.stick?.boost ?? 1) : 0
+  const power = enginePower(s, plane, boost)
   let propLevel = 0, jetLevel = 0
   if (v && propulsion === 'prop') {
     propLevel = v.rotary ? 0.7 + power * 0.45 : 0.8 + power * 0.3
-    pistons(v, power, s.speed / plane.topSpeed, t)
+    pistons(v, power, propSpeed(s, plane, power, boost), s.speed / plane.topSpeed, t)
   } else if (v) {
     // At high power much of the buried engines' hiss is above the cutoff.
     const trim = v.wing ? 1 + 0.55 * power : v.rear ? 0.94 : 1

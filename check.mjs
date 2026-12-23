@@ -143,7 +143,19 @@ async function checkEngines(page) {
   }
   for (const { name, mode, db, propulsion } of results) {
     const label = name + ' ' + mode + ' ' + db.toFixed(1) + ' dB'
-    assert.ok(Math.abs(db - reference[propulsion][mode]) < 2, label)
+    assert.ok(Math.abs(db - (reference[propulsion][mode] ?? reference[propulsion].cruise)) < 2, label)
+  }
+  for (const flight of ['assisted', 'manual']) {
+    for (const name of ['Firefly', 'Typhoon', 'Cyclone']) {
+      const hz = (path) => sample(name, flight + ' ' + path).hz
+      const climb = hz('climb'), level = hz('level'), dive = hz('dive')
+      const label = `${name} ${flight} climb/level/dive ${climb}/${level}/${dive} Hz`
+      const spread = Math.max(climb, level, dive) - Math.min(climb, level, dive)
+      if (name === 'Firefly') assert.ok(climb < level * 0.96 && dive > level * 1.04, label)
+      else if (name === 'Typhoon') assert.ok(spread < level * 0.05, label)
+      else if (flight === 'assisted') assert.ok(climb > level * 1.04 && dive < level * 0.96, label)
+      else assert.ok(spread < level * 0.01, label)
+    }
   }
   // These four biplanes have different engines despite their common frame.
   assert.ok(sample('Rocket').hz > sample('Sunbeam').hz * 1.25)

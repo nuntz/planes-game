@@ -268,19 +268,23 @@ function manualAcceleration(s, p, boost, brake, load, draft) {
   return thrust - drag + draft * 2.2
 }
 
-function power(s, p, boost, brake, dt) {
-  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed && (p.climb > 0 || canTow(s))
-  if (!boost) s.failed = false
-  s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
-  if (s.charge < 0.003) s.failed = true
-  if (s.manual) return
+export function assistedTrim(s, p) {
   // Formation throttle can match the leader on the straight, but must
   // leave enough speed to turn and recover in high wing-loading jets.
   const cruise =
     s.near && !s.stalled ? Math.max(51, (1.15 * p.stall) / Math.sqrt(verticalLift(s.bank))) : p.speed
   // Limit excess thrust by sustained climb performance. Steep climbs
   // spend momentum even when the speed governor calls for more power.
-  const trim = Math.min(0.65 * (cruise - s.speed), (gravity * p.climb) / p.speed)
+  return Math.min(0.65 * (cruise - s.speed), (gravity * p.climb) / p.speed)
+}
+
+function power(s, p, boost, brake, dt) {
+  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed && (p.climb > 0 || canTow(s))
+  if (!boost) s.failed = false
+  s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
+  if (s.charge < 0.003) s.failed = true
+  if (s.manual) return
+  const trim = assistedTrim(s, p)
   const thrust = p.climb ? trim : s.near ? Math.min(0, trim) : 0
   const boostForce = (p.acceleration * (p.topSpeed - s.speed)) / (p.topSpeed - p.speed)
   const braking = clamp(1.8 * (p.stall + 7 - s.speed), -32, 0)
