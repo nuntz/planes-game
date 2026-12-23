@@ -4,6 +4,7 @@ import { advance, freeFlight, launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
 import { fishingGrounds } from '../src/shipping.js'
 import { plungePools } from '../src/watersheds.js'
+import { landmarks } from '../src/explore.js'
 import { control } from './pilot.js'
 
 export default async function audio(page) {
@@ -18,12 +19,14 @@ export default async function audio(page) {
     // Monitor the rendered audio going to the speakers, without changing the game mix.
     const calls = new Set()
     window.radioStarts = 0
-    window.sections = []
+    // Only the music is in stereo at the synthesiser's own rate.
+    window.music = new Set()
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.buffer?.sampleRate === 22050) window.ambient = true
-      if (this.buffer?.sampleRate === 22050 && this.buffer.duration === 7.2) {
-        window.sections.push(args[0])
+      if (this.buffer?.sampleRate === 22050 && this.buffer.numberOfChannels === 2) {
+        window.music.add(this)
+        this.addEventListener('ended', () => window.music.delete(this))
       }
       const radio = calls.has(this.buffer)
       const horn =
@@ -95,13 +98,10 @@ export default async function audio(page) {
     await page.click('[data-plane="' + id + '"]')
   }
 
-  // During flight the four layers must start together. A second section
-  // should already be scheduled at the exact end of the first.
-  await page.waitForFunction(() => window.sections.length >= 8)
-  const times = await page.evaluate(() => window.sections.slice(-8))
-  assert.equal(new Set(times.slice(0, 4)).size, 1)
-  assert.equal(new Set(times.slice(4)).size, 1)
-  assert.ok(Math.abs(times[4] - times[0] - 7.2) < 0.001)
+  // The title tune fades out on the way to the cockpit and stays out.
+  await page.waitForFunction(() => window.ambient || document.getElementById('speed').textContent)
+  await page.waitForTimeout(1500)
+  assert.equal(await page.evaluate(() => window.music.size), 0)
 
   const prop = await sample('Racer')
   await page.keyboard.press('h')
@@ -146,6 +146,15 @@ export default async function audio(page) {
   assert.ok((await sample('Glider over falls')).rms > wind.rms * 1.5)
   await page.keyboard.press('Escape')
   assert.ok((await sample('Paused')).rms < 0.0001)
+
+  // A new postcard is one of the few things worth a phrase in the air.
+  const pier = landmarks[0]
+  await resume({ ...freeFlight(launch(0, 4)), x: pier.x, y: pier.y, z: pier.z })
+  await page.waitForFunction(() => /New postcard/.test(document.getElementById('toast').textContent))
+  await page.waitForFunction(() => window.music.size === 1)
+  assert.ok((await sample('New postcard')).rms > 0.005)
+  await page.keyboard.press('Escape')
+  assert.ok((await sample('Paused phrase')).rms < 0.0001)
 
   const [east, south] = fishingGrounds[0]
   await resume({ ...launch(-1, 4), x: east, z: south + 320, y: 42, heading: 0 })

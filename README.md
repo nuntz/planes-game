@@ -192,9 +192,9 @@ Skim past a fishing boat or a group of sailboats below 100 m for a two-blast rep
 
 Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash.
 
-The club theme follows you from the menus into flight. Try **Boost** or chain centred passes through the rings to bring up the drums and the high notes. Listen for a softer beat in **Free flight** and at night. The music dips for tower calls and gate chimes, picks up where you paused and plays a closing phrase at the finish.
+In the menus, a vibraphone, guitar and double bass play *Je te veux*, a café waltz by Erik Satie. It plays once through, then rests for a couple of minutes. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. A phrase of the waltz marks a new postcard or plane, and another closes each finished flight.
 
-Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
+Choose **Pause → Settings → Music → Off** for chimes instead. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG. The waltz was published in 1903 and is in the public domain. The notes come from the CC0 [OpenScore Lieder](https://musescore.com/score/6986302) edition.
 
 ## Time and weather
 

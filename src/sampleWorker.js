@@ -1,12 +1,12 @@
 import { instruments, sampleRate } from './samples.js'
-import { remix } from './remix.js'
+import { trio } from './trio.js'
 
-// Render the score only on demand. Send PCM directly to the audio context.
-let renderSection
+// Render the music only on demand. Send PCM directly to the audio context.
+let perform
 self.onmessage = ({ data: { request, part } }) => {
-  renderSection ??= remix()
-  const samples = renderSection(part)
-  self.postMessage({ request, part, samples, sampleRate }, samples.map((data) => data.buffer))
+  perform ??= trio()
+  const music = perform(part)
+  self.postMessage({ request, sampleRate, ...music }, music.samples.map((data) => data.buffer))
 }
 
 for (const [name, render] of Object.entries(instruments)) {

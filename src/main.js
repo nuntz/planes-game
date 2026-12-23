@@ -37,7 +37,7 @@ import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu, unlocked } from './menus.js'
-import { audioMode, motor, wake, sound, tyreSound, impactSound, gateSound } from './audio.js'
+import { audioMode, motor, wake, sound, tyreSound, impactSound, gateSound, unlockSound } from './audio.js'
 import { recordPose, replayPose, saveGhost, loadGhost, finishMission, recordsFor, flybyKey, timingRecord } from './racing.js'
 import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
 import { flightMouse } from './mouse.js'
@@ -159,6 +159,7 @@ const focusFlight = () => $('world').focus({ preventScroll: true })
 const beep = (notes) => {
   if (save.audio) sound(notes)
 }
+const celebrate = (notes) => (save.audio && save.music && unlockSound()) || beep(notes)
 function persist() {
   if (restoring) return
   for (const { name, earned } of achievements(save)) {
@@ -1248,7 +1249,7 @@ function frame(t) {
         if (s.nearMisses > previous) {
           const n = ++save.nearMisses
           if (n === flybyGoal) {
-            beep([523, 659, 784, 1047, 1319])
+            celebrate([523, 659, 784, 1047, 1319])
             toast(tr('Sundog unlocked · Open the hangar'))
           } else if (!scored) {
             beep([784, 1047])
@@ -1318,7 +1319,8 @@ function frame(t) {
         if (s.lesson) continue
         const found = explore(s, save, sky)
         if (found) {
-          beep(found.fresh ? [659, 988, 1319, 1568] : [784, 1047])
+          if (found.fresh) celebrate([659, 988, 1319, 1568])
+          else beep([784, 1047])
           const title =
             save.cards.length === postcards.length && found.fresh
               ? 'Album complete'
@@ -1332,7 +1334,7 @@ function frame(t) {
         }
         let field = flyby(s, save.visited)
         if (field !== undefined) {
-          beep([523, 784, 1047, 1319])
+          celebrate([523, 784, 1047, 1319])
           toast(
             fleetSize(save) === fleet.length
               ? tr('Fleet complete · {count} planes!', { count: fleet.length })

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { instruments, sampleRate } from '../src/samples.js'
-import { remix } from '../src/remix.js'
+import { trio } from '../src/trio.js'
+import { createScore } from '../src/score.js'
 import { shoreline, soundscape } from '../src/soundscape.js'
 import { settlements } from '../src/world.js'
 import { plungePools } from '../src/watersheds.js'
@@ -108,28 +109,82 @@ test('all synthesised clips are audible, bounded and fit a small offline buffer 
   assert.ok(bytes < 7 * 1024 * 1024)
 })
 
-test('the full score stays in sync and leaves headroom for the cockpit, including at the loop', () => {
-  const render = remix()
-  const opening = render(0)
-  const variations = new Set()
-  for (let part = -1; part < 12; part++) {
-    const stems = part === 0 ? opening : render(part)
-    const length = sampleRate * (part < 0 ? 4.2 : 7.2)
-    assert.equal(stems.length, 4)
-    for (const stem of stems) {
-      assert.equal(stem.length, length)
-      assert.equal(stem[0], 0)
-      assert.ok(Math.abs(stem.at(-1)) < 0.001)
-    }
+test('the trio plays every part in time, with headroom for the cockpit', () => {
+  const perform = trio()
+  for (let part = 0; part < 8; part++) {
+    const { samples, length, bars } = perform(part)
+    const [left, right] = samples
+    assert.equal(samples.length, 2)
+    assert.equal(left.length, right.length)
+    // The last notes ring on past the downbeat of the next part.
+    assert.ok(left.length > (length + 3) * sampleRate && left.length < (length + 4) * sampleRate)
+    assert.equal(bars[0], 0)
+    bars.forEach((at, i) => {
+      const seconds = (bars[i + 1] ?? length) - at
+      assert.ok(seconds > 0.9 && seconds < 1.8, `part ${part}, bar ${i}`)
+    })
     let peak = 0, energy = 0
-    for (let i = 0; i < length; i++) {
-      const sum = stems[0][i] + stems[1][i] + stems[2][i] * 1.45 + stems[3][i] * 2
-      peak = Math.max(peak, Math.abs(sum))
-      energy += sum * sum
+    for (let i = 0; i < left.length; i++) {
+      peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
+      energy += left[i] ** 2 + right[i] ** 2
     }
-    assert.ok(peak < 0.3 && Math.sqrt(energy / length) > 0.01, 'section ' + part)
-    if (part >= 0) variations.add(energy)
+    assert.ok(peak < 0.3 && Math.sqrt(energy / left.length / 2) > 0.012, 'part ' + part)
+    assert.ok(Math.abs(left.at(-1)) < 0.001 && Math.abs(right.at(-1)) < 0.001)
   }
-  assert.ok(variations.size >= 10)
-  assert.deepEqual(render(12), opening)
+})
+
+test('the menu waltz plays once, resumes at the bar and rests before repeating', () => {
+  const param = { setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} }
+  const started = [], asked = []
+  const ctx = {
+    currentTime: 0,
+    createGain: () => ({ gain: param, connect: (next) => next }),
+    createBuffer: (_, length, rate) => ({ duration: length / rate, copyToChannel() {} }),
+    createBufferSource() {
+      const source = {
+        connect: (next) => next,
+        start: (at, from) => started.push({ source, at, from }),
+        stop: () => (source.stopped = true),
+      }
+      return source
+    },
+  }
+  const music = createScore(ctx, {}, { postMessage: (message) => asked.push(message) })
+  const reply = () =>
+    music.accept({
+      request: asked.at(-1).request, sampleRate: 100, length: 20, bars: [0, 5, 10, 15],
+      samples: [new Float32Array(2300), new Float32Array(2300)],
+    })
+  music.play('menu')
+  reply()
+  reply()
+  assert.deepEqual(asked.map(({ part }) => part), [0, 1])
+  assert.ok(Math.abs(started[1].at - started[0].at - 20) < 1e-9)
+
+  // Pick up the bar interrupted by a flight, with a new phrase in between.
+  ctx.currentTime = 12
+  music.play(null)
+  assert.ok(started.every(({ source }) => source.stopped))
+  music.play('unlock')
+  assert.equal(asked.at(-1).part, 7)
+  reply()
+  const cues = asked.length
+  started.at(-1).source.onended()
+  assert.equal(asked.length, cues)
+  music.play('menu')
+  assert.equal(asked.at(-1).part, 0)
+  reply()
+  assert.equal(started.at(-1).from, 10)
+
+  // Run to the end. Nothing starts again for at least two minutes.
+  const first = started.length - 1
+  for (let part = 1; part < 6; part++) {
+    reply()
+    started[first + part - 1].source.onended()
+  }
+  reply()
+  const runs = started.slice(first)
+  assert.equal(asked.at(-2).part, 5)
+  assert.equal(asked.at(-1).part, 0)
+  assert.ok(runs.at(-1).at - runs.at(-2).at > 140)
 })

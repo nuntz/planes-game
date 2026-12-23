@@ -44,7 +44,7 @@ export function createMixer(ctx, output) {
     }
     if (transmission !== key) return
     stop('radio')
-    music?.dip(bank.get(key).duration)
+    music?.play(null)
     play('radio', false, bank.get(key))
   }
 
