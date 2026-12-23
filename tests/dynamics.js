@@ -128,6 +128,19 @@ test('mist and heavy cover suppress heating while fair skies and showers stay so
   assert.ok(lift('Showers') > 2 * minSink && lift('Showers') < lift('Clear'))
 })
 
+test('wind moves the low core upwind, narrows it and roughens its edges', () => {
+  const sky = thermalSky()
+  const breeze = { ...sky, windZ: 4, speed: 4 }
+  const sample = (offset, y, wind) => cloudAir({ ...fields[0], z: fields[0].z + offset, y }, wind)
+  const low = sample(-160, 200, breeze)
+  assert.ok(low.lift > 5.9 && low.lift > sample(0, 200, breeze).lift + 1)
+  assert.ok(sample(0, 820, breeze).lift > sample(-160, 820, breeze).lift)
+  assert.ok(sample(160, 200, { ...breeze, windZ: -4 }).lift > 5.9)
+  const edge = sample(-160 + 315, 200, breeze)
+  assert.ok(edge.turbulence > 1.2 && edge.lift < sample(315, 200, sky).lift)
+  assert.ok(sample(-160 + 315, 200, { ...sky, windZ: 8, speed: 8 }).lift <= 0)
+})
+
 test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
   const sky = conditions({ dayTime: 400, weatherTime: 0, driftX: 260, driftZ: -100 })
   const calm = fly(high(4), 4, { boost: true }, sky)
@@ -386,9 +399,9 @@ test('turbulence follows the air mass and intensifies in clouds and at thermal e
   assert.deepEqual(airMotion(moved, { ...sky, driftX: 350, driftZ: -140 }, 500), sample)
   assert.deepEqual(airMotion({ ...s, time: 42 }, sky, 500), sample)
   assert.equal(cloudAir(s, sky).turbulence, 0)
-  assert.ok(cloudAir({ ...s, x: s.x + 360 }, sky).turbulence > 0.9)
+  assert.ok(cloudAir({ ...s, x: s.x - 400 }, sky).turbulence > 0.9)
   assert.ok(cloudAir({ ...s, y: 986 }, sky).turbulence > 0.9)
-  assert.equal(cloudAir({ ...s, x: s.x + 360 }, { ...sky, night: 1 }).turbulence, 0)
+  assert.equal(cloudAir({ ...s, x: s.x - 400 }, { ...sky, night: 1 }).turbulence, 0)
 })
 
 test('the sight and a reloaded flight encounter the same moving gusts', () => {

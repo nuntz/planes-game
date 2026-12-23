@@ -1,4 +1,5 @@
 import { clamp, random, TAU } from './math.js'
+import { windProfile } from './weather.js'
 import { extent, origin, cloudShapes } from './cloudShapes.js'
 
 export const wrap = (x) => x - 16000 * Math.round(x / 16000)
@@ -65,6 +66,8 @@ export function cloudAir(s, sky) {
   // limit on heating so Showers still leave some climbable air.
   const shade = Math.max(0.8 * rain, 0.65 * clamp((cloud - 0.5) / 0.5), 0.88 * mist ** 3)
   const heating = (1 - shade) * (1 - night)
+  const { windX = 0, windZ = 0, speed = 0 } = sky
+  const wind = clamp(speed / 10)
   const x = s.x - driftX,
     z = s.z - driftZ
   const air = { lift: 0, turbulence: 0, cell: 0 }
@@ -77,13 +80,25 @@ export function cloudAir(s, sky) {
     if (Math.abs(dz) > 60 * bank.scale * spread) continue
     const depth = ceiling - s.y
     if (depth > 0) {
-      const core = 1 - (dx * dx + dz * dz) / (29 * bank.scale) ** 2
+      const radius = 29 * bank.scale
+      // Rain falls under the bank even when the rising column leans away.
+      if (rain > 0.65) {
+        const cell = clamp(1 - (dx * dx + dz * dz) / radius ** 2)
+        air.cell = Math.max(air.cell, cell * clamp(depth / 100) * clamp((rain - 0.65) / 0.35))
+        air.turbulence = Math.max(air.turbulence, air.cell)
+      }
+      if (!heating) continue
+
+      // Approximate the mean wind halfway up the column. Limit the lean
+      // to about one radius so the cloud remains a useful landmark.
+      const lean = radius * windProfile(ceiling / 2) * 0.1 * (speed > 8 ? 8 / speed : 1)
+      const offset = lean * clamp(depth / ceiling)
+      const distance2 = (dx - windX * offset) ** 2 + (dz - windZ * offset) ** 2
+      const core = 1 - distance2 / (radius * (1 - 0.3 * wind)) ** 2
       const strength = clamp(depth / 130) * heating
       if (core > 0) air.lift = 6 * core ** 2 * strength
-      const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength
-      const cell = clamp(core) * clamp(depth / 100) * clamp((rain - 0.65) / 0.35)
-      air.cell = Math.max(air.cell, cell)
-      air.turbulence = Math.max(air.turbulence, edge, cell)
+      const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength * (1 + 0.8 * wind)
+      air.turbulence = Math.max(air.turbulence, edge)
     } else if (sky.turbulence) {
       // Sample the renderer's density in bank space, including rain
       // spread, lowered bases and wrapping across the island map.
