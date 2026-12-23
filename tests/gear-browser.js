@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -23,7 +24,7 @@ export default async function gear(page, shot) {
     },
     { key, flight },
   )
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("Free flight")')
   async function step(n) {
     await page.evaluate((n) => {

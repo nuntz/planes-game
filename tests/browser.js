@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 export default async function (p, shot) {
   p.setDefaultTimeout(90000)
@@ -15,9 +16,8 @@ export default async function (p, shot) {
   await shot('canyon')
   await p.keyboard.press('Escape')
   await shot('pause')
-  await p.click('.pause [data-panel="map"]')
-  await p.keyboard.press('Escape')
-  await p.keyboard.press('m')
+  await p.click('.pause [data-panel="main"]')
+  await p.click('[data-choice=map]')
   await p.click('#chart [data-map="0"]')
   await p.click('[data-launch="0"]')
   // The simulation advances at most 200 ms per frame. Keep the flight to
@@ -30,7 +30,7 @@ export default async function (p, shot) {
   await p.keyboard.press('Escape')
   await p.setViewportSize(desktop)
   console.log(await p.evaluate(() => localStorage.getItem('planes.airclub.v1')))
-  await p.reload()
+  await reloadFlight(p)
   await p.waitForSelector('#count:text("1 / 8")')
   await p.setViewportSize({ width: 390, height: 844 })
   await shot('mobile')

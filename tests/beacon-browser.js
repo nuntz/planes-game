@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { dayLength, weatherStart } from '../src/weather.js'
@@ -36,7 +37,7 @@ export default async function beacon(page, shot) {
       weatherTime: weatherStart(weather),
     }
     await page.evaluate((s) => sessionStorage.setItem('lighting', JSON.stringify(s)), state)
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector(flight.parked ? '#title:text("On runway")' : '#title:text("Free flight")')
     await check(name)
   }

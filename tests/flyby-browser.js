@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { flybyRun, launch } from '../src/flight.js'
 import { flybyScore } from '../src/flyby.js'
@@ -34,7 +35,7 @@ export default async function flyby(page, shot) {
     await page.evaluate((n) => (window.steps = n), n)
     await page.waitForFunction(() => !window.steps, null, { timeout: 60000, polling: 80 })
   }
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.down('Shift')
   await step(5)
@@ -64,6 +65,6 @@ export default async function flyby(page, shot) {
   await page.keyboard.press('r')
   await page.waitForSelector('#count:text("0 / 9")')
   assert.deepEqual((await read()).flight.flybys, [])
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#clock span:text("Best ' + points + '")')
 }

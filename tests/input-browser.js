@@ -1,3 +1,4 @@
+import { continueFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 
 // Feed snapshots through the real animation loop. Hold the simulation
@@ -45,6 +46,7 @@ export default async function inputs(page, shot) {
   }
   const click = (selector) => page.locator(selector).evaluate((el) => el.click())
   await frame()
+  await continueFlight(page)
   await page.mouse.move(540, 460)
   await page.mouse.down()
   await page.mouse.move(604, 398)
@@ -93,6 +95,7 @@ export default async function inputs(page, shot) {
   assert.ok(s.heading < 0 && s.y > 280 && s.roll > 0 && s.boost, 'left stick, shoulder and trigger')
   assert.ok(await page.locator('.pause .primary:focus').count())
   await button(13)
+  await button(13)
   await button(15)
   assert.ok(await page.locator('[data-photo]:focus').count())
   await button(0)
@@ -105,11 +108,9 @@ export default async function inputs(page, shot) {
   await button(1)
   assert.deepEqual((await read()).flight, s)
   await button(12)
-  assert.ok(await page.locator('.pause .primary:focus').count())
   await button(12)
-  assert.ok(await page.locator('[data-section="flight"]:focus').count())
-  await button(15)
-  await button(15)
+  assert.ok(await page.locator('.pause .primary:focus').count())
+  for (let i = 0; i < 4; i++) await button(13)
   assert.ok(await page.locator('[data-section="tuning"]:focus').count())
   await button(0)
   await frame({}, [0.6, -0.5, 0, 0])
@@ -139,6 +140,7 @@ export default async function inputs(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await frame()
+  await continueFlight(page)
   const saved = (await read()).controls
   assert.equal(saved.mouseRange, 75)
   assert.equal(saved.mouseInvert, true)
@@ -169,6 +171,12 @@ export default async function inputs(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await frame()
+  await button(9)
+  assert.ok(await page.locator('[data-choice=continue]:focus').count())
+  await button(13)
+  assert.ok(await page.locator('[data-choice=map]:focus').count())
+  await button(1)
+  await button(0)
   await click('#conditions')
   await page.locator('[data-weather]', { hasText: 'Showers' }).evaluate((el) => el.click())
   await click('[data-section="flight"]')

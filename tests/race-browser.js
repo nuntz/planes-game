@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, advance } from '../src/flight.js'
 import { recordPose } from '../src/racing.js'
@@ -50,7 +51,7 @@ export default async function race(page, shot) {
     await page.evaluate((n) => (window.ticks = n), count)
     await page.waitForFunction(() => !window.ticks, null, { timeout: 60000, polling: 60 })
   }
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#count:text("7 / 8")')
   await page.keyboard.press('Enter')
   await step(1)
@@ -126,7 +127,8 @@ export default async function race(page, shot) {
   await page.waitForSelector('#count:text("0 / 8")')
   assert.equal((await read()).flight.penalty, 0)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.reload()
+  await reloadFlight(page)
+  await page.keyboard.press('Shift+r')
   await page.waitForSelector('#launch')
   await shot('race-phone')
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)

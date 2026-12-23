@@ -1,3 +1,4 @@
+import { continueFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, park } from '../src/flight.js'
 import { weatherStart } from '../src/weather.js'
@@ -32,6 +33,7 @@ export default async function dynamics(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
+  await continueFlight(page)
   await key('p')
   await click('[data-section=settings]')
   assert.equal(await page.getAttribute('[data-runway=assist]', 'aria-pressed'), 'true')
@@ -58,6 +60,7 @@ export default async function dynamics(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
+  await continueFlight(page)
   await key('Enter')
   await tick(4)
   await key('p')
@@ -79,6 +82,7 @@ export default async function dynamics(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
+  await continueFlight(page)
   await page.keyboard.down('w')
   await page.keyboard.down('Space')
   await tick(15)
@@ -108,6 +112,7 @@ export default async function dynamics(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
+  await continueFlight(page)
   assert.equal(await page.isVisible('#flightPath'), false)
   await key('Enter')
   await tick(2)
@@ -134,6 +139,7 @@ export default async function dynamics(page, shot) {
   await page.reload()
   await page.waitForSelector('#hud', { state: 'attached' })
   await tick(1)
+  await continueFlight(page)
   await key('Enter')
   await tick(1)
   assert.equal(await page.isVisible('#flightPath'), false)

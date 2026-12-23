@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { regions, height } from '../src/world.js'
@@ -176,7 +177,7 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
       skyVersion: 3,
       dayTime: (dayLength * hour) / 24,
     })
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForFunction(
       (r) => document.getElementById('location')?.textContent === r,
       regions[region].name,

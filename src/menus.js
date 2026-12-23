@@ -11,7 +11,8 @@ import { livery } from './deliveries.js'
 import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
-import { pauseMenu } from './pause.js'
+import { titleScreen, mainMenu } from './home.js'
+import { pauseMenu, settings } from './pause.js'
 import { canCarry, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
 import { raceTime, ringCourse, loadGhost, modelFor, recordsFor } from './racing.js'
@@ -169,7 +170,7 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
-export function menu(panel, s, save, selection, earned, hasGhost, fromPause, camera) {
+export function menu(panel, s, save, selection, earned, hasGhost, fromMain, camera, device) {
   const host = $('overlay')
   host.hidden = !panel
   if (!panel) {
@@ -180,19 +181,24 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   const progress = tr('{count} near misses', {
     count: Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal,
   })
-  const club = fromPause
-    ? `<button class="backPause" data-panel="pause">${icon('arrow')}${tr('Pause menu')}</button>`
+  const club = fromMain
+    ? `<button class="backMain" data-panel="main">${icon('arrow')}${tr('Main menu')}</button>`
     : `<label>Azure Air Club</label>`
   const head = (title, sub) => `<header><div>${club}<h1>${tr(title)}</h1></div><b>${sub}</b>
- <button aria-label="${tr('Close')}" data-panel="">${icon('close')}</button></header>`
+ <button aria-label="${tr('Close')}" data-panel="${fromMain ? 'main' : ''}">${icon('close')}</button></header>`
   let html = ''
   const wallet = save.courier
   const records = recordsFor(save)
-  if (panel === 'challenge') {
+  if (panel === 'title') html = titleScreen(s)
+  else if (panel === 'main') html = mainMenu(s, save, selection)
+  else if (panel === 'settings') html = head('Settings', '') + settings(s, save, hasGhost, true)
+  else if (panel === 'challenge') {
     html = head('Challenge', 'Azure Air Club') + challengeBriefing(selection)
   } else if (panel === 'logbook') {
     const goals = achievements(save)
-    html = head('Logbook', '★ ' + goals.filter((a) => a.earned).length + ' / ' + goals.length) + logbook(save, icon)
+    html = head('Logbook', '★ ' + goals.filter((a) => a.earned).length + ' / ' + goals.length) +
+      `<div class="pair"><button class="secondary" data-panel="album">${icon('postcard')}${tr('Postcards')}</button>
+       <button class="secondary" data-panel="replays">${icon('film')}${tr('Replays')}</button></div>` + logbook(save, icon)
   } else if (panel === 'credits' && collected(save)) {
     html = head('Full collection', tr('Credits')) + credits(save)
   } else if (panel === 'replays') {
@@ -395,8 +401,8 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromPause, cam
   } else {
     const active = panel === 'tuning' ? panel : selection
     html =
-      head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty)) +
-      pauseMenu(s, save, active, selection, hasGhost, camera)
+      (active === 'flight' ? '' : head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty))) +
+      pauseMenu(s, save, active, active === 'flight' ? device : selection, hasGhost, camera)
   }
   const scroll = $('fleet')?.scrollTop
   host.innerHTML = '<section class="' + panel + '">' + html + '</section>'

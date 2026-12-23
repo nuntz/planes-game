@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { fields } from '../src/world.js'
 import { launch } from '../src/flight.js'
@@ -24,7 +25,7 @@ export default async function traffic(page, shot) {
       records: { 3: { time: 54, stars: 2 } },
     }
     await page.evaluate((data) => sessionStorage.setItem('traffic', JSON.stringify(data)), save)
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector('#title:text("Free flight")')
   }
   if (process.argv.includes('amphibious')) {
@@ -108,7 +109,7 @@ export default async function traffic(page, shot) {
     timeout: 60000,
   })
   await page.keyboard.press('p')
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("On water")')
   await page.keyboard.down('w')
   await page.waitForFunction(() => Number(document.getElementById('alt').textContent) > 48, null, {

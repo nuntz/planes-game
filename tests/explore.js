@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { freeFlight, launch } from '../src/flight.js'
 import { landmarks, postcards } from '../src/explore.js'
@@ -9,7 +10,9 @@ export default async function exploration(page, shot) {
   const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
   assert.equal(await page.locator('#album').isVisible(), false)
   await page.keyboard.press('p')
-  await press('[data-free="-1"]')
+  await press('[data-panel=main]')
+  await press('[data-choice=free]')
+  if (touch) await press('[data-open=free]')
   await page.waitForSelector('#album')
   const save = await read()
   assert.equal(save.flight.explore.events.length, 1)
@@ -32,7 +35,7 @@ export default async function exploration(page, shot) {
       audio: false,
       ...options,
     })
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector(flight.id === -1 ? '#album' : '#title:text("First Flight")')
     assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
     await shot(name)
@@ -63,10 +66,12 @@ export default async function exploration(page, shot) {
   assert.ok(collected.flight.charge < 0.9)
   assert.equal(collected.flight.explore.rainbow, undefined)
   assert.equal(collected.flight.progress, 3)
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#count:text("3 / 8")')
   await page.keyboard.press('p')
-  await press('[data-free="-1"]')
+  await press('[data-panel=main]')
+  await press('[data-choice=free]')
+  if (touch) await press('[data-open=free]')
   await page.waitForSelector('#album b:text("1 / 18")')
   assert.deepEqual((await read()).flight.explore.events, mission.explore.events)
   const base = {
@@ -90,7 +95,7 @@ export default async function exploration(page, shot) {
   assert.deepEqual(stamped.cards, ['pier'])
   assert.equal(stamped.flight.guide, undefined)
   assert.ok(stamped.flight.explore.rainbow > stamped.flight.time)
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#album b:text("1 / 18")')
   const event = (id, x = 0) => ({ x, y: 280, z: 480, heading: 0, born: 0, seed: 19, id })
   await capture('balloons', {

@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { freeFlight, launch } from '../src/flight.js'
 import { sailApproach, treeApproach } from './approaches.js'
@@ -19,7 +20,7 @@ export default async function obstacles(page, shot) {
       weatherTime: 0,
       audio: false,
     })
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector('#title:text("Free flight")')
     await shot('approach-' + name)
     await page.keyboard.press('Enter')

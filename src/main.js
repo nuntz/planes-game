@@ -2,6 +2,8 @@ import './style.css'
 import { copyChallenge, parseChallenge } from './challenge.js'
 import { achievements, logDelivery, logStep, pilotLog } from './logbook.js'
 import './pause.css'
+import './home.css'
+import { summary, titleFlight } from './home.js'
 import './studio.css'
 import { wildlife, towerRadio } from './reactions.js'
 import { flightViews } from './camera.js'
@@ -44,7 +46,7 @@ import { storageKey } from './backup.js'
 import { platform } from './platform.js'
 import { gameUpdates } from './updates.js'
 
-let restoring = false
+let restoring = false, returning = false
 const save = {
   plane: 0,
   records: {},
@@ -66,6 +68,7 @@ const save = {
 }
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey))
+  returning = !!(saved?.flight || saved?.lesson || saved?.records)
   migrateSky(saved)
   Object.assign(save, saved)
 } catch {}
@@ -108,7 +111,7 @@ let crash = null,
   ready = !s.unloading && !s.lesson,
   mode = 0,
   panel = '',
-  pauseOrigin = '',
+  mainOrigin = '',
   selection = 0,
   earned = false,
   orbit = 0,
@@ -161,7 +164,8 @@ function persist() {
   // A lesson has its own checkpoint. Never replace a paused race or job.
   if (s.lesson) save.lesson = s
   else {
-    delete save.lesson
+    // While browsing from a paused lesson, keep both checkpoints intact.
+    if (!mainOrigin) delete save.lesson
     save.flight = s.done ? null : s
     save.plane = s.plane
   }
@@ -178,7 +182,8 @@ function persist() {
         return true
       } catch {}
     }
-    toast(tr('Progress could not be saved on this device'))
+    if ($('saveHint')) $('saveHint').textContent = tr('Progress could not be saved on this device')
+    else toast(tr('Progress could not be saved on this device'))
     return false
   }
   return true
@@ -219,7 +224,16 @@ function clear() {
   $('stick').firstChild.style.transform = ''
 }
 function open(name, index) {
-  if (s.lesson && name && name !== 'tuning') name = 'pause'
+  if (s.lesson && name && !mainOrigin && !['main', 'title', 'challenge', 'tuning'].includes(name)) name = 'pause'
+  if (name === 'main') {
+    if (mainOrigin && save.lesson) s = save.lesson
+    index = mainOrigin || 'continue'
+    mainOrigin = ''
+  } else if (!name) mainOrigin = ''
+  const home = name === 'main' || name === 'title'
+  if (home || panel === 'main' || panel === 'title' || name === 'challenge') painted = false
+  $('hud').hidden = home || !!mainOrigin
+  if (home) $('toast').textContent = ''
   clear()
   $('hud').inert = !!name
   $('split').hidden = true
@@ -231,9 +245,6 @@ function open(name, index) {
   conditions(save, sky, contractSky())
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
-  // Keep the way back through nested screens such as Hangar → Liveries.
-  const returning = name === 'pause' && pauseOrigin
-  if (!name || name === 'pause' || name === 'tuning') pauseOrigin = ''
   panel = name
   syncAudio()
   selection =
@@ -246,18 +257,13 @@ function open(name, index) {
   }
   if (name === 'paint') selection = index ?? { plane: s.plane, id: courier.equipped }
   if (name === 'replays') selection = recorder.recent()?.duration
-  menu(panel, s, save, selection, earned, !!ghost, !!pauseOrigin, flightViews[mode])
-  if (panel === 'pause' && selection === 'settings') bindSettings(view.autoHigh)
-  if (panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
+  menu(panel, s, save, selection, earned, !!ghost, !!mainOrigin, flightViews[mode], device)
+  if (home || panel === 'settings' || (panel === 'pause' && selection === 'settings')) bindSettings(view.autoHigh)
+  if (home || panel === 'settings' || panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel) {
-    if (returning && (device === 'keyboard' || device === 'gamepad'))
-      $('overlay').querySelector(`.destinations [data-panel="${returning}"]`)?.focus()
-    else if (
-      device === 'gamepad' ||
-      (device === 'keyboard' && ['pause', 'tuning', 'complete', 'runResult'].includes(panel))
-    )
-      focusMenu($('overlay'))
-    else if (name === 'school' && device === 'keyboard') $('overlay').querySelector('[data-lesson]').focus()
+    const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'school'].includes(panel)
+    if (panel === 'main' || (panel === 'pause' && selection === 'flight') ||
+        device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
   } else focusFlight()
   persist()
 }
@@ -278,6 +284,7 @@ function dispatchJob(offer, target) {
   if (!canCarry(s.plane, offer)) return open('deliveries', offer)
   const flight = startDelivery(s, courier, offer.from, offer.to, offer)
   if (!flight) return
+  if (flight.delivery.day === today()) courier.playedDay = flight.delivery.day
   if (target) flight.delivery.targetTime = target
   s = flight
   ghost = null
@@ -313,7 +320,6 @@ function raceAgain() {
   else if (panel === 'complete') start(s.id)
 }
 function beginLesson() {
-  if (s.unloading) return
   if (!s.lesson) persist()
   s = startLesson()
   ready = false
@@ -377,7 +383,7 @@ function enterStudio(source) {
     studio = null
     clear()
     $('world').inert = false
-    $('hud').hidden = false
+    $('hud').hidden = !!mainOrigin
     $('overlay').hidden = !panel
     painted = false
     syncAudio()
@@ -388,15 +394,53 @@ function enterStudio(source) {
   syncAudio()
 }
 
+function previewChoice(button) {
+  if (!button || button.dataset.choice === selection) return
+  $('overlay').querySelector('[data-choice][aria-pressed=true]').setAttribute('aria-pressed', 'false')
+  button.setAttribute('aria-pressed', 'true')
+  selection = button.dataset.choice
+  $('summary').innerHTML = summary(selection, s, save)
+}
+$('overlay').addEventListener('focusin', (e) => {
+  if (device !== 'touch') previewChoice(e.target.closest('[data-choice]'))
+})
+$('overlay').addEventListener('pointermove', (e) => {
+  if (panel !== 'main' || e.pointerType !== 'mouse') return
+  useDevice('mouse')
+  const button = e.target.closest('[data-choice]')
+  if (button) button.focus({ preventScroll: true })
+})
+
+function resumeFlight() {
+  open('')
+  go()
+}
+
 document.addEventListener('click', (e) => {
   if (studio || updates.dialog.contains(e.target)) return
+  if (panel === 'title') return e.target.closest('[data-continue]') ? resumeFlight() : open('main')
   const b = e.target.closest('button')
   if (!b) {
-    if (e.target === $('overlay')) open('')
+    if (e.target === $('overlay') && panel !== 'main') open(mainOrigin ? 'main' : '')
     return
   }
   const data = b.dataset
-  if (device !== 'gamepad' && e.detail) b.blur()
+  if (device !== 'gamepad' && e.detail && !data.choice) b.blur()
+  const choice = data.choice || data.open
+  if (choice) {
+    if (data.choice && selection !== choice && device === 'touch') {
+      b.focus({ preventScroll: true })
+      return previewChoice(b)
+    }
+    if (choice === 'continue') return resumeFlight()
+    if (choice === 'run') return startRun()
+    if (choice !== 'free') {
+      mainOrigin = choice
+      // The instructor's plane and cargo belong only to the lesson.
+      if (s.lesson) s = save.flight ?? launch(firstUnfinished(), save.plane)
+      return open(choice)
+    }
+  }
   if ('retryDaily' in data && panel === 'delivered') {
     const { day, targetTime } = courier.last
     return dispatchJob(dailyContract(day), targetTime)
@@ -425,7 +469,7 @@ document.addEventListener('click', (e) => {
     save.language = setLanguage(data.language)
     localizeHUD()
     painted = false
-    open('pause', 'settings')
+    open(mainOrigin ? 'settings' : 'pause', 'settings')
     $('overlay').querySelector('[data-language][aria-pressed="true"]').focus()
     return
   }
@@ -490,7 +534,10 @@ document.addEventListener('click', (e) => {
     persist()
   }
   if ('panel' in data) {
-    if (b.closest('.destinations')) pauseOrigin = data.panel
+    if (mainOrigin && !data.panel) {
+      if (save.lesson) s = save.lesson
+      return resumeFlight()
+    }
     open(data.panel, b.id === 'conditions' ? 'weather' : undefined)
   }
   if ('ribbons' in data && exploring(s) && save.cards.length === postcards.length) {
@@ -545,12 +592,13 @@ document.addEventListener('click', (e) => {
     open('')
     ready = false
   }
-  if ('free' in data) {
-    s = freeFlight(s, +data.free)
+  if ('free' in data || choice === 'free') {
+    const field = choice === 'free' ? -1 : +data.free
+    s = freeFlight(s, field)
     open('')
     ready = true
     toast(
-      +data.free < 0
+      field < 0
         ? tr('Fly near the turquoise diamonds to collect postcards')
         : tr('Fly over a runway below 110 m to earn a plane'),
     )
@@ -619,12 +667,30 @@ addEventListener(
       if (device === 'gamepad') useDevice('keyboard')
       return studio.keydown(e, k)
     }
+    if (panel === 'title') {
+      e.preventDefault()
+      if (e.repeat) return
+      wake()
+      useDevice('keyboard')
+      return k === 'Enter' ? resumeFlight() : open('main')
+    }
     if ((k === 'KeyV' || k === 'KeyI') && (!panel || panel === 'pause')) {
       e.preventDefault()
       if (!e.repeat) enterStudio(k === 'KeyI' ? 'recent' : undefined)
       return
     }
-    if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') return
+    if (panel && (k === 'Enter' || k === 'Space' || k === 'Tab')) {
+      useDevice('keyboard')
+      if (panel === 'main' && k !== 'Tab' && !e.repeat && document.activeElement.tagName !== 'BUTTON') {
+        e.preventDefault()
+        focusMenu($('overlay'))?.click()
+        return
+      }
+    }
+    if (['Space', 'Enter'].includes(k) && document.activeElement.tagName === 'BUTTON') {
+      if (e.repeat) e.preventDefault()
+      return
+    }
     if (!panel && !s.lesson && k === 'KeyL' && !$('school').hidden) {
       wake()
       useDevice('keyboard')
@@ -651,6 +717,7 @@ addEventListener(
       togglePause(k === 'Escape')
       return
     }
+    if (panel === 'main' || mainOrigin) return
     if (k === 'KeyJ' && !s.run && !s.done) {
       open(panel === 'album' ? '' : 'album')
       return
@@ -688,7 +755,7 @@ addEventListener('pointerdown', (e) => {
   if (studio || updates.dialog.open) return
   wake()
   if (e.pointerType === 'touch') useDevice('touch')
-  else if (e.pointerType === 'mouse' && device === 'gamepad') useDevice('mouse')
+  else if (e.pointerType === 'mouse' && (['title', 'main'].includes(panel) || device === 'gamepad')) useDevice('mouse')
   if (panel || crash) return
   let key = e.target.closest('[data-key]')
   if (key) {
@@ -744,7 +811,9 @@ addEventListener('pointerup', release)
 addEventListener('pointercancel', release)
 addEventListener('pagehide', persist)
 function togglePause(back = true) {
-  if (back && (pauseOrigin || panel === 'tuning' || (panel === 'pause' && selection !== 'flight')))
+  if (panel === 'main') return open('title')
+  if (mainOrigin) return open('main')
+  if (back && (panel === 'tuning' || (panel === 'pause' && selection !== 'flight')))
     return open('pause')
   open(panel ? '' : 'pause')
 }
@@ -803,7 +872,12 @@ function pollController(t) {
   if (device !== 'gamepad') return
   if (studio) return studio.controller(pad)
   const pressed = pad.pressed
-  if (pressed & buttons.pause) return open(panel ? '' : 'pause')
+  if (panel === 'title') {
+    if (pressed & buttons.fly) return resumeFlight()
+    if (pressed) open('main')
+    return
+  }
+  if (pressed & buttons.pause) return togglePause(false)
   if (panel) {
     if (pressed & buttons.retry) return raceAgain()
     if (pressed & buttons.back) return togglePause()
@@ -858,6 +932,7 @@ let elapsed = 0,
   stallBuzz = 0,
   saveAt = 0,
   painted = false
+const flypast = titleFlight()
 const velocity = { x: 0, y: 0, z: 0 }
 addEventListener('resize', () => { painted = false })
 function frame(t) {
@@ -884,6 +959,10 @@ function frame(t) {
       })
       if (shot.save) savePhoto(studio.downloaded)
     }
+  } else if (panel === 'title' || panel === 'main' || mainOrigin) {
+    if (!painted || (!mainOrigin && !view.reducedMotion.matches))
+      flypast(view, dt, panel !== 'title')
+    painted = true
   } else if (!panel || !painted) {
     elapsed += dt
     const look = device === 'gamepad' ? pad.look : null
@@ -1097,13 +1176,15 @@ function frame(t) {
 }
 function offerChallenge() {
   const challenge = parseChallenge(location.hash)
-  if (!challenge || s.lesson || s.unloading || studio) return
+  if (!challenge || studio) return
+  if (mainOrigin && save.lesson) s = save.lesson
+  mainOrigin = ''
   open('challenge', challenge)
   history.replaceState(null, '', location.href.split('#')[0])
+  return true
 }
 addEventListener('hashchange', offerChallenge)
-if (s.lesson && !s.unloading) open('pause')
-else offerChallenge()
+if (!offerChallenge() && returning) open('title')
 requestAnimationFrame((t) => {
   frame(t)
   $('loading').finish()

@@ -12,7 +12,15 @@ If you played on planes-game.ca, open the new site in the same browser and choos
 
 To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for the development server. `npm run build` creates the static website in `dist`, along with `dist/AzureAirClub.html`, a single file that contains the entire game and works offline in any WebGL 2 browser.
 
-Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
+On your first visit, **First Flight** opens in the air over Azure Bay. Press **Enter**, drag the sky with your mouse, press **A / ×** on a controller or tap the sky on a touchscreen to fly.
+
+### Title screen and main menu
+
+On later visits, press a button such as **Space** or tap **Press any button** for the main menu. **Continue** is selected. To resume immediately from the title screen, press **Enter** or **A / ×**, or tap the line naming your saved flight. A challenge link opens its briefing first.
+
+Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to preview it, then tap the action in the summary or tap the row again. **Esc** or **B / ○** returns to the main menu from a mode screen and to the title from the main menu.
+
+**Tour** opens the flight map. **Courier** opens deliveries and marks a new daily contract. **Challenges** starts Flyby Run. Choose **Flight school** for a guided delivery or **Free flight** to explore from your current position. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
 
 ### Install, offline play and fullscreen
 
@@ -24,21 +32,23 @@ Choose **Install app** when offered, or use your browser’s install menu. On iP
 
 ### Flight school
 
-New to flying? Choose **Flight school** under First Flight, or press **L** on that starting screen. You can also open **Pause → Flight school** at any time during a flight. The optional lesson takes about a minute. To skip it, fly straight through the gold rings as usual.
+New to flying? Choose **Flight school** under First Flight, or press **L** on that starting screen. You can also choose **Flight school** on the main menu. The optional lesson takes about a minute. To skip it, fly straight through the gold rings as usual.
 
 Take a load of fresh peaches from Sunset Keys to Lavender Cape. The instructor holds your heading and steadies the glide. You control takeoff, leveling out, descent and braking. Follow the gold prompts for your keyboard, mouse, controller or touch stick. The lesson waits for your input at each critical step, including stopping the contract clock. The straight crossing runs at 2.5× speed. Both runway sequences run at normal speed.
 
-The lesson saves separately. Reload to resume, or choose **Pause → Leave lesson** to return to your previous flight. If this is your first delivery, it earns coins and counts toward Island courier. Preview a new fleet livery on the finish screen or browse solo contracts. Once you have a delivery on record, the lesson is unpaid practice. Guided flights leave solo times, stars and streaks untouched.
+The lesson saves separately. Choose **Continue** to resume, or choose **Pause → Leave lesson** to return to your previous flight. If this is your first delivery, it earns coins and counts toward Island courier. Preview a new fleet livery on the finish screen or browse solo contracts. Once you have a delivery on record, the lesson is unpaid practice. Guided flights leave solo times, stars and streaks untouched.
 
 ### Pause menu
 
-Press **P** or **Esc**, tap **Pause**, or press **Menu** on a controller. **Flight** shows your current objective, progress and aircraft. Resume, retry, switch modes or open the flight map, deliveries, hangar, postcards or flight school. Use **Weather** for time and skies, **Controls** for device guides and tuning, and **Settings** for language, graphics, sound, music and the race ghost.
+Press **P** or **Esc**, tap **Pause**, or press **Menu** on a controller. Resume, retry a leg, restart, switch cameras or open photo mode. Choose **Weather** for time and skies, **Controls** for device guides and tuning, and **Settings** for language, graphics, sound, music and the race ghost.
 
-Use the arrow keys or D-pad to move and **Enter** or **A** to select. **Esc** or **B** takes you back to Flight from another section or a screen opened from Flight. **P** or **Menu** resumes directly.
+**Quit to main menu** saves the current flight. Choose **Continue** to pick it up again. Starting a different flight replaces the current attempt. You can still open the map, hangar and postcards in flight with **M**, **H** and **J**.
+
+Use the arrow keys or D-pad to move and **Enter** or **A** to select. **Esc** or **B** takes you back to Pause from another section. **P** or **Menu** resumes directly.
 
 ### Pilot logbook
 
-**Pause → Logbook** shows solo air time, distance over the ground, touchdowns and regions flown over. It counts missions, free flight, Flyby Run and solo deliveries. Taxiing, guided practice, replays and jumps back to a checkpoint add no distance. Existing saves start with the regions proven by runway unlocks. Earlier flight hours and distances are unknown.
+**Main menu → Pilot** shows solo air time, distance over the ground, touchdowns and regions flown over. It counts missions, free flight, Flyby Run and solo deliveries. Taxiing, guided practice, replays and jumps back to a checkpoint add no distance. Existing saves start with the regions proven by runway unlocks. Earlier flight hours and distances are unknown.
 
 Seven achievements track long-term progress. For **Night shift**, land on all nine runways at night. Look for a moon beside each completed runway. For **Steady hands**, deliver fragile cargo in a squall without crashing or damaging it. Collect all 67 planes and 18 postcards to unlock the closing credits. Replay them from your logbook as often as you like.
 
@@ -129,7 +139,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 
 ## Cameras, photos and replays
 
-Press **C**, use **Y / △** on a controller or tap the eye button in **Pause → Flight** to change views. **Cockpit** follows the aircraft through a full roll. Use the right stick, Alt-drag or swipe to look out a side window or down at the controls.
+Press **C**, use **Y / △** on a controller or choose **Pause → Camera** to change views. **Cockpit** follows the aircraft through a full roll. Use the right stick, Alt-drag or swipe to look out a side window or down at the controls.
 
 The **flight path marker** is a small mint circle with wings. It shows your current direction of travel over the ground, including wind drift, climb and sink. In a crosswind it can sit to one side of the nose. It appears in free flight and deliveries, and when you turn away from a mission target to land. It gives you a reference on approach without predicting where you’ll touch down. Hide it under **Pause → Settings → Flight path marker**.
 
@@ -154,7 +164,7 @@ Use **Lens → Shutter** in photo mode or a replay to streak the scenery while t
 
 ### Watch a flight
 
-Press **I** or choose **Pause → Replays → Instant replay** for up to 60 seconds of the latest flight, including free flight, takeoffs and landings. This recording stays in memory and clears on reload. After a ring course, choose **Watch replay** to see the run you just finished. Find saved personal bests under **Replays** or select **Watch best run** on the flight map.
+Press **I** or choose **Main menu → Pilot → Replays → Instant replay** for up to 60 seconds of the latest flight, including free flight, takeoffs and landings. This recording stays in memory and clears on reload. After a ring course, choose **Watch replay** to see the run you just finished. Find saved personal bests under **Replays** or select **Watch best run** on the flight map.
 
 Drag the timeline to pause and seek. Press **Space** to play or pause and **,** or **.** to step by 1/30 second. Cycle the speed from ¼× to 4× or loop a run. **Fly-by** pans from a new vantage point every four seconds. All the photo controls work during playback, including **Save PNG**. On ring courses you can hide the rings under **Lens**.
 
@@ -251,7 +261,7 @@ On sea crossings, look for the trawlers and diving dolphins near the red and gre
 
 ## Landmarks and chance encounters
 
-Each of the nine regions has a landmark, and nine kinds of chance encounters can appear during **missions and free flight**. Fly within 300 m to earn an illustrated postcard. Open **Pause → Postcards** or press **J** to see your album and clues.
+Each of the nine regions has a landmark, and nine kinds of chance encounters can appear during **missions and free flight**. Fly within 300 m to earn an illustrated postcard. Open **Main menu → Pilot → Postcards** or press **J** to see your album and clues.
 
 Look for kites, hot-air balloons and a circling airship over the villages. After dark, watch for lanterns and fireworks rising above the rooftops. Fly through daytime showers for a chance to see a double rainbow.
 
@@ -261,11 +271,11 @@ Trees, rocks, cabins, airfield buildings, parked aircraft, turbine blades and bo
 
 Try a low pass along the boardwalk at Carousel Pier, then head north up Azure Bay to see the sailboats. In the mountains, follow the cable cars to Highwind Castle or follow the stream inland from the Mist Isles coast, past two cascades to the millpond. Look for the compass roses on the racing sails and the white gulls on the Scarlet Gull’s red canvas. Its radar marker follows the ship around its circuit.
 
-Choose **Pause → Free flight** to continue from your current position. Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcards** to track it, then select it again to return to runway guidance. In free flight, discoveries refill boost and give you rainbow trails for 18 seconds. Collect all 18 cards to unlock permanent rainbow trails in free flight.
+Choose **Main menu → Free flight** to continue from your current position. Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcards** to track it, then select it again to return to runway guidance. In free flight, discoveries refill boost and give you rainbow trails for 18 seconds. Collect all 18 cards to unlock permanent rainbow trails in free flight.
 
 ## Inter-island deliveries
 
-Open **Map → Deliveries** or **Pause → Deliveries**. Choose a departure on the map to see four contracts. Pick a card to preview its path, cargo rules, par time and fare. The board rotates after each delivery or when you choose **New offers**. It stays the same across reloads.
+Open **Map → Deliveries** or **Main menu → Courier**. Choose a departure on the map to see four contracts. Pick a card to preview its path, cargo rules, par time and fare. The board rotates after each delivery or when you choose **New offers**. It stays the same across reloads.
 
 For a first trip, try the clear **Sunset Keys → Lavender Cape** contract. Hold climb to take off and head north. Climb to about 260 m for the crossing, follow the gold marker and line up with the runway. Release boost and brake as you descend. Touch down between the green bars at the approach end for 25 extra coins.
 
@@ -366,7 +376,7 @@ In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a 
 
 ## Flyby Run
 
-Choose **Pause → Flyby Run** to face nine oncoming planes. Starting a run replaces your current flight. Steer just above or beside each plane. On final approach, a mint check predicts a close pass and **Dodge** warns of a collision if you hold your current course. A turn or a gust can change the prediction.
+Choose **Main menu → Challenges** to face nine oncoming planes. Starting a run replaces your current flight. Steer just above or beside each plane. On final approach, a mint check predicts a close pass and **Dodge** warns of a collision if you hold your current course. A turn or a gust can change the prediction.
 
 Each safe pass within 10 m earns 100–200 points based on the closest gap between the two airframes. Hold boost at the closest point for 50 extra points. Consecutive passes multiply the whole award up to **×5**. A miss or collision with a challenger breaks the chain.
 
@@ -389,6 +399,8 @@ GitHub Actions runs on pushes and pull requests. The main job installs locked de
 Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. SwiftShader uses the host CPU. The first Ubuntu runner measured a median of 1,941 ms, so `npm run budget -- --github-runner` allows 2,600 ms median and 3,500 ms at the 90th percentile. Both profiles enforce the same size and cold-start limits. GitHub Actions runs `npm run budget -- --size`, which skips the benchmark, because frame times vary too much between its runners. Run the full budget locally before a release. Measure real player performance on the intended hardware.
 
 Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium (Vulkan on Linux). Use `node check.mjs fps path/to/AzureAirClub.html` to compare a saved build on the same machine. The benchmark flies the opening course at 1920 × 1080 on High with fixed traffic, visitors and simulation steps. Add `--forest` to either command for a low pass over the trees, meadows and rocks in Azure Bay. Both routes discard 30 warm-up frames, then measure 180 frames including a one-pixel GPU readback. Add `--journey` to fly for 90 seconds instead and count the frames that miss 60 fps while new scenery streams in. The reported FPS measures rendering throughput before display and compositing. Compare the two canvas checksums across runs to check the sampled frames. Add `gpu` to other Chromium checks such as `node check.mjs gpu shadows` to request hardware rendering.
+
+Run `node check.mjs menus` to verify first launch, Continue, quitting and resuming, the main menu, phone layouts, French and Spanish, and challenge links. The desktop and phone screenshots go in `node_modules/.cache/planes-check/menus/`.
 
 Run `node check.mjs career` to exercise the logbook, Spanish controls, daily contract, reload, challenge links, credits and wing trails. Use the [first-time pilot playtest](docs/playtesting.md) for human feedback on the learning curve and delivery range.
 

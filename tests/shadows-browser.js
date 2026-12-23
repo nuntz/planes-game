@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { park, launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -53,7 +54,7 @@ export default async function shadows(page, shot) {
     },
     { flight, dayTime: 340, weatherTime: 0, audio: false },
   )
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("On runway")')
   await shot('shadows-start')
   await page.keyboard.press('Enter')

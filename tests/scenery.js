@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, park, freeFlight, target } from '../src/flight.js'
 import { regions } from '../src/world.js'
@@ -14,7 +15,7 @@ export default async function scenery(page, shot) {
   }, key)
   async function capture(name, flight, region) {
     await page.evaluate((state) => sessionStorage.setItem('view', JSON.stringify(state)), flight)
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForFunction(
       (expected) => document.getElementById('location')?.textContent === expected,
       regions[region].name,

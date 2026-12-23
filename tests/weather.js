@@ -1,3 +1,4 @@
+import { continueFlight, reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, freeFlight } from '../src/flight.js'
 import { fields, flightSurface } from '../src/world.js'
@@ -43,10 +44,12 @@ export default async function weather(page, shot) {
   assert.equal((await read()).dayTime, saved.dayTime)
   assert.equal((await read()).windTravel, saved.windTravel)
   await page.reload()
-  await page.waitForSelector('#weather:text("Squall")')
+  await page.waitForSelector('.title')
   const resumed = await read()
   for (const key of ['weatherTime', 'windTravel', 'driftX', 'driftZ'])
     assert.equal(resumed[key], saved[key])
+  await continueFlight(page)
+  await page.waitForSelector('#weather:text("Squall")')
   const { flight: plane } = resumed
   const exposure = windExposure(plane, plane.y - flightSurface(plane.x, plane.z))
   assert.equal(await page.textContent('#wind'), Math.round(conditions(resumed).speed * exposure * 3.6) + ' km/h')
@@ -65,7 +68,7 @@ export default async function weather(page, shot) {
     key,
     state: { flight, skyVersion: 2, dayTime: dayLength - 0.55, weatherTime: weatherLength - 8.5, audio: false },
   })
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#weather:text("Clear")')
   await check('night-approach')
   await page.keyboard.press('Enter')

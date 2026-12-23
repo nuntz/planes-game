@@ -1,10 +1,12 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { flybyPrize } from '../src/planes.js'
 
 export default async function (page, shot) {
   const key = 'planes.airclub.v1'
   await page.keyboard.press('p')
-  await page.click('[data-run]')
+  await page.click('[data-panel=main]')
+  await page.click('[data-choice=run]')
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.press('h')
   await page.click('[data-select="' + flybyPrize + '"]')
@@ -21,7 +23,7 @@ export default async function (page, shot) {
     save.flight.z -= 3 * save.flight.speed
     localStorage.setItem(k, JSON.stringify(save))
   }, key)
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#count:text("4 / 5")')
   // Freeze the burst for a screenshot, even with slow software rendering.
   await page.evaluate(() => {
@@ -48,7 +50,7 @@ export default async function (page, shot) {
   await shot('respawn')
   await page.waitForSelector('#notice:text("Traffic shield")', { state: 'hidden' })
   await page.keyboard.press('p')
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.press('h')
   const save = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
@@ -58,10 +60,11 @@ export default async function (page, shot) {
   await page.click('[data-select="' + flybyPrize + '"]')
   await page.click('[data-plane="' + flybyPrize + '"]')
   await page.keyboard.press('p')
-  await page.waitForSelector('.currentFlight h2 small:text-is("Sundog")')
+  await page.waitForSelector('.currentFlight h2 small:text("Sundog")')
   await page.click('[data-retry]')
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.press('p')
-  await page.click('[data-free]')
+  await page.click('[data-panel=main]')
+  await page.click('[data-choice=free]')
   await page.waitForSelector('#title:text("Free flight")')
 }

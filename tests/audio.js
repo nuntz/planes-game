@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { advance, freeFlight, launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -55,7 +56,7 @@ export default async function audio(page) {
       return connect.call(this, output, ...args)
     }
   }, flight)
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("Free flight")')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.meter?.context.state === 'running', null, { timeout: 15000 })
@@ -123,7 +124,7 @@ export default async function audio(page) {
 
   async function resume(state) {
     await page.evaluate((flight) => sessionStorage.setItem('audioTest', JSON.stringify({ flight })), state)
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector('#count')
     await page.keyboard.press('Enter')
   }

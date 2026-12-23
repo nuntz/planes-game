@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { storageKey } from '../src/backup.js'
+import { launch, advance } from '../src/flight.js'
+import { control } from './pilot.js'
+import { modelFor } from '../src/racing.js'
+import { dayLength, weatherStart, skyVersion } from '../src/weather.js'
+import { mkdir } from 'node:fs/promises'
+
+export default async function menus(page, url) {
+  page.setDefaultTimeout(90000)
+  const read = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey)
+  const press = (key) => page.keyboard.press(key)
+  const click = (selector) => page.click(selector)
+  const path = 'node_modules/.cache/planes-check/menus/'
+  await mkdir(path, { recursive: true })
+  const fit = async () => {
+    const overflow = await page.locator('#overlay, #overlay section, #overlay button').evaluateAll(
+      nodes => nodes.filter(node => node.clientWidth + 2 < node.scrollWidth).map(node => node.innerText.slice(0, 60)))
+    assert.deepEqual(overflow, [])
+    const top = await page.locator('#overlay > section').evaluate(node => node.getBoundingClientRect().top + node.parentNode.scrollTop)
+    assert.ok(top >= -1, 'the top of the menu must be reachable')
+    assert.doesNotMatch(await page.innerText('#overlay'), /undefined|NaN|\{\w+\}/)
+  }
+  async function capture(name) {
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    await fit()
+    const { width, height } = page.viewportSize()
+    await page.screenshot({ path: path + name + '-' + width + 'x' + height + '.png' })
+  }
+  await page.waitForSelector('#launch')
+  assert.equal(await page.textContent('#title'), 'First Flight')
+  assert.ok(await page.isHidden('#overlay'))
+  const flight = { ...launch(6), manual: false }
+  for (let i = 0; flight.progress < 4 && i < 6000; i++) advance(flight, control(flight), 1 / 60)
+  assert.equal(flight.progress, 4)
+  const fixture = {
+    flight, audio: false, records: Object.fromEntries([0,1,2,3,4,5,15].map(id =>
+      [id, { stars: 2, time: 61, model: modelFor(false) }])),
+    visited: [0], courier: { completed: 2, coins: 205 }, skyVersion,
+    dayTime: dayLength * .75, weatherTime: weatherStart('Breeze'),
+  }
+  await page.addInitScript(({ key, fixture }) => {
+    if (sessionStorage.menuTest) return
+    sessionStorage.menuTest = '1'
+    localStorage.setItem(key, JSON.stringify(fixture))
+  }, { key: storageKey, fixture })
+  await page.reload()
+  await page.waitForSelector('.title')
+  await page.waitForSelector('#loading', { state: 'detached' })
+  assert.ok(await page.isHidden('#hud'))
+  await capture('title')
+  assert.deepEqual((await read()).flight, flight)
+  await press('Enter')
+  await page.waitForSelector('#clock b:not(:empty)')
+  await press('Escape')
+  await capture('pause')
+  const paused = await read()
+  assert.ok(paused.flight.time > flight.time && paused.flight.progress === flight.progress)
+  for (let i = 0; i < 6; i++) await press('ArrowDown')
+  assert.ok(await page.isVisible('.pause [data-panel=main]:focus'))
+  await press('Enter')
+  await capture('main')
+  assert.ok(await page.isVisible('[data-choice=continue]:focus'))
+  assert.match(await page.innerText('.profile'), /205 coins.*11 \/ 67 planes.*14/s)
+  assert.equal(await page.textContent('[data-choice=deliveries] b'), 'New')
+  await press('ArrowDown')
+  assert.ok(await page.isVisible('[data-open=map]'))
+  await press('Enter')
+  await page.waitForSelector('.map')
+  await press('Escape')
+  assert.ok(await page.isVisible('[data-choice=map]:focus'))
+  await press('ArrowUp')
+  assert.deepEqual((await read()).flight, paused.flight)
+  await press('Enter')
+  await page.waitForSelector('#clock b:not(:empty)')
+  await press('p')
+  const resumed = await read()
+  assert.equal(resumed.flight.id, paused.flight.id)
+  assert.equal(resumed.flight.progress, paused.flight.progress)
+  assert.ok(resumed.flight.time >= paused.flight.time)
+  assert.deepEqual(resumed.records, paused.records)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await capture('pause')
+  await page.tap('.pause [data-panel=main]')
+  await capture('main')
+  await page.tap('[data-choice=logbook]')
+  await page.tap('[data-open=logbook]')
+  await click('.logbook [data-panel=album]')
+  await press('Escape')
+  await press('Escape')
+  await capture('title')
+  await page.tap('.title .primary')
+  for (const [lang, label, prompt, quit] of [
+    ['fr', 'Continuer', 'Appuyez sur une touche', 'Quitter vers le menu principal'],
+    ['es', 'Continuar', 'Pulsa cualquier botón', 'Salir al menú principal'],
+  ]) {
+    await click('[data-choice=settings]')
+    await click('[data-language=' + lang + ']')
+    await press('Escape')
+    for (const row of await page.locator('[data-choice]').all()) {
+      await row.hover()
+      await fit()
+      assert.equal(await row.getAttribute('data-choice'), await page.getAttribute('[data-open]', 'data-open'))
+      assert.doesNotMatch(await page.innerText('.main'), /Continue\b|Flight school|New\b|Daily contract|Press any|Resume flight|Tap to|Move focus|Point to|Settings|Sky\b|Chapter|Challenges/)
+    }
+    for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size)
+      await fit()
+    }
+    assert.match(await page.textContent('[data-choice=continue]'), new RegExp(label))
+    await press('Escape')
+    assert.match(await page.textContent('.title'), new RegExp(prompt))
+    await page.tap('[data-continue]')
+    await page.waitForSelector('#clock b:not(:empty)')
+    await press('p')
+    await fit()
+    assert.equal((await page.innerText('[data-panel=main]')).trim(), quit)
+    await click('[data-panel=main]')
+  }
+  await page.goto(url + '?briefing#challenge=flight-2-6532')
+  await page.waitForSelector('[data-accept]')
+  assert.ok(await page.isHidden('.title'))
+  assert.equal((await read()).flight.id, paused.flight.id)
+  console.log('Launch, resume, navigation, localized layouts and challenge briefing passed')
+}

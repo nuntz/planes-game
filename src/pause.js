@@ -1,12 +1,10 @@
-import { collected } from './logbook.js'
-import { tr, language, coins } from './i18n.js'
-import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { regionAt, missions, regions } from './world.js'
-import { postcards } from './explore.js'
-import { instructions } from './courierMenus.js'
+import { tr, language } from './i18n.js'
+import { fleet } from './planes.js'
+import { missions, regions, regionAt } from './world.js'
 import { times, forecast, conditions } from './weather.js'
-import { ringCourse, flybyKey } from './racing.js'
-import { icon } from './hud.js'
+import { ringCourse } from './racing.js'
+import { icon, fmt } from './hud.js'
+import { flightName, hints, skyLabel } from './home.js'
 
 const sections = [
   ['flight', 'Flight', 'plane'],
@@ -51,85 +49,40 @@ function resume(s) {
   return `<button class="primary" data-panel="">${icon('play')}${tr(s.lesson ? 'Resume lesson' : 'Resume flight')}</button>`
 }
 
-function flight(s, save, sky, camera) {
+function flight(s, sky, camera, input) {
   const mission = missions[s.id]
   const job = s.delivery
-  const title = s.unloading
-    ? 'Delivered'
-    : s.lesson
-      ? 'Flight school'
-      : job
-        ? 'Delivery'
-        : s.run
-          ? 'Flyby Run'
-          : mission?.name || 'Free flight'
   const region = job ? regions[job.to] : regionAt(s.x, s.z)
-  const hint = s.unloading
-    ? tr('Braking · Unloading cargo')
-    : s.lesson
-      ? tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.')
-      : job
-        ? instructions(job)
-        : s.run
-          ? tr(
-              'Pass within 10 m to refill half your boost. Chain close passes for up to ×5. Five near misses unlock Sundog.',
-            )
-          : mission
-            ? tr(mission.description) + (ringCourse(mission) ? ' ' + tr('Follow the arrow through the arcs to recharge boost.') : '')
-            : s.field >= 0
-              ? tr('Fly over a runway below 110 m to earn a plane')
-              : tr('Follow the turquoise diamonds to collect postcards.')
-  const flybyProgress =
-    save.nearMisses >= flybyGoal
-      ? save[flybyKey(save)]
-        ? tr('Best') + ' · ' + save[flybyKey(save)] + ' pts'
-        : tr('{count} near misses', { count: save.nearMisses })
-      : tr('{progress} for Sundog', { progress: save.nearMisses + '/' + flybyGoal })
   const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : ''
   const retry = s.lesson
     ? `<button data-lesson>${tr('Restart lesson')}</button><button data-leave>${tr('Leave lesson')}</button>`
     : mission
       ? `<button data-retry>${tr('Retry leg · +4 s')}</button><button data-launch="${s.id}">${tr('Restart flight')}</button>`
       : `<button data-retry>${tr(s.run ? 'Restart run' : job?.id ? 'Recover · +4 s' : 'Recover')}</button>`
-  const link = (panel, glyph, title, detail) => `<button data-panel="${panel}">
-    <i>${icon(glyph)}</i><span>${tr(title)}</span><small>${detail}</small>${icon('chevron')}</button>`
-  const wallet = save.courier
-  return `<div class="flightHome${s.lesson ? ' training' : ''}">
+  const row = (key, label, value) => `<button class="item" data-section="${key}">${tr(label)}
+    <small>${value}</small>${icon('chevron')}</button>`
+  const device = devices.find(([key]) => key === input) ?? devices[0]
+  const hint = mission?.description ?? (s.lesson ? 'Takeoff & landing' : job?.cargo ?? (s.run ? 'Near misses' : 'Free flight'))
+  return `<header><div><label>${tr(region.name)}${mission ? ' · ' + tr(mission.type) : ''}</label>
+    <h1>${tr('Paused')}</h1></div><b>${fmt(job?.elapsed ?? s.time + s.penalty)}</b></header>
     <div class="currentFlight">
-      <div class="flightArt">${horizon(sky.phase)}<div id="aircraft" aria-hidden="true"></div>
-        <span>${icon('pin')}${tr(region.name)}</span>
+      <div class="flightArt"><div id="aircraft" aria-hidden="true"></div>
+        <h2>${tr(flightName(s))}<small>${fleet[s.plane].name} · ${tr(hint)}</small></h2><b>${progress}</b>
       </div>
-      <h2>${tr(title)} <small>${fleet[s.plane].name}</small>${progress ? `<b>${progress}</b>` : ''}</h2>
-      <p>${hint}</p>
       ${resume(s)}
-      <div class="retryActions cameraActions">
-        <button data-camera>${icon('eye')}${tr(camera)}</button>
-        <button data-photo>${icon('camera')}${tr('Photo mode')}</button>
-      </div>
       ${s.unloading || (!s.lesson && job && !job.departed) ? '' : `<div class="retryActions">${retry}</div>`}
-    </div>
-    ${
-      s.lesson
-        ? ''
-        : `<div class="destinations">
-      ${link('map', 'map', 'Flight map', Object.keys(save.records).length + ' / ' + missions.length)}
-      ${link('deliveries', 'parcel', job ? 'Current delivery' : 'Deliveries', coins(wallet.coins))}
-      ${link('hangar', 'plane', 'Hangar', fleetSize(save) + ' / ' + fleet.length)}
-      ${s.run ? '' : link('album', 'postcard', 'Postcards', save.cards.length + ' / ' + postcards.length)}
-      ${link('logbook', 'book', 'Logbook', collected(save) ? '★ ' + tr('Credits') : (save.logbook?.landings ?? 0) + ' ' + tr('Landings'))}
-      ${link('replays', 'film', 'Replays', tr('Watch'))}
-      ${s.unloading ? '' : link('school', 'school', 'Flight school', tr('1 min'))}
-    </div>`
-    }
-  </div>
-  ${
-    s.lesson || s.unloading
-      ? ''
-      : `<div class="otherFlights">
-    ${s.run || job || mission || s.field >= 0 || s.guide != null ? `<button data-free="-1">${icon('compass')}${tr('Free flight')}</button>` : ''}
-    ${s.run ? '' : `<button data-run>${icon('roll')}${tr('Flyby Run')}<small>${flybyProgress}</small></button>`}
-  </div>`
-  }`
+      <div class="retryActions">
+        <button data-camera>${tr('Camera')} · <span>${tr(camera)}</span></button>
+        <button data-photo>${tr('Photo mode')}</button>
+      </div>
+      <div class="routes">
+        ${row('weather', 'Weather', skyLabel(sky))}
+        ${row('tuning', 'Controls', tr(device[1]))}
+        ${row('settings', 'Settings', [tr('Graphics'), tr('Sound'), tr('Language')].join(' · '))}
+      </div>
+      <button class="secondary" data-panel="main">${icon('arrow')}${tr('Quit to main menu')}</button>
+      <small id="saveHint">${tr('Your flight is saved. Pick it up again with Continue.')}</small>
+    </div>${hints(true)}`
 }
 
 const symbols = { Clear: 'sun', Breeze: 'breeze', Showers: 'rain', Mist: 'mist', Squall: 'storm' }
@@ -173,7 +126,7 @@ function row(key, title, value, choices) {
     </div></div>`
 }
 
-function settings(s, save, hasGhost) {
+export function settings(s, save, hasGhost, home = false) {
   return `<div class="preferences">
     ${row('language', 'Language', language, [
       ['en', 'English'],
@@ -207,7 +160,7 @@ function settings(s, save, hasGhost) {
     </div>
     <div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>
     <button id="recoverSave" class="secondary" hidden>${icon('upload')}${tr('Import from planes-game.ca')}</button>
-    ${resume(s)}
+    ${home ? `<button class="primary" data-panel="main">${tr('Main menu')}</button>` : resume(s)}
     <button id="reviewUpdate" class="secondary" hidden>${icon('download')}${tr('Update available')}</button>
     <div id="offline" role="status"></div>
     <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
@@ -345,17 +298,16 @@ function tuning(s, save, device) {
 export function pauseMenu(s, save, active, device, hasGhost, camera = 'Chase') {
   const contract = s.delivery ?? (s.unloading ? (s.lesson?.bill ?? save.courier.last) : null)
   const sky = conditions(save, {}, contract)
+  const lost = `<p id="padLost" role="status" hidden>${tr('Controller disconnected. Reconnect it or resume with another input.')}</p>`
+  if (active === 'flight') return lost + flight(s, sky, camera, device)
   const content =
     active === 'tuning'
       ? tuning(s, save, device)
       : active === 'weather'
         ? weather(s, sky, contract)
-        : active === 'settings'
-          ? settings(s, save, hasGhost)
-          : flight(s, save, sky, camera)
+        : settings(s, save, hasGhost)
   return `<div class="pauseTabs" role="group" aria-label="${tr('Pause menu')}">
     ${sections.map(([name, label, glyph]) => `<button data-section="${name}" aria-pressed="${name === active}">${icon(glyph)}${tr(label)}</button>`).join('')}
   </div>
-  <p id="padLost" role="status" hidden>${tr('Controller disconnected. Reconnect it or resume with another input.')}</p>
-  ${content}`
+  ${lost}${content}`
 }

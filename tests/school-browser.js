@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 
 // Only advance the clock. The lesson must wait for real controls and
@@ -48,6 +49,10 @@ export default async function school(page, shot) {
   }
   await page.setViewportSize({ width: 1040, height: 700 })
   await page.reload()
+  await page.waitForSelector('.title')
+  await key.press('Space')
+  await page.click('[data-choice=map]')
+  await page.click('[data-launch="0"]')
   await page.waitForSelector('#school')
   if (touch) {
     await page.setViewportSize({ width: 390, height: 844 })
@@ -78,10 +83,18 @@ export default async function school(page, shot) {
   await key.press('p')
   const saved = await read()
   assert.deepEqual(saved.flight, original)
-  await page.reload()
+  await reloadFlight(page)
+  await key.press('p')
   await page.waitForSelector('[data-leave]')
   assert.deepEqual((await read()).lesson.delivery, saved.lesson.delivery)
-  await key.press('p')
+  await page.click('.pause [data-panel=main]')
+  assert.ok(await page.isVisible('[data-choice=continue]'))
+  await page.click('[data-choice=deliveries]')
+  await page.waitForSelector('[data-daily]')
+  await key.press('Escape')
+  assert.deepEqual((await read()).lesson.delivery, saved.lesson.delivery)
+  assert.deepEqual((await read()).flight, original)
+  await page.click('[data-choice=continue]')
   await step(152, 'descend')
   await page.setViewportSize({ width: 1040, height: 700 })
   await shot('school-descend')
@@ -107,10 +120,9 @@ export default async function school(page, shot) {
   await page.waitForSelector('[data-buy="lagoon"]')
   await key.press('Escape')
   await page.reload()
-  await page.waitForSelector('#launch')
-  assert.ok(await page.isHidden('#school'))
-  await key.press('Escape')
-  await page.click('.pause [data-panel="school"]')
+  await page.waitForSelector('.title')
+  await key.press('Space')
+  await page.click('[data-choice=school]')
   await page.click('[data-lesson]')
   await key.press('Escape')
   await page.click('[data-leave]')

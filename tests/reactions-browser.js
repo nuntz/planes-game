@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -35,7 +36,7 @@ export default async function reactions(page, shot) {
     await page.evaluate((flight) => {
       sessionStorage.setItem('pass', JSON.stringify({ flight, language: 'fr', audio: false, quality: 'low' }))
     }, flight)
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector('#count')
     if (name !== 'tower') {
       await page.keyboard.press('c')

@@ -10,10 +10,13 @@ export function platform(save, restored, updates) {
   const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled
   let prompt
   let installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches
-  let offline = ''
+  let offline = location.protocol === 'file:' ? 'Ready to play offline' : ''
 
   function refresh() {
-    if (!$('displayOptions')) return
+    if (!$('displayOptions')) {
+      if ($('offline')) $('offline').textContent = tr(offline)
+      return
+    }
     const full = $('fullscreen')
     const active = !!fullscreen()
     full.hidden = !enabled || !enter || !exit
@@ -60,6 +63,7 @@ export function platform(save, restored, updates) {
   // The pause menu is rebuilt on every section or language change.
   return function bindSettings(autoHigh) {
     refresh()
+    if (!$('displayOptions')) return
     updates.bindSettings()
     document.querySelector('[data-quality=auto]').textContent =
       tr('Auto') + ' · ' + tr(autoHigh ? 'High' : 'Light')

@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { freeFlight, launch } from '../src/flight.js'
 import { discoveryPosition, explore, landmarks, visitors, pose, gullCourse } from '../src/explore.js'
@@ -30,7 +31,7 @@ export default async function coast(page, shot, tour = false) {
       dayTime,
       audio: false,
     })
-    await page.reload()
+    await reloadFlight(page)
     await page.waitForSelector('#album')
     assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)
     await shot('coast-' + id)
@@ -54,7 +55,7 @@ export default async function coast(page, shot, tour = false) {
     await view('carousel', pier, 69, 215, 97, 58, 365)
     await page.setViewportSize(original)
     await page.evaluate((save) => sessionStorage.setItem('coast', save ?? 'empty'), originalSave)
-    await page.reload()
+    await reloadFlight(page)
     return
   }
   const r = sailingRoutes()[0]

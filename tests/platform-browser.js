@@ -1,3 +1,4 @@
+import { continueFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { preview } from 'vite'
@@ -159,6 +160,7 @@ export default async function platform(page, shot) {
     const reload = page.waitForEvent('response', (r) => r.request().isNavigationRequest())
     await page.setInputFiles('#backupFile', file)
     assert.ok((await reload).fromServiceWorker())
+    await continueFlight(page)
     await page.waitForSelector('#marker[data-symbol=ring] svg')
     assert.equal((await read()).quality, 'low')
     assert.equal((await read()).flight.id, original.save.flight.id)
@@ -224,6 +226,7 @@ export default async function platform(page, shot) {
         { storageKey, flight, action },
       )
       await page.goto(url + '?' + action)
+      await continueFlight(page)
       await page.waitForSelector('#marker[data-symbol=' + action + '] svg', { state: 'attached' })
       assert.match(await page.textContent('#marker'), new RegExp(action, 'i'))
       await shot('platform-' + action)
@@ -266,7 +269,7 @@ async function checkRecovery(browser, save) {
     assert.equal(await page.getAttribute('html', 'lang'), 'en')
     page.once('dialog', (dialog) => dialog.accept())
     await page.click('#recoverSave')
-    await page.waitForSelector('html[lang=fr] #count')
+    await page.waitForSelector('html[lang=fr] .title')
     const imported = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
     assert.equal(imported.quality, save.quality)
     assert.equal(imported.flight.id, save.flight.id)

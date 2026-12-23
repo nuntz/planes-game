@@ -52,11 +52,11 @@ const result = await build({
     {
       // Three registers every shader by name, even when its material is
       // tree-shaken. We use Phong and Lambert, so let Rollup drop the
-      // lighting and transmission chunks exclusive to Standard and Physical.
-      name: 'unused-physical-shaders',
+      // shaders exclusive to Standard, Physical, Toon and MatCap materials.
+      name: 'unused-material-shaders',
       transform(code, id) {
         if (!id.endsWith('/three/build/three.module.js')) return
-        return code.replace(/^\s*(?:lights_physical|transmission)_\w+: \w+,/gm, '')
+        return code.replace(/^\s*(?:lights_physical|envmap_physical|transmission|meshphysical|meshmatcap|meshtoon|lights_toon|gradientmap)_\w+: [\w$]+,/gm, '')
       },
     },
     {

@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -26,7 +27,7 @@ export default async function blur(page, shot) {
         window.readFrame = null
       })
   }, flight)
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("Free flight")')
   await page.keyboard.press('Enter')
   const compare = () =>

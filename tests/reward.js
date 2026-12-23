@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, advance, freeFlight } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -15,9 +16,7 @@ export default async function (p, shot) {
       },
       { key, flight },
     )
-    await p.reload()
-    await p.waitForSelector('#count')
-    await p.keyboard.press('Enter')
+    await reloadFlight(p)
   }
   let s = launch(0)
   while (!s.done && s.time < 150) {

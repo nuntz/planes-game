@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 
 // Real keyboard input from one runway to the next. Only the frame clock is
@@ -19,7 +20,7 @@ export default async function delivery(page, shot) {
         fn(clock)
       })
   })
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#count:text("0 / 8")')
   await page.click('#sound')
   const fresh = await read()
@@ -107,7 +108,7 @@ export default async function delivery(page, shot) {
   assert.ok(painted.courier.owned.includes('lagoon'))
   assert.equal(painted.courier.equipped, 'lagoon')
   await shot('delivery-paint')
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("On runway")')
   assert.equal(await page.textContent('#speed'), '0')
   await shot('delivery-reloaded')
@@ -142,7 +143,7 @@ export default async function delivery(page, shot) {
   await shot('delivery-pass')
   await page.click('#objective')
   const pending = await read()
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#smoothness:visible')
   assert.deepEqual((await read()).flight.delivery, pending.flight.delivery)
   await page.click('#objective')

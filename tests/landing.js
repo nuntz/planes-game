@@ -1,3 +1,4 @@
+import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch } from '../src/flight.js'
 import { fields } from '../src/world.js'
@@ -15,7 +16,7 @@ export default async function landing(page, shot) {
     },
     { key, flight },
   )
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#notice:text("Clear to land")')
   const inverted = process.argv.includes('inverted')
   const climbKey = inverted ? 'S' : 'W'
@@ -39,7 +40,7 @@ export default async function landing(page, shot) {
   await page.keyboard.up('Space')
   await page.waitForFunction(() => document.getElementById('speed').textContent === '0')
   await shot('touchdown')
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#title:text("On runway")')
   await page.keyboard.press('p')
   await page.click('[data-section="tuning"]')
@@ -71,12 +72,12 @@ export default async function landing(page, shot) {
     sessionStorage.setItem('wetStrip', '1')
     localStorage.setItem(key, JSON.stringify({ flight, audio: false, wetness }))
   }, { key, flight: { ...flight, z: fields[0].z - 310 } })
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#notice:text("Clear to land")')
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#notice:text("Runway too short")')
   await page.evaluate(() => sessionStorage.setItem('manualFinal', '1'))
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#hud')
   await page.keyboard.down('Space')
   await page.waitForSelector('#title:text("On runway")')
@@ -106,7 +107,7 @@ async function motion(page, shot) {
         fn(now)
       })
   }, flight)
-  await page.reload()
+  await reloadFlight(page)
   await page.waitForSelector('#notice:text("Clear to land")')
   async function step(n, name) {
     await page.evaluate((n) => {

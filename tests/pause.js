@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mainMenu, titleFlight, titleScreen, summary } from '../src/home.js'
+import { today, migrateCourier } from '../src/deliveries.js'
 import { pauseMenu } from '../src/pause.js'
 import { launch, flybyRun, freeFlight } from '../src/flight.js'
 import { startLesson } from '../src/school.js'
@@ -24,14 +26,15 @@ test('Flight shows actions for the current mode without mixing in preferences', 
   const menu = home(flight)
   assert.match(menu, /First Flight/)
   assert.match(menu, /data-launch="0"/)
-  assert.match(menu, /42 coins/)
+  assert.match(menu, /data-panel="main"/)
+  assert.doesNotMatch(menu, /data-panel="(map|album|hangar|school|deliveries|logbook|replays)"|data-run|data-free/)
   assert.doesNotMatch(menu, /data-(language|hour|weather|device|setting|quality|music|pace)/)
   const run = home(flybyRun(flight))
   assert.match(run, /Restart run/)
   assert.doesNotMatch(run, /data-run|data-panel="album"/)
   const free = freeFlight(flight)
   assert.doesNotMatch(home(free), /data-free|data-launch/)
-  assert.match(home({ ...free, guide: 0 }), /data-free/)
+  assert.doesNotMatch(home({ ...free, guide: 0 }), /data-free/)
 })
 
 test('Lesson and delivery menus respect their flight and weather restrictions', () => {
@@ -40,7 +43,7 @@ test('Lesson and delivery menus respect their flight and weather restrictions', 
   assert.match(home(s), /data-leave/)
   assert.doesNotMatch(home(s), /data-run|data-free|data-panel="map"/)
   delete s.lesson
-  assert.match(home(s), /Current delivery/)
+  assert.match(home(s), /Delivery/)
   assert.doesNotMatch(home(s), /data-retry/)
   s.delivery.departed = true
   assert.match(home(s), /Recover · \+4 s/)
@@ -66,4 +69,54 @@ test('Settings only offers available ghosts and Controls only shows the selected
     assert.doesNotMatch(page, /undefined/)
     assert.equal(new Set(page.match(/data-climb|touchDiagram|mouseInvert|padScope/g)).size, 1)
   }
+})
+
+test('Main menu reads progress across modes and only flags an unplayed daily contract', () => {
+  const state = structuredClone(save)
+  const account = migrateCourier(state)
+  state.logbook = { seconds: 500, landings: 5 }
+  state.records[15] = { stars: 3 }
+  const s = launch(0)
+  const render = () => mainMenu(s, state, 'continue')
+  const html = render()
+  assert.match(html, /Chapter 1 of 9/)
+  assert.match(html, /★ 3 \/ 162/)
+  assert.match(html, /42 coins/)
+  assert.match(html, /<b>New<\/b>/)
+  const day = today()
+  for (const played of [{ playedDay: day }, { daily: { day } }, { manualBests: { daily: { day } } }]) {
+    Object.assign(account, played)
+    assert.doesNotMatch(render(), /<b>New<\/b>/)
+    for (const key of Object.keys(played)) delete account[key]
+  }
+  account.daily = { day: day - 1 }
+  assert.match(render(), /<b>New<\/b>/)
+  const choices = [...html.matchAll(/data-choice="(\w+)"/g)].map(match => match[1])
+  assert.deepEqual(choices, ['continue', 'map', 'deliveries', 'run', 'school', 'free', 'hangar', 'logbook', 'settings'])
+  for (const key of choices) {
+    const card = summary(key, s, state)
+    assert.equal(card.match(/<strong>/g).length, 3)
+    assert.equal(card.match(/<button/g).length, 1)
+    assert.doesNotMatch(card, /undefined|NaN/)
+  }
+  assert.match(titleScreen(startLesson()), /Continue · Flight school/)
+  assert.match(titleScreen(freeFlight(s)), /Continue · Free flight/)
+  assert.match(titleScreen(flybyRun(s)), /Continue · Flyby Run/)
+})
+
+test('The title fly-by stops moving with reduced motion', () => {
+  const draw = titleFlight()
+  const poses = []
+  const view = {
+    reducedMotion: { matches: false },
+    render(plane, time, dt, sky, paint, camera) {
+      poses.push([plane.z, time, camera.orbit, camera.lookHeight])
+    },
+  }
+  draw(view, 1, false)
+  draw(view, 1, false)
+  assert.notDeepEqual(poses[0], poses[1])
+  view.reducedMotion.matches = true
+  draw(view, 1, true)
+  assert.deepEqual(poses[1], poses[2])
 })
