@@ -60,7 +60,11 @@ export { banks }
 // Thermals need the sun on the ground. They weaken through twilight and
 // stop at night, when only slope lift is left.
 export function cloudAir(s, sky) {
-  const { driftX = 0, driftZ = 0, rain = 0, night = 0 } = sky
+  const { driftX = 0, driftZ = 0, rain = 0, night = 0, cloud = 0, mist = 0 } = sky
+  // Rain, overcast and mist describe the same front. Use the strongest
+  // limit on heating so Showers still leave some climbable air.
+  const shade = Math.max(0.8 * rain, 0.65 * clamp((cloud - 0.5) / 0.5), 0.88 * mist ** 3)
+  const heating = (1 - shade) * (1 - night)
   const x = s.x - driftX,
     z = s.z - driftZ
   const air = { lift: 0, turbulence: 0, cell: 0 }
@@ -74,7 +78,7 @@ export function cloudAir(s, sky) {
     const depth = ceiling - s.y
     if (depth > 0) {
       const core = 1 - (dx * dx + dz * dz) / (29 * bank.scale) ** 2
-      const strength = clamp(depth / 130) * (1 - 0.8 * rain) * (1 - night)
+      const strength = clamp(depth / 130) * heating
       if (core > 0) air.lift = 6 * core ** 2 * strength
       const edge = clamp(1 - Math.abs(core - 0.4) / 0.4) * strength
       const cell = clamp(core) * clamp(depth / 100) * clamp((rain - 0.65) / 0.35)

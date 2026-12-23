@@ -1,4 +1,4 @@
-import { cloudAir } from '../src/cloudBanks.js'
+import { banks, cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
@@ -103,6 +103,29 @@ test('holding a steep climb stalls every class and easing off restores control',
     fly(s, 0.5, { lift: 0.2 })
     assert.ok(s.pitch > 0)
   }
+})
+
+// Drift the first bank over a known surface and isolate heating from wind.
+function thermalSky({ x, z } = fields[0], weather = 'Clear') {
+  return {
+    ...conditions({
+      dayTime: 520,
+      weatherTime: weatherStart(weather),
+      driftX: x - banks[0].position.x,
+      driftZ: z - banks[0].position.z,
+    }),
+    windX: 0, windZ: 0, speed: 0,
+  }
+}
+
+test('mist and heavy cover suppress heating while fair skies and showers stay soarable', () => {
+  const s = { ...fields[0], y: 520 }
+  const lift = (name) => cloudAir(s, thermalSky(s, name)).lift
+  assert.equal(lift('Clear'), 6)
+  assert.equal(lift('Breeze'), lift('Clear'))
+  assert.ok(lift('Mist') <= 0.15 * lift('Clear'))
+  assert.ok(cloudAir(s, { ...thermalSky(), cloud: 1 }).lift < 0.5 * lift('Clear'))
+  assert.ok(lift('Showers') > 2 * minSink && lift('Showers') < lift('Clear'))
 })
 
 test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
