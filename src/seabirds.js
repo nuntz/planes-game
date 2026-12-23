@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { random, clamp, TAU, flightSurface } from './world.js'
+import { random, clamp, mix, TAU, flightSurface } from './world.js'
 import { gullColonies } from './reactions.js'
 import {
   cumulus, wrap, cellRadius, cellStrength, solarHeating, thermalColumn, axisAt, coreFraction, coreLift,
@@ -49,9 +49,31 @@ export function soaringCore(bank, sky, observer, heating = solarHeating(sky)) {
     x, y, z, ground, ceiling,
     offsetX: gustX * shift, offsetZ: gustZ * shift,
     slopeX: (sky.windX ?? 0) * slope, slopeZ: (sky.windZ ?? 0) * slope,
-    fade: clamp((range - distance) / 500) * clamp(margin / 0.17),
+    fade: clamp((range - distance) / 700) * clamp(margin / 1.1) ** 0.7,
     strength: axis.strength,
   }
+}
+
+// A gust can move the source across a shoreline or ridge in one frame.
+// Keep the last orbit while the column dissipates. A returning updraft
+// picks up the fade where it left off, even if the batch order changed.
+function transitionCore(previous, current, dt) {
+  if (dt < 0 || dt > 0.5) return current
+  if (!current && !previous) return
+  const step = dt / 3.5
+  const fade = previous?.fade ?? 0
+  const center = current ?? previous
+  center.fade = clamp(current?.fade ?? 0, fade - step, fade + step)
+  if (center.fade <= 0) return
+  if (previous && current) {
+    center.strength = clamp(current.strength, previous.strength - step, previous.strength + step)
+    // The source may have shifted during a lull. Ease the whole tilted
+    // column back onto it, including the flock's correction for gusts.
+    const follow = 1 - Math.exp(-3 * dt)
+    for (const key of ['x', 'y', 'z', 'ground', 'ceiling', 'slopeX', 'slopeZ', 'offsetX', 'offsetZ'])
+      center[key] = mix(previous[key], current[key], follow)
+  }
+  return center
 }
 
 // Bend the normal orbit outward and upwards, then ease back onto it.
@@ -150,22 +172,34 @@ function birdShape(raptor) {
   return shape
 }
 
-export function seabirds(scene, ground) {
-  const shape = birdShape(false)
-  const phases = new T.InstancedBufferAttribute(new Float32Array(13), 1)
-  for (let i = 0; i < phases.count; i++) phases.setX(i, i * 4.03)
-  shape.setAttribute('phase', phases)
+function birdMaterial(ground, raptor) {
   const material = ground.clone()
+  if (raptor) {
+    material.defines = { ...material.defines, SOARING: 1 }
+    material.transparent = true
+    material.depthWrite = false
+    material.forceSinglePass = true
+  }
   material.onBeforeCompile = (shader) => {
     ground.onBeforeCompile(shader)
     shader.vertexShader =
-      'attribute float phase; uniform float time;\n' +
+      `attribute float phase; uniform float time;
+      #ifdef SOARING
+        attribute float visibilityFactor;
+        varying float birdOpacity;
+      #endif
+      ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       float span = abs(position.x);
-      float beat = smoothstep(-.14,.66,sin(phase+time*.98));
+      #ifdef SOARING
+        birdOpacity = visibilityFactor;
+        float beat = .58*smoothstep(.86,.99,sin(phase+time*.53));
+      #else
+        float beat = smoothstep(-.14,.66,sin(phase+time*.98));
+      #endif
       float stroke = phase+time*(8.8+sin(phase))-.35*span;
       float angle = beat*.64*sin(stroke)+.06*sin(phase+time*2.);
       float arm = span>.6 ? span-.23 : 0.;
@@ -173,7 +207,21 @@ export function seabirds(scene, ground) {
       transformed.y += arm*sin(angle);
     `,
       )
+    if (raptor)
+      shader.fragmentShader = 'varying float birdOpacity;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.a *= birdOpacity;',
+      )
   }
+  return material
+}
+
+export function seabirds(scene, ground) {
+  const shape = birdShape(false)
+  const phases = new T.InstancedBufferAttribute(new Float32Array(13), 1)
+  for (let i = 0; i < phases.count; i++) phases.setX(i, i * 4.03)
+  shape.setAttribute('phase', phases)
+  const material = birdMaterial(ground, false)
   const rng = random(298)
   const flocks = gullColonies.map((site) => {
     const birds = new T.InstancedMesh(shape, material, 13)
@@ -210,27 +258,43 @@ export function seabirds(scene, ground) {
         rate: turn * speed / radius,
         rise: (i - 2.5) * 12 + 7 * rng(),
         wave: 4 + rng() * 4,
+        delay: (i * 0.38) / (flockSize - 1),
         facing: -1,
         bank: turn * Math.atan((speed * speed) / (9.81 * radius)),
       }
     })
   })
   const wisps = thermalWisps(scene)
-  const soaring = new T.InstancedMesh(birdShape(true), material, flockSize * cumulus.length)
+  const soaring = new T.InstancedMesh(birdShape(true), birdMaterial(ground, true), flockSize * cumulus.length)
   // Keep the same cadence when another bank enters or leaves the batch.
   const beats = new T.InstancedBufferAttribute(new Float32Array(soaring.count), 1)
+  const opacity = new T.InstancedBufferAttribute(new Float32Array(soaring.count), 1)
   soaring.geometry.setAttribute('phase', beats)
+  soaring.geometry.setAttribute('visibilityFactor', opacity)
   soaring.userData.effect = true
   soaring.frustumCulled = false
   scene.add(soaring)
   const pose = new T.Object3D()
+  const centers = new Array(cumulus.length)
+  let lastTime = -Infinity, lastPhase, lastSpeed, lastHour
   return (camera, time, weather, now = time, passes, run) => {
     soaring.count = 0
     wisps.reset()
     const heating = !run && solarHeating(weather)
+    // A forecast change with the clock stopped starts a fresh scene.
+    const cut = time === lastTime &&
+      (weather.thermalPhase !== lastPhase || weather.speed !== lastSpeed || weather.hour !== lastHour)
+    const dt = cut ? Infinity : time - lastTime
+    if (!heating) centers.fill(undefined)
+    lastTime = time
+    lastPhase = weather.thermalPhase
+    lastSpeed = weather.speed
+    lastHour = weather.hour
     for (let j = 0; heating && j < cumulus.length; j++) {
       const bank = cumulus[j]
-      const center = soaringCore(bank, weather, camera.position, heating)
+      const current = soaringCore(bank, weather, camera.position, heating)
+      const center = transitionCore(centers[j], current, dt)
+      centers[j] = center
       if (!center) continue
       wisps.add(center, bank.phase)
       for (const orbit of paths[j]) {
@@ -243,7 +307,9 @@ export function seabirds(scene, ground) {
         const distance = pose.position.distanceTo(camera.position)
         const { x, y, z } = pose.position
         const clearance = clamp((y - flightSurface(x, z) - 35) / 65)
-        pose.scale.setScalar((0.61 + distance / 305) * center.fade * clearance)
+        pose.scale.setScalar(0.61 + distance / 305)
+        const fade = T.MathUtils.smoothstep(center.fade, orbit.delay, orbit.delay + 0.62)
+        opacity.setX(soaring.count, fade * clearance)
         pose.updateMatrix()
         beats.setX(soaring.count, orbit.start * 4)
         soaring.setMatrixAt(soaring.count++, pose.matrix)
@@ -251,7 +317,7 @@ export function seabirds(scene, ground) {
     }
     soaring.visible = soaring.count > 0
     if (soaring.visible) {
-      beats.needsUpdate = true
+      beats.needsUpdate = opacity.needsUpdate = true
       soaring.instanceMatrix.clearUpdateRanges()
       soaring.instanceMatrix.addUpdateRange(0, 16 * soaring.count)
       soaring.instanceMatrix.needsUpdate = true

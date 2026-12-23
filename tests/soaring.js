@@ -6,7 +6,7 @@ import { glideSink, minSink } from '../src/dynamics.js'
 import { seabirds, soaringCore } from '../src/seabirds.js'
 import { varioTone } from '../src/vario.js'
 import { fields, flightSurface } from '../src/world.js'
-import { conditions, weatherStart } from '../src/weather.js'
+import { conditions, tickWeather, weatherStart } from '../src/weather.js'
 
 function overhead(bank, { x, z } = fields[0]) {
   return {
@@ -98,6 +98,75 @@ test('one instanced mesh keeps the circling birds in climbable air and drops res
   draw(pilot, 13, { ...sky, night: 1 })
   assert.equal(birds.count, 0)
   assert.ok(!birds.visible && !wisps.visible)
+})
+
+test('wisps dissipate and birds fade individually when the source crosses the shore and back', () => {
+  const scene = new T.Scene()
+  const draw = seabirds(scene, new T.MeshBasicMaterial())
+  const [wisps, birds] = scene.children.slice(-2)
+  const { flow } = wisps.geometry.attributes
+  const pilot = { position: new T.Vector3(fields[0].x, 410, fields[0].z) }
+  const bank = cumulus[0]
+  const sky = (x) => ({ ...overhead(bank, { x, z: 321.2 }), hour: 8 })
+  const land = sky(-261.75), sea = sky(-261.5)
+  assert.ok(soaringCore(bank, land, pilot.position))
+  assert.equal(soaringCore(bank, sea, pilot.position), undefined)
+
+  function sample(t, weather) {
+    draw(pilot, t, weather)
+    if (!wisps.visible || flow.getW(0) !== bank.phase) return Array(7).fill(0)
+    return [flow.getZ(0), ...birds.geometry.attributes.visibilityFactor.array.slice(0, 6)]
+  }
+  const full = sample(0, land)
+  assert.ok(full.every((v) => v > 0.7))
+  let last = full
+  for (let i = 1; i <= 600; i++) {
+    const weather = i <= 300 ? sea : land
+    const values = sample(i / 60, weather)
+    assert.ok(values.every((v, j) => Math.abs(v - last[j]) < 0.03), String(i))
+    if (i === 90 || i === 390) {
+      assert.ok(values[0] > 0 && values[0] < full[0])
+      assert.ok(new Set(values.slice(1)).size > 2)
+      const matrix = new T.Matrix4()
+      birds.getMatrixAt(2, matrix)
+      const distance = new T.Vector3().setFromMatrixPosition(matrix).distanceTo(pilot.position)
+      assert.ok(Math.abs(matrix.getMaxScaleOnAxis() - (0.61 + distance / 305)) < 1e-5)
+      assert.deepEqual(sample(i / 60, weather), values)
+    }
+    if (i === 300) assert.ok(values.every((v) => v === 0))
+    last = values
+  }
+  assert.deepEqual(last, full)
+  assert.ok(sample(10.1, sea)[0] < full[0])
+  assert.deepEqual(sample(0, land), full)
+})
+
+test('a gust bringing back a fading thermal does not teleport its flock or wisps', () => {
+  const scene = new T.Scene()
+  const draw = seabirds(scene, new T.MeshBasicMaterial())
+  const [wisps, birds] = scene.children.slice(-2)
+  const { column, flow } = wisps.geometry.attributes
+  const pilot = { position: new T.Vector3(fields[0].x, 250, fields[0].z) }
+  const bank = cumulus[0]
+  const save = { ...overhead(bank, { x: -10, z: 255 }), dayTime: 320, weatherTime: weatherStart('Breeze') }
+  const sky = conditions(save)
+  const matrix = new T.Matrix4()
+  let last, lull = false
+  for (let i = 0; i < 160; i++) {
+    tickWeather(save, 1 / 60, sky)
+    draw(pilot, i / 60, sky)
+    if (!soaringCore(bank, sky, pilot.position)) lull = true
+    assert.ok(wisps.visible && flow.getW(0) === bank.phase)
+    birds.getMatrixAt(0, matrix)
+    const bird = new T.Vector3().setFromMatrixPosition(matrix)
+    const foot = new T.Vector3().fromBufferAttribute(column, 0)
+    if (last) {
+      assert.ok(bird.distanceTo(last.bird) < 1, String(i))
+      assert.ok(foot.distanceTo(last.foot) < 2, String(i))
+    }
+    last = { bird, foot }
+  }
+  assert.ok(lull && soaringCore(bank, sky, pilot.position))
 })
 
 test('wisps trace the wind-leaning core from near the surface to below cloud base', () => {

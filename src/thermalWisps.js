@@ -38,17 +38,18 @@ export function thermalWisps(scene) {
       attribute vec4 seed, column, flow;
       varying vec3 trace;
       void main(){
-        float age=fract(seed.x+flow.w+time*(.069+.046*seed.y));
+        float age=fract(seed.x+flow.w+time*(.056+.034*seed.y));
         float t=position.y;
         float trail=5.+52.*seed.z*seed.z;
         float h=position.z*column.w+184.*(age-.5)+(t-.6)*trail;
-        float a=seed.w*6.28+flow.w*17.+h*.015;
-        float r=17.+58.*seed.y;
+        float twist=.009+.009*seed.x;
+        float a=seed.w*6.28+flow.w*17.+h*twist;
+        float r=13.+51.*seed.y+18.*age;
         vec2 radial=vec2(sin(a),cos(a));
         vec3 p=column.xyz;
         p.y+=h;
         p.xz+=flow.xy*h+radial*r;
-        vec2 slope=flow.xy+vec2(radial.y,-radial.x)*(.015*r);
+        vec2 slope=flow.xy+vec2(radial.y,-radial.x)*(twist*r);
         vec3 ray=cameraPosition-p;
         float d=length(ray);
         vec3 side=normalize(cross(vec3(slope.x,1.,slope.y),ray));
@@ -56,8 +57,11 @@ export function thermalWisps(scene) {
         p+=side*position.x*width;
         float fade=smoothstep(26.,150.,d)*(1.-smoothstep(950.,2450.,d))*(1.-aerialDepth(d,p.y));
         fade*=smoothstep(58.,115.,h)*smoothstep(90.,210.,column.w-h);
-        fade*=smoothstep(0.,.2,age)*smoothstep(0.,.25,1.-age);
-        trace=vec3(position.x,t,fade*flow.z);
+        fade*=smoothstep(0.,.26,age)*smoothstep(0.,.34,1.-age);
+        // The inner strands form first and linger as the outer ones disperse.
+        float start=.42*seed.y;
+        float presence=mix(flow.z,smoothstep(start,start+.58,flow.z),.6);
+        trace=vec3(position.x,t,fade*presence);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
