@@ -12,11 +12,12 @@ export default async function traffic(page, shot) {
     sessionStorage.removeItem('traffic')
     localStorage.setItem(key, save)
   }, key)
-  async function approach(state) {
+  async function approach(state, manual = false) {
     const flight = { ...launch(-1, 6), ...state }
     const save = {
       plane: 6,
       flight,
+      manual,
       audio: false,
       dayTime: 205,
       weatherTime: 0,
@@ -28,9 +29,11 @@ export default async function traffic(page, shot) {
   }
   if (process.argv.includes('amphibious')) {
     await approach({ ...fields[0], z: fields[0].z + 330, y: 60, heading: 0, speed: 35 })
-    await page.waitForSelector('#notice:text("Lower wheels")')
-    await page.keyboard.press('g')
+    await page.waitForSelector('#notice:text("Clear to land")')
     await page.waitForSelector('#wheels:has-text("Wheels down")')
+    assert.equal(await page.locator('#wheels kbd').textContent(), 'Auto')
+    assert.ok(await page.locator('#wheels').isDisabled())
+    await page.keyboard.press('g')
     await page.keyboard.down('Space')
     await page.keyboard.down('s')
     await page.waitForSelector('#title:text("On runway")')
@@ -47,7 +50,8 @@ export default async function traffic(page, shot) {
     await page.keyboard.up('Alt')
 
     const lake = { x: -1500, z: -5810, y: 403, heading: Math.PI / 2, speed: 35 }
-    await approach(lake)
+    await approach(lake, true)
+    assert.equal(await page.locator('#wheels kbd').textContent(), 'G')
     await page.click('#wheels')
     await page.waitForSelector('#notice:text("Raise wheels")')
     await page.waitForSelector('#wheels:has-text("Wheels down")')

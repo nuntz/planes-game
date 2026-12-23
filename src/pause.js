@@ -257,7 +257,7 @@ function tuning(s, save, device) {
         ['K', 'Loop'],
         ['U', 'Immelmann'],
         ['C', 'Camera'],
-        ['G', 'Floatplane wheels'],
+        ['G', 'Floatplane wheels (Manual)'],
         ['V', 'Photo mode'],
         ['I', 'Instant replay'],
         [
@@ -330,7 +330,7 @@ function tuning(s, save, device) {
         ['Y / △', 'Camera'],
         ['← / →', 'Map · Hangar'],
         ['↑', 'Postcards'],
-        ['↓', 'Floatplane wheels'],
+        ['↓', 'Floatplane wheels (Manual)'],
         ['Menu', 'Pause · Resume'],
         ['D-pad', 'Move focus'],
       ])}

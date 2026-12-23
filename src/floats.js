@@ -1,4 +1,4 @@
-import { clamp, waterLevel } from './world.js'
+import { clamp, runwayApproach, waterLevel } from './world.js'
 
 export const floatHeight = 1.85
 export const wheelDepth = 2.48
@@ -14,20 +14,48 @@ export function wheelContact(travel) {
   return Math.max(floatHeight + 0.1, 1.6 + (axle - 1.6) * Math.cos(foldAngle(travel)) + 0.31)
 }
 
-// The pilot selects the wheels. Travel belongs to the simulation so that
-// skipping a render or saving halfway through a stroke cannot change contact.
+// A coastal final may cross water for several hundred metres. Keep the
+// wheels coming down on the centreline until the pilot descends below
+// runway approach height over water or turns away from the strip.
+export function runwayFinal(s, holding = false) {
+  if (!runwayApproach(s, holding) || Math.abs(Math.sin(s.heading)) >= (holding ? 0.5 : 0.38)) return false
+  const level = waterLevel(s.x, s.z)
+  return level === undefined || s.y - level > 31
+}
+
+// Speed up a late change, including a switch from Manual on short final.
+// Have the gear ready by the assisted flare or the water clearance check.
+function autoRate(s, g, dt) {
+  if (s.pitch > 0.12) g.departing = true
+  else if (s.pitch < -0.045 || !runwayApproach(s, true)) g.departing = false
+  g.down = !g.departing && runwayFinal(s, g.down)
+  const remaining = Math.abs(Number(g.down) - g.travel)
+  if (!remaining) return 0
+  const level = g.down ? 31 : waterLevel(s.x, s.z)
+  if (level === undefined) return 0
+  const margin = s.y - level - (g.down ? 0 : 6)
+  const sink = Math.max(0, -Math.sin(s.pitch) * s.speed)
+  const seconds = margin <= 0 ? dt : Math.max(dt, margin / sink)
+  return remaining / seconds
+}
+
+// Travel belongs to the simulation so that skipping a render or saving
+// halfway through a stroke cannot change contact.
 export function floatGear(s, dt = 0) {
   const supported = s.parked || s.takeoff
   if (s.gear?.plane !== s.plane || !s.gear.amphibious) {
-    const down = !!supported && !s.afloat
+    const down = supported ? !s.afloat : !s.manual && s.pitch <= 0.12 && runwayFinal(s, false)
     s.gear = { plane: s.plane, amphibious: true, time: s.time, down, travel: Number(down) }
   }
   const g = s.gear
   if (supported) {
     g.down = !s.afloat
     g.travel = Number(g.down)
+    g.departing = true
   } else if (dt) {
-    g.travel = clamp(g.travel + dt * (g.down ? 1 / 2.6 : -1 / 2.2))
+    const assist = s.manual ? 0 : autoRate(s, g, dt)
+    const rate = Math.max(g.down ? 1 / 2.6 : 1 / 2.2, assist)
+    g.travel = clamp(g.travel + dt * (g.down ? rate : -rate))
     if (Math.abs(g.travel - Number(g.down)) < 1e-9) g.travel = Number(g.down)
   }
   g.time = s.time + (s.parkedTime || 0)

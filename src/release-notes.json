@@ -1,17 +1,14 @@
 {
   "en": [
-    "All five floatplanes can now land on lakes, rivers and shallow water. Leave room to stop, then steer at rest to line up for takeoff.",
-    "Press G, press down on the D-pad or tap the wheels button. Lower the wheels for runways. Retract them fully before touching water or the plane will flip.",
-    "The new wheels add weight. Choose a land plane for Heavy cargo."
+    "In Assisted mode, floatplane wheels now lower automatically for runways and retract after takeoff or for water landings. The Auto indicator shows their position.",
+    "To control the wheels yourself, choose Manual under Settings → Takeoff and landing. Use G, D-pad down or the wheels button."
   ],
   "fr": [
-    "Les cinq hydravions peuvent désormais amerrir sur les lacs, les rivières et en eau peu profonde. Prévoyez de la place pour freiner, puis tournez à l’arrêt pour préparer le décollage.",
-    "Appuyez sur G ou sur le bas de la croix directionnelle, ou touchez le bouton des roues. Sortez les roues pour la piste. Rentrez-les complètement avant de toucher l’eau, sinon l’avion se retournera.",
-    "Les nouvelles roues ajoutent du poids. Choisissez un avion terrestre pour le fret lourd."
+    "Avec les décollages et atterrissages assistés, les roues des hydravions sortent automatiquement pour la piste et rentrent après le décollage ou pour amerrir. L’indicateur Auto affiche leur position.",
+    "Pour commander les roues vous-même, choisissez Manuels dans Réglages → Décollage et atterrissage. Utilisez G, le bas de la croix directionnelle ou le bouton des roues."
   ],
   "es": [
-    "Los cinco hidroaviones ya pueden amerizar en lagos, ríos y aguas poco profundas. Deja espacio para frenar y, una vez parado, gira para preparar el despegue.",
-    "Pulsa G o la flecha hacia abajo de la cruceta, o toca el botón de las ruedas. Baja las ruedas para aterrizar en pista. Retráelas por completo antes de tocar el agua o el avión volcará.",
-    "Las ruedas añaden peso. Elige un avión terrestre para la carga pesada."
+    "En modo Asistido, las ruedas del hidroavión bajan automáticamente para aterrizar en pista y se retraen después de despegar o para amerizar. El indicador Auto muestra su posición.",
+    "Para controlar las ruedas, elige Manual en Ajustes → Despegue y aterrizaje. Usa G, la flecha hacia abajo de la cruceta o el botón de las ruedas."
   ]
 }

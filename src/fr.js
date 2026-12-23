@@ -1,6 +1,6 @@
 // English display strings are the keys. Keep game and save identifiers language-independent.
 export const fr = {
-  'Floatplane wheels': 'Roues des hydravions',
+  'Floatplane wheels (Manual)': 'Roues des hydravions (mode manuel)',
   'Wheels up': 'Roues rentrées',
   'Wheels down': 'Roues sorties',
   'Raising wheels': 'Rentrée des roues',

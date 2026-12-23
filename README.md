@@ -68,7 +68,7 @@ For a controller with a standard browser mapping, press a button to connect. The
 | A / × and B / ○ | Fly or select, and go back in menus |
 | X / □ and Y / △ | Retry and change camera |
 | D-pad left, right, up | Flight map, hangar, postcards |
-| D-pad down | Raise or lower floatplane wheels |
+| D-pad down | Raise or lower floatplane wheels in Manual mode |
 | Menu / Start | Pause or resume |
 
 Navigate menus with the D-pad or left stick. In **Pause → Controls → Controller**, use the D-pad so you can test the stick in the live preview. Adjust the dead zone to eliminate drift, choose a response curve and toggle vibration on supported devices. Mouse and controller pitch are saved separately. The mouse tab also lets you adjust sensitivity, switch to **Toggle** (click to set the center and click again to release) or restore drag-to-look with **Look only**.
@@ -103,7 +103,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Space | Brake and tighten turns |
 | Q / E | Roll left / right |
 | K / U | Loop / Immelmann |
-| G | Raise or lower floatplane wheels |
+| G | Raise or lower floatplane wheels in Manual mode |
 | C | Cycle Chase, Wide, Overhead and Cockpit |
 | V | Freeze the flight and open photo mode |
 | I | Watch the last minute of flight |
@@ -314,7 +314,9 @@ In **free flight**, explore without a timer. Track a runway from the map. Fly ab
 
 **Manual runways.** Choose **Pause → Settings → Takeoff and landing → Manual**. Press boost to start rolling, steer against the crosswind and pull up at the rotation cue. Brake to abort. On final, brake, level the wings and ease the nose up just before touchdown. Ground effect softens the descent. Aim for less than 3.5 m/s down. A hard landing can bounce, and a very steep impact can crash. Add power and climb to go around. Braking after touchdown, flight school and water operations stay assisted.
 
-**Amphibious floatplanes.** All five floatplanes carry a main wheel and a small swivelling nose wheel in each pontoon. Press **G**, press **D-pad down** or tap the wheels button to change the gear in flight. In both assisted and manual modes, check for **Wheels down** before landing on a runway and **Wheels up** before landing on water. Give the wheels time to move. Touching water with even partially extended wheels flips the plane. The extra weight puts Heavy cargo over the payload limit.
+**Amphibious floatplanes.** Each pontoon carries a main wheel and a small swivelling nose wheel. The extra weight puts Heavy cargo over the payload limit. In **Assisted**, the default, wheels lower automatically when you line up with a runway and retract after takeoff or for a water landing. The **Auto** indicator shows their position.
+
+In **Manual**, press **G**, press **D-pad down** or tap the wheels button to change the gear in flight. Check for **Wheels down** before landing on a runway and **Wheels up** before landing on water. Give the wheels time to move. Touching water with even partially extended wheels flips the plane.
 
 **Water landings.** Try the Alpine Peaks lake, a quiet stretch of river, the Sunset Keys oasis or the shallows around Palm Atoll. Level your wings, hold **Space** or **Brake** and descend until the HUD reads **On water**. Leave room to stop before the next bend or waterfall. Once you stop, steer to face a clear stretch, then use the climb key or boost to take off. Allow extra room to climb past rocks, boats and high banks.
 

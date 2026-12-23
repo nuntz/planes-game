@@ -2,7 +2,6 @@ import {
   fields,
   runwaySize,
   runwayIndex,
-  runwayApproach,
   missions,
   dist,
   clamp,
@@ -14,7 +13,7 @@ import {
 } from './world.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
-import { floatGear, floatHeight, openWater, waterDrag, wheelContact } from './floats.js'
+import { floatGear, floatHeight, openWater, runwayFinal, waterDrag, wheelContact } from './floats.js'
 import { fleet } from './planes.js'
 import { checkpoint, flightModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
 import { flyStep, resetStall } from './dynamics.js'
@@ -226,7 +225,7 @@ function runwayRemaining(s) {
 }
 
 export function toggleWheels(s) {
-  if (fleet[s.plane].frame !== 6 || s.parked || s.takeoff || s.done) return
+  if (!s.manual || fleet[s.plane].frame !== 6 || s.parked || s.takeoff || s.done) return
   const g = floatGear(s)
   g.down = !g.down
   return true
@@ -239,14 +238,13 @@ export function landingStatus(s) {
   if (!floats && s.y >= 90) return
   const remaining = runwayRemaining(s)
   if (s.arc || s.spin) return remaining === null || s.y >= 90 ? undefined : 'wings'
-  const needsWheels = floats && (s.gear?.travel !== 1 || !s.gear.down)
+  const needsWheels = floats && s.manual && (s.gear?.travel !== 1 || !s.gear.down)
   if (remaining === null) {
     if (!floats) return
+    if (s.pitch <= 0 && runwayFinal(s)) return needsWheels ? 'wheelsDown' : undefined
     const level = waterLevel(s.x, s.z)
-    if (s.pitch <= 0 && runwayApproach(s) && (level === undefined || s.y - level > 50))
-      return needsWheels ? 'wheelsDown' : undefined
     if (level === undefined || s.y - level >= 90) return
-    if (s.gear?.travel > 0 || s.gear?.down) return 'wheelsUp'
+    if (s.manual && (s.gear?.travel > 0 || s.gear?.down)) return 'wheelsUp'
     if (Math.abs(s.bank) > 0.28) return 'level'
     if (s.boost || s.speed > 44) return 'waterBrake'
     return openWater(s, level) ? 'water' : 'shore'
@@ -309,6 +307,7 @@ function land(s, altitude, level) {
   } else s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
   s.y = y
   s.parked = true
+  if (fleet[s.plane].frame === 6) floatGear(s)
   s.bank = s.pitch = s.roll = s.spin = 0
   s.boost = false
   return 'landed'

@@ -1,5 +1,5 @@
 export const es = {
-  'Floatplane wheels': 'Ruedas del hidroavión',
+  'Floatplane wheels (Manual)': 'Ruedas del hidroavión (modo manual)',
   'Wheels up': 'Ruedas retraídas',
   'Wheels down': 'Ruedas bajadas',
   'Raising wheels': 'Retrayendo ruedas',

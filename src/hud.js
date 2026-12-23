@@ -115,7 +115,7 @@ export function setupHUD() {
  </nav>
  <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
  <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span data-i18n>Postcards</span><b></b></button>
- <button id="wheels" class="glass" hidden aria-keyshortcuts="G"><kbd></kbd><span></span></button>
+ <button id="wheels" class="glass" hidden><kbd></kbd><span></span></button>
  <button id="radar" data-panel="map" aria-label="Open flight map"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
  <div class="instruments glass">
  <div class="gauges">
@@ -545,10 +545,12 @@ export function updateHUD(s, active, save, ready, crash, traffic, sky, record, d
   wheels.hidden = fleet[s.plane].frame !== 6 || !!crash
   if (!wheels.hidden) {
     const { down, travel } = s.gear
-    wheels.disabled = !!(s.takeoff || s.parked)
+    wheels.disabled = !s.manual || !!(s.takeoff || s.parked)
+    if (s.manual) wheels.setAttribute('aria-keyshortcuts', 'G')
+    else wheels.removeAttribute('aria-keyshortcuts')
     const label = down ? (travel === 1 ? 'Wheels down' : 'Lowering wheels') :
       (travel === 0 ? 'Wheels up' : 'Raising wheels')
-    setText(wheels.firstChild, mode === 'gamepad' ? '↓' : touch ? '' : 'G')
+    setText(wheels.firstChild, !s.manual ? tr('Auto') : mode === 'gamepad' ? '↓' : touch ? '' : 'G')
     setText(wheels.lastChild, tr(label))
     wheels.title = tr('Wheels up for water, down for runways')
   }

@@ -61,7 +61,7 @@ test('waterfall lips, dry land and the lava lake do not support floats', () => {
 
 test('a wheels-down or partially retracted water strike flips once, with the usual recovery', () => {
   for (const partial of [false, true]) {
-    const s = { ...launch(0, 6), progress: 1 }
+    const s = { ...launch(0, 6), progress: 1, manual: true }
     toggleWheels(s)
     for (let i = 0; i < 160; i++) advance(s, {}, dt)
     assert.equal(s.gear.travel, 1)
@@ -84,29 +84,70 @@ test('a wheels-down or partially retracted water strike flips once, with the usu
   }
 })
 
-test('wheels must finish lowering for a runway and stay down until the pilot retracts them', () => {
-  for (const manual of [true, false]) {
-    const s = { ...launch(-1, 6), ...fields[0], heading: 0, pitch: 0, speed: 32, y: 70, manual }
-    assert.equal(landingStatus(s), 'wheelsDown')
-    toggleWheels(s)
-    for (let i = 0; i < 78; i++) advance(s, { brake: true }, dt)
-    const saved = JSON.parse(JSON.stringify(s))
-    assert.ok(Math.abs(playerGear(saved).travel - 0.5) < 0.001)
-    const unsafe = { ...saved, y: 20.6, pitch: -0.05 }
-    assert.equal(advance(unsafe, { brake: true }, dt), 'crash')
-    for (let i = 0; i < 80; i++) advance(saved, { brake: true }, dt)
-    assert.equal(landingStatus(saved), manual ? 'flare' : 'clear')
-    Object.assign(saved, { y: 20.6, pitch: -0.03 })
-    assert.equal(advance(saved, { brake: true }, dt), 'landed')
-    toggleWheels(saved)
-    assert.ok(saved.gear.down && !saved.afloat)
-  }
-  const s = park(launch(-1, 6), 0)
-  for (let i = 0; i < 250; i++) advance(s, { lift: 1 }, dt)
-  assert.ok(!s.takeoff && s.gear.down && s.gear.travel === 1)
+test('Manual requires full extension for a runway and leaves retraction to the pilot', () => {
+  const s = { ...launch(-1, 6), ...fields[0], heading: 0, pitch: 0, speed: 32, y: 70, manual: true }
+  assert.equal(landingStatus(s), 'wheelsDown')
   toggleWheels(s)
-  for (let i = 0; i < 135; i++) advance(s, {}, dt)
-  assert.equal(s.gear.travel, 0)
+  for (let i = 0; i < 78; i++) advance(s, { brake: true }, dt)
+  const saved = JSON.parse(JSON.stringify(s))
+  assert.ok(Math.abs(playerGear(saved).travel - 0.5) < 0.001)
+  const unsafe = { ...s, y: 20.6, pitch: -0.05 }
+  assert.equal(advance(unsafe, { brake: true }, dt), 'crash')
+  for (let i = 0; i < 80; i++) advance(saved, { brake: true }, dt)
+  assert.equal(landingStatus(saved), 'flare')
+  Object.assign(saved, { y: 20.6, pitch: -0.03 })
+  assert.equal(advance(saved, { brake: true }, dt), 'landed')
+  toggleWheels(saved)
+  assert.ok(saved.gear.down && !saved.afloat)
+  for (let i = 0; i < 300; i++) advance(saved, { boost: true, lift: 0.6 }, dt)
+  assert.ok(!saved.takeoff && saved.gear.down && saved.gear.travel === 1)
+  toggleWheels(saved)
+  for (let i = 0; i < 135; i++) advance(saved, {}, dt)
+  assert.equal(saved.gear.travel, 0)
+})
+
+test('default floatplane gear handles both ends of every runway and retracts after takeoff', () => {
+  for (const [index, field] of fields.entries()) for (const sign of [-1, 1]) {
+    const plane = [6, 19, 32, 45, 58][index % 5]
+    const s = { ...launch(-1, plane), ...field, z: field.z + sign * 385, y: 61, heading: sign === 1 ? 0 : Math.PI }
+    assert.equal(landingStatus(s), 'clear')
+    for (let i = 0; i < 300; i++) advance(s, { lift: -1, brake: true }, dt)
+    assert.ok(s.parked && !s.afloat && !s.crashes && s.gear.travel === 1)
+    for (let i = 0; i < 320; i++) advance(s, { lift: 1 }, dt)
+    assert.ok(!s.takeoff && !s.gear.down && s.gear.travel === 0 && !s.crashes)
+  }
+})
+
+test('an assisted coastal final lowers wheels over water, then retracts if the pilot lands short on water', () => {
+  const field = fields[1]
+  const s = approach(field.x, field.z - 950, Math.PI, 75)
+  s.pitch = 0
+  for (let i = 0; i < 120; i++) advance(s, { brake: true }, dt)
+  assert.equal(waterLevel(s.x, s.z), 0)
+  assert.ok(s.gear.down && s.gear.travel > 0 && s.gear.travel < 1)
+  const saved = JSON.parse(JSON.stringify(s))
+  for (let i = 0; i < 120; i++) advance(saved, { brake: true }, dt)
+  assert.equal(saved.gear.travel, 1)
+  assert.equal(landingStatus(saved), undefined)
+  toggleWheels(saved)
+  assert.equal(saved.gear.down, true)
+  for (let i = 0; i < 450; i++) advance(saved, { brake: true, lift: -1 }, dt)
+  assert.ok(saved.afloat && saved.parked && !saved.crashes && !saved.gear.travel)
+})
+
+test('switching to Assisted corrects the wheel selection on short final for either surface', () => {
+  const water = approach(-1350, -5810, 0, 5)
+  water.gear = { ...playerGear(park(launch(-1, 6), 0)) }
+  water.manual = true
+  assert.equal(landingStatus(water), 'wheelsUp')
+  advance(water, { manual: false, brake: true }, dt)
+  assert.equal(water.gear.travel, 0)
+  stop(water)
+
+  const runway = { ...launch(-1, 6), ...fields[0], manual: true, y: 29, speed: 36, heading: 0 }
+  assert.equal(playerGear(runway).travel, 0)
+  assert.equal(advance(runway, { manual: false, brake: true, lift: -1 }, dt), 'landed')
+  assert.equal(runway.gear.travel, 1)
 })
 
 test('the amphibious gear leaves enough payload for every cargo except Heavy', () => {
