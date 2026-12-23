@@ -120,6 +120,9 @@ export function conditions(save, out = {}, job) {
   out.mist = mix(a.mist, b.mist, blend)
   out.weatherTime = weatherTime
   const t = weatherTime + (job?.elapsed ?? 0)
+  // Ten full thermal cycles per forecast, including across wraparound.
+  // Pinned contracts still advance on elapsed flight time.
+  out.thermalPhase = t / (3 * weatherLength)
   const angle = (t * TAU) / (6 * weatherLength)
   const gust = mix(a.gust, b.gust, blend)
   // Even a pinned contract only veers a few degrees either side of

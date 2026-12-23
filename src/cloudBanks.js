@@ -32,6 +32,10 @@ function layout() {
     add(x, y, z, shape, 11 + rng() * 8, 0.71 + rng() * 0.64, rng() * TAU)
   }
   const cumulus = banks.slice()
+  // Stagger neighbouring banks without consuming any layout randomness.
+  cumulus.forEach((bank, i) => {
+    bank.phase = (i * 0.61803398875) % 1
+  })
   // Fragments peeling off the edges give the eye smaller landmarks for speed.
   for (const { position: p } of banks.slice(0, 75)) {
     const a = rng() * TAU
@@ -58,7 +62,7 @@ function layout() {
 }
 
 const { banks, cumulus } = layout()
-export { banks }
+export { banks, cumulus }
 
 function surfaceHeating(x, y, z, water) {
   // Even at sea a well-centred, slow glider can just climb in fair weather.
@@ -74,7 +78,11 @@ export function cloudAir(s, sky) {
   // Rain, overcast and mist describe the same front. Use the strongest
   // limit on heating so Showers still leave some climbable air.
   const shade = Math.max(0.8 * rain, 0.65 * clamp((cloud - 0.5) / 0.5), 0.88 * mist ** 3)
-  const heating = (1 - shade) * (1 - night)
+  // Ground heating lags the sun by an hour. Keep a generous shoulder
+  // on either side of the peak for morning and late-day soaring.
+  const hour = sky.hour ?? 13
+  const sun = 0.52 + 0.48 * Math.cos(((hour - 13) * TAU) / 24)
+  const heating = sun * (1 - shade) * (1 - night)
   const { windX = 0, windZ = 0, speed = 0 } = sky
   const wind = clamp(speed / 10)
   const x = s.x - driftX,
@@ -104,6 +112,12 @@ export function cloudAir(s, sky) {
       const width = radius * (1 - 0.3 * wind)
       if (dx * dx + dz * dz > (Math.SQRT2 * width + speed * lean) ** 2) continue
 
+      // A short lull centred on mid-cycle, with about 26 seconds
+      // of decay and rebuilding on either side of it.
+      const phase = ((sky.thermalPhase ?? 0) + bank.phase) % 1
+      const active = clamp((Math.abs(phase - 0.5) - 0.04) / 0.12)
+      if (!active) continue
+
       // Project once per nearby bank, in the same wrapped copy as the
       // aircraft. Every altitude in the column shares that ground source.
       const footX = s.x + dx - windX * lean, footZ = s.z + dz - windZ * lean
@@ -115,7 +129,7 @@ export function cloudAir(s, sky) {
       const distance2 = (dx - windX * offset) ** 2 + (dz - windZ * offset) ** 2
       const core = 1 - distance2 / width ** 2
       if (core <= -1) continue
-      const strength = clamp(depth / 130) * heating * surfaceHeating(footX, floor, footZ, water)
+      const strength = clamp(depth / 130) * heating * active * surfaceHeating(footX, floor, footZ, water)
       // A soft sink ring from 1 to √2 radii. Overlapping rings never
       // stack or cancel a neighbouring climb.
       if (core < 0) {

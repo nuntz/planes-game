@@ -1,11 +1,11 @@
-import { banks, cloudAir } from '../src/cloudBanks.js'
+import { cumulus, cloudAir } from '../src/cloudBanks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
 import { airMotion, glideSink, minSink } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
-import { conditions, forecast, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
+import { conditions, dayLength, forecast, weatherLength, weatherStart, tickWeather } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
 import { control } from './pilot.js'
 
@@ -109,12 +109,14 @@ test('holding a steep climb stalls every class and easing off restores control',
 function thermalSky({ x, z } = fields[0], weather = 'Clear') {
   return {
     ...conditions({
-      dayTime: 520,
+      dayTime: (13 * dayLength) / 24,
       weatherTime: weatherStart(weather),
-      driftX: x - banks[0].position.x,
-      driftZ: z - banks[0].position.z,
+      driftX: x - cumulus[0].position.x,
+      driftZ: z - cumulus[0].position.z,
     }),
-    windX: 0, windZ: 0, speed: 0,
+    windX: 0,
+    windZ: 0,
+    speed: 0,
   }
 }
 
@@ -157,7 +159,7 @@ test('lift follows the upwind foot over dry land, water and snow', () => {
 
 test('a shallow sink ring fades with the thermal and spares Flyby Run', () => {
   const sky = thermalSky()
-  const radius = banks[0].scale * 29
+  const radius = cumulus[0].scale * 29
   const s = { ...launch(0), ...fields[0], y: 520, x: fields[0].x + 1.22 * radius }
   const sink = airMotion(s, sky, 500).y
   assert.ok(sink < -1 && sink >= -1.5)
@@ -170,6 +172,41 @@ test('a shallow sink ring fades with the thermal and spares Flyby Run', () => {
   const pass = { ...s, x: fields[0].x + radius, heading: Math.PI / 2 }
   fly(pass, 0.45 * radius / pass.speed, {}, sky)
   assert.ok(pass.y < s.y && pass.y > s.y - 3)
+})
+
+test('thermal cycles repeat from sky time and leave most banks working throughout fair days', () => {
+  const period = 3 * weatherLength
+  const first = { ...fields[0], y: 520 }
+  // A contract holds the sun and weather steady while the cycle runs.
+  const wind = thermalSky()
+  const lift = (elapsed) => cloudAir(first, conditions({}, {}, { wind, elapsed })).lift
+  const decay = lift(88)
+  assert.ok(decay > 0 && decay < lift(0))
+  assert.equal(lift(period / 2), 0)
+  assert.ok(lift(128) > 0 && lift(128) < lift(period))
+  assert.equal(lift(88), decay)
+  assert.equal(lift(period), lift(0))
+
+  for (const hour of [8, 10, 13, 16]) {
+    for (let weatherTime = 0; weatherTime < period; weatherTime += 3) {
+      const sky = conditions({ dayTime: (hour * dayLength) / 24, weatherTime })
+      const working = cumulus.filter(
+        ({ position, base }) => cloudAir({ ...position, y: base - 150 }, sky).lift > minSink,
+      ).length
+      assert.ok(working > 0.6 * cumulus.length && working < cumulus.length, String(working))
+    }
+  }
+})
+
+test('sun heating builds in the morning, peaks after noon and tapers before twilight', () => {
+  const lift = (hour) => cloudAir(
+    { ...fields[0], y: 520 },
+    conditions({ ...thermalSky(), dayTime: (hour * dayLength) / 24 }),
+  ).lift
+  assert.ok(lift(8) < lift(10) && lift(10) < lift(12))
+  assert.ok(lift(12) < lift(13) && lift(13) > lift(14))
+  assert.ok(lift(14) > lift(17) && lift(17) > lift(18))
+  assert.equal(lift(0), 0)
 })
 
 test('free gliding sinks without thrust and the same drifting, wrapping cloud lifts it', () => {
