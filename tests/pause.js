@@ -29,7 +29,7 @@ test('Flight shows actions for the current mode without mixing in preferences', 
   assert.match(menu, /First Flight/)
   assert.match(menu, /data-launch="0"/)
   assert.match(menu, /data-panel="main"/)
-  assert.doesNotMatch(menu, /data-panel="(map|album|hangar|school|deliveries|logbook|replays)"|data-run|data-free/)
+  assert.doesNotMatch(menu, /data-panel="(map|tour|challenges|album|hangar|school|deliveries|logbook|replays)"|data-run|data-free/)
   assert.doesNotMatch(menu, /data-(language|hour|weather|device|setting|quality|music|pace)/)
   const run = home(flybyRun(flight))
   assert.match(run, /Restart run/)
@@ -43,7 +43,7 @@ test('Lesson and delivery menus respect their flight and weather restrictions', 
   const s = startLesson()
   assert.match(home(s), /Resume lesson/)
   assert.match(home(s), /data-leave/)
-  assert.doesNotMatch(home(s), /data-run|data-free|data-panel="map"/)
+  assert.doesNotMatch(home(s), /data-run|data-free|data-panel="(map|tour|challenges)"/)
   delete s.lesson
   assert.match(home(s), /Delivery/)
   assert.doesNotMatch(home(s), /data-retry/)
@@ -94,7 +94,7 @@ test('Main menu reads progress across modes and only flags an unplayed daily con
   account.daily = { day: day - 1 }
   assert.match(render(), /<b>New<\/b>/)
   const choices = [...html.matchAll(/data-choice="(\w+)"/g)].map(match => match[1])
-  assert.deepEqual(choices, ['continue', 'map', 'deliveries', 'run', 'school', 'free', 'hangar', 'logbook', 'settings'])
+  assert.deepEqual(choices, ['continue', 'tour', 'deliveries', 'challenges', 'school', 'free', 'hangar', 'logbook', 'settings'])
   for (const key of choices) {
     const card = summary(key, s, state)
     assert.equal(card.match(/<strong>/g).length, 3)

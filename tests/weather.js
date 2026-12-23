@@ -87,8 +87,14 @@ export default async function weather(page, shot) {
   await choose('Squall')
   await page.waitForSelector('#hint:text("downdraughts")')
   for (const [id, name] of [[12, 'Showers'], [18, 'Squall']]) {
+    await page.addInitScript(({ key, id }) => {
+      const save = JSON.parse(localStorage.getItem(key))
+      save.records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
+      localStorage.setItem(key, JSON.stringify(save))
+    }, { key, id })
+    await reloadFlight(page)
     await page.keyboard.press('m')
-    await press(page.locator(`#chart [data-map="${id}"]`))
+    await press(page.locator('[data-intro]'))
     await press(page.locator(`[data-launch="${id}"]`))
     await page.waitForSelector(`#weather:text("${name}")`)
     await page.waitForSelector('#hint:text("Pause → Weather")')

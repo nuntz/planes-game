@@ -127,6 +127,7 @@ const spatter = new T.ShaderMaterial({
 
 export function eruption(scene) {
   const rng = random(904)
+  const plumes = []
   const vents = [
     [mainVent.x, volcano.level, mainVent.z, 1],
     ...fumaroles.map(({ x, z }) => [x, height(x, z), z, 0.14]),
@@ -154,5 +155,13 @@ export function eruption(scene) {
     const batch = new T.Mesh(g, material)
     batch.renderOrder = material === ash ? 0 : 1
     scene.add(batch)
+    plumes.push(batch)
+  }
+  // Keep the normal volcanic landscape outside the Tour. During the story
+  // the fifth chapter vents lava, followed by two chapters of drifting ash.
+  const [smoke, spray] = plumes
+  scene.userData.volcano = region => {
+    spray.visible = region == null || region === 4
+    smoke.visible = spray.visible || region === 5 || region === 6
   }
 }

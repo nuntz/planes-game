@@ -136,6 +136,8 @@ export function createTraffic(seed) {
     airplane([3, 7, 9][i % 3], true),
   )
   const leader = airplane(3, true)
+  const original = leader.children[0].geometry
+  const silver = airplane(3, true, 'silver').children[0].geometry
   const course = lanes.map((_, i) => airplane([0, 2, 3, 7, 1, 5, 8, 9, 11][i], true))
   const all = [...planes, ...roundup, leader, ...course]
   const encounters = new Encounters()
@@ -198,7 +200,10 @@ export function createTraffic(seed) {
       p.rotation.set(g.pitch, -g.heading, g.bank, 'YXZ')
     }
     leader.visible = m?.kind === 3 && !s.done
-    if (leader.visible) pose(leader, target(s))
+    if (leader.visible) {
+      leader.children[0].geometry = m.region.id >= 2 ? silver : original
+      pose(leader, target(s))
+    }
     roundup.forEach((p, i) => {
       p.visible = m?.kind === 1 && !s.done
       if (!p.visible) return

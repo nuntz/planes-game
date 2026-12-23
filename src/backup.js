@@ -89,6 +89,7 @@ function checkFlight(s, lesson) {
     ]),
   )
   checkTarget(s.targetTime)
+  if (s.attack !== undefined) check(typeof s.attack === 'boolean')
   const m = missions[s.id]
   check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
   check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
@@ -167,6 +168,9 @@ export function parseBackup(text) {
   const { format, version, save, ghosts } = data
   check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
   check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
+  if (save.tourIntros !== undefined) check(unique(save.tourIntros, id => index(id, fields)))
+  if (save.flybyBestStreak !== undefined) check(count(save.flybyBestStreak))
+  if (save.manualFlybyBestStreak !== undefined) check(count(save.manualFlybyBestStreak))
   if (save.manualFlybyBest != null) check(count(save.manualFlybyBest))
   if (save.flybyBest != null) check(count(save.flybyBest))
   const log = save.logbook

@@ -54,9 +54,12 @@ function group(label, key, options) {
   </div></div>`
 }
 
-function footer() {
-  const keys = (select, back) => `<kbd>← →</kbd>${tr('Change option')}<kbd>↑ ↓</kbd>${tr('Move focus')}
-    <kbd>${select}</kbd>${tr('Fly · Select')}<kbd>${back}</kbd>${tr('Main menu')}`
+export function footer(mode = 'free', shortcut = false) {
+  const move = mode === 'tour' ? 'Choose chapter' : mode === 'challenges' ? 'Choose flight' : 'Move focus'
+  const keys = (select, back) =>
+    (mode === 'tour' ? '' : `<kbd>← →</kbd>${tr(mode === 'free' ? 'Change option' : 'Region')}`) +
+    `<kbd>↑ ↓</kbd>${tr(move)}<kbd>${select}</kbd>${tr(mode === 'free' ? 'Fly · Select' : 'Start flight')}
+    <kbd>${back}</kbd>${tr(shortcut ? 'Back' : 'Main menu')}`
   return `<footer>
     <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
     <span class="padHint">${keys('A / ×', 'B / ○')}</span>
@@ -65,14 +68,24 @@ function footer() {
   </footer>`
 }
 
-export function freePanel(draft, s, save, chart) {
-  const plane = fleet[draft.plane]
+export function modeHeader(save, title, progress) {
   return `<header>
     <button class="backMain" data-panel="main">${icon('arrow')}${tr('Main menu')}</button>
-    <h1>${tr('Free flight')}</h1>
-    <span>${tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length })} · ${save.visited.length} / ${regions.length} ${tr('Runways')}</span>
-    ${profile(save)}
-  </header>
+    <h1>${tr(title)}</h1><span>${progress}</span>
+    ${profile(save, title === 'Tour' ? null : undefined)}
+  </header>`
+}
+
+export function skyOptions() {
+  return group('Time of day', 'hour', Object.entries(times).map(([name, hour]) => [hour, name])) +
+    group('Weather', 'weather', weatherPresets)
+}
+
+export function freePanel(draft, s, save, chart) {
+  const plane = fleet[draft.plane]
+  const counts = tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length }) +
+    ' · ' + save.visited.length + ' / ' + regions.length + ' ' + tr('runways')
+  return `${modeHeader(save, 'Free flight', counts)}
   <div class="freeColumns">
     <article class="where">${chart}<div><h2 id="destination"></h2>${tr('Choose where to start')}</div></article>
     <article>
@@ -81,8 +94,7 @@ export function freePanel(draft, s, save, chart) {
         <button class="secondary" data-panel="hangar">${tr('Change plane')}</button></div>
       </div>
       ${group('Start', 'here', [[0, 'Fly there'], [1, 'Where I am']])}
-      ${group('Time of day', 'hour', Object.entries(times).map(([name, hour]) => [hour, name]))}
-      ${group('Weather', 'weather', weatherPresets)}
+      ${skyOptions()}
       <div class="lift">${tr('Thermals')} <b id="thermal" aria-live="polite"></b></div>
     </article>
     <article>
@@ -99,13 +111,14 @@ export function refreshSetup(draft, save) {
   const { region, here } = draft
   const sky = conditions(draft)
   const root = $('overlay')
-  root.querySelector('[data-here="0"]').textContent = tr(save.visited.includes(region) ? 'On the runway' : 'Fly there')
+  if ($('destination')) root.querySelector('[data-here="0"]').textContent = tr(save.visited.includes(region) ? 'On the runway' : 'Fly there')
   for (const button of root.querySelectorAll('[role=group] button')) {
     const data = button.dataset
     const active = 'region' in data ? +data.region === region : 'here' in data ? (data.here === '1') === here
       : 'hour' in data ? +data.hour === times[sky.phase] : forecast[data.weather].name === sky.name
     button.setAttribute('aria-pressed', String(active))
   }
+  if (!$('destination')) return
   $('destination').textContent = tr(regions[region].name)
   $('thermal').textContent = tr(thermalHint(region, sky))
   $('discover').innerHTML = discoveries(region, save)

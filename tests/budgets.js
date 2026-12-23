@@ -11,8 +11,8 @@ function budget(name, value, limit, unit) {
 
 const url = new URL('../dist/AzureAirClub.html', import.meta.url)
 const build = await readFile(url)
-budget('Offline build', build.length, 1550000, 'bytes')
-budget('Offline build (gzip)', gzipSync(build).length, 640000, 'bytes')
+budget('Offline build', build.length, 1600000, 'bytes')
+budget('Offline build (gzip)', gzipSync(build).length, 660000, 'bytes')
 if (process.argv.includes('--size')) process.exit()
 
 // SwiftShader runs on the host CPU. On ubuntu-24.04 runners the initial

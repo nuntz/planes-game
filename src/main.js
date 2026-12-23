@@ -1,9 +1,12 @@
 import './style.css'
-import { copyChallenge, parseChallenge } from './challenge.js'
+import { copyChallenge, parseChallenge, parseChallengeLink } from './challenge.js'
 import { achievements, logDelivery, logStep, pilotLog } from './logbook.js'
 import './pause.css'
 import './home.css'
 import './freeFlight.css'
+import './tour.css'
+import { nextFlight, openFlight, tourPosition } from './tour.js'
+import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
 import { summary, titleFlight } from './home.js'
 import './studio.css'
@@ -102,7 +105,7 @@ const notifications = []
 const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
 $('loading').stage('rendering')
-const firstUnfinished = () => missions.find((m) => !save.records[m.id])?.id ?? 0
+const firstUnfinished = () => nextFlight(save.records)?.id ?? 0
 let s = save.lesson || save.flight || launch(firstUnfinished(), save.plane)
 s.manual = !s.lesson && save.manual
 // Keep the approach sky through rollout, even on a saved touchdown.
@@ -227,10 +230,41 @@ function clear() {
   stick = { x: 0, y: 0 }
   $('stick').firstChild.style.transform = ''
 }
+// Keep choices local while visiting the hangar or sky picker. The in-flight
+// shortcut returns to the cockpit, while main menu trips return to their row.
+function flightSetup(mode, index) {
+  const shortcut = draft?.shortcut ?? (!mainOrigin && !s.done && panel !== 'title')
+  const setup = { ...setupFlight(s, sky), mode, shortcut, pace: save.pace }
+  if (mode === 'tour') {
+    const next = nextFlight(save.records)
+    setup.region = tourPosition(save.records)
+    if (s.done && earned) setup.plane = s.id + 3
+    if (next && missionWeather[next.id] && next.id !== s.id)
+      selectWeather(setup, weatherStart(missionWeather[next.id]))
+  } else if (mode === 'challenges') {
+    const id = index ?? (save.records[s.id] ? s.id : undefined)
+    selectRace(setup, save.records, missions[id]?.region.id ?? raceRegions(save.records)[0]?.id ?? 0, id)
+  }
+  return setup
+}
+
 function open(name, index) {
   const previous = panel
-  if (name === 'free') draft ??= setupFlight(s, sky)
-  else if (name !== 'hangar' && name !== 'album') draft = null
+  if (!name && missions[s.id] && !s.targetTime && !s.attack && !openFlight(save.records, s.id)) {
+    // A pre-Tour checkpoint may be on a route the pilot hasn't reached yet.
+    name = mainOrigin ? 'main' : 'tour'
+  }
+  if (['free', 'tour', 'challenges'].includes(name)) {
+    if (draft?.mode !== name) {
+      draft = flightSetup(name, index)
+      mainOrigin = name
+    }
+    if (name === 'tour' && draft.region === nextFlight(save.records)?.region.id
+      && !save.tourIntros?.includes(draft.region)) {
+      name = 'intro'
+      index = draft.region
+    }
+  } else if (!['hangar', 'album', 'flightSky', 'paste'].includes(name)) draft = null
   if (name === 'hangar' && draft) index ??= draft.plane
   if (s.lesson && name && !mainOrigin && !['main', 'title', 'challenge', 'tuning'].includes(name)) name = 'pause'
   if (name === 'main') {
@@ -241,7 +275,7 @@ function open(name, index) {
   const home = name === 'main' || name === 'title'
   if (name === 'title' && !device && matchMedia('(pointer: coarse)').matches) useDevice('touch')
   if (home || panel === 'main' || panel === 'title' || name === 'challenge') painted = false
-  $('hud').hidden = home || !!mainOrigin
+  $('hud').hidden = home || !!mainOrigin || name === 'ending'
   if (home) $('toast').textContent = ''
   clear()
   $('hud').inert = !!name
@@ -256,8 +290,7 @@ function open(name, index) {
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
   panel = name
   syncAudio()
-  selection =
-    index ?? (name === 'album' ? 0 : name === 'map' ? (s.id === -1 ? firstUnfinished() : s.id) : s.plane)
+  selection = index ?? (name === 'album' ? 0 : s.plane)
   if (name === 'pause') selection = index ?? 'flight'
   if (name === 'tuning') selection = index ?? (device || 'keyboard')
   if (name === 'deliveries') {
@@ -274,20 +307,37 @@ function open(name, index) {
     if (!child) $('overlay').scrollTop = 0
     $('overlay').querySelector(child ? `[data-panel="${previous}"]` : '#chart [aria-pressed=true]')
       .focus({ preventScroll: !child })
+  } else if (panel === 'paste' && device !== 'gamepad') {
+    $('challengeLink').focus()
+  } else if (panel === 'tour' || panel === 'challenges') {
+    if (previous !== panel) $('overlay').scrollTop = 0
+    const back = ['hangar', 'flightSky', 'paste'].includes(previous)
+    const selector = back ? (previous === 'paste' ? '[data-paste]' : `[data-panel="${previous}"]`)
+      : '.flightRow[aria-pressed=true]'
+    $('overlay').querySelector(selector)?.focus({ preventScroll: !back })
   } else if (panel) {
     const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'school'].includes(panel)
-    if (home || (panel === 'pause' && selection === 'flight') ||
+    if (home || panel === 'intro' || panel === 'ending' || (panel === 'pause' && selection === 'flight') ||
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
   } else focusFlight()
   persist()
 }
-function start(id, plane = s.plane, target = id === s.id ? s.targetTime : undefined) {
+function applySky() {
+  save.dayTime = draft.dayTime
+  if (save.weatherTime !== draft.weatherTime || save.resumeWind !== draft.resumeWind)
+    selectWeather(save, draft.weatherTime)
+}
+function start(id, plane = s.plane, target) {
+  if (!target && !openFlight(save.records, id)) return open('tour')
+  if (draft) applySky()
+  if (panel === 'challenges') save.pace = draft.pace
   $('toast').textContent = ''
   // Introduce each weather system on a new route. A restart, challenge
   // or return to a completed route keeps the pilot's chosen forecast.
-  if (missionWeather[id] && !save.records[id] && id !== s.id && !target)
+  if (!draft && missionWeather[id] && !save.records[id] && id !== s.id && !target)
     selectWeather(save, weatherStart(missionWeather[id]))
   s = launch(id, plane)
+  if (target || save.records[id]) s.attack = true
   if (target) s.targetTime = target
   ghost = loadGhost(id, recordsFor(save)[id])
   ready = true
@@ -321,7 +371,11 @@ function finishRun() {
   result.previous = save[flybyKey(save)] ?? 0
   result.replay = recorder.recent()?.duration
   result.unranked = s.unranked
-  if (!s.unranked) save[flybyKey(save)] = Math.max(result.previous, result.points)
+  if (!s.unranked) {
+    const key = flybyKey(save)
+    save[key] = Math.max(result.previous, result.points)
+    save[key + 'Streak'] = Math.max(save[key + 'Streak'] ?? 0, result.longest)
+  }
   s = freeFlight(s)
   ready = true
   if (!save.music) beep([523, 659, 784, 1047])
@@ -331,7 +385,7 @@ function finishRun() {
 
 function raceAgain() {
   if (panel === 'runResult') startRun()
-  else if (panel === 'complete') start(s.id)
+  else if (panel === 'complete') start(s.id, s.plane, s.targetTime)
 }
 function beginLesson() {
   if (!s.lesson) persist()
@@ -419,7 +473,7 @@ $('overlay').addEventListener('focusin', (e) => {
   if (device !== 'touch') previewChoice(e.target.closest('[data-choice]'))
 })
 $('overlay').addEventListener('pointermove', (e) => {
-  if (!['main', 'title', 'free'].includes(panel) || e.pointerType !== 'mouse') return
+  if ((!draft && panel !== 'main' && panel !== 'title') || e.pointerType !== 'mouse') return
   useDevice('mouse')
   const button = e.target.closest('[data-choice]')
   if (button) button.focus({ preventScroll: true })
@@ -427,7 +481,7 @@ $('overlay').addEventListener('pointermove', (e) => {
 
 function resumeFlight() {
   open('')
-  go()
+  if (!panel) go()
 }
 
 function chooseSky(target, data) {
@@ -446,7 +500,8 @@ function startFree(field, runway, plane = s.plane) {
 }
 
 function backPanel() {
-  return draft && panel !== 'free' ? 'free' : mainOrigin ? 'main' : ''
+  if (draft) return panel !== draft.mode ? draft.mode : draft.shortcut ? '' : 'main'
+  return mainOrigin ? 'main' : ''
 }
 
 document.addEventListener('click', (e) => {
@@ -454,7 +509,7 @@ document.addEventListener('click', (e) => {
   if (panel === 'title') return e.target.closest('[data-continue]') ? resumeFlight() : open('main')
   const b = e.target.closest('button')
   if (!b) {
-    if (e.target === $('overlay') && panel !== 'main') open(backPanel())
+    if (e.target === $('overlay') && !['main', 'intro', 'ending'].includes(panel)) open(backPanel())
     return
   }
   const data = b.dataset
@@ -466,18 +521,54 @@ document.addEventListener('click', (e) => {
       return previewChoice(b)
     }
     if (choice === 'continue') return resumeFlight()
-    if (choice === 'run') return startRun()
     mainOrigin = choice
     // Free flight starts from the current position, even during a lesson.
     if (s.lesson && choice !== 'free') s = save.flight ?? launch(firstUnfinished(), save.plane)
     return open(choice)
   }
-  if (panel === 'free' && !data.panel) {
+  if ('intro' in data) {
+    save.tourIntros ??= []
+    save.tourIntros.push(selection)
+    return open('tour')
+  }
+  if ('ending' in data) return open('complete')
+  if ('attack' in data) return open('challenges', data.attack === '' ? undefined : +data.attack)
+  if ('chapter' in data) {
+    draft.region = +data.chapter
+    return open('tour')
+  }
+  if ('raceRegion' in data || 'race' in data || 'ghost' in data) {
+    if ('raceRegion' in data) selectRace(draft, save.records, +data.raceRegion)
+    if ('race' in data) draft.id = +data.race
+    if ('ghost' in data) {
+      const best = loadGhost(draft.id, recordsFor(save)[draft.id])
+      draft.pace = draft.pace === 'off' ? 'gold' : draft.pace === 'gold' && best ? 'best' : 'off'
+    }
+    open('challenges')
+    if ('ghost' in data) $('overlay').querySelector('[data-ghost]').focus({ preventScroll: true })
+    return
+  }
+  if ('paste' in data) {
+    open('paste')
+    if (device === 'gamepad') {
+      const field = $('challengeLink')
+      navigator.clipboard?.readText?.().then(text => {
+        if (!field.value && field.isConnected) field.value = text
+      }).catch(() => field.focus())
+    }
+    return
+  }
+  if ('checkLink' in data) {
+    const text = $('challengeLink').value.trim()
+    const challenge = parseChallengeLink(text)
+    if (challenge) return open('challenge', challenge)
+    $('linkError').textContent = tr('Invalid challenge link')
+    return
+  }
+  if ((panel === 'free' || panel === 'flightSky') && !data.panel) {
     if ('fly' in data) {
       const field = draft.here ? -1 : draft.region
-      save.dayTime = draft.dayTime
-      if (save.weatherTime !== draft.weatherTime || save.resumeWind !== draft.resumeWind)
-        selectWeather(save, draft.weatherTime)
+      applySky()
       return startFree(field, save.visited.includes(field), draft.plane)
     }
     if ('region' in data) draft.region = +data.region
@@ -627,21 +718,21 @@ document.addEventListener('click', (e) => {
     open('paint', selection)
   }
   if ('select' in data) open('hangar', +data.select)
-  if ('map' in data) open('map', +data.map)
-  if ('launch' in data) start(+data.launch)
+  if ('launch' in data) return start(+data.launch, draft?.plane ?? s.plane, draft ? undefined : s.targetTime)
   if ('retry' in data || b.id === 'recover') retry()
   if ('run' in data) startRun()
-  if ('park' in data && save.visited.includes(+data.park)) return startFree(+data.park, true)
   if ('free' in data) return startFree(+data.free, false)
   if ('plane' in data && unlocked(+data.plane, save)) {
-    if (!canCarry(+data.plane, s.delivery)) return
-    if (s.afloat && fleet[+data.plane].frame !== 6) {
-      toast(tr('Take off before switching to a land plane'))
-      return
+    if (!draft || draft.mode === 'free') {
+      if (!canCarry(+data.plane, s.delivery)) return
+      if (s.afloat && fleet[+data.plane].frame !== 6) {
+        toast(tr('Take off before switching to a land plane'))
+        return
+      }
     }
     if (draft) {
       draft.plane = +data.plane
-      return open('free')
+      return open(draft.mode)
     }
     if (s.plane !== +data.plane) {
       delete s.gear
@@ -661,8 +752,9 @@ document.addEventListener('click', (e) => {
     ready = true
   }
   if ('next' in data) {
-    const next = missions.find((m) => m.id > s.id && !save.records[m.id])?.id ?? firstUnfinished()
-    start(next, s.id + 3)
+    const next = nextFlight(save.records)
+    if (next.region !== missions[s.id].region) return open('tour')
+    start(next.id, s.id + 3)
   }
 })
 const flyKeys = [
@@ -701,6 +793,10 @@ addEventListener(
       if (device === 'gamepad') useDevice('keyboard')
       return studio.keydown(e, k)
     }
+    if (panel === 'paste' && e.target === $('challengeLink') && k !== 'Escape') {
+      if (k === 'Enter' && !e.repeat) $('overlay').querySelector('[data-check-link]').click()
+      return
+    }
     if (panel === 'title') {
       useDevice('keyboard')
       // Wait for release to distinguish Shift alone from Shift+Tab.
@@ -722,6 +818,11 @@ addEventListener(
     }
     if (panel && (k === 'Enter' || k === 'Space' || k === 'Tab')) {
       useDevice('keyboard')
+      if (k === 'Enter' && document.activeElement.matches('.flightRow[aria-pressed=true]')) {
+        e.preventDefault()
+        if (!e.repeat) $('overlay').querySelector('.flightDetail .primary')?.click()
+        return
+      }
       if (panel === 'free' && k === 'Enter' && document.activeElement.matches('[aria-pressed=true]')) {
         e.preventDefault()
         if (!e.repeat) $('overlay').querySelector('[data-fly]').click()
@@ -764,13 +865,14 @@ addEventListener(
       togglePause(k === 'Escape')
       return
     }
-    if (panel === 'main' || mainOrigin) return
+    if (k === 'KeyM' && panel === 'tour' && draft.shortcut) return open('')
+    if (panel === 'main' || mainOrigin || panel === 'ending') return
     if (k === 'KeyJ' && !s.run && !s.done) {
       open(panel === 'album' ? '' : 'album')
       return
     }
     if (k === 'KeyM' || k === 'KeyH') {
-      const next = k === 'KeyM' ? 'map' : 'hangar'
+      const next = k === 'KeyM' ? 'tour' : 'hangar'
       open(panel === next ? '' : next)
       return
     }
@@ -779,7 +881,7 @@ addEventListener(
     if (k === 'KeyC') changeCamera()
     if (k === 'KeyG') changeWheels()
     if (k === 'KeyR') {
-      if (e.shiftKey && missions[s.id]) start(s.id)
+      if (e.shiftKey && missions[s.id]) start(s.id, s.plane, s.targetTime)
       else retry()
     }
     if (fly) {
@@ -807,7 +909,7 @@ addEventListener('pointerdown', (e) => {
   if (studio || updates.dialog.open) return
   wake()
   if (e.pointerType === 'touch') useDevice('touch')
-  else if (e.pointerType === 'mouse' && (['title', 'main', 'free'].includes(panel) || device === 'gamepad')) useDevice('mouse')
+  else if (e.pointerType === 'mouse' && (draft || panel === 'title' || panel === 'main' || device === 'gamepad')) useDevice('mouse')
   if (panel || crash) return
   let key = e.target.closest('[data-key]')
   if (key) {
@@ -863,6 +965,7 @@ addEventListener('pointerup', release)
 addEventListener('pointercancel', release)
 addEventListener('pagehide', persist)
 function togglePause(back = true) {
+  if (panel === 'intro' || panel === 'ending') return $('overlay').querySelector('.primary').click()
   if (panel === 'main') return open('title')
   if (mainOrigin) return open(backPanel())
   if (back && (panel === 'tuning' || (panel === 'pause' && selection !== 'flight')))
@@ -937,12 +1040,13 @@ function pollController(t) {
     const button = focusMenu($('overlay'), nav)
     if (pressed & buttons.fly) {
       if (panel === 'free' && button?.matches('[aria-pressed=true]')) $('overlay').querySelector('[data-fly]').click()
+      else if (button?.matches('.flightRow[aria-pressed=true]')) $('overlay').querySelector('.flightDetail .primary')?.click()
       else button?.click()
     }
     return
   }
   if (crash) return
-  if (pressed & buttons.left) return open('map')
+  if (pressed & buttons.left) return open('tour')
   if (pressed & buttons.right) return open('hangar')
   if (pressed & buttons.up && !s.run) return open('album')
   if (pressed & buttons.retry && (!ready || s.time)) return retry()
@@ -1149,7 +1253,8 @@ function frame(t) {
           earned = !save.records[s.id]
           const faster = finishMission(s, save, record)
           if (!save.music) beep([523, 659, 784, 1047, 1319])
-          open('complete')
+          if (earned && !nextFlight(save.records)) open('ending', regions.length - 1)
+          else open('complete')
           if (faster) saveGhost(s)
         }
         if (s.run && cleared(s, view.traffic.course.at(-1))) {

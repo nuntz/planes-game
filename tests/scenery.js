@@ -11,6 +11,7 @@ export default async function scenery(page, shot) {
     if (!flight) return
     sessionStorage.removeItem('view')
     const records = flight.plane < 3 ? {} : { [flight.plane - 3]: { time: 60, stars: 2 } }
+    if (flight.id >= 0) records[flight.id] = { stars: 1 }
     localStorage.setItem(key, JSON.stringify({ flight, records, plane: flight.plane, audio: false }))
   }, key)
   async function capture(name, flight, region) {

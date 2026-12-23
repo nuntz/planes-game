@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { storageKey } from '../src/backup.js'
+import { launch, advance } from '../src/flight.js'
+import { ghostKey, goldTime, modelFor, recordPose } from '../src/racing.js'
+import { chapters, ending } from '../src/tour.js'
+import { missions } from '../src/world.js'
+import { control } from './pilot.js'
+
+function approach(id) {
+  const s = launch(id)
+  while (s.time < 300) {
+    recordPose(s)
+    const before = { ...s, centers: s.centers?.slice(), splits: s.splits?.slice() }
+    advance(s, control(s), 1 / 60)
+    if (s.done) return before
+  }
+  assert.fail('Failed to reach final gate')
+}
+
+const records = count => Object.fromEntries(missions.slice(0, count).map(m => [m.id, {
+  model: modelFor(false), stars: m.id % 3 ? 2 : 3, time: goldTime(m) + (m.id % 3 ? 5.4 : -1.2),
+}]))
+
+export default async function tour(page) {
+  page.setDefaultTimeout(90000)
+  const folder = 'node_modules/.cache/planes-check/tour'
+  await mkdir(folder, { recursive: true })
+  const desktop = { width: 1440, height: 900 }, phone = { width: 390, height: 844 }
+  const read = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey)
+  const press = key => page.keyboard.press(key)
+  const click = selector => page.click(selector)
+  const visible = selector => page.waitForSelector(selector)
+  const text = selector => page.innerText(selector)
+  const fit = async () => {
+    const overflow = await page.locator('#overlay, #overlay *').evaluateAll(nodes => nodes
+      .filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 2).map(n => n.outerHTML.slice(0, 110)))
+    assert.deepEqual(overflow, [])
+    assert.doesNotMatch(await text('#overlay'), /undefined|NaN|\{\w+\}/)
+  }
+  async function capture(name) {
+    await page.evaluate(() => document.fonts.ready)
+    for (const size of [desktop, phone]) {
+      await page.setViewportSize(size)
+      const path = folder + '/' + name + '-' + size.width + 'x' + size.height
+      await fit()
+      await page.locator('#overlay').evaluate(el => { el.scrollTop = 0 })
+      await page.screenshot({ path: path + '.png', animations: 'disabled' })
+      if (size === phone && await page.isVisible('.campaign')) {
+        await page.locator('#overlay').evaluate(el => { el.scrollTop = el.scrollHeight })
+        await page.screenshot({ path: path + '-details.png', animations: 'disabled' })
+      }
+    }
+    await page.setViewportSize(desktop)
+  }
+
+  await page.addInitScript(key => {
+    if (!sessionStorage.tourTest) return
+    localStorage.setItem(key, sessionStorage.tourTest)
+    delete sessionStorage.tourTest
+  }, storageKey)
+  async function seed(state, key = 'Space') {
+    await page.evaluate(save => { sessionStorage.tourTest = JSON.stringify(save) }, {
+      audio: false, courier: { coins: 340, completed: 8 }, ...state,
+    })
+    await page.reload()
+    await visible('.title')
+    await press(key)
+  }
+
+  await press('m')
+  await click('[data-intro]')
+  assert.equal(await page.locator('.chapters .locked').count(), 8)
+  assert.equal(await page.locator('.flightRows .locked').count(), 5)
+  await visible('[data-launch="0"]:focus, [data-chapter="0"]:focus')
+  await press('ArrowDown')
+  assert.match(await text('.chapterStory'), /Finish chapter 1/)
+  assert.equal(await page.locator('[data-launch]').count(), 0)
+  await press('ArrowUp')
+  await press('Enter')
+  await visible('#launch')
+  await press('h')
+  await click('[data-select="55"]')
+  await click('.hangar [data-panel=tour]')
+  await visible('[data-launch="0"]')
+  assert.equal((await read()).flight.id, 0)
+
+  await seed({ flight: approach(0), records: {}, tourIntros: [0] }, 'Enter')
+  await visible('[data-next]')
+  assert.ok((await read()).records[0].stars > 0)
+  await click('.complete [data-panel=tour]')
+  await visible('[data-launch="1"]')
+  await seed({ flight: approach(5), records: records(5), tourIntros: [0] }, 'Enter')
+  await visible('.complete')
+  assert.match(await text('.complete h1'), /chapter complete/i)
+  await click('[data-next]')
+  await visible('.intro')
+  assert.match(await text('.intro h1'), /trade winds/i)
+  await click('[data-intro]')
+  await visible('[data-launch="6"]')
+  await seed({ records: records(21), visited: [0, 1, 2, 4, 7], tourIntros: [0, 1, 2] })
+  await click('[data-choice=tour]')
+  await visible('.intro')
+  assert.equal(await text('.intro p'), chapters[3][1])
+  await capture('intro')
+  await click('[data-intro]')
+  await visible('[data-launch="21"]')
+  assert.doesNotMatch(await text('.tour'), /★|Gold time|Ghost/)
+  await capture('tour')
+  await click('.tour [data-panel=hangar]')
+  await click('[data-select="2"]')
+  await click('[data-plane="2"]')
+  await click('[data-panel=flightSky]')
+  await click('[data-hour="0"]')
+  await click('.flightSky .primary')
+  await click('[data-launch]')
+  assert.equal((await read()).flight.plane, 2)
+  assert.equal((await read()).dayTime, 0)
+  await click('nav [data-panel=tour]')
+  await visible('[data-launch="21"]')
+
+  const past = records(21)
+  delete past[4]
+  delete past[5]
+  const airshow = approach(2)
+  past[2].time = airshow.time
+  await page.evaluate(({ key, frames, time }) => localStorage.setItem(key, JSON.stringify({ time, frames })),
+    { key: ghostKey(2), frames: airshow.trace.frames, time: airshow.time })
+  await seed({ records: past, flybyBest: 1240, flybyBestStreak: 4 })
+  await click('[data-choice=tour]')
+  await click('[data-intro]')
+  await visible('[data-launch="4"]')
+  await click('[data-attack]')
+  await click('[data-race="2"]')
+  await visible('[data-launch="2"]')
+  await visible('[data-replay="2"]')
+  assert.match(await text('[data-ghost]'), /My best/)
+  await capture('challenges-open')
+  await press('ArrowRight')
+  await visible('[data-race="6"]:focus')
+  await press('ArrowLeft')
+  await visible('[data-race="0"]:focus')
+  await page.tap('[data-race="4"]')
+  assert.equal(await page.locator('[data-launch]').count(), 0)
+  await capture('challenges-locked')
+  await click('.flightDetail [data-panel=tour]')
+  await visible('[data-launch="4"]')
+  assert.deepEqual((await read()).records, past)
+  await click('[data-attack]')
+  await click('[data-paste]')
+  await page.fill('#challengeLink', 'not a link')
+  await press('Enter')
+  assert.match(await text('#linkError'), /Invalid/)
+  await page.fill('#challengeLink', 'https://azureair.club/#challenge=flight-50-4021')
+  await click('[data-check-link]')
+  await click('[data-accept]')
+  assert.equal((await read()).flight.id, 50)
+  assert.equal((await read()).flight.targetTime, 4021)
+  await press('p')
+  await click('.pause [data-panel=main]')
+  await click('[data-choice=challenges]')
+  await click('[data-run]')
+  await visible('#title:text("Flyby Run")')
+
+  await seed({ records: { 0: { model: modelFor(false), stars: 1, time: 140 } } })
+  await click('[data-choice=challenges]')
+  await click('[data-ghost]')
+  await click('[data-launch="0"]')
+  const race = await read()
+  assert.ok(race.flight.attack)
+  assert.equal(race.pace, 'off')
+  await seed({ ...race, flight: { ...approach(0), attack: true } }, 'Enter')
+  await visible('.complete [data-share]')
+  const best = (await read()).records[0]
+  assert.ok(best.time < 140 && best.stars > 1)
+  await click('[data-attack]')
+  await click('[data-replay="0"]')
+  await visible('#studio .timeline')
+  await press('Escape')
+  await visible('.challenges')
+
+  await seed({ flight: approach(53), records: records(53) }, 'Enter')
+  await visible('.ending')
+  assert.equal(await text('.ending p'), ending)
+  await capture('ending')
+  await click('[data-ending]')
+  assert.match(await text('.complete h1'), /tour complete/i)
+  await click('.complete [data-panel=tour]')
+  assert.equal(await page.locator('.chapters .cleared').count(), 9)
+  assert.equal(await page.locator('[data-launch]').count(), 0)
+
+  // A pre-Tour save on a locked course cannot resume or restart it.
+  await seed({ records: {}, flight: launch(35), tourIntros: [0] }, 'Enter')
+  await visible('[data-launch="0"]')
+  await press('Shift+r')
+  await visible('[data-launch="0"]')
+  await press('Escape')
+  await visible('.main')
+
+  await page.setViewportSize(phone)
+  for (const language of ['fr', 'es']) {
+    await seed({ records: records(51), language })
+    await press('ArrowDown')
+    await press('Enter')
+    assert.ok(await page.isVisible('[data-intro]'), language + ' ' + await text('#overlay'))
+    await fit()
+    await page.tap('[data-intro]')
+    await fit()
+    assert.doesNotMatch(await text('.tour'), /Chapters|Locked|Start flight|Next flight|Formation is waiting/i)
+    await page.tap('[data-attack]')
+    await fit()
+    assert.doesNotMatch(await text('.challenges'), /Time attack|Start run|Gold time|Finish in the Tour|Paste a challenge link/i)
+    await page.tap('[data-race="53"]')
+    await fit()
+    assert.doesNotMatch(await text('.flightDetail'), /Finish this flight/)
+  }
+}

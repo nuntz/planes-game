@@ -6,12 +6,13 @@ export default async function (page, shot) {
   const key = 'planes.airclub.v1'
   await page.keyboard.press('p')
   await page.click('[data-panel=main]')
-  await page.click('[data-choice=run]')
+  await page.click('[data-choice=challenges]')
+  await page.click('[data-run]')
   await page.waitForSelector('#title:text("Flyby Run")')
   await page.keyboard.press('h')
   await page.click('[data-select="' + flybyPrize + '"]')
-  await page.waitForSelector('.hangar [data-run]')
-  await page.click('.hangar [data-run]')
+  await page.click('.hangar [data-panel=challenges]')
+  await page.click('[data-run]')
   await page.addInitScript((k) => {
     if (sessionStorage.getItem('seededRun')) return
     sessionStorage.setItem('seededRun', '1')

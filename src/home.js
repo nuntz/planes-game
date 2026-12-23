@@ -2,7 +2,7 @@ import { tr, language, decimal, coins } from './i18n.js'
 import { regions, missions, regionAt } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
-import { lanes } from './flyby.js'
+import { nextFlight, starCount } from './tour.js'
 import { flybyKey } from './racing.js'
 import { postcards } from './explore.js'
 import { lessonOffer } from './school.js'
@@ -12,9 +12,9 @@ import { brand, icon, fmt } from './hud.js'
 
 const entries = [
   ['continue', 'Continue'],
-  ['map', 'Tour'],
+  ['tour', 'Tour'],
   ['deliveries', 'Courier'],
-  ['run', 'Challenges'],
+  ['challenges', 'Challenges'],
   ['school', 'Flight school'],
   ['free', 'Free flight'],
   ['hangar', 'Hangar'],
@@ -93,19 +93,19 @@ export function summary(key, s, save) {
   const flights = ['Flights', Object.keys(records).length + ' / ' + missions.length]
   const mission = missions[s.id]
   const sky = conditions(save, {}, s.delivery ?? (s.unloading && (s.lesson?.bill ?? courier.last)))
-  const next = missions.find((m) => !records[m.id])
+  const next = nextFlight(records)
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
       tr(mission?.description ?? (s.lesson ? 'Takeoff & landing' : s.delivery?.cargo ?? (s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
       [mission ? [mission.unit, progress(s)] : plane,
         ['Time', fmt(s.delivery?.elapsed ?? s.time + s.penalty)], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
-    map: ['Tour', tr('Fly across the islands and earn a plane on each flight.'),
+    tour: ['Tour', tr('Follow the club’s story through nine chapters. Earn a plane on each flight.'),
       next ? tr(next.region.name) + ' · ' + tr(next.name) : tr('Tour complete'),
-      [flights, ['Regions', regions.length], planes], 'Flight map'],
+      [flights, ['Regions', regions.length], planes], 'Tour'],
     deliveries: ['Courier', tr('Carry cargo between islands for coins and promotions.'), tr('Daily contract'),
       [['Deliveries', courier.completed], ['Streak', courier.streak ?? 0], ['Rank', tr(rank(courier).name)]], 'Deliveries'],
-    run: ['Flyby Run', tr('Fly close to oncoming planes. Chain near misses to multiply your score.'),
-      tr('Starting replaces your current flight.'), [['Best', save[flybyKey(save)] ?? 0], ['Near misses', save.nearMisses], ['Planes', lanes.length]], 'Start flight'],
+    challenges: ['Challenges', tr('Race your finished flights, beat a friend’s time or start a Flyby Run.'), '',
+      [flights, ['Stars', starCount(records)], ['Flyby Run', save[flybyKey(save)] ?? 0]], 'Challenges'],
     school: ['Flight school', tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.'), '',
       [['Aircraft', fleet[0].name], ['Distance', decimal(lessonOffer.distance / 1000, 1) + ' km'], ['Par', fmt(lessonOffer.par)]], 'Flight school'],
     free: ['Free flight', tr('Choose your starting point, plane and sky.'), tr('Follow the turquoise diamonds to collect postcards.'),
@@ -118,7 +118,7 @@ export function summary(key, s, save) {
       [['Language', language.toUpperCase()], mode, ['Sound', tr(save.audio ? 'On' : 'Off')]], 'Settings'],
   }
   const [title, first, second, stats, button] = pages[key]
-  const section = key === 'continue' ? 'Continue' : key === 'run' ? 'Challenges' : 'Main menu'
+  const section = key === 'continue' ? 'Continue' : 'Main menu'
   const modeName = mission ? (s.targetTime || records[s.id] ? 'Challenge' : 'Tour') : flightName(s)
   return `<label>${tr(section)}${key === 'continue' ? ' · ' + tr(modeName) : ''}</label><h2>${tr(title)}</h2>
     <p>${first} ${second && '<br>' + second}</p><div class="scorecard">${stats.map(([label, value]) =>
@@ -128,7 +128,7 @@ export function summary(key, s, save) {
 
 const ownedPlanes = save => tr('{count} / {total} planes', { count: fleetSize(save), total: fleet.length })
 
-export function profile(save, stars) {
+export function profile(save, stars = starCount(save.records)) {
   const { courier } = save
   return `<div class="profile"><span>${icon('school')}${tr(rank(courier).name)}</span><span>${coins(courier.coins)}</span>
     <span>${ownedPlanes(save)}</span>${stars == null ? '' : `<span aria-label="${tr('Stars')}">★ ${stars}</span>`}</div>`
@@ -136,11 +136,11 @@ export function profile(save, stars) {
 
 export function mainMenu(s, save, active) {
   const { courier, records } = save
-  const stars = Object.values(records).reduce((sum, r) => sum + (r.stars ?? 0), 0)
+  const stars = starCount(records)
   const day = today()
   const fresh = courier.playedDay !== day && ![courier.daily, courier.manualBests?.daily, courier.last, s.delivery, save.flight?.delivery]
     .some((job) => job?.day === day)
-  const next = missions.find((m) => !records[m.id])
+  const next = nextFlight(records)
   const owned = ownedPlanes(save)
   const details = [
     detail(s), next ? tr('Chapter {n} of {total}', { n: next.region.id + 1, total: regions.length }) : tr('Tour complete'),

@@ -286,7 +286,9 @@ export const axleHeight = (pitch) => 1.48 * Math.cos(pitch) - 0.6 * Math.sin(pit
 
 // Share the actual finish, including prize and regional trim, with the cockpit.
 export function aircraftColors(id, finish) {
-  const scheme = livery(finish)
+  const scheme = finish === 'silver'
+    ? { id: 'silver', paint: '#cdd9e5', trim: '#59748c' }
+    : livery(finish)
   const paint = scheme.paint ?? fleet[id].paint
   const trim = id === flybyPrize ? '#58ffb1' : id >= 57 ? '#ffda44' : paint === '#f4faff' ? '#256bc2' : white
   return { paint, trim: scheme.trim ?? trim, livery: scheme.id }

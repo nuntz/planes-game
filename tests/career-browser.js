@@ -92,7 +92,8 @@ export default async function career(page, shot) {
   assert.equal(paid.courier.coins, 0)
   parseBackup(exportBackup(paid, { getItem: () => null }))
   await pause()
-  await click('[data-choice=map]')
+  await click('[data-choice=challenges]')
+  await click('[data-race="2"]')
   assert.equal(await page.getAttribute('[data-share]', 'data-share'), '#challenge=flight-2-5400')
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: (url) => { window.link = url } } })

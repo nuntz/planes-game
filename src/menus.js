@@ -1,3 +1,4 @@
+import { tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
 import { credits, logbook } from './logbookUI.js'
 import { achievements, collected } from './logbook.js'
@@ -16,14 +17,13 @@ import { titleScreen, mainMenu } from './home.js'
 import { pauseMenu, settings } from './pause.js'
 import { canCarry, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
-import { raceTime, ringCourse, loadGhost, modelFor, recordsFor } from './racing.js'
+import { raceTime, ringCourse, loadGhost, recordsFor } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export function unlocked(id, save) {
   if (id === flybyPrize) return save.nearMisses >= flybyGoal
   return id < 3 || (id >= 57 ? save.visited.includes(id - 57) : !!save.records[id - 3])
 }
-const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 let preview
 function showPlane(id, finish, still = false) {
   if (!preview) {
@@ -174,10 +174,10 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
-function regionChart(selected) {
+function regionChart() {
   return `<div id="chart" role="group" aria-label="${tr('Region')}">
    <canvas id="atlas" width="720" height="720"></canvas>
-   ${regions.map((a) => `<button style="left:${50 + a.x * 0.005}%;top:${50 + a.z * 0.005}%" ${!selected ? `data-region="${a.id}"` : `data-map="${a.id * 6}" class="${selected === a ? 'selected' : ''}"`}>${tr(a.name)}</button>`).join('')}
+   ${regions.map((a) => `<button style="left:${50 + a.x * 0.005}%;top:${50 + a.z * 0.005}%" data-region="${a.id}">${tr(a.name)}</button>`).join('')}
    </div>`
 }
 
@@ -192,9 +192,9 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   const progress = tr('{count} near misses', {
     count: Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal,
   })
-  const back = draft ? 'free' : fromMain ? 'main' : ''
+  const back = draft?.mode ?? (fromMain ? 'main' : '')
   const club = fromMain
-    ? `<button class="backMain" data-panel="${back}">${icon('arrow')}${tr(draft ? 'Free flight' : 'Main menu')}</button>`
+    ? `<button class="backMain" data-panel="${back}">${icon('arrow')}${tr({ free: 'Free flight', tour: 'Tour', challenges: 'Challenges' }[back] ?? 'Main menu')}</button>`
     : `<label>Azure Air Club</label>`
   const head = (title, sub) => `<header><div>${club}<h1>${tr(title)}</h1></div><b>${sub}</b>
  <button aria-label="${tr('Close')}" data-panel="${back}">${icon('close')}</button></header>`
@@ -203,6 +203,11 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   const records = recordsFor(save)
   if (panel === 'title') html = titleScreen(s)
   else if (panel === 'free') html = freePanel(draft, s, save, regionChart())
+  else if (panel === 'tour') html = tourPanel(save, draft)
+  else if (panel === 'challenges') html = challengesPanel(save, draft)
+  else if (panel === 'flightSky') html = skyPanel(draft)
+  else if (panel === 'paste') html = pastePanel()
+  else if (panel === 'intro' || panel === 'ending') html = storyPage(selection, panel === 'ending')
   else if (panel === 'main') html = mainMenu(s, save, selection)
   else if (panel === 'settings') html = head('Settings', '') + settings(s, save, hasGhost, true)
   else if (panel === 'challenge') {
@@ -288,48 +293,22 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
         .join('')}</div>
       ${trails}
       <button class="primary" data-panel="${draft ? 'free' : ''}">${tr(draft ? 'Free flight' : 'Resume flight')} ${icon('arrow')}</button>`
-  } else if (panel === 'map') {
-    const m = missions[selection],
-      r = m.region,
-      record = records[m.id]?.time != null ? records[m.id] : undefined
-    html =
-      head('Flight map', tr('{count} / 54 flights', { count: Object.keys(save.records).length })) +
-      `
-  <div class="columns">${regionChart(r)}
-   <div class="info">
-   <h2>${tr(r.name)}</h2>
-   <div class="routes">${missions
-     .filter((q) => q.region === r)
-     .map(
-       (q) =>
-         `<button class="item ${m === q ? 'selected' : ''}" data-map="${q.id}"><em>0${q.kind + 1}</em>${tr(q.name)}<small>${records[q.id]?.longest === q.goal ? `<b class="perfectRun">${tr('Perfect')}</b> ` : ''}${save.records[q.id] ? stars(save.records[q.id].stars) : tr(q.type)}</small></button>`,
-     )
-     .join('')}</div>
-   <p>${tr(m.description)} · ${m.kind === 3 ? m.goal + ' s' : decimal(m.length / 1000, 1) + ' km'}<br>
-   ${record ? tr(record.model === modelFor(save.manual) ? 'Best' : 'Previous model') + ' ' + raceTime(record.time) : save.records[m.id] ? tr('Best') + ' —' : tr('Earn the {plane}', { plane: fleet[m.id + 3].name }) + ' · ' + tr(fleet[m.id + 3].type)} · ★ ${raceTime(goldTime(m))}
-   ${record?.longest ? '<br>' + tr('Best streak · {count} / {total} rings', { count: record.longest, total: m.goal }) : ''}</p>
-   <button class="primary" data-launch="${m.id}">${tr(m.id === s.id && !s.done ? 'Restart flight' : 'Start flight')} ${icon('arrow')}</button>
-   ${record?.model === modelFor(save.manual) ? shareButton('flight', m.id, record.time, save.manual) : ''}
-   ${loadGhost(m.id, record) ? `<button class="secondary" data-replay="${m.id}">${icon('film')}${tr('Watch best run')}</button>` : ''}
-   <button class="secondary" data-origin="${r.id}">${tr(s.delivery ? 'Current delivery' : 'Deliveries')} · ${coins(wallet.coins)} ${icon('arrow')}</button>
-   <button class="secondary" ${save.visited.includes(r.id) ? 'data-park' : 'data-free'}="${r.id}">${tr(save.visited.includes(r.id) ? 'Free flight · Start on runway' : 'Free flight · Track runway')}</button>
-   </div></div>`
   } else if (panel === 'hangar') {
     const a = fleet[selection],
       own = unlocked(a.id, save),
       secret = a.id >= 57
     const path = secret ? regions[a.id - 57] : missions[a.id - 3]
     let action
-    if (draft && s.afloat && a.frame !== 6)
+    if (draft?.mode === 'free' && s.afloat && a.frame !== 6)
       action = `<p>${tr('Take off before switching to a land plane')}</p>`
-    else if (own && !canCarry(a.id, s.delivery))
+    else if (own && (!draft || draft.mode === 'free') && !canCarry(a.id, s.delivery))
       action = `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p>`
     else if (own)
       action = `<button class="primary" data-plane="${a.id}">${draft ? tr('Select') : tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>`
     else if (a.id === flybyPrize)
-      action = `<button class="primary" data-run>${tr('Flyby Run')} · ${progress}</button>`
+      action = `<button class="primary" data-panel="challenges">${tr('Flyby Run')} · ${progress}</button>`
     else
-      action = `<button class="primary" ${secret ? 'data-free' : 'data-launch'}="${path.id}">${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`
+      action = `<button class="primary" ${secret ? `data-free="${path.id}"` : 'data-panel="tour"'}>${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`
     const planes = draft ? fleet.filter(p => unlocked(p.id, save)) : fleet
     html =
       head('Hangar', tr('{count} / {total} planes', { count: total, total: fleet.length })) +
@@ -393,12 +372,10 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
         : delta > 0
           ? tr('+{time} s from best', { time: decimal(delta, 2) })
           : tr('Matched best')
-    html =
+    html = earned && !s.attack && !s.targetTime && !finale ? tourResult(s, save, result) :
       head(
         finale
-          ? total === fleet.length
-            ? 'Fleet complete'
-            : 'Tour complete'
+          ? 'Tour complete'
           : s.longest === m.goal
             ? 'Perfect flight'
             : 'Flight complete',
@@ -416,10 +393,10 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
    ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${s.penalty} s</strong></div>`}
    </div>
    ${collected(save) ? `<button class="secondary" data-panel="credits">★ ${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
-   <button class="primary" ${finale ? 'data-finish' : 'data-next'}="1">${tr(finale ? 'Free flight with {plane}' : 'Next flight with {plane}', { plane: fleet[s.id + 3].name })} ${icon('arrow')}</button>
+   <button class="primary" ${finale ? 'data-finish' : `data-launch="${m.id}"`}>${finale ? tr('Free flight with {plane}', { plane: fleet[s.id + 3].name }) : tr('Retry')} ${icon('arrow')}</button>
    ${s.unranked ? '' : shareButton('flight', m.id, result.time, s.manual)}
    ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
-   <div class="pair"><button class="secondary" data-launch="${m.id}">${tr('Retry')}</button><button class="secondary" data-panel="map">${tr('Flight map')}</button></div></div>`
+   <div class="pair"><button class="secondary" data-panel="tour">${tr('Tour')}</button><button class="secondary" data-attack="${m.id}">${tr('Challenges')}</button></div></div>`
   } else {
     const active = panel === 'tuning' ? panel : selection
     html =
@@ -427,7 +404,8 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       pauseMenu(s, save, active, active === 'flight' ? device : selection, hasGhost, camera)
   }
   const scroll = $('fleet')?.scrollTop
-  host.innerHTML = '<section class="' + panel + '">' + html + '</section>'
+  const mode = ['free', 'tour', 'challenges', 'flightSky'].includes(panel)
+  host.innerHTML = '<section class="' + panel + (mode ? ' mode' : '') + '">' + html + '</section>'
   if (panel === 'pause' && selection === 'flight') showPlane(s.plane, wallet.equipped, true)
   if (panel === 'deliveries')
     drawMap(
@@ -440,7 +418,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
     showPlane(draft.plane, wallet.equipped, true)
     refreshSetup(draft, save)
   }
-  if (panel === 'map') drawMap(missions[selection], s)
+  if (panel === 'flightSky') refreshSetup(draft, save)
   if (panel === 'hangar') {
     showPlane(selection, wallet.equipped)
     if (scroll != null) $('fleet').scrollTop = scroll

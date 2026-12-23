@@ -359,6 +359,7 @@ export function createView(canvas, quality = 'auto') {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
+    scene.userData.volcano(s.attack ? undefined : missions[s.id]?.region.id)
     land(camera, t, sky, s.time, trafficTime, passes, s.run)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)

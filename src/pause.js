@@ -220,7 +220,7 @@ function tuning(s, save, device) {
           ? []
           : [
               ...(missions[s.id] ? [['Shift + R', 'Restart flight']] : []),
-              ['M / H', 'Map · Hangar'],
+              ['M / H', 'Tour · Hangar'],
               ...(s.run ? [] : [['J', 'Postcards']]),
             ]),
         ['F', 'Sound'],
@@ -280,7 +280,7 @@ function tuning(s, save, device) {
         ['B / ○', 'Back'],
         ['X / □', 'Retry leg'],
         ['Y / △', 'Camera'],
-        ['← / →', 'Map · Hangar'],
+        ['← / →', 'Tour · Hangar'],
         ['↑', 'Postcards'],
         ['↓', 'Floatplane wheels (Manual)'],
         ['Menu', 'Pause · Resume'],

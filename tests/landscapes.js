@@ -195,10 +195,13 @@ export default async function landscapes(page, shot, kind = 'landscapes') {
     }
   }
   if (kind === 'network' || views?.includes('watersheds')) {
-    await page.keyboard.press('m')
+    await page.keyboard.press('p')
+    await page.click('.pause [data-panel=main]')
+    await page.click('[data-choice=free]')
     await page.waitForSelector('#atlas')
     await shot(kind === 'network' ? 'network-map' : 'watersheds')
-    await page.keyboard.press('m')
+    await page.keyboard.press('Escape')
+    await page.click('[data-choice=continue]')
   }
   await page.setViewportSize(original)
 }

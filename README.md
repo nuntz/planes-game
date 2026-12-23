@@ -20,7 +20,7 @@ On later visits, **Continue** is focused first on the title screen. Press **Ente
 
 Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to preview it, then tap the action in the summary or tap the row again. **Esc** or **B / ○** returns to the main menu from a mode screen and to the title from the main menu.
 
-**Tour** opens the flight map. **Courier** opens deliveries and marks a new daily contract. **Challenges** starts Flyby Run. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
+**Tour** opens the current chapter of the club’s story. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run and challenge links. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
 
 ### Install, offline play and fullscreen
 
@@ -42,7 +42,7 @@ The lesson saves separately. Choose **Continue** to resume, or choose **Pause �
 
 Press **P** or **Esc**, tap **Pause**, or press **Menu** on a controller. Resume, retry a leg, restart, switch cameras or open photo mode. Choose **Weather** for time and skies, **Controls** for device guides and tuning, and **Settings** for language, graphics, sound, music and the race ghost.
 
-**Quit to main menu** saves the current flight. Choose **Continue** to pick it up again. Starting a different flight replaces the current attempt. You can still open the map, hangar and postcards in flight with **M**, **H** and **J**.
+**Quit to main menu** saves the current flight. Choose **Continue** to pick it up again. Starting a different flight replaces the current attempt. You can still open the Tour, hangar and postcards in flight with **M**, **H** and **J**.
 
 Use the arrow keys or D-pad to move and **Enter** or **A** to select. **Esc** or **B** takes you back to Pause from another section. **P** or **Menu** resumes directly.
 
@@ -79,7 +79,7 @@ For a controller with a standard browser mapping, press a button to connect. The
 | L3 / R3 | Loop / Immelmann |
 | A / × and B / ○ | Fly or select, and go back in menus |
 | X / □ and Y / △ | Retry and change camera |
-| D-pad left, right, up | Flight map, hangar, postcards |
+| D-pad left, right, up | Tour, hangar, postcards |
 | D-pad down | Raise or lower floatplane wheels in Manual mode |
 | Menu / Start | Pause or resume |
 
@@ -132,7 +132,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | Alt + mouse drag or swipe the sky on touchscreens | Look around |
 | R | Retry the current leg with a four-second penalty, restart Flyby Run or race again from results |
 | Shift + R | Restart a mission from the first checkpoint with a fresh clock |
-| M / H | Flight map / hangar |
+| M / H | Tour / hangar |
 | J | Open or close Postcards during missions and free flight |
 | F | Mute or restore all sound, including music |
 | Esc / P | Pause or resume. Esc also goes back within Pause |
@@ -164,7 +164,7 @@ Use **Lens → Shutter** in photo mode or a replay to streak the scenery while t
 
 ### Watch a flight
 
-Press **I** or choose **Main menu → Pilot → Replays → Instant replay** for up to 60 seconds of the latest flight, including free flight, takeoffs and landings. This recording stays in memory and clears on reload. After a ring course, choose **Watch replay** to see the run you just finished. Find saved personal bests under **Replays** or select **Watch best run** on the flight map.
+Press **I** or choose **Main menu → Pilot → Replays → Instant replay** for up to 60 seconds of the latest flight, including free flight, takeoffs and landings. This recording stays in memory and clears on reload. After a ring course, choose **Watch replay** to see the run you just finished. Find saved personal bests under **Replays** or select **Watch best run** in **Challenges**.
 
 Drag the timeline to pause and seek. Press **Space** to play or pause and **,** or **.** to step by 1/30 second. Cycle the speed from ¼× to 4× or loop a run. **Fly-by** pans from a new vantage point every four seconds. All the photo controls work during playback, including **Save PNG**. On ring courses you can hide the rings under **Lens**.
 
@@ -190,7 +190,7 @@ Try a low pass in the glider with headphones. Follow the surf past the gulls in 
 
 Skim past a fishing boat or a group of sailboats below 100 m for a two-blast reply. On approach to any airfield, line up below 185 m to hear the tower call runway 36 from the south or runway 18 from the north. The call uses your selected language. The HUD can show it even with sound off.
 
-Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The map, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
+Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash. The Tour, Challenges, hangar, postcards and delivery board share a short theme. Finishing a mission or delivery plays its closing phrase. Choose **Pause → Settings → Music → Off** to keep flight sounds alone. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
 
 ## Time and weather
 
@@ -250,7 +250,7 @@ Follow the lane behind Azure Bay’s hangars to the ticket booths at Carousel Pi
 
 ### Low flying routes
 
-Open **M** to find the river sources and the volcanic caldera. The altimeter reads metres **above sea level**.
+Open the map in **Free flight** to find the river sources and the volcanic caldera. The altimeter reads metres **above sea level**.
 
 - **Copper Narrows** runs east through the mesas north of Copper Canyon airfield. Start at the lake and follow the bend to the right. Level off at about **175 m** to fly through the sandstone tunnel, then turn left with the river. The roof is solid.
 - **Glass Fjord** opens on the west coast of Mist Isles. Fly east between the cliffs, then climb before the waterfall at the head of the fjord. For an icy version, enter **Blue Ice Sound** from the north of Polar Sound.
@@ -285,7 +285,7 @@ Turquoise diamonds on the radar mark discoveries. Choose a landmark in **Postcar
 
 ## Inter-island deliveries
 
-Open **Map → Deliveries** or **Main menu → Courier**. Choose a departure on the map to see four contracts. Pick a card to preview its path, cargo rules, par time and fare. The board rotates after each delivery or when you choose **New offers**. It stays the same across reloads.
+Open **Main menu → Courier**. Choose a departure on the map to see four contracts. Pick a card to preview its path, cargo rules, par time and fare. The board rotates after each delivery or when you choose **New offers**. It stays the same across reloads.
 
 For a first trip, try the clear **Sunset Keys → Lavender Cape** contract. Hold climb to take off and head north. Climb to about 260 m for the crossing, follow the gold marker and line up with the runway. Release boost and brake as you descend. Touch down between the green bars at the approach end for 25 extra coins.
 
@@ -295,7 +295,7 @@ The clock starts when you power up for takeoff and stops on wheel contact at the
 
 Choose **Daily contract** on the deliveries board for the same departure, destination, cargo, path and weather as everyone else. It changes at midnight UTC, independently of progress and **New offers**. The draw uses local routes so every pilot can join. Finish an accepted job after midnight to receive the original fare. Try again to improve your daily time and stars.
 
-Use **Copy challenge link** on a campaign result, a recorded flight on the map, a daily receipt or the completed daily card. The link carries the course number or UTC day and a time in hundredths of a second. Friends can fly an older daily route. The briefing lets them decline before replacing their flight. Beat the displayed time including penalties to win. Matching it is a tie. Everyone can choose their own plane.
+Use **Copy challenge link** on a time attack result, a recorded flight in **Challenges**, a daily receipt or the completed daily card. The link carries the course number or UTC day and a time in hundredths of a second. Open the link directly or choose **Challenges → Paste a challenge link**. Friends can fly an older daily route or a flight they haven’t reached yet. Finishing a linked flight earns its plane and counts towards the Tour. The briefing lets them decline before replacing their flight. Beat the displayed time including penalties to win. Matching it is a tie. Everyone can choose their own plane.
 
 No account or score server is involved. Challenges use the local clock and rely on friendly competition. The offline file creates links to the hosted game. If clipboard access is blocked, copy the address from the prompt.
 
@@ -335,9 +335,11 @@ Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned
 
 **Hangar → Wing trails** spends coins on fleet-wide trail colors. Wild rose costs 100 coins, Lime zest 350 and Sunburst 750. Choose a color to buy and equip it. Switching back to Standard or another owned color is free. Rainbow trails still take priority in free flight.
 
-## Earn more planes
+## Tour and Challenges
 
-Each of the 54 flights awards a different aircraft on first completion. Pick a region and flight on the map to jump to the starting line. Switching routes replaces the current attempt. The hangar lets you preview locked planes, jump to their unlock flight or switch to any owned plane midair.
+The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a plane and sky, then press **Start flight**. Each first finish earns a different aircraft. Choose **Next flight** to fly it on the next leg. The hangar lets you preview locked planes, return to the Tour or switch to an owned plane midair.
+
+The story picks up at the first unfinished flight. Older saves keep every plane, star, record and ghost, including flights finished out of order. In **Challenges**, choose a region with a finished flight and select a course to race again. Use **← / →** to change regions, **↑ / ↓** to choose a flight and **Enter** or **A / ×** to start. Both modes record times and stars. Starting another flight replaces your current attempt.
 
 - **Circuit** — Cross gold rings in order.
 - **Roundup** — Approach the circling planes in order. Each one breaks out of its orbit and joins your V formation.
@@ -352,13 +354,13 @@ Aim inside the four arcs for a **Perfect** pass. As you approach, a small arrow 
 
 Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successive ring, up to a full tank. Mint segments mark perfect passes. A gold segment means you cleared the ring outside the center and broke the streak. If you miss, turn back or tap **Retry leg**. Retrying or crashing breaks your streak and adds four seconds.
 
-Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Choose **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear on the map until you finish a fresh run. Your existing stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
+Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Use **Ghost** on a ring course in **Challenges** or **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear in Challenges until you finish a fresh run. Your existing stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
 
 **Assisted** and **Manual** have separate best times, streaks and ghosts. The selected mode also determines which delivery, daily and Flyby Run records you see. With the new weather, both modes start a fresh set of race times and ghosts. Challenge links show the mode on the start button and select it when you accept. Changing mode during an attempt makes it unranked. You still earn stars, aircraft and delivery rewards.
 
-Chain every ring in a single streak to earn a **Perfect** badge on the flight map. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
+Chain every ring in a single streak for a **Perfect flight** result in **Challenges**. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
 
-In **free flight**, explore without a timer. Track a runway from the map. Fly above the strip below 110 m altitude for its special plane and a permanent runway start on the map. The outer edge of the flying area turns you back.
+In **free flight**, explore without a timer. Choose **Fly there** to track an unvisited runway. Fly above the strip below 110 m altitude for its special plane and a permanent runway start in Free flight. The outer edge of the flying area turns you back.
 
 **Landing** works in free flight and during missions. Line up from either end, release boost and hold **Space** or **Brake** while descending. The plane flares automatically, touches down on the main wheels and settles into its rollout. On takeoff, watch the nose wheel lift first. Biplanes and bush planes raise their tails as they gain speed. On land planes, retractable gear lowers automatically on approach and folds away as you climb after takeoff or a go-around. You can also touch down at normal cruise speed if you have enough pavement to stop. If the HUD warns that the runway is too short, climb and circle back. Use the climb key or boost to take off. If you stopped close to the end, the plane turns around for takeoff. Your mission checkpoint stays intact.
 
@@ -386,7 +388,7 @@ In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a 
 
 ## Flyby Run
 
-Choose **Main menu → Challenges** to face nine oncoming planes. Starting a run replaces your current flight. Steer just above or beside each plane. On final approach, a mint check predicts a close pass and **Dodge** warns of a collision if you hold your current course. A turn or a gust can change the prediction.
+Choose **Main menu → Challenges → Start run** to face nine oncoming planes. Starting a run replaces your current flight. Steer just above or beside each plane. On final approach, a mint check predicts a close pass and **Dodge** warns of a collision if you hold your current course. A turn or a gust can change the prediction.
 
 Each safe pass within 10 m earns 100–200 points based on the closest gap between the two airframes. Hold boost at the closest point for 50 extra points. Consecutive passes multiply the whole award up to **×5**. A miss or collision with a challenger breaks the chain.
 
@@ -406,9 +408,11 @@ One world unit equals one metre. Each aircraft keeps its wingspan on the apron, 
 
 GitHub Actions runs on pushes and pull requests. The main job installs locked dependencies, runs the simulation suite, builds the game and checks its size. Six independent Chromium jobs check campaign rewards, offline restoration, flight school, solo deliveries, French layouts and career features. Each reports its result even if another check fails.
 
-Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,550,000 bytes for the standalone HTML and 640,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. SwiftShader uses the host CPU. The first Ubuntu runner measured a median of 1,941 ms, so `npm run budget -- --github-runner` allows 2,600 ms median and 3,500 ms at the 90th percentile. Both profiles enforce the same size and cold-start limits. GitHub Actions runs `npm run budget -- --size`, which skips the benchmark, because frame times vary too much between its runners. Run the full budget locally before a release. Measure real player performance on the intended hardware.
+Run `npm run build`, `npx playwright install chromium` and `npm run budget` locally. The limits are 1,600,000 bytes for the standalone HTML and 660,000 bytes gzipped. The benchmark uses Chromium with SwiftShader at 640 × 360 on High. It allows 20 seconds from cold navigation to the first rendered frame. After warm-up it checks ten frame intervals, with limits of 1,800 ms for the median and 2,500 ms for the 90th percentile. A one-pixel readback synchronizes each frame. SwiftShader uses the host CPU. The first Ubuntu runner measured a median of 1,941 ms, so `npm run budget -- --github-runner` allows 2,600 ms median and 3,500 ms at the 90th percentile. Both profiles enforce the same size and cold-start limits. GitHub Actions runs `npm run budget -- --size`, which skips the benchmark, because frame times vary too much between its runners. Run the full budget locally before a release. Measure real player performance on the intended hardware.
 
 Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium (Vulkan on Linux). Use `node check.mjs fps path/to/AzureAirClub.html` to compare a saved build on the same machine. The benchmark flies the opening course at 1920 × 1080 on High with fixed traffic, visitors and simulation steps. Add `--forest` to either command for a low pass over the trees, meadows and rocks in Azure Bay. Both routes discard 30 warm-up frames, then measure 180 frames including a one-pixel GPU readback. Add `--journey` to fly for 90 seconds instead and count the frames that miss 60 fps while new scenery streams in. The reported FPS measures rendering throughput before display and compositing. Compare the two canvas checksums across runs to check the sampled frames. Add `gpu` to other Chromium checks such as `node check.mjs gpu shadows` to request hardware rendering.
+
+Run `node check.mjs tour` to check chapter progress, out-of-order saves, time attack, linked flights, Flyby Run and phone layouts. Screenshots go in `node_modules/.cache/planes-check/tour/`.
 
 Run `node check.mjs free` to check Free flight setup, starts, sky changes, cancellation, and phone layouts in all three languages. Screenshots go in `node_modules/.cache/planes-check/free/`.
 
@@ -454,4 +458,4 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
 - `node check.mjs flyby` checks the approach cue, boost bonus, scorecard, instant replay, restart and saved best score.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.
-- After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, map, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.
+- After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, Tour, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.

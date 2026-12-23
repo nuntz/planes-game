@@ -221,7 +221,7 @@ export default async function platform(page, shot) {
       await page.addInitScript(
         ({ storageKey, flight, action }) => {
           if (location.search === '?' + action)
-            localStorage.setItem(storageKey, JSON.stringify({ flight, quality: 'low' }))
+            localStorage.setItem(storageKey, JSON.stringify({ flight, records: { 5: { stars: 1 } }, quality: 'low' }))
         },
         { storageKey, flight, action },
       )

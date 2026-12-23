@@ -2048,7 +2048,7 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
   line-height: 1.3;
   color: #dfedff;
 }
-#hud:has(#coach:not([hidden])) :is(#controls, #album, nav [data-panel='map'], nav [data-panel='hangar'], [data-key='KeyE']) {
+#hud:has(#coach:not([hidden])) :is(#controls, #album, nav [data-panel='tour'], nav [data-panel='hangar'], [data-key='KeyE']) {
   display: none;
 }
 #hud:has(#coach:not([hidden])) #radar { pointer-events: none; }

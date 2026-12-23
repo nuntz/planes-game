@@ -13,6 +13,16 @@ export function parseChallenge(hash) {
   return { type, id: +id, target: +target, ...(match[4] && { manual: true }) }
 }
 
+export function parseChallengeLink(text) {
+  if (text.startsWith('#')) return parseChallenge(text)
+  try {
+    const url = new URL(text)
+    if (['https:', 'http:', 'file:'].includes(url.protocol)) return parseChallenge(url.hash)
+  } catch {
+    // Incomplete or invalid pasted URL.
+  }
+}
+
 export function shareButton(type, id, time, manual = false) {
   const hash = '#challenge=' + type + '-' + id + '-' + Math.round(time * 100) + (manual ? '-manual' : '')
   return parseChallenge(hash)

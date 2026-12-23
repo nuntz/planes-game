@@ -143,14 +143,27 @@ export function focusMenu(host, direction) {
   let target
   if (!buttons.includes(current)) {
     target =
-      host.querySelector('.free #chart [aria-pressed=true]') ||
+      host.querySelector('.free #chart [aria-pressed=true], .flightRow[aria-pressed=true], .flightSky [aria-pressed=true]') ||
       host.querySelector('[data-choice][aria-pressed=true]') ||
       host.querySelector('[data-device][aria-pressed="true"]') ||
       host.querySelector('[data-section][aria-pressed="true"]:not([data-section="flight"])') ||
       host.querySelector('.settings [data-language][aria-pressed=true]') ||
       host.querySelector('.primary') ||
       buttons[0]
-  } else if (current.closest('.free')) {
+  } else if (current.matches('button.flightRow')) {
+    const selected = host.querySelector('.regionTabs [aria-pressed=true]')
+    if (direction === 'up') target = current.previousElementSibling
+    if (direction === 'down') target = current.nextElementSibling
+    if (direction === 'left' && current.hasAttribute('data-chapter')) return current
+    if (direction === 'left') target = selected?.previousElementSibling ?? host.querySelector('[data-run]')
+    if (direction === 'right') target = selected?.nextElementSibling ?? host.querySelector('.flightDetail button')
+    if (!target?.matches('button'))
+      target = direction === 'up' ? selected ?? host.querySelector('.backMain') : host.querySelector('.flightDetail button')
+    else if (target.matches('.flightRow, [data-race-region]')) {
+      target.click()
+      target = host.querySelector('.flightRow[aria-pressed=true]')
+    }
+  } else if (current.closest('.free, .flightSky')) {
     const group = current.closest('[role=group]')
     if (direction === 'left' || direction === 'right') {
       if (!group) return current

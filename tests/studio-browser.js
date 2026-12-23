@@ -133,7 +133,7 @@ export default async function studio(page, shot) {
   await page.reload()
   await page.waitForSelector('.title')
   await press('Space')
-  await click('[data-choice=map]')
+  await click('[data-choice=challenges]')
   const saved = await read()
   await click('[data-replay="0"]')
   await press('Space')
@@ -160,6 +160,6 @@ export default async function studio(page, shot) {
   assert.ok(await page.locator('.lensPanel').evaluate((panel) => panel.scrollHeight <= panel.clientHeight))
   await fit()
   await press('Escape')
-  assert.ok(await page.locator('section.map').isVisible())
+  assert.ok(await page.locator('section.challenges').isVisible())
   assert.equal(await read(), saved)
 }

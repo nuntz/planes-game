@@ -1,0 +1,87 @@
+#overlay:has(> :is(.tour, .challenges)) {
+  background: linear-gradient(#041b37ad, #041b37c9);
+}
+.campaign {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1.05fr;
+  align-items: start;
+  gap: 1.65vw;
+}
+.campaign > div { display: grid; gap: .42em; min-width: 0 }
+.campaign label { text-transform: uppercase; letter-spacing: .1em; margin-bottom: .55em; display: block }
+.campaign .sideCards { gap: 1em }
+.campaign .scorecard { background: none; padding: 0; gap: .4em; font-size: .82em }
+.campaign .scorecard div { background: #dfedff1a; border-radius: 10px; padding: .85em .65em; flex: 1 }
+.campaign .scorecard strong { font: 850 1.13em 'Figtree Variable' }
+.flightDetail .scorecard div:nth-child(2) strong, .timeAttack strong, .chapters em { color: var(--gold) }
+.flightRows { display: grid; gap: .42em }
+.flightRow, .regionTabs button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: .8em;
+  padding: .8em 1em;
+  min-height: 4.1em;
+  border-radius: 11px;
+  background: #dfedff1f;
+  border: 1px solid transparent;
+  text-align: left;
+  font-size: .96em;
+  font-weight: 800;
+}
+button.flightRow:hover, .regionTabs button:hover { background: #fff3 }
+.flightRow small { color: #cde3f7; font-weight: 600; font-size: .86em }
+.flightRow span small { display: block; margin-top: .25em }
+.flightRow b { display: flex; align-items: center; gap: .35em; margin-left: auto; text-align: right; font-size: .88em }
+.flightRow b svg { flex-shrink: 0; width: 1.1em }
+.flightRow em { font: 600 .9em 'Figtree Variable' }
+.chapters em { font: italic 800 1.65em var(--display) }
+.flightRow.cleared b, .radio b { color: #70ffe1 }
+.locked, .locked em { color: #b6d3ea }
+.flightRow[aria-pressed=true], .chosen { border-color: var(--gold); background: #ffcc3223 }
+.flightRow[aria-pressed=true] b, .chosen b { color: var(--gold) }
+.chapterStory .flightRow { min-height: 3.45em; background-color: #dfedff10 }
+.chapterStory .minor { font-size: .86em; margin-bottom: 0 }
+.regionTabs { display: flex; gap: .42em; flex-wrap: wrap; margin-bottom: .45em }
+.regionTabs button { flex: 1 1 22%; min-height: 44px; font-size: .9em; padding: .55em; justify-content: center; text-align: center }
+.regionTabs button[aria-pressed=true] { background: var(--gold); color: var(--ink) }
+.timeAttack .flightRow { min-height: 4.9em }
+.timeAttack .flightRow strong { font-size: 1.15em; white-space: nowrap }
+.radio, .flightDetail .prize {
+  padding: .9em;
+  border-radius: 12px;
+  border: 1px solid #70ffe166;
+  margin: 1em 0;
+  line-height: 1.45;
+  font-size: .95em;
+  background: #dfedff0d;
+}
+.radio b { display: flex; align-items: center; gap: .6em; margin-bottom: .65em; font-size: .88em }
+.flightDetail .prize { color: #70ffe1; font-size: .9em; background: none; font-weight: 750 }
+.flightDetail .item { margin: .75em 0; font-size: .93em; min-height: 3.6em; text-align: left }
+.flightDetail .item small { flex: 0 0 22%; font-size: 1em }
+.flightDetail .item svg { margin-left: auto; flex-shrink: 0 }
+.flightDetail .pair { gap: .5em; align-items: stretch }
+.flightDetail .pair button { font-size: .9em; padding-inline: .55em }
+.intro, .ending, .paste, section.flightSky { width: min(100%, 540px); align-self: center }
+section.flightSky { min-height: 0; padding: 12px }
+.intro label, .ending label, .reward label { color: var(--gold) }
+.intro p, .ending p { font-size: 18px; margin: 1.4em 0 }
+.paste label { display: block; margin: 1.5em 0 .5em }
+#challengeLink { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 8px }
+#linkError { color: var(--gold) }
+@media (max-width: 980px) {
+  .campaign { grid-template-columns: 1fr 1.5fr; gap: 16px }
+  .campaign .flightDetail { grid-column: 1 / -1 }
+}
+@media (max-width: 730px) {
+  .campaign { grid-template-columns: 100% }
+  .flightRow { gap: .5em; padding-inline: .65em }
+  .regionTabs button { flex-basis: 29% }
+  .flightRows .flightRow { display: grid; grid-template-columns: auto 1fr auto; row-gap: 0 }
+  .flightRows small { grid-column: 2 }
+  .flightRows b { grid-column: 3; grid-row: 1 / 3 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode button, .intro button, .ending button, .paste button { transition: none; transform: none }
+}

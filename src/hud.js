@@ -101,7 +101,7 @@ export function setupHUD() {
  <div id="hud">
  <div class="corner">
  ${brand}
- <button id="objective" class="glass" data-panel="map">
+ <button id="objective" class="glass" data-panel="tour">
  <div class="row"><i>${icon('flag')}</i><strong id="title"></strong><b id="count"></b></div>
  <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
  </button>
@@ -117,14 +117,14 @@ export function setupHUD() {
  <canvas id="compass" width="680" height="118"></canvas>
  <nav>
  <button class="glass" data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span data-i18n>Hangar</span><b id="total"></b></button>
- <button class="glass" data-panel="map" aria-label="Map" title="Flight map (M)">${icon('map')}<span data-i18n>Map</span></button>
+ <button class="glass" data-panel="tour" aria-label="Map" title="Tour (M)">${icon('map')}<span data-i18n>Map</span></button>
  <button class="glass" id="sound" aria-label="Sound" title="Toggle sound (F)">${icon('sound')}</button>
  <button class="glass" data-panel="pause" aria-label="Pause" title="Pause (Esc)">${icon('pause')}</button>
  </nav>
  <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
  <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span data-i18n>Postcards</span><b></b></button>
  <button id="wheels" class="glass" hidden><kbd></kbd><span></span></button>
- <button id="radar" data-panel="map" aria-label="Open flight map"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
+ <button id="radar" data-panel="tour" aria-label="Tour"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
  <div class="instruments glass">
  <div class="gauges">
  <div><label data-i18n>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
@@ -636,7 +636,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   ].join('/')
   if (old !== key) {
     old = key
-    $('objective').dataset.panel = s.lesson ? 'pause' : s.delivery ? 'deliveries' : 'map'
+    $('objective').dataset.panel = s.lesson ? 'pause' : s.delivery ? 'deliveries' : 'tour'
     let title = m?.name || 'Free flight'
     if (s.run) title = 'Flyby Run'
     if (s.parked) title = s.afloat ? 'On water' : 'On runway'
