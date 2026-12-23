@@ -1,3 +1,4 @@
+import { windProfile } from './weather.js'
 import * as T from 'three'
 import { airfieldPaint, buildingLight, controlTower, hangar, radar } from './airfieldBuildings.js'
 import { language } from './i18n.js'
@@ -312,7 +313,7 @@ export function airfield(p, i) {
   g.update = ({ speed, windX, windZ }, t) => {
     scanner.rotation.y = t * 1.2 + i + 0.52
     if (speed > 0.01) sock.rotation.y = Math.atan2(-windZ, windX)
-    sock.rotation.z = 0.12 - 1.09 / (1 + speed * 0.8) + 0.045 * Math.sin(6 * t + i)
+    sock.rotation.z = 0.12 - 1.09 / (1 + speed * windProfile(10) * 0.8) + 0.045 * Math.sin(6 * t + i)
   }
   return g
 }

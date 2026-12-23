@@ -20,6 +20,7 @@ import './dynamics.js'
 import './pause.js'
 import './input.js'
 import './racing.js'
+import { airMotion } from '../src/dynamics.js'
 import { goldSplit } from '../src/racing.js'
 import './studio.js'
 import './cockpit.js'
@@ -59,7 +60,7 @@ import {
   score,
   runway,
 } from '../src/flight.js'
-import { missions, fields, dist, regions, TAU, bearing, turn, clamp, regionAt, height, settlements } from '../src/world.js'
+import { missions, fields, flightSurface, dist, regions, TAU, bearing, turn, clamp, regionAt, height, settlements } from '../src/world.js'
 import { createTraffic, Encounters } from '../src/traffic.js'
 import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes.js'
 import { unlocked } from '../src/menus.js'
@@ -622,9 +623,10 @@ test('squalls move the plane aloft but allow landing and a stationary stop in ei
   const clock = { dayTime: 0, weatherTime: weatherStart('Squall') }
   const sky = conditions(clock)
   const level = launch(-1)
+  const air = airMotion(level, sky, level.y - flightSurface(level.x, level.z))
   advance(level, {}, 1 / 60, undefined, sky)
-  assert.equal(level.x, sky.windX / 60)
-  assert.equal(level.y, 280 + sky.draft / 60)
+  assert.equal(level.x, air.x / 60)
+  assert.equal(level.y, 280 + air.y / 60)
   for (const p of fields)
     for (const sign of [-1, 1]) {
       const s = { ...launch(-1), x: p.x, z: p.z + sign * 350, y: 80, heading: sign === 1 ? 0 : Math.PI }

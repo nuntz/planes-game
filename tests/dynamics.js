@@ -256,3 +256,17 @@ test('each windy front holds its bearing and contract crosswinds stay across the
     assert.ok(sky.windX > 4 && sky.windZ === 0)
   }
 })
+
+test('the wind at the strip builds through the boundary layer and strengthens aloft', () => {
+  const sky = { speed: 10, windX: 10, windZ: 0, draft: 1, night: 1 }
+  for (const manual of [true, false]) {
+    const s = { ...high(), ...fields[0], manual }
+    const sample = (h, extra) => airMotion({ ...s, ...extra }, sky, h)
+    assert.ok(sample(2.6).x > 3 && sample(2.6).x < sample(10).x)
+    assert.ok(sample(10).x >= 5 && sample(10).x <= 6 && sample(10).y > 0)
+    assert.ok(sample(10).x < sample(120).x && sample(120).x < sample(1000).x)
+    assert.equal(sample(10, { shield: 3 }).x, 0)
+    assert.equal(sample(10, { shield: 1.5 }).x, sample(10).x / 2)
+    assert.ok(Math.abs(sample(10, { run: true }).x / sample(10).x - 0.35) < 1e-8)
+  }
+})

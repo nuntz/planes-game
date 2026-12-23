@@ -26,13 +26,15 @@ export function airMotion(s, sky, clearance) {
     rough = Math.max(0, -flow)
     rise = flow > 0 ? flow : flow * 0.4 + rough * 0.65 * Math.sin(4.3 * s.time)
   }
-  if (exposure && sky && !s.run) rise += thermal(s, sky)
-  const drift = wind ? Math.max(exposure, s.manual && !s.run ? 0.65 * clamp(1 - s.shield / 3) : 0) : 0
+  // Preserve the existing low-altitude thermal fade, including in Clear.
+  const convection = sky && !s.run && clearance > 12
+    ? thermal(s, sky) * clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3)
+    : 0
   return {
     exposure: wind ? exposure : 0,
-    x: drift ? sky.windX * drift : 0,
-    z: drift ? sky.windZ * drift : 0,
-    y: exposure * (rise + (wind ? verticalWind(sky, clearance) : 0)),
+    x: wind ? sky.windX * exposure : 0,
+    z: wind ? sky.windZ * exposure : 0,
+    y: convection + exposure * (rise * clamp(clearance / 40) + (wind ? verticalWind(sky, clearance) : 0)),
     rough: exposure * rough,
   }
 }
@@ -146,7 +148,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
     const eddy = 0.63 * Math.sin(3.7 * t) + 0.37 * Math.sin(7.9 * t)
     const response =
       air.exposure *
-      clamp((clearance - 32) / 65) *
+      mix(s.manual ? 0.55 : 0.25, 1, clamp(clearance / 90)) *
       clamp(t) *
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)

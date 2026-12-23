@@ -37,7 +37,7 @@ test('the sight predicts the point of passage in a crosswind and drops a gate be
   assert.ok(protectedPass.point.x > still.point.x && protectedPass.point.x < drift.point.x)
   const low = aimAtGate({ ...s, y: 30 }, gate, sky, 52)
   assert.ok(low.point.x < drift.point.x)
-  assert.equal(low.point.y, 30)
+  assert.ok(low.point.y > 30 && low.point.y < drift.point.y)
   s.heading = Math.PI
   assert.equal(aimAtGate(s, gate, {}, 52), undefined)
 })

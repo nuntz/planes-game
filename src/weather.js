@@ -1,11 +1,18 @@
 import { clamp, mix, TAU } from './world.js'
 
-// Wind eases in above the surface and as the respawn shield wears off.
-export function windExposure(s, clearance) {
-  return clamp((clearance - 12) / 85) * clamp(1 - s.shield / 3) * (s.run ? 0.35 : 1)
+// Fraction of the forecast wind at wing height. Surface friction leaves
+// 40% at ground level, 55% at 10 m and full strength around 140 m.
+export function windProfile(clearance) {
+  const h = Math.max(0, clearance)
+  return 0.4 + (0.78 * h) / (42 + h)
 }
 
-export const verticalWind = (sky, clearance) => (sky.draft ?? 0) * clamp((clearance - 35) / 45)
+export function windExposure(s, clearance) {
+  return windProfile(clearance) * clamp(1 - s.shield / 3) * (s.run ? 0.35 : 1)
+}
+
+// Vertical flow turns parallel to the ground near the surface.
+export const verticalWind = (sky, clearance) => (sky.draft ?? 0) * clamp(clearance / 40)
 
 export const dayLength = 16 * 60
 export const times = { Dawn: 6, Day: 10, Sunset: 18, Night: 0 }

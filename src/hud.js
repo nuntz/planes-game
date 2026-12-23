@@ -1,3 +1,4 @@
+import { windExposure } from './weather.js'
 import { canTow } from './dynamics.js'
 import { lessonProgress } from './school.js'
 import { lessonPrompt } from './schoolUI.js'
@@ -542,9 +543,10 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   setText($('localTime'), fmt(sky.hour * 60).padStart(5, '0'))
   setText($('weather'), tr(sky.name))
   const wind = $('wind')
-  wind.hidden = sky.speed < 0.5
+  const windSpeed = sky.speed * windExposure(s, s.y - flightSurface(s.x, s.z))
+  wind.hidden = windSpeed < 0.5
   wind.firstChild.style.transform = 'rotate(' + (Math.atan2(sky.windZ, sky.windX) - s.heading) + 'rad)'
-  setText(wind.lastChild, Math.round(sky.speed * 3.6) + ' km/h')
+  setText(wind.lastChild, Math.round(windSpeed * 3.6) + ' km/h')
   const m = missions[s.id],
     g = active?.g
   const touch = touchControls.matches && !document.body.classList.contains('keyboard')

@@ -1,3 +1,4 @@
+import { windProfile } from './weather.js'
 import * as T from 'three'
 import { airplane, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
 import { clamp, missions } from './world.js'
@@ -179,7 +180,8 @@ export function createTraffic(seed) {
       // Scheduled pilots crab into a crosswind to hold their ground track,
       // straightening out before the wheels or floats make contact.
       if (sky?.speed && p.visible) {
-        const airborne = clamp((state.y - (water ? 4 : 23)) / 80)
+        const height = state.y - (water ? 4 : 23)
+        const airborne = clamp(height / 12) * windProfile(height)
         const cross = sky.windX * Math.cos(state.heading) + sky.windZ * Math.sin(state.heading)
         p.rotation.y += airborne * Math.atan2(cross, Math.max(30, state.speed))
         p.rotation.z -= airborne * cross * 0.009 * (sky.surge ?? 0)
