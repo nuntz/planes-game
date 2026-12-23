@@ -118,6 +118,8 @@ export function build(name, frame) {
   const spec = bodies[frame], base = spec.length
   const made = { ...spec, cylinders: 7, ...usual[frame], ...extra, wing, fin, body }
   const { engine, intake } = made
+  made.twin = [2, 7, 11].includes(frame)
+  made.wooden = made.cockpit === 'open' || (made.finish === 'fabric' && engine !== 'cowl')
   const scale = airframes[name][7] / base
   // Keep the engine and cockpit in place on the propeller planes and stretch
   // the tail. Lengthen just the nose of a jet, and all of the larger bodies.

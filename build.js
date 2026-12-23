@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { build, transformWithEsbuild } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
 import { checkRelease, releaseNotes } from './release.js'
+import { fr } from './src/fr.js'
+import { es } from './src/es.js'
 
 // The running game needs the incoming build's translations before it reloads.
 const notes = JSON.parse(await readFile('src/release-notes.json', 'utf8'))
@@ -12,6 +14,22 @@ const result = await build({
   // Let the browser paint the inline loading screen before the game CSS (including
   // its fonts) arrives. The deferred module still waits for the stylesheet.
   plugins: [
+    {
+      // Ship the English lookup strings just once. Pair translations by
+      // key so the two source catalogues can stay in independent order.
+      name: 'shared-translation-keys',
+      load(id) {
+        if (id.endsWith('/src/es.js')) return "export { es } from './fr.js'"
+        if (!id.endsWith('/src/fr.js')) return
+        const keys = new Set([...Object.keys(fr), ...Object.keys(es)])
+        const rows = Array.from(keys, (key) => [key, fr[key], es[key]])
+        return `export const fr = {}, es = {}
+          for (const [key, french, spanish] of ${JSON.stringify(rows)}) {
+            if (french != null) fr[key] = french
+            if (spanish != null) es[key] = spanish
+          }`
+      },
+    },
     {
       name: 'loading-screen',
       async transformIndexHtml(html) {

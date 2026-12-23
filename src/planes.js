@@ -307,12 +307,11 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   root.userData.propulsion = propulsion
   const paint = new T.Color(p)
   const seam = paint.clone().lerp(new T.Color(ink), 0.72)
-  const jet = propulsion === 'jet',
-    twin = [2, 7, 11].includes(f)
+  const jet = propulsion === 'jet'
   const [span, chord, tip, sweep, rise, outline, tailStyle, length] = airframes[name]
   const long = f === 7 || f === 4 ? length : 1
   // Traffic uses a simplified mesh with the same collision hull, span and lights.
-  const spec = build(name, f), { engine, cockpit, pod } = spec
+  const spec = build(name, f), { engine, cockpit, pod, twin } = spec
   const stacked = f === 1 || f === 12
   let sheet, aged
   if (!simple) {
@@ -334,7 +333,7 @@ export function airplane(id = 0, simple = false, finish = 'factory') {
   // sit beside the tail.
   const radial = !twin && ['bare', 'rotary', 'cowl'].includes(engine)
   const under = twin && !spec.rear
-  root.userData.wooden = cockpit === 'open' || (spec.finish === 'fabric' && engine !== 'cowl')
+  root.userData.wooden = spec.wooden
   // Build a chain of overlapping collision spheres along each modeled surface.
   const hull = []
   const ball = (x, y, z, radius) => hull.push([x, y, z, radius])

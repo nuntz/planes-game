@@ -51,6 +51,7 @@ try {
     assert.ok(far < 2 && ahead < 3, 'distant water flickers under subpixel camera motion')
     assert.ok(glints > 100, 'nearby water lost its glints')
   }
+  if (process.argv.includes('audio')) await checkEngines(p)
   if (fps) await (await import('./tests/fps.js')).default(p, url)
   else await checks(p, url)
   assert.deepEqual(errors, [])
@@ -118,6 +119,30 @@ async function renderTest(page, name) {
     },
   })
   return page.evaluate(output[0].code + '\nrenderTest()')
+}
+
+async function checkEngines(page) {
+  const { results, peak } = await renderTest(page, 'engines')
+  console.log('Engine renders', results.length, 'peak', peak)
+  assert.ok(peak < 1)
+  const sample = (name, mode = 'cruise') => results.find((r) => r.name === name && r.mode === mode)
+  // Rounded RMS levels in dBFS from the original mix with wind at 48 kHz.
+  const reference = {
+    prop: { idle: -34.5, cruise: -32.6, boost: -31.2 },
+    jet: { idle: -41, cruise: -34.1, boost: -30.1 },
+    glider: { idle: -59, cruise: -47.8, boost: -43.6 },
+  }
+  for (const { name, mode, db, propulsion } of results) {
+    const label = name + ' ' + mode + ' ' + db.toFixed(1) + ' dB'
+    assert.ok(Math.abs(db - reference[propulsion][mode]) < 2, label)
+  }
+  // These four biplanes have different engines despite their common frame.
+  assert.ok(sample('Rocket').hz > sample('Sunbeam').hz * 1.25)
+  assert.ok(sample('Sunbeam').high > sample('Wren').high)
+  assert.ok(sample('Typhoon', 'boost').hz < sample('Typhoon', 'idle').hz * 1.2)
+  assert.ok(sample('Cyclone', 'idle').hz > sample('Raven', 'idle').hz)
+  assert.ok(sample('Cyclone').high > sample('Marlin').high)
+  assert.ok(sample('Gull').high > sample('Peregrine').high)
 }
 
 async function checkCloudOcclusion(page) {

@@ -1,11 +1,11 @@
 {
   "en": [
-    "Removed camera shake in rough weather. Gusts still rock the plane, but the horizon stays steadier in outside views."
+    "Each powered plane now has its own sound. Try Boost in Firefly, then in Marlin. The piston engine responds right away, while the jet takes a moment to spool up."
   ],
   "fr": [
-    "La caméra ne tremble plus par mauvais temps. Les rafales font toujours tanguer l’avion, mais l’horizon reste plus stable dans les vues extérieures."
+    "Chaque avion à moteur a maintenant son propre son. Essayez le boost à bord de Firefly, puis de Marlin. Le moteur à pistons réagit aussitôt, tandis que le réacteur met un instant à monter en régime."
   ],
   "es": [
-    "La cámara ya no tiembla con el mal tiempo. Las ráfagas siguen sacudiendo el avión, pero el horizonte se mantiene más estable en las vistas exteriores."
+    "Cada avión con motor tiene ahora su propio sonido. Prueba el impulso en Firefly y luego en Marlin. El motor de pistones responde al instante y la turbina tarda un poco en subir de revoluciones."
   ]
 }
