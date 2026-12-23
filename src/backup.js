@@ -130,6 +130,7 @@ function checkFlight(s, lesson) {
   }
   if (s.gear) check(numbers(s.gear, ['time', 'travel']))
   if (s.landing) check(numbers(s.landing, ['start', 'duration', 'speed', 'pitch', 'heading', 'bank']))
+  if (s.landing?.brake != null) check(Number.isFinite(s.landing.brake) && s.landing.brake >= 12 && s.landing.brake <= 18)
   const clock = s.time + (s.parkedTime ?? 0)
   check(Number.isFinite(clock) && clock >= 0 && clock < 1e8)
   if (s.itineraries != null) {

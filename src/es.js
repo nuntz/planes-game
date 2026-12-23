@@ -564,6 +564,7 @@ export const es = {
   'Shore ahead · Go around': 'Costa al frente · Remonta',
   'Level your wings to land on water': 'Nivela las alas para amerizar',
   'Open water · Brake and descend': 'Aguas abiertas · Frena y desciende',
+  'Drifting · Correct into wind': 'Deriva · Corrige hacia el viento',
   'Align with the runway': 'Alinéate con la pista',
   'Hold brake to land': 'Mantén el freno para aterrizar',
   'Runway too short · Go around': 'Pista corta · Remonta',

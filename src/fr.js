@@ -636,6 +636,7 @@ export const fr = {
   'Shore ahead · Go around': 'Rive en vue · Remettez les gaz',
   'Level your wings to land on water': 'Mettez les ailes à plat pour amerrir',
   'Open water · Brake and descend': 'Eau libre · Freinez et descendez',
+  'Drifting · Correct into wind': 'Dérive · Corrigez face au vent',
   'Align with the runway': 'Alignez-vous sur la piste',
   'Hold brake to land': 'Maintenez le frein pour atterrir',
   'Runway too short · Go around': 'Piste trop courte · Remettez les gaz',

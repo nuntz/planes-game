@@ -57,6 +57,17 @@ export default async function landing(page, shot) {
   assert.equal(resumed.penalty, 0)
   assert.ok(!resumed.gear.down && resumed.gear.travel < 1)
   assert.ok(!resumed.parked && !resumed.takeoff)
+
+  // The same 130 m of pavement can stop a cruising Firefly only when dry.
+  await page.addInitScript(({ key, flight }) => {
+    const wetness = Number(sessionStorage.getItem('wetStrip') || 0)
+    sessionStorage.setItem('wetStrip', '1')
+    localStorage.setItem(key, JSON.stringify({ flight, audio: false, wetness }))
+  }, { key, flight: { ...flight, z: fields[0].z - 310 } })
+  await page.reload()
+  await page.waitForSelector('#notice:text("Clear to land")')
+  await page.reload()
+  await page.waitForSelector('#notice:text("Runway too short")')
 }
 
 // Hold the side view and advance on the flight clock rather than wall time.

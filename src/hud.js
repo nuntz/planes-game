@@ -360,6 +360,7 @@ const landingHints = {
   level: 'Level your wings to land on water',
   water: 'Open water · Brake and descend',
   align: 'Align with the runway',
+  drift: 'Drifting · Correct into wind',
   brake: 'Hold brake to land',
   short: 'Runway too short · Go around',
   clear: 'Clear to land · Brake and descend',
@@ -458,7 +459,7 @@ function showBindings(mode) {
 function flightHint(s, m, g, climb, mode, sky) {
   if (s.unloading) return tr('Braking · Unloading cargo')
   if (s.manual && !s.afloat && (s.parked || s.takeoff))
-    return tr('Boost to start · Pull up at {speed} km/h', { speed: Math.ceil(rotationSpeed(s) * 3.6) })
+    return tr('Boost to start · Pull up at {speed} km/h', { speed: Math.ceil(rotationSpeed(s, sky) * 3.6) })
   if (s.parked) {
     const action = mode === 'keyboard' ? tr('Press {key}', { key: climb }) : climb || tr('Push up')
     return tr('{action} or boost to take off', { action })
@@ -717,7 +718,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   }
   compass(s)
   radar(s, g, traffic, save.cards)
-  const status = landingStatus(s)
+  const status = landingStatus(s, sky)
   let vector = !m && path
   const marker = $('marker')
   marker.hidden = !active || s.parked || s.takeoff
@@ -795,7 +796,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   const landing = landingHints[status]
   wheels.classList.toggle('warning', status === 'wheelsDown' || status === 'wheelsUp')
   if (landing !== undefined) alert = tr(landing)
-  if (s.manual && s.takeoff && !s.afloat && s.speed >= rotationSpeed(s)) alert = tr('Rotate · Pull up')
+  if (s.manual && s.takeoff && !s.afloat && s.speed >= rotationSpeed(s, sky)) alert = tr('Rotate · Pull up')
   if (s.stalled) alert = tr('Stall · Lower the nose')
   else if (s.unload) alert = tr('Release back pressure')
   else if (s.buffet > 0.2)

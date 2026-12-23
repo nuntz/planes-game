@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, launch, park, resetLeg, score, target, pacePlane } from '../src/flight.js'
+import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
 import { airMotion, glideSink, minSink } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
 import { fleet } from '../src/planes.js'
@@ -287,4 +287,68 @@ test('a headwind lull can stall a slow wing while steady wind only changes groun
   const surge = approach(5)
   assert.ok(!surge.stalled && surge.pitch > 0 && surge.liftRatio < steady.liftRatio)
   assert.ok(approach(5, -1).stalled)
+})
+
+const runwaySky = (windZ, wetness = 0) => ({ speed: Math.abs(windZ), windX: 0, windZ, wetness })
+
+test('wind changes both assisted and manual takeoff runs in either direction', () => {
+  for (const manual of [true, false]) for (const sign of [1, -1]) {
+    function distance(head) {
+      const s = { ...park(launch(-1), 0), ...fields[0], heading: sign > 0 ? 0 : Math.PI }
+      const sky = runwaySky(head * sign)
+      while (s.y < 21.2 && s.time < 6) advance(s, { manual, boost: true, lift: 1 }, dt, undefined, sky)
+      assert.ok(s.y >= 21.2 && !s.crashes)
+      return sign * (fields[0].z - s.z)
+    }
+    const calm = distance(0)
+    assert.ok(distance(10) < calm - 5 && distance(-10) > calm + 5)
+  }
+})
+
+test('runway advice and rollout share the same wind, wet grip and stopping margin', () => {
+  for (const sign of [1, -1]) {
+    function stop(head, wetness = 0, room = 440) {
+      const sky = runwaySky(head * sign, wetness)
+      const z = fields[0].z + sign * (room - 440)
+      const s = { ...high(), ...fields[0], z, heading: sign > 0 ? 0 : Math.PI, y: 23.9, speed: 40 }
+      const status = landingStatus(s, sky)
+      const event = advance(s, { brake: 1 }, dt, undefined, sky)
+      if (status === 'short') {
+        assert.equal(event, 'crash')
+        return
+      }
+      assert.equal(status, 'clear')
+      assert.equal(event, 'landed')
+      // Even if completing the contract changes the sky, finish this roll.
+      const resumed = fly(JSON.parse(JSON.stringify(s)), 8)
+      assert.ok(resumed.parked && !resumed.speed)
+      const distance = (z - resumed.z) * sign
+      assert.ok(distance <= room - 5)
+      return distance
+    }
+    const dry = stop(0)
+    assert.ok(stop(10) < dry && stop(-10) > dry)
+    assert.ok(stop(0, 1) > stop(0, 0.5) && stop(0, 0.5) > dry)
+    assert.ok(stop(10, 0, 50))
+    assert.equal(stop(-10, 0, 50), undefined)
+    assert.equal(stop(0, 1, 60), undefined)
+    assert.ok(stop(-10, 1, 90))
+  }
+})
+
+test('sideways drift bounces a manual landing and costs Fragile smoothness unless corrected', () => {
+  const sky = { speed: 10, windX: 10, windZ: 0 }
+  function contact(manual, heading) {
+    const delivery = { cargo: 'Fragile', smoothness: 100, flown: 0 }
+    const s = { ...high(), ...fields[0], manual, heading, y: 20.61, pitch: -0.04, speed: 36, delivery }
+    const status = landingStatus(s, sky)
+    const event = advance(s, { brake: 1 }, dt, undefined, sky)
+    return { event, status, s }
+  }
+  const drift = contact(true, 0)
+  assert.equal(drift.status, 'drift')
+  assert.equal(drift.event, 'bounce')
+  assert.ok(drift.s.delivery.smoothness < 100 && drift.s.pitch > 0 && !drift.s.parked)
+  assert.equal(contact(true, -0.125).event, 'landed')
+  assert.equal(contact(false, 0).event, 'landed')
 })

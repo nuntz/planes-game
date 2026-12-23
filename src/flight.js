@@ -11,6 +11,7 @@ import {
   mix,
   turn,
 } from './world.js'
+import { windExposure } from './weather.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { floatGear, floatHeight, openWater, runwayFinal, waterDrag, wheelContact } from './floats.js'
@@ -216,7 +217,18 @@ export function startDelivery(s, account, from, to, selection) {
   return { ...park(s, from), delivery, deliveryField: from, field: to }
 }
 
-const rolloutDeceleration = 18
+// Runways lie along Z. Resolve the wind at wheel contact (wing height
+// 2.6 m above pavement), independent of any crab angle on final.
+const runwayWind = (s, sky) => (sky?.windZ ?? 0) * windExposure(s, 2.6) * Math.sign(Math.cos(s.heading))
+const braking = (sky) => mix(18, 12, clamp(sky?.wetness ?? 0))
+
+function rollout(s, sky) {
+  const speed = Math.max(0, s.speed - runwayWind(s, sky))
+  const brake = braking(sky)
+  const spare = runwayRemaining(s) - 5 - speed ** 2 / (2 * brake)
+  return { speed, brake, spare }
+}
+
 function runwayRemaining(s) {
   const half = runwaySize.length / 2
   const field = fields[runwayIndex(s)]
@@ -232,7 +244,7 @@ export function toggleWheels(s) {
 }
 
 // The HUD and flight physics must agree on clearance at both ends of the strip.
-export function landingStatus(s) {
+export function landingStatus(s, sky) {
   if (s.parked || s.takeoff) return 'ground'
   const floats = fleet[s.plane].frame === 6
   if (!floats && s.y >= 90) return
@@ -256,8 +268,8 @@ export function landingStatus(s) {
   if (s.manual && s.speed > fleet[s.plane].stall + 19) return 'brake'
   // Allow the speed picked up on final, but still require room to stop.
   if (s.boost || s.speed > fleet[s.plane].speed + 6) return 'brake'
-  const stoppingDistance = s.speed ** 2 / (2 * rolloutDeceleration)
-  if (remaining < stoppingDistance + 5) return 'short'
+  if (rollout(s, sky).spare < 0) return 'short'
+  if (s.manual && sky?.windX && Math.abs(sideSpeed(s, sky)) > 2.5) return 'drift'
   return s.manual ? 'flare' : 'clear'
 }
 function checkContact(s, traffic, sky, obstacles, ground) {
@@ -277,20 +289,28 @@ function checkContact(s, traffic, sky, obstacles, ground) {
   }
 }
 
+// A crab into wind can keep the tyres tracking straight along the strip.
+function sideSpeed(s, sky) {
+  return s.speed * Math.cos(s.pitch) * Math.sin(s.heading) + (sky?.windX ?? 0) * windExposure(s, 2.6)
+}
+
 // Capture the entry to the assisted flare on the physics tick. A slow
 // renderer or a save between frames must start at the same height and attitude.
-function land(s, altitude, level) {
+function land(s, altitude, sky, level) {
   const water = level !== undefined
   const y = water ? level + floatHeight : 20.6
   const drop = Math.max(0, altitude - y)
   const duration = water ? 0.12 : s.manual ? 0.02 : clamp(Math.sqrt(drop) * 0.31, 0.24, 1)
   // Use aerodynamic drag until the wheels load up, reserving enough
   // pavement for full braking even on a late assisted landing.
-  const spare = water ? 0 : runwayRemaining(s) - 5 - s.speed ** 2 / (2 * rolloutDeceleration)
+  // Lock the braking estimate for this roll, even if the contract sky
+  // clears on delivery. Keep entry airspeed for scoring the approach.
+  const roll = water ? null : rollout(s, sky)
   s.landing = {
     start: s.time + (s.parkedTime || 0),
     duration,
-    coast: clamp(spare / (Math.max(s.speed, 1) * (duration + 0.3))),
+    coast: water ? 0 : clamp(roll.spare / (Math.max(roll.speed, 1) * (duration + 0.3))),
+    brake: roll?.brake,
     drop,
     speed: s.speed,
     pitch: s.pitch,
@@ -304,7 +324,10 @@ function land(s, altitude, level) {
   if (water) {
     s.shield = 0
     s.waterLevel = level
-  } else s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
+  } else {
+    s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
+    s.speed = roll.speed
+  }
   s.y = y
   s.parked = true
   if (fleet[s.plane].frame === 6) floatGear(s)
@@ -319,8 +342,10 @@ export function touchdownAge(s) {
   return l ? s.time + (s.parkedTime || 0) - l.start - l.duration : Infinity
 }
 
-export function rotationSpeed(s) {
-  return Math.max(27, fleet[s.plane].stall + 8) + (s.delivery?.cargo === 'Heavy' ? 4 : 0)
+// The wheels and speed readout use ground speed until liftoff.
+export function rotationSpeed(s, sky) {
+  const airspeed = Math.max(27, fleet[s.plane].stall + 8) + (s.delivery?.cargo === 'Heavy' ? 4 : 0)
+  return airspeed - runwayWind(s, sky)
 }
 
 const groundAcceleration = (s) => fleet[s.plane].acceleration * (s.delivery?.cargo === 'Heavy' ? 0.4 : 0.62)
@@ -331,20 +356,23 @@ function groundRoll(s, input, dt, sky) {
   const { steer = 0, lift = 0, brake = 0 } = input
   const p = fleet[s.plane]
   const acceleration = groundAcceleration(s)
-  s.speed = clamp(s.speed + dt * mix(acceleration, -rolloutDeceleration, +brake), 0, p.speed)
+  s.speed = clamp(s.speed + dt * mix(acceleration, -braking(sky), +brake), 0, p.speed)
   s.heading = turn(s.heading + steer * dt * 0.48 * clamp(s.speed / 12))
-  const rotate = s.speed >= rotationSpeed(s) && lift > 0
+  const rotation = rotationSpeed(s, sky)
+  const rotate = s.speed >= rotation && lift > 0
   s.pitch = mix(s.pitch, rotate ? lift * 0.32 : 0, 1 - Math.exp(-5 * dt))
-  const drift = clamp(s.speed / rotationSpeed(s)) * (0.16 + 0.49 * clamp((s.y - 20.6) / 2))
-  s.x += dt * (s.speed * Math.sin(s.heading) + (sky?.windX || 0) * drift)
-  s.z += dt * (-s.speed * Math.cos(s.heading) + (sky?.windZ || 0) * drift)
-  s.y += dt * s.speed * Math.sin(s.pitch)
+  const drift = windExposure(s, 2.6) * clamp(s.speed / rotation) * mix(0.35, 1, clamp((s.y - 20.6) / 0.6))
+  s.x += dt * (s.speed * Math.sin(s.heading) + (sky?.windX ?? 0) * drift)
+  s.z -= dt * s.speed * Math.cos(s.heading)
+  const airspeed = s.speed + runwayWind(s, sky)
+  s.y += dt * airspeed * Math.sin(s.pitch)
   if (!s.speed) {
     s.takeoff = false
     s.parked = true
     s.pitch = 0
     s.heading = Math.cos(s.heading) > 0 ? 0 : Math.PI
   } else if (s.y >= 21.2) {
+    s.speed = airspeed
     s.takeoff = false
     if (s.delivery) s.delivery.departed = true
   }
@@ -361,10 +389,12 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const manual = s.manual && !s.afloat
   const departing = manual ? boost && !brake : lift > 0 || boost
   if (s.delivery?.id && (s.delivery.departed || s.takeoff || departing)) s.delivery.elapsed += dt
-  if (s.landing && touchdownAge(s) > 1.6) delete s.landing
+  if (s.landing && (!s.parked || !s.speed) && touchdownAge(s) > 1.6) delete s.landing
   if (s.parked) {
     // A late touchdown may leave enough room to stop but not accelerate again.
-    const required = manual ? rotationSpeed(s) ** 2 / (2 * groundAcceleration(s)) + 55 : heavy ? 155 : 100
+    const required = manual
+      ? rotationSpeed(s, sky) ** 2 / (2 * groundAcceleration(s)) + 55
+      : (heavy ? 155 : 100) * (1 - runwayWind(s, sky) / 50) ** 2
     const turnAround = !s.afloat && runwayRemaining(s) < required
     const unloading = s.unloading || (s.delivery && touchdownAge(s) < 0)
     if (!unloading && departing && (!turnAround || s.speed === 0)) {
@@ -378,7 +408,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
       if (m) s.parkedTime = (s.parkedTime || 0) + dt
       else s.time += dt
       const coasting = (s.landing?.coast || 0) * clamp(1 - touchdownAge(s) / 0.3)
-      const drag = s.afloat ? waterDrag : mix(rolloutDeceleration, 3.5, coasting)
+      const drag = s.afloat ? waterDrag : mix(s.landing?.brake ?? braking(sky), 3.5, coasting)
       s.speed = Math.max(0, s.speed - dt * drag)
       s.x += s.speed * dt * Math.sin(s.heading)
       s.z -= s.speed * dt * Math.cos(s.heading)
@@ -417,15 +447,17 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     return
   }
   if (s.takeoff) {
-    s.speed = Math.min(50, s.speed + dt * (s.afloat ? 16 : heavy ? 15 : 23))
+    const head = s.afloat ? 0 : runwayWind(s, sky)
+    s.speed = Math.min(50 - head, s.speed + dt * (s.afloat ? 16 : heavy ? 15 : 23))
+    const airspeed = s.speed + head
     // Flight path angle trails the nose through rotation. Build lift
     // progressively, then blend into the climb without a kink at full speed.
-    const u = s.afloat ? clamp((s.speed - 26) / 16) : clamp((s.speed - 32) / 18)
+    const u = s.afloat ? clamp((s.speed - 26) / 16) : clamp((airspeed - 32) / 18)
     s.pitch = (heavy ? 0.24 : 0.31) * u * u * (3 - 2 * u)
     const run = s.speed * dt * Math.cos(s.pitch)
     s.x += run * Math.sin(s.heading)
     s.z -= run * Math.cos(s.heading)
-    s.y += s.speed * dt * Math.sin(s.pitch)
+    s.y += airspeed * dt * Math.sin(s.pitch)
     if (s.afloat) {
       const level = waterLevel(s.x, s.z)
       // Follow a sloping river until the floats lift free.
@@ -440,6 +472,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
       if (contact) return contact
     }
     if (s.y >= (s.afloat ? (s.waterLevel ?? 0) + 8 : 34)) {
+      s.speed = airspeed
       s.takeoff = s.afloat = false
       delete s.waterLevel
       if (s.delivery) s.delivery.departed = true
@@ -451,7 +484,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     z0 = s.z
   const floats = p.frame === 6
   const approach = floats && (!boost || brake) &&
-    s.y - flightSurface(s.x, s.z) < 31 && landingStatus(s) === 'water'
+    s.y - flightSurface(s.x, s.z) < 31 && landingStatus(s, sky) === 'water'
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
   const exposure = flyStep(s, input, dt, sky, leader, approach)
@@ -468,35 +501,38 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const surface = flightSurface(s.x, s.z)
   const onStrip = manual && s.y < 31 && runwayIndex(s) >= 0
   const ground = onStrip ? s.y <= 20.6 : s.y < surface + 6
-  if (onStrip && ground && landingStatus(s) === 'flare' && s.verticalSpeed > -12) {
-    if (s.verticalSpeed >= -3.5) return land(s, 20.6)
+  const status = onStrip && ground && landingStatus(s, sky)
+  if ((status === 'flare' || status === 'drift') && s.verticalSpeed > -12) {
+    if (status === 'flare' && s.verticalSpeed >= -3.5) return land(s, 20.6, sky)
+    const side = status === 'drift' ? Math.min(9, Math.abs(sideSpeed(s, sky)) + 1) : 0
+    const impact = Math.max(-s.verticalSpeed, side)
     // Return part of the impact speed. A pilot can ease off, settle,
     // or add power and climb out without recording a delivery.
     s.y = 20.61
-    s.pitch = Math.atan2(-0.58 * s.verticalSpeed, s.speed)
+    s.pitch = Math.atan2(0.58 * impact, s.speed)
     s.speed *= 0.93
     if (s.delivery?.cargo === 'Fragile') {
-      s.delivery.smoothness = Math.max(0, s.delivery.smoothness + 2 * s.verticalSpeed)
+      s.delivery.smoothness = Math.max(0, s.delivery.smoothness - 2 * impact)
       if (!s.delivery.smoothness) s.delivery.damaged = true
     }
     return 'bounce'
   }
   // Preserve the gentle braking assist. At normal cruise, leave low passes
   // alone until the step that would otherwise register a terrain strike.
-  if (!manual && (ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s) === 'clear')
-    return land(s, y0)
+  if (!manual && (ground || (s.y < 31 && s.speed <= 49)) && s.pitch < 0.05 && landingStatus(s, sky) === 'clear')
+    return land(s, y0, sky)
   const level = floats && ground ? waterLevel(s.x, s.z) : undefined
   const clearance = s.y - surface
   const wheels = level !== undefined && s.gear.travel > 0
   const flip = wheels && clearance <= wheelContact(s.gear.travel)
-  const alighting = level !== undefined && (!boost || brake) && landingStatus(s) === 'water'
+  const alighting = level !== undefined && (!boost || brake) && landingStatus(s, sky) === 'water'
   const climbing = level !== undefined && s.pitch > 0 && clearance > 2
 
   const strike = wheels ? flip : ground && !alighting && !climbing
   const contact = checkContact(s, traffic, sky, obstacles, strike)
   if (flip && traffic) traffic.impact.flipLevel = level
   if (contact) return contact
-  if (alighting && clearance <= floatHeight + 0.1) return land(s, y0, level)
+  if (alighting && clearance <= floatHeight + 0.1) return land(s, y0, sky, level)
   if (!m) return
   if (m.kind === 3) {
     let a = m.route[s.leg],
