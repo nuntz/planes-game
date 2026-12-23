@@ -4,8 +4,8 @@ import { missions, regions } from './world.js'
 import { fleet } from './planes.js'
 import { icon } from './hud.js'
 import { conditions } from './weather.js'
-import { skyLabel, inProgress, replaces, progress as rings } from './home.js'
-import { modeHeader, footer, skyOptions } from './freeFlightUI.js'
+import { modeHeader, modeFooter, skyLabel, inProgress, replaces, progress as rings } from './home.js'
+import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
 import { flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost } from './racing.js'
 import { chapters, chapterState, chapterFlights, ending, nextFlight, starCount, tourPosition } from './tour.js'
@@ -108,7 +108,7 @@ export function tourPanel(s, save, draft) {
       </button>`
     }).join('')}</div>
     ${chapterDetails(s, save, draft, next)}
-  </div>${footer(draft.mode, draft.shortcut)}`
+  </div>${modeFooter(draft.mode, draft.shortcut)}`
 }
 
 export function raceRegions(records) {
@@ -184,5 +184,5 @@ export function challengesPanel(s, save, draft) {
       }).join('')}
     </div>
     <article class="flightDetail">${raceDetail(s, save, draft, records[draft.id])}</article>
-  </div>${footer(draft.mode, draft.shortcut)}`
+  </div>${modeFooter(draft.mode, draft.shortcut)}`
 }

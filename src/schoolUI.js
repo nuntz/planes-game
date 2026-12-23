@@ -1,5 +1,6 @@
 import { tr, coins, language, decimal } from './i18n.js'
 import { crossing, crossingSpeed, lessonCue, lessonOffer } from './school.js'
+import { fleet } from './planes.js'
 import { regions } from './world.js'
 import { livery, rank } from './deliveries.js'
 
@@ -30,13 +31,30 @@ function ticket(arrived) {
   </div>`
 }
 
-export function briefing(wallet, icon) {
-  return `${ticket(false)}
-    <h2>${tr(wallet.completed ? 'Landing practice' : 'Your first delivery')}</h2>
-    <p>${tr('Fly fresh peaches to Lavender Cape. Beat the 1:48 par time to earn full pay for perishable cargo.')}</p>
-    <p>${tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.')}</p>
-    <button class="primary" data-lesson>${tr(wallet.completed ? 'Practise without pay' : 'Accept guided contract')} ${icon('arrow')}</button>
-    <button class="secondary" data-panel="">${tr('Back to my flight')}</button>`
+export function briefing(save, icon, fromMain) {
+  const wallet = save.courier
+  const steps = ['takeoff', 'marker', 'descend', 'brake'].map(id => {
+    const [step, title, tip, action] = cues[id]
+    const keys = action ? ['keyboard', 'gamepad', 'mouse', 'touch'].map(mode =>
+      `<kbd class="${mode === 'gamepad' ? 'pad' : mode}Hint">${lessonKey(action, mode, save)}</kbd>`).join('') : ''
+    return `<div class="flightRow"><em>${step}</em><span>${tr(title)}<small>${tr(tip)}</small></span>${keys}</div>`
+  })
+  return `<div class="campaign">
+    <div class="chapters"><label>${tr('Takeoff and landing')}</label>${steps.join('')}</div>
+    <article>
+      <label>${tr('Route')}</label><h2>${tr(wallet.completed ? 'Landing practice' : 'Your first delivery')}</h2>
+      <p>${tr(wallet.completed ? 'Practice keeps your coins, records and streak intact.'
+        : 'Fly fresh peaches to Lavender Cape. Beat the 1:48 par time to earn full pay for perishable cargo.')}</p>
+      ${ticket(false)}
+    </article>
+    <article class="flightDetail">
+      <label>${tr('Aircraft')}</label><h2>${fleet[0].name}</h2>
+      <div id="aircraft"></div>
+      <p>${tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.')}</p>
+      <button class="primary" data-lesson>${tr(wallet.completed ? 'Practise without pay' : 'Accept guided contract')} ${icon('arrow')}</button>
+      ${fromMain ? `<button class="secondary" data-panel="">${tr('Back to my flight')}</button>` : ''}
+    </article>
+  </div>`
 }
 
 export function graduation(bill, wallet, icon) {
@@ -75,9 +93,7 @@ const cues = {
   landed: [4, 'Wheels down!', 'Release the controls. We’ll roll to a stop.'],
 }
 
-export function lessonPrompt(s, mode, save) {
-  const id = lessonCue(s)
-  const [step, title, tip, action] = cues[id]
+function lessonKey(action, mode, save) {
   const inverted =
     mode === 'gamepad'
       ? save.controls.padInvert
@@ -96,7 +112,13 @@ export function lessonPrompt(s, mode, save) {
   }
   const brake = { keyboard: tr('Space'), touch: tr('Brake'), gamepad: 'LT', mouse: tr('Middle / Space') }
   const boost = { keyboard: tr('Shift'), touch: tr('Boost'), gamepad: 'RT', mouse: tr('Right / Shift') }
-  const key = action === 'brake' ? brake[mode] : action === 'boost' ? boost[mode] : action ? pitch[mode] : ''
+  return action === 'brake' ? brake[mode] : action === 'boost' ? boost[mode] : action ? pitch[mode] : ''
+}
+
+export function lessonPrompt(s, mode, save) {
+  const id = lessonCue(s)
+  const [step, title, tip, action] = cues[id]
+  const key = lessonKey(action, mode, save)
   const pace = crossing(s)
     ? ' · ×' + decimal(crossingSpeed, 1)
     : s.lesson.waiting

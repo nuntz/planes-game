@@ -130,7 +130,7 @@ export default async function delivery(page, shot) {
   assert.equal(await page.textContent('[data-swatch="lagoon"].selected small'), 'Applied')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.click('.paint [data-panel="deliveries"]')
-  assert.equal(await page.textContent('.routeProgress b'), '1 delivered')
+  assert.match(await page.textContent('.deliveries header'), /1 delivered/)
   await shot('delivery-progress')
   assert.ok(await page.locator('.deliveries').evaluate((el) => el.scrollWidth <= el.clientWidth))
   assert.equal(await page.locator('#world').evaluate((c) => c.getContext('webgl2').getError()), 0)

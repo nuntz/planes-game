@@ -4,7 +4,7 @@ import { fleet } from './planes.js'
 import { conditions, forecast, times, weatherPresets } from './weather.js'
 import { solarHeating, surfaceHeating } from './cloudBanks.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
-import { profile } from './home.js'
+import { modeHeader, modeFooter } from './home.js'
 import { $, icon } from './hud.js'
 
 // Keep the precise clocks, including an ongoing front, until a preset is chosen.
@@ -54,28 +54,6 @@ function group(label, key, options) {
   </div></div>`
 }
 
-export function footer(mode = 'free', shortcut = false) {
-  const move = mode === 'tour' ? 'Choose chapter' : mode === 'challenges' ? 'Choose flight' : 'Move focus'
-  const keys = (select, back) =>
-    (mode === 'tour' ? '' : `<kbd>← →</kbd>${tr(mode === 'free' ? 'Change option' : 'Region')}`) +
-    `<kbd>↑ ↓</kbd>${tr(move)}<kbd>${select}</kbd>${tr(mode === 'free' ? 'Fly · Select' : 'Start flight')}
-    <kbd>${back}</kbd>${tr(shortcut ? 'Back' : 'Main menu')}`
-  return `<footer>
-    <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
-    <span class="padHint">${keys('A / ×', 'B / ○')}</span>
-    <span class="mouseHint">${tr('Click to select')}</span>
-    <span class="touchHint">${tr('Tap to select')}</span>
-  </footer>`
-}
-
-export function modeHeader(save, title, progress) {
-  return `<header>
-    <button class="backMain" data-panel="main">${icon('arrow')}${tr('Main menu')}</button>
-    <h1>${tr(title)}</h1><span>${progress}</span>
-    ${profile(save, title === 'Tour' ? null : undefined)}
-  </header>`
-}
-
 export function skyOptions() {
   return group('Time of day', 'hour', Object.entries(times).map(([name, hour]) => [hour, name])) +
     group('Weather', 'weather', weatherPresets)
@@ -86,8 +64,8 @@ export function freePanel(draft, s, save, chart) {
   const counts = tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length }) +
     ' · ' + save.visited.length + ' / ' + regions.length + ' ' + tr('runways')
   return `${modeHeader(save, 'Free flight', counts)}
-  <div class="freeColumns">
-    <article class="where">${chart}<div><h2 id="destination"></h2>${tr('Choose where to start')}</div></article>
+  <div class="campaign mapColumns">
+    <div><label>${tr('Choose where to start')}</label>${chart}</div>
     <article>
       <div class="planeChoice"><div id="aircraft"></div>
         <div><label>${tr(plane.type)} · ${tr('No.')} ${plane.number}</label><h2>${plane.name}</h2>
@@ -97,13 +75,13 @@ export function freePanel(draft, s, save, chart) {
       ${skyOptions()}
       <div class="lift">${tr('Thermals')} <b id="thermal" aria-live="polite"></b></div>
     </article>
-    <article>
+    <article class="flightDetail">
       <label>${tr('To discover')}</label><div id="discover" aria-live="polite"></div>
       <p>${tr(exploring(s) ? 'Follow the turquoise diamonds to collect postcards.' : 'Starting replaces your current flight.')}</p>
       <button class="primary" data-fly>${tr('Fly')} ${icon('arrow')}</button>
       <button class="secondary" data-panel="album">${tr('Postcard album')}</button>
     </article>
-  </div>${footer()}`
+  </div>${modeFooter('free')}`
 }
 
 // Leave the canvas, aircraft and focused control mounted between selections.
@@ -111,15 +89,14 @@ export function refreshSetup(draft, save) {
   const { region, here } = draft
   const sky = conditions(draft)
   const root = $('overlay')
-  if ($('destination')) root.querySelector('[data-here="0"]').textContent = tr(save.visited.includes(region) ? 'On the runway' : 'Fly there')
+  if ($('discover')) root.querySelector('[data-here="0"]').textContent = tr(save.visited.includes(region) ? 'On the runway' : 'Fly there')
   for (const button of root.querySelectorAll('[role=group] button')) {
     const data = button.dataset
     const active = 'region' in data ? +data.region === region : 'here' in data ? (data.here === '1') === here
       : 'hour' in data ? +data.hour === times[sky.phase] : forecast[data.weather].name === sky.name
     button.setAttribute('aria-pressed', String(active))
   }
-  if (!$('destination')) return
-  $('destination').textContent = tr(regions[region].name)
+  if (!$('discover')) return
   $('thermal').textContent = tr(thermalHint(region, sky))
   $('discover').innerHTML = discoveries(region, save)
 }

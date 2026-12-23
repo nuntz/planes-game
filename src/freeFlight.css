@@ -1,6 +1,6 @@
 #overlay:has(> .mode) {
   padding: 0;
-  background: linear-gradient(#041b3775, #041b37b0);
+  background: linear-gradient(#041b37ad, #041b37c9);
   backdrop-filter: blur(12px);
 }
 section.mode {
@@ -20,12 +20,6 @@ section.mode {
 .mode .profile { margin-left: auto; padding-block: .8em }
 .tour .profile span:last-child { color: inherit }
 .mode h1, .mode h2 { font-size: 2.5em; margin: 0 }
-.freeColumns {
-  display: grid;
-  grid-template-columns: 1.4fr 1.09fr 1fr;
-  align-items: start;
-  gap: 1.65vw;
-}
 .mode article {
   background: linear-gradient(120deg,#153959f5,#061b37f5);
   padding: 1.65em;
@@ -33,17 +27,14 @@ section.mode {
   border: 1px solid #fff4;
   min-width: 0;
 }
-.mode .where { padding: 1em }
 .mode #chart { width: 100%; max-width: none }
 .mode #chart button { min-height: 32px; padding: 5px 9px; font-size: .94em; font-weight: 800 }
 .mode #chart [aria-pressed=true] { background: var(--gold); color: var(--ink) }
-.where > div:last-child, .planeChoice, .lift {
+.planeChoice, .lift {
   display: flex;
   align-items: center;
   gap: .8em;
 }
-.where > div:last-child { justify-content: space-between; margin: 1em .35em .2em; font-size: .92em; text-align: right }
-.where h2 { text-align: left; font-size: 1.7em }
 .planeChoice #aircraft { flex-basis: 54%; min-width: 0 }
 .planeChoice #aircraft canvas { aspect-ratio: 1.5 }
 .mode label { color: var(--gold); font-size: .9em; font-weight: 850 }
@@ -78,6 +69,7 @@ section.mode {
 #discover b { margin-left: auto; text-align: right }
 #discover small { flex: 1 0 100%; font-size: 1em; line-height: 1.4; color: #cde3f7 }
 .mode p { font-size: .95em; margin: 1.2em 0; line-height: 1.4 }
+.mode footer span { flex-wrap: wrap }
 .mode footer { margin-top: auto; padding-top: 2em }
 @media (max-width: 1160px) {
   .mode article { padding: 14px }
@@ -88,19 +80,15 @@ section.mode {
 }
 @media (max-width: 980px) {
   .mode header { flex-wrap: wrap; margin-bottom: 20px; gap: 12px }
-  .freeColumns { grid-template-columns: 1fr 1fr; gap: 16px }
-  .mode article:last-child { grid-column: 1 / -1 }
   .mode .profile { margin: 0 }
 }
 @media (max-width: 730px) {
   section.mode { padding: 16px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) }
-  .freeColumns { grid-template-columns: 100% }
   .mode header { margin-bottom: 14px; justify-content: center; gap: 10px }
   .mode h1 { font-size: 2em }
   .mode header > span { flex-basis: 100%; text-align: center }
   .mode .profile { font-size: 12px }
   .mode .conditions button { font-size: clamp(11px, 3.3vw, 14px) }
   .mode #chart button { font-size: clamp(9px, 2.8vw, 14px); max-width: 30%; white-space: normal; line-height: 1.1; min-height: 38px }
-  .mode .where { padding: 10px }
   .mode footer { justify-content: center }
 }

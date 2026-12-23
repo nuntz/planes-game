@@ -105,10 +105,11 @@ test('the instructor follows the current device, pitch inversion and language', 
   try {
     setLanguage('fr')
     assert.equal(key('keyboard'), 'Z / ↑')
-    assert.match(
-      briefing(migrateCourier({}), () => ''),
-      /pêches/,
-    )
+    migrateCourier(save)
+    const lesson = briefing(save, () => '', true)
+    assert.match(lesson, /pêches/)
+    assert.ok(lesson.includes('<kbd class="keyboardHint">Z / ↑</kbd>'))
+    assert.ok(lesson.includes('<kbd class="padHint">' + key('gamepad') + '</kbd>'))
     s.lesson.leg = 'brake'
     assert.equal(key('gamepad'), 'LT')
     assert.equal(key('keyboard'), 'Espace')

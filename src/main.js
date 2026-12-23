@@ -322,7 +322,11 @@ function open(name, index) {
   menu(panel, s, save, selection, earned, !!ghost, !!mainOrigin, flightViews[mode], device, draft)
   if (home || panel === 'settings' || (panel === 'pause' && selection === 'settings')) bindSettings(view.autoHigh)
   if (home || panel === 'settings' || panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
-  if (panel === 'free') {
+  if (panel === 'school' || panel === 'deliveries') {
+    if (previous !== panel) $('overlay').scrollTop = 0
+    const target = $('overlay').querySelector('[aria-current]') ?? $('overlay').querySelector('.primary')
+    target.focus({ preventScroll: true })
+  } else if (panel === 'free') {
     const child = previous === 'hangar' || previous === 'album'
     if (!child) $('overlay').scrollTop = 0
     $('overlay').querySelector(child ? `[data-panel="${previous}"]` : '#chart [aria-pressed=true]')
@@ -336,7 +340,7 @@ function open(name, index) {
       : '.flightRow[aria-current]'
     $('overlay').querySelector(selector)?.focus({ preventScroll: !back })
   } else if (panel) {
-    const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'school'].includes(panel)
+    const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult'].includes(panel)
     if (home || panel === 'intro' || panel === 'ending' || (panel === 'pause' && selection === 'flight') ||
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
   } else focusFlight()
@@ -512,8 +516,11 @@ function aiming({ clientX: x, clientY: y }) {
   // Moving straight up or down the rows is a choice, even beside the summary.
   return Math.abs(heading) < 1.2 && heading > towards(box.top) - 0.6 && heading < towards(box.bottom) + 0.6
 }
+function showsInputHints() {
+  return draft || panel === 'title' || panel === 'main' || panel === 'school' || panel === 'deliveries'
+}
 $('overlay').addEventListener('pointermove', (e) => {
-  if ((!draft && panel !== 'main' && panel !== 'title') || e.pointerType !== 'mouse') return
+  if (!showsInputHints() || e.pointerType !== 'mouse') return
   useDevice('mouse')
   if (panel !== 'main') return
   clearTimeout(hover)
@@ -964,7 +971,7 @@ addEventListener('pointerdown', (e) => {
   if (studio || updates.dialog.open) return
   wake()
   if (e.pointerType === 'touch') useDevice('touch')
-  else if (e.pointerType === 'mouse' && (draft || panel === 'title' || panel === 'main' || device === 'gamepad')) useDevice('mouse')
+  else if (e.pointerType === 'mouse' && (showsInputHints() || device === 'gamepad')) useDevice('mouse')
   if (panel || crash) return
   let key = e.target.closest('[data-key]')
   if (key) {

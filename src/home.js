@@ -146,6 +146,29 @@ export function profile(save, stars = starCount(save.records)) {
     <span>${ownedPlanes(save)}</span>${stars == null ? '' : `<span aria-label="${tr('Stars')}">★ ${stars}</span>`}</div>`
 }
 
+export function modeFooter(mode, shortcut = false) {
+  const move = mode === 'tour' ? 'Choose chapter' : mode === 'challenges' ? 'Choose flight' : 'Move focus'
+  const selectAction = mode === 'free' ? 'Fly · Select' : mode === 'tour' || mode === 'challenges' ? 'Start flight' : 'Select'
+  const keys = (select, back) =>
+    (mode === 'free' || mode === 'challenges' ? `<kbd>← →</kbd>${tr(mode === 'free' ? 'Change option' : 'Region')}` : '') +
+    `<kbd>↑ ↓</kbd>${tr(move)}<kbd>${select}</kbd>${tr(selectAction)}
+    <kbd>${back}</kbd>${tr(shortcut ? 'Back' : 'Main menu')}`
+  return `<footer>
+    <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
+    <span class="padHint">${keys('A / ×', 'B / ○')}</span>
+    <span class="mouseHint">${tr('Click to select')}</span>
+    <span class="touchHint">${tr('Tap to select')}</span>
+  </footer>`
+}
+
+export function modeHeader(save, title, progress, fromMain = true) {
+  return `<header>
+    <button class="backMain" data-panel="${fromMain ? 'main' : ''}">${icon('arrow')}${tr(fromMain ? 'Main menu' : 'Back to my flight')}</button>
+    <h1>${tr(title)}</h1><span>${progress}</span>
+    ${profile(save, title === 'Tour' ? null : undefined)}
+  </header>`
+}
+
 export function mainMenu(s, save, active) {
   const { courier, records } = save
   const stars = starCount(records)

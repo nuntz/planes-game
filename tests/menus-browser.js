@@ -44,6 +44,16 @@ export default async function menus(page, url) {
     })
     assert.deepEqual(wrapped, [])
   }
+  async function fullScreen(mode) {
+    const screen = page.locator('#overlay > section.' + mode)
+    const { width, height } = page.viewportSize()
+    const box = await screen.boundingBox()
+    assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
+    assert.ok(await screen.locator('header .backMain').isVisible())
+    assert.ok(await screen.locator('header .profile').isVisible())
+    assert.ok(await screen.locator('footer span:visible').count())
+    await fit()
+  }
   // One top heading per screen, and rows that describe a selection, not a switch.
   async function outline(title) {
     assert.deepEqual(await page.locator('#overlay h1').allTextContents(), [title])
@@ -214,6 +224,7 @@ export default async function menus(page, url) {
   await click('[data-intro]')
   await page.waitForSelector('.tour')
   await outline('Tour')
+  await fullScreen('tour')
   assert.match(await page.innerText('.flightDetail .primary'), /^Resume flight · 4 \/ 21/)
   assert.equal((await page.innerText('.flightDetail [data-launch]')).trim(), 'Restart flight')
   await capture('tour-resume')
@@ -231,10 +242,15 @@ export default async function menus(page, url) {
   assert.ok(await page.isVisible('[data-choice=tour]:focus'))
   await back('.title')
   await press('m')
-  for (const mode of ['deliveries', 'challenges']) {
+  for (const mode of ['deliveries', 'challenges', 'school', 'free']) {
     await click('[data-choice=' + mode + ']')
-    assert.match(await page.innerText('#overlay'), /Starting replaces your current flight/)
-    await outline(mode === 'deliveries' ? 'Deliveries' : 'Challenges')
+    await fullScreen(mode)
+    if (mode !== 'school') assert.match(await page.innerText('#overlay'), /Starting replaces your current flight/)
+    if (mode === 'deliveries' || mode === 'challenges') await outline(mode === 'deliveries' ? 'Courier' : 'Challenges')
+    if (mode === 'school') {
+      assert.equal(await page.locator('.school .flightRow').count(), 4)
+      assert.ok(await page.isVisible('.school [data-lesson]:focus'))
+    }
     await back('.main')
   }
   await page.focus('[data-choice=continue]')

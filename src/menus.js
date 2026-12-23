@@ -7,14 +7,14 @@ import { tr, decimal, coins } from './i18n.js'
 import * as T from 'three'
 import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
-import { board, receipt, paintShop, smokeShop } from './courierMenus.js'
+import { board, courierProgress, receipt, paintShop, smokeShop } from './courierMenus.js'
 import { briefing, graduation } from './schoolUI.js'
 import { livery } from './deliveries.js'
 import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { freePanel, refreshSetup } from './freeFlightUI.js'
-import { titleScreen, mainMenu, replaces } from './home.js'
+import { titleScreen, mainMenu, modeHeader, modeFooter, replaces } from './home.js'
 import { pauseMenu, settings } from './pause.js'
 import { canCarry, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
@@ -175,10 +175,12 @@ function drawMap(m, s) {
   c.stroke()
   c.fill()
 }
-function regionChart() {
+function regionChart(offer, current) {
   return `<div id="chart" role="group" aria-label="${tr('Region')}">
    <canvas id="atlas" width="720" height="720"></canvas>
-   ${regions.map((a) => `<button style="left:${50 + a.x * 0.005}%;top:${50 + a.z * 0.005}%" data-region="${a.id}">${tr(a.name)}</button>`).join('')}
+   ${regions.map((a) => `<button style="left:${50 + a.x * 0.005}%;top:${50 + a.z * 0.005}%" ${offer
+     ? `data-origin="${a.id}" aria-pressed="${a.id === offer.from}" ${a.id === offer.to ? 'class="arrival"' : ''} ${current ? 'disabled' : ''}`
+     : `data-region="${a.id}"`}>${tr(a.name)}</button>`).join('')}
    </div>`
 }
 
@@ -238,11 +240,13 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
           : ''
       }`
   } else if (panel === 'school') {
-    html = head('Flight school', tr('1 min')) + briefing(wallet, icon)
+    html = modeHeader(save, 'Flight school', tr('1 lesson') + ' · ' + tr('1 min'), fromMain) +
+      briefing(save, icon, fromMain) + modeFooter(panel, !fromMain)
   } else if (panel === 'graduate') {
     html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
   } else if (panel === 'deliveries') {
-    html = head('Deliveries', coins(wallet.coins)) + board(selection, wallet, s.delivery, icon, s.plane, save.manual, replaces(s))
+    html = modeHeader(save, 'Courier', courierProgress(wallet), fromMain) +
+      board(selection, wallet, s, icon, regionChart(selection, s.delivery), replaces(s)) + modeFooter(panel, !fromMain)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'trails') {
@@ -405,7 +409,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       pauseMenu(s, save, active, active === 'flight' ? device : selection, hasGhost, camera)
   }
   const scroll = $('fleet')?.scrollTop
-  const mode = ['free', 'tour', 'challenges', 'flightSky'].includes(panel)
+  const mode = ['free', 'tour', 'challenges', 'deliveries', 'school', 'flightSky'].includes(panel)
   host.innerHTML = '<section class="' + panel + (mode ? ' mode' : '') + '">' + html + '</section>'
   if (panel === 'pause' && selection === 'flight') showPlane(s.plane, wallet.equipped, true)
   if (panel === 'deliveries')
@@ -413,6 +417,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       { start: fields[selection.from], route: [...(selection.leg?.markers ?? []), fields[selection.to]] },
       s,
     )
+  if (panel === 'school') showPlane(0, wallet.equipped, true)
   if (panel === 'paint') showPlane(selection.plane, selection.id)
   if (panel === 'free') {
     drawMap(null, s)
