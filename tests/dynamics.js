@@ -734,9 +734,10 @@ test('gusts and downdraughts drive controller rumble unless motion is reduced', 
   const clear = fly(s, 1, {}, conditions({ dayTime: 400, weatherTime: 0 }))
   assert.equal(weatherVibration(clear, false), 0)
   assert.equal(feel(5, -6, true), 0)
-  assert.ok(feel(1) > 0 && feel(1) < feel(3) / 5)
+  assert.equal(feel(1), 0)
+  assert.ok(feel(3) > 0)
   assert.ok(feel(3) < feel(5) && feel(5) < feel(5, -6))
-  assert.equal(feel(5, -6), 0.65)
+  assert.equal(feel(5, -6), 0.16)
 })
 
 test('one moving shaft spends at most 32 m in Assisted, including after a reload', () => {

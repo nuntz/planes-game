@@ -19,7 +19,7 @@ export default async function inputs(page, shot) {
           index: 1,
           mapping: 'standard',
           vibrationActuator: {
-            playEffect: (type, pulse) => window.pulses.push({ type, ...pulse }),
+            playEffect: (type, pulse) => window.pulses.push({ type, time, ...pulse }),
           },
           connected: true,
           axes,
@@ -170,13 +170,27 @@ export default async function inputs(page, shot) {
   await page.waitForSelector('#hud', { state: 'attached' })
   await frame()
   await click('#conditions')
-  await page.locator('[data-weather]', { hasText: 'Squall' }).evaluate((el) => el.click())
-  await click('.pause .primary')
+  await page.locator('[data-weather]', { hasText: 'Showers' }).evaluate((el) => el.click())
+  await click('[data-section="flight"]')
+  await click('.pause [data-launch]')
   await button(0)
   await frame({}, undefined, 4)
   const pulses = await page.evaluate(() => window.pulses)
-  assert.ok(pulses.some((p) => p.type === 'dual-rumble' && p.duration === 85 && p.weakMagnitude > 0.04))
+  assert.equal(pulses.length, 1, 'sustained turbulence gives one short pulse in the first second')
+  const [pulse] = pulses
+  assert.equal(pulse.type, 'dual-rumble')
+  assert.equal(pulse.duration, 45)
+  assert.ok(pulse.weakMagnitude > 0 && pulse.weakMagnitude <= 0.16)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await frame({}, undefined, 5)
+  await frame({}, undefined, 10)
   assert.deepEqual(await page.evaluate(() => window.pulses), pulses)
+
+  // Brake in a steep turn. Reduced motion silences weather, but keeps stall warnings.
+  await frame({ 6: 1 }, [1, 0, 0, 0], 20)
+  const warnings = await page.evaluate(() => window.pulses.slice(1))
+  assert.ok(warnings.length >= 2)
+  assert.ok(warnings.some((p) => p.duration === 90 && p.weakMagnitude === 0.21))
+  for (let i = 1; i < warnings.length; i++) {
+    assert.ok(warnings[i].time - warnings[i - 1].time >= 650, JSON.stringify(warnings))
+  }
 }

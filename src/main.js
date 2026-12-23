@@ -304,7 +304,7 @@ function finishRun() {
   s = freeFlight(s)
   ready = true
   if (!save.music) beep([523, 659, 784, 1047])
-  buzz(200, 0.45)
+  buzz(100, 0.22)
   open('runResult', result)
 }
 
@@ -447,7 +447,7 @@ document.addEventListener('click', (e) => {
     settings[data.setting] = JSON.parse(data.value)
     for (const option of b.parentElement.children) option.setAttribute('aria-pressed', String(option === b))
     persist()
-    if (data.setting === 'rumble' && settings.rumble) vibrate(pad.pad, 100, 0.4)
+    if (data.setting === 'rumble' && settings.rumble) vibrate(pad.pad, 55, 0.18)
     return
   }
   if ('go' in data) {
@@ -754,7 +754,10 @@ function changeCamera() {
   toast(tr(flightViews[mode]))
 }
 function buzz(duration, strength) {
-  if (settings.rumble && device === 'gamepad') vibrate(pad.pad, duration, strength)
+  if (!settings.rumble || device !== 'gamepad') return
+  vibrate(pad.pad, duration, strength)
+  // Keep gusts from interrupting other cues, even during accelerated flight.
+  weatherBuzz = last + 1200
 }
 function pollController(t) {
   let list
@@ -851,6 +854,7 @@ function input(dt) {
 }
 let elapsed = 0,
   last = performance.now(),
+  weatherBuzz = 0,
   stallBuzz = 0,
   saveAt = 0,
   painted = false
@@ -917,18 +921,17 @@ function frame(t) {
           velocity.z = (s.z - z) / step
         }
         logStep(log, s, event, sky, step, x, z)
-        // Pulse on simulation tenths. Leave the actuator free for stall warnings.
-        if (!s.parked && !s.stalled && !(s.buffet > 0.2) &&
-            Math.floor(s.time * 10) !== Math.floor((s.time - step) * 10)) {
+        if (s.stalled || s.buffet > 0.2) {
+          if (t >= stallBuzz) {
+            buzz(s.stalled ? 90 : 50, s.stalled ? 0.21 : 0.14 * s.buffet)
+            stallBuzz = t + 650
+          }
+        } else if (t >= weatherBuzz) {
           const vibration = weatherVibration(s, view.reducedMotion.matches)
-          if (vibration > 0.015) buzz(85, vibration)
-        }
-        if ((s.stalled || s.buffet > 0.2) && t >= stallBuzz) {
-          buzz(s.stalled ? 180 : 90, s.stalled ? 0.38 : 0.26 * s.buffet)
-          stallBuzz = t + 200
+          if (vibration) buzz(45, vibration)
         }
         if (event === 'bounce') {
-          buzz(150, 0.62)
+          buzz(80, 0.3)
           toast(tr('Bounce · Ease back or go around'))
         }
         if (s.delivery?.gate !== gate) {
@@ -946,7 +949,7 @@ function frame(t) {
           const score = flybyScore(s.flybys)
           if (scored) {
             if (save.audio) gateSound({ speed: s.speed, streak: score.streak })
-            buzz(90, 0.55 - scored.gap * 0.035)
+            buzz(50, 0.28 - scored.gap * 0.018)
           }
           showFlyby(s, score)
         }
@@ -968,7 +971,7 @@ function frame(t) {
         if (event === 'touchdown') {
           if (save.audio) tyreSound(s.landing.skid)
           beep([392, 523, 659])
-          buzz(85, s.afloat ? 0.15 : 0.23)
+          buzz(50, s.afloat ? 0.08 : 0.12)
           if (s.delivery) {
             const bill = deliver(s, courier)
             if (bill) {
@@ -987,7 +990,7 @@ function frame(t) {
         }
         if (event === 'pass') {
           view.pass(s)
-          buzz(75, s.streak ? 0.38 : 0.22)
+          buzz(45, s.streak ? 0.18 : 0.11)
           if (save.audio) gateSound(s)
           showSplit(s, timingRecord(s.id, save, ghost))
           persist()
@@ -1000,14 +1003,14 @@ function frame(t) {
             courier.streak = 0
             s.delivery.crashed = true
           }
-          buzz(290, 0.86)
+          buzz(150, 0.42)
           crash = { pose: view.traffic.impact, age: 0, owner: s, midair: event === 'collision' }
           if (save.audio) impactSound(crash.pose.splashLevel !== undefined)
           clear()
           persist()
           break
         } else if (event === 'complete') {
-          buzz(230, 0.5)
+          buzz(115, 0.25)
           const record = score(s)
           earned = !save.records[s.id]
           const faster = finishMission(s, save, record)

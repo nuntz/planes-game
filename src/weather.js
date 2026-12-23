@@ -19,7 +19,9 @@ export function turbulence(air) {
 }
 
 export function weatherVibration(s, reduced) {
-  return reduced || s.parked || s.takeoff ? 0 : (s.turbulence || 0) * 0.65
+  const load = s.turbulence ?? 0
+  if (reduced || s.parked || s.takeoff || load < 0.12) return 0
+  return 0.04 + 0.12 * load
 }
 
 // Vertical flow turns parallel to the ground near the surface.
