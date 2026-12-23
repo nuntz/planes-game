@@ -131,16 +131,16 @@ export function headwaters(scene) {
       for (const side of [-1, 0, 1]) {
         const off = side * (s.width + Math.min(s.d * 0.8, 18))
         points.push(s.x + (v.alongX ? 0 : off), s.y, s.z + (v.alongX ? off : 0))
-        data.push(s.d - v.mouth.d, off, s.width, s.slope)
+        data.push(s.d - v.mouth.d, off, s.width, s.foam ?? s.slope)
       }
-      if (k) for (let i = k; i <= k + 1; i++) indices.push(i - 3, i - 2, i, i, i - 2, i + 1)
+      if (k && !s.falling) for (let i = k; i <= k + 1; i++) indices.push(i - 3, i - 2, i, i, i - 2, i + 1)
       if (s === v.mouth) break
     }
     sheet(scene, points, data, indices)
   }
   lavaLake(scene)
   eruption(scene)
-  spray(scene, plungePools)
+  spray(scene, plungePools.filter((s) => !s.falling))
   const roof = tunnel(
     scene,
     valleys.find((v) => v.profile === 'slot'),

@@ -92,7 +92,7 @@ function waterCourse(root) {
     strip(rows)
     return seconds
   }
-  function drop(from, to, start, spur) {
+  function drop(from, to, start, spur, crest = 0.25) {
     // Part the flow at an exposed tooth. The smaller ribbon loses
     // forward speed against the rock and falls closer to the cliff.
     const cleft = spur && Math.ceil(((1 + spur) * slices) / 2)
@@ -114,7 +114,7 @@ function waterCourse(root) {
             + (to === impact ? 5 * curl * v * v : 0),
           start + v * duration,
           Math.min(1, v * 6),
-          0.24 + 0.42 * v ** 4 + 0.25 * (1 - v) ** 8,
+          0.24 + 0.42 * v ** 4 + crest * (1 - v) ** 8,
         ]
       })
     }
@@ -154,6 +154,19 @@ export function basaltFalls(scene) {
   mesh.name = 'Basalt falls'
   spray(root, [basin[0], impact], random(3691))
   return mesh
+}
+
+// Bridal Veil flows west. Turn both drops and their spray together,
+// leaving the channel mesh to carry the river between the pools.
+export function bridalVeil(scene, drops) {
+  const root = new T.Group()
+  root.rotation.y = -Math.PI / 2
+  scene.add(root)
+  const section = ({ x, y, z, width }) => [z, y, -x, width]
+  const course = waterCourse(root)
+  for (const { lip, pool, spur } of drops) course.drop(section(lip), section(pool), 0, spur, 0.72)
+  spray(root, drops.map(({ pool }) => section(pool)), random(977))
+  return course.finish()
 }
 
 export function waterfall(root) {

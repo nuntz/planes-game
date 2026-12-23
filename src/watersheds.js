@@ -1,6 +1,7 @@
 // Survey each valley downstream. Stations give distance, transverse centre,
 // water elevation and half-width in metres. A level reach makes a lake,
-// a close pair of stations with a large drop makes a lip and plunge pool.
+// a close pair with a large drop makes a lip and plunge pool. A fifth
+// value locates a rock splitting the flow, as a fraction of half-width.
 const saturate = (t) => Math.max(0, Math.min(1, t))
 const smooth = (t) => {
   const u = saturate(t)
@@ -37,9 +38,10 @@ function valley(name, axis, origin, stations, profile = 'river') {
         span * t * (1 - t) * ((1 - t) * tangent(i, k) - t * tangent(i + 1, k))
       )
     }
-    // Let the ocean take over the last half metre of fall, before
-    // the banks fan out and no longer contain the freshwater sheet.
-    const level = sample(2)
+    // A split lip launches a free-falling curtain. Survey the same
+    // parabola for the water level and the bed under the falls.
+    const level = a[4] ? a[2] + (b[2] - a[2]) * t * t : sample(2)
+    // Let the ocean take over before the banks fan out.
     const center = sample(1),
       y = level * smooth((level - 0.5) / 0.65),
       width = sample(3),
@@ -50,11 +52,39 @@ function valley(name, axis, origin, stations, profile = 'river') {
     const k = s.d / 2
     s.slope = (sections[Math.max(0, k - 1)].y - sections[Math.min(length / 2, k + 1)].y) / 4
   }
+  const drops = []
+  for (const [i, [d, , , , spur]] of stations.entries()) {
+    if (!spur) continue
+    const lip = sections[d / 2], pool = sections[stations[i + 1][0] / 2]
+    drops.push({ lip, pool, spur })
+    for (const s of sections) {
+      if (s.d > d && s.d <= pool.d) s.falling = true
+      // Break the surface into foam just before and after free fall.
+      const distance = s.d <= d ? (d - s.d) / 14 : (s.d - pool.d) / 34
+      if (distance >= 0 && distance < 1) s.foam = 2.4 * (1 - distance) ** 2
+    }
+  }
   const lo = Math.min(...stations.map((p) => p[1] - p[3])) - 380
   const hi = Math.max(...stations.map((p) => p[1] + p[3])) + 380
   const mouth = sections.find((s) => s.y === 0)
-  return { name, alongX, sign, origin, length, lo, hi, sections, profile, mouth }
+  return { name, alongX, sign, origin, length, lo, hi, sections, profile, mouth, drops }
 }
+
+export const veil = valley('Bridal Veil', '-x', 1450, [
+  [0, -825, 408, 0],
+  [112, -810, 408, 72],
+  [182, -806, 408, 41],
+  [240, -785, 388, 29, -0.59],
+  [286, -778, 261, 35],
+  [327, -755, 252, 55],
+  [485, -602, 184, 30],
+  [568, -586, 165, 32, 0.52],
+  [606, -583, 98, 39],
+  [665, -595, 92, 51],
+  [856, -626, 28, 37],
+  [981, -672, 2, 61],
+  [1140, -651, 0, 115],
+])
 
 export const valleys = [
   valley(
@@ -82,21 +112,7 @@ export const valleys = [
     ],
     'slot',
   ),
-  valley('Bridal Veil', '-x', 1450, [
-    [0, -825, 408, 0],
-    [112, -810, 408, 72],
-    [182, -806, 408, 41],
-    [240, -785, 388, 26],
-    [270, -775, 261, 26],
-    [327, -755, 252, 55],
-    [485, -602, 184, 30],
-    [575, -586, 165, 30],
-    [595, -583, 98, 30],
-    [665, -595, 92, 51],
-    [856, -626, 28, 37],
-    [981, -672, 2, 61],
-    [1140, -651, 0, 115],
-  ]),
+  veil,
   valley('Mirror Tarn', '-z', -7350, [
     [0, -693, 306, 0],
     [100, -656, 306, 96],
@@ -160,8 +176,8 @@ export const valleys = [
 ]
 
 // Where each steep run flattens out, spray and sound share a source.
-export const plungePools = valleys.flatMap(({ sections }) =>
-  sections.filter((s, i) => i > 0 && sections[i - 1].y > 0 && sections[i - 1].slope >= 0.75 && s.slope < 0.75),
+export const plungePools = valleys.flatMap(({ sections, drops }) =>
+  drops.length ? drops.map(({ pool }) => pool) : sections.filter((s, i) => i > 0 && sections[i - 1].y > 0 && sections[i - 1].slope >= 0.75 && s.slope < 0.75),
 )
 
 // The hot loop samples only one section. Interpolate its height as a

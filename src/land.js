@@ -29,6 +29,7 @@ import {
   trimForest,
 } from './vegetation.js'
 import { millBank, springBank, springX, springZ } from './cascades.js'
+import { bayCliffs, shoal } from './bayCliffs.js'
 import { coasts } from './coasts.js'
 import { farmsteads } from './farms.js'
 import { seabirds } from './seabirds.js'
@@ -616,7 +617,7 @@ function* tile(ix, iz, near) {
       let h = height(x, z)
       grid.push([x, h, z])
       water.push(x, 0, z)
-      depth.push(h)
+      depth.push(ix === 0 && iz === -1 ? shoal(x, z, h) : h)
       if (outlet) {
         const s = reach(x, z, mouthMargin)
         if (s) outflow.push(s.d - s.v.mouth.d, s.offset, s.width)
@@ -711,6 +712,14 @@ function* tile(ix, iz, near) {
       }
     }
 
+  if (ix === 0 && iz === -1) {
+    let start = faces.length
+    yield* bayCliffs(tri, near && trees, lawns[0], (name) => {
+      solids.push([start, faces.length, name])
+      start = faces.length
+    })
+    yield
+  }
   // The temple precinct is above the usual tree limit. Group the
   // canopy on the shoulders between its four processional stairs.
   const contains = (x, z) => Math.floor(x / L) === ix && Math.floor(z / L) === iz

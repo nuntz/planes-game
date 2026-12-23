@@ -4,7 +4,9 @@ import { height, random, TAU } from './world.js'
 import { sceneryLayer } from './lighting.js'
 import { stoneZone } from './biomes.js'
 import { springBank, springX, springZ } from './cascades.js'
-import { basaltFalls } from './falls.js'
+import { veil } from './watersheds.js'
+import { stacks } from './bayCliffs.js'
+import { basaltFalls, bridalVeil } from './falls.js'
 import { ripples } from './ripples.js'
 
 // Join successive polygonal cross sections. Each coast is a single static
@@ -28,36 +30,12 @@ function formation(scene, material, name, build, zone = 0) {
       for (let k = 0; k < 3; k++) colors.push(tint.r, tint.g, tint.b)
     }
   }
-  const surf = [],
-    shrubs = []
-  function crown(x, y, z, radius, color) {
-    const loop = (r, h) =>
-      Array.from({ length: 6 }, (_, i) => [
-        x + r * Math.sin((i * TAU) / 6),
-        h,
-        z + r * Math.cos((i * TAU) / 6) * 0.83,
-      ])
-    const start = points.length / 3
-    const middle = loop(radius, y + radius * 0.23)
-    const top = loop(radius * 0.5, y + radius * 0.78)
-    strip(loop(radius * 0.6, y - radius * 0.57), middle, 0x256747)
-    strip(middle, top, color)
-    cap(top, color)
-    shrubs.push({ start, end: points.length / 3, x, y: y + 0.17 * radius, z })
-  }
-  build(strip, cap, surf, crown)
+  const surf = []
+  build(strip, cap, surf)
   if (surf.length) ripples(scene, surf)
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geo.computeVertexNormals()
-  // Keep the undercut cliff edges sharp while rounding the scrub above.
-  const n = new T.Vector3()
-  for (const { start, end, x, y, z } of shrubs) {
-    for (let i = start; i < end; i++) {
-      n.set(points[3 * i] - x, (points[3 * i + 1] - y) * 1.6, (points[3 * i + 2] - z) * 1.45).normalize()
-      geo.attributes.normal.setXYZ(i, n.x, n.y, n.z)
-    }
-  }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setAttribute('region', new T.BufferAttribute(new Uint8Array(points.length / 3).fill(zone), 1))
   geo.computeBoundingBox()
@@ -67,102 +45,6 @@ function formation(scene, material, name, build, zone = 0) {
   mesh.layers.enable(coastLayer)
   scene.add(mesh)
   return mesh
-}
-
-function chalk(strip, cap, surf, crown) {
-  const rng = random(618)
-  const scrub = random(92)
-  surf.push([181, -177, 109, 123], [447, -178, 143, 157])
-  // Undercut chalk cliffs. The tunnel runs north/south over open water.
-  let last
-  for (const [x, floor, top, width] of [
-    [128, -20, 22, 15],
-    [149, -20, 90, 35],
-    [175, -20, 139, 42],
-    [188, -20, 146, 56],
-    [218, -20, 142, 50],
-    [234, 38, 144, 39],
-    [241, 66, 143, 35],
-    [259, 92, 150, 39],
-    [283, 104, 156, 41],
-    [321, 112, 166, 35],
-    [347, 108, 178, 44],
-    [371, 96, 180, 47],
-    [388, 67, 177, 50],
-    [411, -20, 193, 62],
-    [438, -20, 205, 70],
-    [464, -20, 198, 85],
-    [486, -20, 164, 98],
-    [535, -20, 115, 110],
-    [595, -20, 70, 126],
-  ]) {
-    const z = -184 + 17 * Math.sin(x / 67) + 13 * rng()
-    const side = (s) => {
-      const edge = z + s * (width + rng() * 8)
-      const seam = top - 17 - 19 * rng()
-      const ledge = floor + (seam - floor) * (0.3 + 0.32 * rng())
-      return [
-        [x, floor, edge - s * 13],
-        [x, floor + 5, edge],
-        [x, ledge, edge + s * (16 * rng() - 6)],
-        [x, seam - 1 - 5 * rng(), edge + s * 5],
-        [x, seam, edge - s * 2],
-        [x, top - 4 - 6 * rng(), edge + s * (10 * rng() - 7)],
-        [x, top + 5 * rng(), edge - s * (9 + 9 * rng())],
-      ]
-    }
-    const row = [...side(1), ...side(-1).reverse()]
-    const face = [0x998b7e, 0xe2c3a2, rng() < 0.5 ? 0xffebbe : 0xf5d8b2, 0xd7af8a, 0xfff0cc, 0x73ae38]
-    if (last) strip(last, row, [...face, 0x95d33d, ...face.reverse(), 0x937562])
-    else cap(row, 0xdec5a1)
-    // Small wind-pruned groves on the turf, clear of the opening.
-    if (x > 160 && x < 520 && (x < 250 || x > 345)) {
-      for (let i = 0; i < 8; i++) {
-        const u = scrub()
-        const y = row[6][1] * u + row[7][1] * (1 - u)
-        const pz = row[6][2] * u + row[7][2] * (1 - u)
-        const r = 4 + scrub() * 8
-        crown(x, y, pz, r, i === 2 ? 0xffba28 : i % 2 ? 0x8ac833 : 0x429f41)
-      }
-    }
-    last = row
-  }
-  cap(last, 0xcdb899)
-  for (const [x, z, radius, h] of [
-    [137, -84, 27, 98],
-    [94, -128, 15, 39],
-    [196, -62, 13, 24],
-    [431, -108, 34, 95],
-    [462, -85, 22, 66],
-    [185, -104, 27, 61],
-    [403, -92, 14, 37],
-    [402, -68, 8, 18],
-    [157, -43, 10, 21],
-    [406, -339, 41, 127],
-    [384, -401, 20, 63],
-    [361, -430, 12, 26],
-  ]) {
-    surf.push([x, z, 2.25 * radius, 2.25 * radius])
-    const ring = Array.from({ length: 8 }, (_, i) => {
-      const a = (TAU * i) / 8,
-        r = radius * (0.82 + 0.35 * rng())
-      return [r * Math.cos(a), r * Math.sin(a)]
-    })
-    let prev
-    for (const [y, size, color] of [
-      [-14, 1.4],
-      [5, 1.12, 0x766862],
-      [h * 0.65, 0.88, 0xefd4b0],
-      [h * 0.71, 0.85, 0xb9977b],
-      [h, 0.62, 0xffefcf],
-      [h + 3, 0.46, 0x84b940],
-    ]) {
-      const row = ring.map(([u, v]) => [x + size * u + y * 0.1, y + rng() * 3, z + v * size])
-      if (prev) strip(prev, row, color)
-      prev = row
-    }
-    cap(prev, 0x99ce49)
-  }
 }
 
 // Only the broken edges of the two lava beds are exposed. Fan the
@@ -343,8 +225,11 @@ function packIce(strip, cap, surf) {
 }
 
 export function coasts(scene, material) {
+  ripples(scene, stacks.map(([x, z, r]) => [x, z, 2.3 * r]))
+  const falls = bridalVeil(scene, veil.drops)
+  falls.name = veil.name
   const meshes = [
-    formation(scene, material, 'Chalk arch', chalk, 9),
+    falls,
     formation(scene, material, 'Sandstone spires', hoodoos, 4),
     formation(scene, material, 'Basalt columns', basalt, stoneZone),
     formation(scene, material, 'Pack ice', packIce),

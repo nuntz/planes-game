@@ -41,10 +41,15 @@ export function slopeField(left, top, size, sample = height) {
 export const stoneZone = 14
 export const terrainStart = 20
 export const rocks = regions.map((r) => new T.Color(r.rock))
+// The headland shares Azure Bay's meadow, but it exposes chalk on
+// steep slopes. The sea mirror reads the same rock palette.
+export const chalkTop = terrainStart + rocks.length
+export const chalk = new T.Color(0xf5e6c9)
+rocks.push(chalk)
 const terrainGLSL = `
   flat varying float surfaceCode;
   varying vec3 hillNormal;
-  uniform vec3 rocks[${regions.length}];
+  uniform vec3 rocks[${rocks.length}];
   uniform sampler2D brushMap, groundShade;
   uniform vec2 shadeOrigin, treeWind;
   // Vertical bedding wraps around outcrops, with a separate projection
@@ -98,6 +103,7 @@ function biomeMaterial() {
           zone=0.;
           vec3 grass=diffuseColor.rgb;
           vec3 rock=rocks[int(id)];
+          if(surfaceCode==${chalkTop}.) id=0.;
           vec2 p=land+vec2(.21,.47)*h;
           float patchiness=.5*sin(p.x*.026+p.y*.034)+.5*cos(p.y*.055-p.x*.013);
           // One wash per scale. Mip filtering blends the individual
@@ -118,7 +124,7 @@ function biomeMaterial() {
             float lush=smoothstep(-.5,.4,fold+.21*patchiness);
             grass*=mix(vec3(.39,.72,1.23),vec3(1.14,1.07,.86),lush);
             float crag=smoothstep(.55,.78,1.-up+.26*fold+.11*detail);
-            rock=mix(rock,vec3(.22,.256,.29)*(.87+.37*patchiness),.37+.63*crag);
+            if(surfaceCode!=${chalkTop}.) rock=mix(rock,vec3(.22,.256,.29)*(.87+.37*patchiness),.37+.63*crag);
           }
           float meadow=smoothstep(.59,.91,up)*(1.-smoothstep(290.,505.,h));
           float beach=(1.-smoothstep(7.,id==3.?26.:20.,h+patchiness*2.+detail*3.))*smoothstep(.53,.87,up);
@@ -193,7 +199,7 @@ function biomeMaterial() {
           if(vineyardMask>0.) zone=12.;
           diffuseColor.rgb=base*(1.+.053*patchiness+.18*detail);
         }
-        if(zone==${stoneZone}. || (zone==9. && diffuseColor.r>.4) || surfaceCode==4.){
+        if(zone==${stoneZone}. || zone==9. || surfaceCode==4.){
           if(rich) diffuseColor.rgb*=weatherStone(sunPosition,hill);
           if(zone==${stoneZone}.){
             float shelf=smoothstep(.46,.86,slope);
@@ -201,7 +207,7 @@ function biomeMaterial() {
             float wet=1.-smoothstep(.8,2.1,h+.27*sin(land.x+land.y));
             diffuseColor.rgb*=1.-vec3(.44,.32,.22)*wet;
           }
-        }else if(zone==${coverZone}. || zone==9.) {
+        }else if(zone==${coverZone}.) {
           float leaf=texture2D(brushMap,(land+vec2(.41,.74)*h)*.075).a;
           diffuseColor.rgb*=.52+leaf*.89+.33*slope;
         }
@@ -262,11 +268,13 @@ function biomeMaterial() {
           vec3 field = mix(bloom,leaves,rows*.75)+vec3(.08,.05,.075)*(1.-smoothstep(0.,.17,row));
           float track = smoothstep(.477,.49,max(edge.x,edge.y));
           diffuseColor.rgb = mix(diffuseColor.rgb,mix(field,vec3(.92,.69,.38),track),cropMask);
-        } else if (zone == 9. && diffuseColor.r > .4) {
+        } else if (zone == 9.) {
           float bed = h - .09*land.x + 2.*sin(land.x*.05)+cos(land.y*.19);
           float seam = smoothstep(.92,1.,sin(bed*.24));
-          float weathering = sin(land.x*.43+land.y*.12+sin(h*.08));
-          diffuseColor.rgb *= 1.16-.17*seam+.04*weathering;
+          float flute=sin(land.x*.22+land.y*.12+.4*sin(h*.08))+cos(land.x*.45-land.y*.32);
+          float ledge=smoothstep(.31,1.,slope+.17*flute+.13*cos(bed*.35));
+          diffuseColor.rgb *= 1.02-.18*seam+.082*flute+.055*sin(.18*bed);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.38,.13),ledge*smoothstep(11.,36.,h));
           diffuseColor.rgb *= mix(vec3(.28,.48,.49),vec3(1.),smoothstep(1.,19.,h));
         } else if (zone == 10.) {
           // Drifts of gold flowers in the lower coastal meadows.

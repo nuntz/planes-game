@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createObstacles } from '../src/obstacles.js'
 import { islandLife } from '../src/islandLife.js'
+import { veil } from '../src/watersheds.js'
 import { headwaters } from '../src/headwaters.js'
 import { airfield } from '../src/airfield.js'
 import { landscape } from '../src/land.js'
@@ -165,8 +166,25 @@ test('the chalk arch is open over the water and solid at the crown and pillars',
   for (const id of [-1, 0]) {
     const approach = { x: 310, z: -68, y: 62 }
     assert.equal(pass(approach, 230, launch(id)), undefined)
+    const reverse = { x: 310, z: -395, y: 60, heading: Math.PI }
+    assert.equal(pass(reverse, 230, launch(id, 7)), undefined)
     assert.equal(pass({ ...approach, y: 132 }, 180, launch(id)), 'Chalk arch')
     assert.equal(pass({ ...approach, x: 204 }, 180, launch(id)), 'Chalk arch')
+  }
+})
+
+test('both Bridal Veil curtains block the aircraft below the lip and leave room to cross above it', () => {
+  assert.equal(veil.drops.length, 2)
+  for (const { lip, pool } of veil.drops) {
+    const cross = (y) => {
+      const s = { ...launch(-1), x: pool.x - 10, y, z: (pool.z + lip.z) / 2, heading: Math.PI / 2 }
+      obstacles.begin(s)
+      s.x = lip.x + 5
+      s.time += 1
+      return obstacles.check(s, sky)
+    }
+    assert.equal(cross((lip.y + pool.y) / 2), veil.name)
+    assert.equal(cross(lip.y + 35), undefined)
   }
 })
 
