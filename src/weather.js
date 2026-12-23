@@ -22,7 +22,7 @@ const clear = { name: 'Clear', speed: 0, gust: 0, cloud: 0, rain: 0, mist: 0 }
 const breeze = { name: 'Breeze', speed: 4, gust: 1.5, cloud: 0.25, rain: 0, mist: 0 }
 const showers = { name: 'Showers', speed: 5, gust: 2, cloud: 0.78, rain: 0.62, mist: 0.58 }
 const mist = { name: 'Mist', speed: 1.5, gust: 0.5, cloud: 0.47, rain: 0, mist: 1 }
-const squall = { name: 'Squall', speed: 7, gust: 3.5, cloud: 1, rain: 1, mist: 0.82 }
+const squall = { name: 'Squall', speed: 11, gust: 5.5, cloud: 1, rain: 1, mist: 0.82 }
 
 // Each front gets a long stretch of fair flying on either side.
 const fair = [clear, breeze, clear, clear, breeze, clear, clear, breeze]

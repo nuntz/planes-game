@@ -24,7 +24,9 @@ export function airMotion(s, sky, clearance) {
   const eddy = wind ? noise((x + 0.5 * s.y) / 38, z / 38) : 0
   const pulse = strength ? noise(x / 95, (z - s.y) / 95) : 0
   const gust = (sky?.gust ?? 0) + 0.55 * strength * pulse
-  const draft = (sky?.draft ?? 0) + 0.42 * strength * eddy
+  // Narrow cores of descending rain below the heaviest cloud banks.
+  const down = 6 * (clouds?.cell ?? 0) ** 2
+  const draft = (sky?.draft ?? 0) + 0.42 * strength * eddy - down
   let rise = 0,
     rough = 0
   if (exposure && wind && clearance < 430) {
@@ -166,7 +168,7 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
       clamp(t) *
       clamp(62 / s.speed, 0.6, 1.2) *
       (p.propulsion === 'glider' ? 1.25 : p.propulsion === 'jet' ? 0.8 : 1)
-    bank += response * (cross * gust * 0.033 + air.eddy * 0.018) + air.rough * air.eddy * 0.005
+    bank += response * (cross * gust * 0.021 + air.eddy * 0.016) + air.rough * air.eddy * 0.005
     pitch += response * (head * gust * 0.014 + air.draft * 0.028)
   }
   // Back pressure keeps the wing loaded through the break, but the
@@ -248,5 +250,5 @@ export function flyStep(s, input, dt, sky, lead, alighting = false) {
   s.y = Math.min(2450, y + rise + (air.y - sink) * dt)
   if (dt > 1e-8) s.verticalSpeed = (s.y - y) / dt
   s.speed = Math.sqrt(clamp(s.speed ** 2 - 2 * gravity * rise, (p.stall * 0.5) ** 2, p.topSpeed ** 2))
-  return air.exposure
+  return air
 }

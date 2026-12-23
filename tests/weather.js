@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { launch, freeFlight } from '../src/flight.js'
-import { fields } from '../src/world.js'
-import { dayLength, weatherLength, forecast } from '../src/weather.js'
+import { fields, flightSurface } from '../src/world.js'
+import { dayLength, weatherLength, forecast, conditions, windExposure } from '../src/weather.js'
 
 export default async function weather(page, shot) {
   const key = 'planes.airclub.v1'
@@ -45,7 +45,14 @@ export default async function weather(page, shot) {
   assert.equal((await read()).windTravel, saved.windTravel)
   await page.reload()
   await page.waitForSelector('#weather:text("Squall")')
+  const resumed = await read()
+  for (const key of ['weatherTime', 'windTravel', 'driftX', 'driftZ'])
+    assert.equal(resumed[key], saved[key])
+  const { flight: plane } = resumed
+  const exposure = windExposure(plane, plane.y - flightSurface(plane.x, plane.z))
+  assert.equal(await page.textContent('#wind'), Math.round(conditions(resumed).speed * exposure * 3.6) + ' km/h')
   await choose('Dawn', 'Clear')
+  assert.ok(await page.isHidden('#wind'))
   await check('dawn')
   await choose('Day', 'Showers')
   await check('rain')

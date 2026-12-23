@@ -487,12 +487,12 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
     s.y - flightSurface(s.x, s.z) < 31 && landingStatus(s, sky) === 'water'
   const leader = m?.kind === 3 ? target(s) : undefined
   s.stick = { steer, lift, boost, brake }
-  const exposure = flyStep(s, input, dt, sky, leader, approach)
+  const air = flyStep(s, input, dt, sky, leader, approach)
   if (p.propulsion === 'jet') {
     if (!s.boost || boost < 0.97) s.condensedAt = undefined
     else if (s.speed >= 99) s.condensedAt ??= s.time
   }
-  if (s.delivery?.id) updateCargo(s, dt, exposure, sky)
+  if (s.delivery?.id) updateCargo(s, dt, air)
   if (s.delivery) s.delivery.flown += Math.hypot(s.x - x0, s.z - z0)
   if (Math.max(Math.abs(s.x), Math.abs(s.z)) > 9750) {
     s.heading = bearing(s, { x: 0, z: 0 })

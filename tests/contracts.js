@@ -1,6 +1,7 @@
+import { logDelivery } from '../src/logbook.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fields, flightSurface, bearing } from '../src/world.js'
+import { fields, flightSurface, bearing, clamp } from '../src/world.js'
 import { conditions, tickWeather } from '../src/weather.js'
 import { advance, launch, runway, startDelivery, resetLeg } from '../src/flight.js'
 import { cargoRules, premiums, routeBest, updateCargo } from '../src/contracts.js'
@@ -156,7 +157,7 @@ test('fragile loads feel hard turns, boost and gusts while livestock reject roll
     [0, false, 1],
   ]) {
     const before = job.smoothness
-    updateCargo(Object.assign(s, { bank, boost }), 1, exposure, { speed: 7, surge: 0.8 })
+    updateCargo(Object.assign(s, { bank, boost }), 1, { exposure, gust: 3, draft: 0 })
     assert.ok(job.smoothness < before)
   }
   updateCargo(Object.assign(s, { boost: true }), 30, 0)
@@ -241,4 +242,29 @@ test('senior ranks unlock cosmetic purchases without spending delivery progress'
     assert.equal(buyLivery(account, id), true)
     assert.equal(account.completed, required)
   }
+})
+
+test('a starter can earn Steady hands on a full Fragile Squall delivery', () => {
+  const wallet = migrateCourier({})
+  wallet.refreshes = 15
+  const offer = contracts(2, wallet)[0]
+  const s = startDelivery(launch(-1), wallet, 2, offer.to, offer)
+  const goal = fields[offer.to]
+  const sky = {}
+  let bill
+  // Hold a shallow crab and start down 2 km out. Use only the same
+  // controls and wind information available to the pilot.
+  for (let frame = 0; frame < 60 * 150 && !bill; frame++) {
+    tickWeather({}, 1 / 60, sky, s.delivery)
+    const distance = s.z - goal.z
+    const altitude = clamp((distance - 250) * 0.2 + 15, 10, 400)
+    const steer = clamp(-0.009 * (s.x - goal.x) - 1.6 * s.heading - 0.022 * sky.windX, -0.45, 0.45)
+    const lift = clamp((altitude - s.y) / 110, -0.48, 0.58)
+    const event = advance(s, { steer, lift, brake: distance < 600 }, 1 / 60, undefined, sky)
+    if (event === 'touchdown') bill = deliver(s, wallet)
+  }
+  assert.ok(bill && !s.crashes && bill.smoothness > 0 && bill.smoothness < 100)
+  const log = {}
+  logDelivery(log, bill)
+  assert.ok(log.fragile)
 })

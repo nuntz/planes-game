@@ -570,8 +570,8 @@ test('weather fronts blend continuously and the sun and wind return after a full
     previous = sky
   }
   assert.equal(names.size, 5)
-  assert.ok(maxSpeed > 9 && maxSpeed <= 10.5)
-  assert.ok(maxDraft > 1 && maxDraft < 2)
+  assert.ok(maxSpeed > 16 && maxSpeed <= 16.5)
+  assert.ok(maxDraft > 1.5 && maxDraft <= 2.1)
   assert.equal(clock.weatherTime, 0)
   assert.equal(previous.speed, 0)
   assert.equal(tickWeather(clock, dayLength - clock.dayTime).hour, 0)

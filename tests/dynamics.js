@@ -382,3 +382,15 @@ test('the sight and a reloaded flight encounter the same moving gusts', () => {
   assert.deepEqual(sky, conditions(clock))
   assert.deepEqual(run(JSON.parse(JSON.stringify(s)), clock), actual)
 })
+
+test('Squall has sustained wind, sharp gusts and local downdraughts under rain cells', () => {
+  const clock = { dayTime: 400, weatherTime: weatherStart('Squall') }
+  const sky = conditions(clock)
+  const samples = Array.from({ length: 56 * 60 }, () => tickWeather(clock, dt).speed)
+  const mean = samples.reduce((sum, speed) => sum + speed) / samples.length
+  assert.ok(mean > 10 && mean < 12 && Math.max(...samples) > 16 && Math.min(...samples) < 6)
+  const core = { ...high(), x: -1560, y: 530, z: -2680 }
+  assert.ok(airMotion(core, sky, 500).y < -3)
+  assert.ok(airMotion({ ...core, x: -1110 }, sky, 500).y > -1)
+  assert.equal(cloudAir(core, { ...sky, rain: 0 }).cell, 0)
+})

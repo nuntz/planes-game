@@ -77,11 +77,13 @@ export function contractBoard(routes, account) {
   })
 }
 
-export function updateCargo(s, dt, exposure, sky) {
+export function updateCargo(s, dt, air) {
   const job = s.delivery
   if (job.cargo === 'Fragile') {
     const strain = 6 * clamp((Math.abs(s.bank) - 0.5) / 0.5) + (s.spin || s.arc ? 15 : 0)
-    const gust = exposure * Math.abs(sky?.surge ?? 0) * (sky?.speed ?? 0) * 0.055
+    // Charge for the gust at the wing. Leave room for course corrections
+    // on long storm contracts, even with a sustained headwind.
+    const gust = air ? air.exposure * Math.hypot(air.gust, air.draft) * 0.045 : 0
     job.smoothness = Math.max(0, job.smoothness - dt * (strain + (s.boost ? 4 : 0) + gust))
     if (!job.smoothness) job.damaged = true
   }
