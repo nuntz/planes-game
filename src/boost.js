@@ -1,7 +1,8 @@
-import { bars } from './rag.js'
-
 // Full Boost, written for the game. One bar per line: a note for each
-// sixteenth, with a dash to hold it and a dot to rest, then the chords.
+// sixteenth, with a dash to hold it and a dot to rest, then the chords,
+// which share the bar evenly.
+const bars = (text) => text.trim().split(/\s*\n\s*/)
+
 const intro = bars(`
   . | Bbmaj7
   . | C7

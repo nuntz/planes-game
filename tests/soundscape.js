@@ -110,7 +110,7 @@ test('all synthesised clips are audible, bounded and fit a small offline buffer 
 })
 
 test('the band plays every part in time, with headroom for the cockpit', () => {
-  parts.forEach(([tune, from, to], part) => {
+  parts.forEach(([from, to], part) => {
     const { samples, sampleRate, length, bars } = perform(part)
     const [left, right] = samples
     assert.equal(samples.length, 2)
@@ -128,19 +128,18 @@ test('the band plays every part in time, with headroom for the cockpit', () => {
       peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
       energy += left[i] ** 2 + right[i] ** 2
     }
-    assert.ok(peak < 0.3 && Math.sqrt(energy / left.length / 2) > 0.012, `${tune}, part ${part}`)
+    assert.ok(peak < 0.3 && Math.sqrt(energy / left.length / 2) > 0.012, `part ${part}`)
     assert.ok(Math.abs(left.at(-1)) < 0.001 && Math.abs(right.at(-1)) < 0.001)
   })
 })
 
-test('the menu parts cover both tunes without a gap', () => {
-  for (const tune of ['drive', 'boost']) {
-    const runs = parts.slice(0, -2).filter(([name]) => name === tune)
-    runs.forEach(([, from], i) => assert.equal(from, runs[i - 1]?.[2] ?? 0))
-  }
+test('the menu parts cover the tune without a gap, and both cues end with it', () => {
+  const runs = parts.slice(0, -2)
+  runs.forEach(([from], i) => assert.equal(from, runs[i - 1]?.[1] ?? 0))
+  for (const [, to] of parts.slice(-2)) assert.equal(to, runs.at(-1)[1])
 })
 
-test('the menu tunes take turns, resume at the bar and rest before repeating', () => {
+test('the menu tune resumes at the bar and rests before repeating', () => {
   const param = { setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} }
   const started = [], asked = []
   const ctx = {
@@ -173,7 +172,7 @@ test('the menu tunes take turns, resume at the bar and rest before repeating', (
   music.play(null)
   assert.ok(started.every(({ source }) => source.stopped))
   music.play('unlock')
-  assert.equal(asked.at(-1).part, 13)
+  assert.equal(asked.at(-1).part, 6)
   reply()
   const cues = asked.length
   started.at(-1).source.onended()
@@ -183,19 +182,17 @@ test('the menu tunes take turns, resume at the bar and rest before repeating', (
   reply()
   assert.equal(started.at(-1).from, 10)
 
-  // Run to the end. The tunes are a few seconds apart, then nothing
-  // starts again for at least two minutes.
+  // Run to the end. Nothing starts again for at least two minutes.
   const first = started.length - 1
-  for (let part = 1; part < 12; part++) {
+  for (let part = 1; part < 5; part++) {
     reply()
     started[first + part - 1].source.onended()
   }
   reply()
   const runs = started.slice(first)
-  assert.equal(asked.at(-2).part, 11)
+  assert.equal(asked.at(-2).part, 4)
   assert.equal(asked.at(-1).part, 0)
   const gap = (i) => runs[i].at - runs[i - 1].at - 20
-  assert.ok(gap(7) > 5 && gap(7) < 20)
-  assert.ok(gap(12) > 140)
-  for (const i of [2, 6, 8, 11]) assert.ok(Math.abs(gap(i)) < 1e-9)
+  assert.ok(gap(5) > 140)
+  for (const i of [2, 3, 4]) assert.ok(Math.abs(gap(i)) < 1e-9)
 })

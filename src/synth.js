@@ -23,7 +23,7 @@ const corner = (t, d) => t < d ? (t /= d, t + t - t * t - 1) : t > 1 - d ? (t = 
 const bus = (size) => [new Float32Array(size), new Float32Array(size)]
 const sides = (pan) => [cos((pan + 1) * PI / 4) * Math.SQRT2, sin((pan + 1) * PI / 4) * Math.SQRT2]
 
-// Render the beats from one bar up to another. Songs describe themselves
+// Render the beats from one bar up to another. The song describes itself
 // whole, and the desk ignores any note that starts outside this window.
 export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
   const beat = 60 / bpm, first = firstBar * 4, last = lastBar * 4
@@ -41,7 +41,7 @@ export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
   function analogue(name, p, { key, at, beats, level = 1, pan = 0, from }) {
     if (outside(at)) return
     const [left, right] = track(name), start = startOf(at), off = beats * beat * rate
-    const { attack = 0.003, decay = 0.3, sustain = 0.7, release = 0.08, cut, sweep, open = 0.002, close = 0.2, hold = 0.3, res = 0.2, drive, follow = 0, vibrato } = p
+    const { attack = 0.003, decay = 0.3, sustain = 0.7, release = 0.08, cut, sweep, open = 0.002, close = 0.2, hold = 0.3, res = 0.2, follow = 0, vibrato } = p
     const n = min(size - start, round(off + release * 5 * rate))
     const base = hertz(key), slide = from ? hertz(from) / base : 1
     const osc = p.osc.map(([shape, cents, lv, side = 0, width = 0.5]) => {
@@ -55,7 +55,6 @@ export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
     const lz = [0, 0, 0, 0], rz = [0, 0, 0, 0]
     let f = base, g = 0, a1 = 0, b1 = 0, ring = 1, fade = 1
     function filter(z, x) {
-      if (drive) x = tanh(x * drive) / Math.sqrt(drive)
       let v = a1 * (z[0] + g * (x - z[1])), y = z[1] + g * v
       z[0] = 2 * v - z[0]
       z[1] = 2 * y - z[1]
@@ -173,10 +172,6 @@ export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
           v * 0.33 * top(bottom(noise())) * (t < 0.17 ? 0.75 + 0.25 * die(t, 0.05) : die(t - 0.17, 0.012)))
       }
     },
-    clap(at, v) {
-      const low = lowpass(3200), high = highpass(900)
-      hit('snare', at, 0.3, 0.1, (t) => v * 0.88 * low(high(noise())) * (t < 0.03 ? die(t % 0.0105, 0.004) : die(t - 0.03, 0.07)))
-    },
     hat(at, v) {
       const a = highpass(7500), b = highpass(6000)
       hit('hat', at, 0.2, 0.25, (t, i) => {
@@ -197,19 +192,6 @@ export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
       for (const pan of [-0.7, 0.7]) {
         const high = highpass(4200)
         hit('cymbal', at, 2.6, pan, (t) => v * 0.4 * high(noise()) * (die(t, 0.55) + 0.5 * die(t, 0.05)))
-      }
-    },
-    // Noise sweeping up into the next section.
-    rise(at, v, beats) {
-      const seconds = beats * beat
-      for (const pan of [-0.6, 0.6]) {
-        let a = 0, b = 0
-        hit('cymbal', at, seconds, pan, (t) => {
-          const u = t / seconds, g = min(0.9, TAU * 300 * 28 ** u / rate)
-          b += g * a
-          a += g * (noise() - b - 0.5 * a)
-          return v * 0.3 * a * u * u
-        })
       }
     },
     bell(at, v) {
@@ -240,7 +222,8 @@ export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
   }
 
   // Dip under every kick, the pumping sound of the style.
-  function pump(channels, depth, seconds) {
+  function pump(channels, depth) {
+    const seconds = 0.13
     const gain = new Float32Array(size).fill(1)
     for (const start of kicks) {
       for (let i = -80; i < seconds * 5 * rate && start + i < size; i++) {
@@ -311,9 +294,9 @@ export function desk({ bpm, tracks, room, echo, level }, firstBar, lastBar) {
   function mix() {
     const out = bus(size), hall = bus(size), taps = bus(size), wet = bus(size)
     for (const [name, channels] of Object.entries(buses)) {
-      const { gain, space = 0, repeat = 0, wide, duck, recover = 0.13 } = tracks[name]
+      const { gain, space = 0, repeat = 0, wide, duck } = tracks[name]
       if (wide) chorus(channels, wide)
-      if (duck) pump(channels, duck, recover)
+      if (duck) pump(channels, duck)
       channels.forEach((data, side) => {
         for (let i = 0; i < size; i++) {
           const x = gain * data[i]

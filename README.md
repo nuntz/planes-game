@@ -203,9 +203,9 @@ Skim past a fishing boat or a group of sailboats below 100 m for a two-blast rep
 
 Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash.
 
-The menus play two 80s arcade tunes in turn: *Pine Apple Drive*, a synthwave version of Scott Joplin’s *Pine Apple Rag*, and *Full Boost*, written for the game. Either one can open your visit. After both, the music rests for a couple of minutes. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. The last bars of *Full Boost* mark a new postcard or plane, and the last bars of *Pine Apple Drive* close each finished flight.
+The menus play *Full Boost*, an 80s arcade tune written for the game. The music then rests for a couple of minutes before it repeats. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. The last bars mark a new postcard or plane, and a longer version of the same ending closes each finished flight.
 
-Choose **Pause → Settings → Music → Off** for chimes instead. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG. The rag was published in 1908 and is in the public domain. Its melody comes from the CC0 [Mutopia Project](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1899) edition.
+Choose **Pause → Settings → Music → Off** for chimes instead. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
 
 ## Time and weather
 
