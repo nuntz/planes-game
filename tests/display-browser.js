@@ -116,11 +116,13 @@ try {
   }
 
   await page.goto(server.resolvedUrls.local[0])
-  await page.waitForSelector('#launch')
+  await page.waitForSelector('.title')
   const args = process.argv.slice(2)
   if (args[0] === '--season') {
     await page.setViewportSize({ width: 420, height: 256 })
     await page.evaluate(() => { window.season = true })
+    await press('Enter')
+    await page.waitForSelector('#opening')
     for (const m of missions) {
       if (m.id) {
         await click('[data-next]')

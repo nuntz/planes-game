@@ -1,5 +1,6 @@
 import { chromium, webkit, devices } from 'playwright'
 import assert from 'node:assert/strict'
+import { storageKey } from './src/backup.js'
 const french = process.argv.includes('french')
 const delivery = process.argv.includes('delivery')
 const ipad = process.argv.includes('ipad')
@@ -70,12 +71,21 @@ try {
 }
 
 async function checks(p, url) {
+  const tour = process.argv.includes('tour'), menus = process.argv.includes('menus')
+  // Flight checks start at the launch prompt. Tour and menu checks exercise
+  // the actual first visit with empty storage.
+  const setup = !tour && !menus && await p.addInitScript(key => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ tourIntros: [0] }))
+  }, storageKey)
   const r = await p.goto(url)
+  if (setup) await setup.dispose()
   assert.ok(r.ok())
+  await p.waitForSelector('.title [data-continue]')
+  if (menus) return (await import('./tests/menus-browser.js')).default(p, url)
+  if (tour) return (await import('./tests/tour-browser.js')).default(p)
+  await p.keyboard.press('Enter')
   await p.waitForSelector('#count:text("0 / 8")')
-  if (process.argv.includes('menus')) return (await import('./tests/menus-browser.js')).default(p, url)
   if (process.argv.includes('free')) return (await import('./tests/free-browser.js')).default(p)
-  if (process.argv.includes('tour')) return (await import('./tests/tour-browser.js')).default(p)
   if (process.argv.includes('thermal')) return (await import('./tests/thermal-browser.js')).default(p)
   const localShots = delivery || french || process.argv.includes('clouds')
   if (localShots) {

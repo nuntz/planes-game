@@ -23,8 +23,12 @@ export const openings = {
   ],
 }
 
-export function chapterOpening(chapter, id, seen) {
-  if (id !== chapterFlights[chapter][0].id || seen?.includes(chapter)) return
+export function chapterOpening(s, save) {
+  const chapter = missions[s.id]?.region.id
+  if (chapter == null || s.lesson || s.attack || s.targetTime || save.records[s.id]) return
+  if (s.id !== chapterFlights[chapter][0].id || save.tourIntros?.includes(chapter)) return
+  // A launch can be parked. A trace can start before the clock ticks.
+  if (s.time !== 0 || s.progress || s.penalty || s.crashes || s.done || s.takeoff || s.parkedTime || s.trace?.frames?.length) return
   return openings[chapter] ? 'scene' : 'card'
 }
 

@@ -85,6 +85,8 @@ export default async function tour(page) {
   }
 
   await press('m')
+  await press('ArrowDown')
+  await press('Enter')
   await visible('.tour')
   const story = () => page.locator('.chapterStory p').allTextContents()
   assert.deepEqual(await story(), [chapters[0][1]])
@@ -110,9 +112,19 @@ export default async function tour(page) {
   assert.equal(await text('#skip'), 'Any key to skip')
   assert.ok(await page.isHidden('#hud'))
   assert.equal((await read()).flight.time, 0)
+  // A software-rendered frame can outlast the tower call's timeout.
+  await page.evaluate(() => {
+    const toast = document.getElementById('toast')
+    const observer = new MutationObserver(() => {
+      if (!toast.textContent) return
+      window.firstCall = toast.textContent
+      observer.disconnect()
+    })
+    observer.observe(toast, { childList: true })
+  })
   await press('Escape')
   await visible('#clock')
-  assert.ok((await text('#toast')).includes(chapters[0][2]))
+  assert.ok((await page.evaluate(() => window.firstCall)).includes(chapters[0][2]))
   assert.deepEqual((await read()).tourIntros, [0])
   await press('h')
   await click('[data-select="55"]')
@@ -130,7 +142,8 @@ export default async function tour(page) {
   assert.deepEqual((await read()).tourIntros, [0])
 
   await checkOpening(page, folder, read, desktop, phone)
-  await seed({ flight: approach(0), records: {}, tourIntros: [0] }, 'Enter')
+  await seed({ flight: approach(0), records: {} }, 'Enter')
+  assert.equal((await read()).tourIntros, undefined)
   await visible('[data-next]')
   assert.match(await text('[data-next]'), /Next flight · Bay Patrol/)
   assert.ok((await text('.complete')).includes(chapters[0][3]))
@@ -393,8 +406,10 @@ export default async function tour(page) {
 async function checkOpening(page, folder, read, desktop, phone) {
   await page.addInitScript(key => {
     if (!sessionStorage.openingTest) return
+    const seed = sessionStorage.openingTest
     delete sessionStorage.openingTest
-    localStorage.setItem(key, JSON.stringify({ records: {}, quality: 'high', language: 'fr', audio: false }))
+    if (seed === 'empty') localStorage.clear()
+    else if (seed !== 'reload') localStorage.setItem(key, seed)
     const request = requestAnimationFrame.bind(window)
     let stamp = 1000
     const queue = []
@@ -405,11 +420,17 @@ async function checkOpening(page, folder, read, desktop, phone) {
       return new Promise(resolve => request(() => request(() => resolve())))
     }
   }, storageKey)
-  await page.evaluate(() => { sessionStorage.openingTest = '1' })
-  await page.reload()
-  await page.waitForSelector('#hud', { state: 'attached' })
   const draw = ms => page.evaluate(ms => window.draw(ms), ms)
-  await draw(0)
+  async function load(seed) {
+    await page.evaluate(seed => { sessionStorage.openingTest = seed }, seed)
+    await page.reload()
+    await page.waitForSelector('#hud', { state: 'attached' })
+    await draw(0)
+    await page.waitForSelector('.title [data-continue]')
+  }
+  await checkContinue(page, load, draw, read)
+  await page.setViewportSize(desktop)
+  await load(JSON.stringify({ records: {}, quality: 'high', language: 'fr', audio: false }))
   await page.evaluate(() => document.fonts.ready)
   await page.keyboard.press('m')
   await page.click('[data-choice=tour]')
@@ -459,4 +480,77 @@ async function checkOpening(page, folder, read, desktop, phone) {
   assert.deepEqual(after.tourIntros, [0])
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize(desktop)
+}
+
+// Inspect the first activation separately. A second Enter would skip the
+// opening and make a direct jump to the controls look like a passing test.
+async function checkContinue(page, load, draw, read) {
+  await page.setViewportSize({ width: 640, height: 360 })
+  const completed = JSON.stringify({ records: records(6), flight: null, tourIntros: [0] })
+  for (const chapter of [0, 1]) {
+    for (const device of ['mouse', 'keyboard', 'touch', 'gamepad']) {
+      for (const main of [false, true]) {
+        const label = [chapter + 1, device, main ? 'main' : 'title'].join(' ')
+        await load(chapter ? completed : 'empty')
+        if (device === 'gamepad') await page.evaluate(() => {
+          const buttons = Array.from({ length: 17 }, () => ({ pressed: false }))
+          navigator.getGamepads = () => [{ index: 0, mapping: 'standard', axes: [0, 0, 0, 0], buttons }]
+          window.button = async index => {
+            buttons[index].pressed = true
+            await window.draw(0)
+            buttons[index].pressed = false
+            await window.draw(0)
+          }
+        })
+        async function activate(selector, menu = false) {
+          if (device === 'gamepad') return page.evaluate(i => window.button(i), menu ? 1 : 0)
+          if (device === 'keyboard') return page.keyboard.press(menu ? 'm' : 'Enter')
+          if (device === 'touch') return page.tap(selector)
+          return page.click(selector)
+        }
+        await draw(1000)
+        if (main) await activate('.title .secondary', true)
+        assert.ok(await page.isHidden('#opening'), label)
+        assert.deepEqual((await read()).tourIntros, chapter ? [0] : undefined, label)
+        await activate(main ? '[data-choice=continue]' : '[data-continue]')
+        await draw(0)
+        assert.ok(await page.isHidden('#hud'), label)
+        const before = await read()
+        assert.equal(before.flight.id, chapter * 6, label)
+        assert.equal(before.flight.time, 0, label)
+        assert.equal(before.flight.trace, undefined, label)
+        if (chapter) {
+          assert.equal(await page.innerText('.intro p'), chapters[1][1], label)
+          assert.deepEqual(before.tourIntros, [0])
+          await activate('[data-intro]')
+          await draw(0)
+          assert.ok(await page.isVisible('#launch'), label)
+          await activate('#world')
+        } else {
+          assert.equal(await page.innerText('#caption'), openings[0][0].caption, label)
+          if (main) await activate('#opening')
+          else await draw(11000)
+        }
+        await draw(0)
+        assert.ok(await page.isVisible('#clock'), label)
+        assert.equal(await page.innerText('#clock b'), '0:00.0', label)
+        await page.keyboard.press('p')
+        const after = await read()
+        assert.equal(after.flight.time, 0, label)
+        assert.deepEqual(after.tourIntros, chapter ? [0, 1] : [0], label)
+        console.log('Continue', label, 'passed')
+      }
+    }
+  }
+  // Reload before taking control, then reload again during the scene.
+  await load('empty')
+  await load('reload')
+  await page.keyboard.press('Enter')
+  await draw(0)
+  assert.ok(await page.isVisible('#caption'))
+  await load('reload')
+  await page.keyboard.press('Enter')
+  await draw(0)
+  assert.ok(await page.isVisible('#launch'))
+  assert.equal((await read()).flight.time, 0)
 }

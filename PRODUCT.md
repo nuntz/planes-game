@@ -22,14 +22,14 @@ It succeeds when a first-time player gets into the air and through the first cou
 
 Four claims, all confirmed by the owner:
 
-- **Instant and offline.** No account or download. The first visit opens in the air over Azure Bay. The hosted game installs as an app and plays offline, and the build also produces the complete game as a single HTML file.
+- **Instant and offline.** No account or download. The first visit opens on the title screen over Azure Bay. The hosted game installs as an app and plays offline, and the build also produces the complete game as a single HTML file.
 - **A world worth exploring.** Nine regions with their own landscapes, wildlife, weather, day and night, landmarks and postcards reward wandering as well as racing.
 - **Arcade ease, real depth.** Assisted flight is forgiving. Manual flight adds stalls, trim, crosswinds and energy management, and gliders climb on thermals.
 - **A fleet to collect.** 67 aircraft, each with its own cockpit, handling and engine sound, are earned by playing.
 
 ## Operating Context
 
-- **First visit:** First Flight opens in the air. One key, tap, drag or controller button starts it. Flight school is offered but optional.
+- **First visit:** The title screen focuses Continue. First Flight starts with a skippable view of three jets crossing Azure Bay. Flight school is offered but optional.
 - **Later visits:** the title screen focuses Continue, which resumes the saved flight. The main menu leads to every mode.
 - **Interruptions are normal.** Sessions are short. Flights, clock and weather are saved, and quitting to the menu keeps the current flight.
 - **Devices:** phones, tablets and computers, in portrait and landscape, in a browser tab, fullscreen or installed.

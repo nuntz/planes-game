@@ -59,7 +59,7 @@ import { storageKey } from './backup.js'
 import { platform } from './platform.js'
 import { gameUpdates } from './updates.js'
 
-let restoring = false, returning = false
+let restoring = false
 const save = {
   plane: 0,
   records: {},
@@ -81,7 +81,6 @@ const save = {
 }
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey))
-  returning = !!(saved?.flight || saved?.lesson || saved?.records)
   migrateSky(saved)
   Object.assign(save, saved)
 } catch {}
@@ -299,16 +298,29 @@ function holdBack() {
   place = 1
 }
 
-function open(name, index) {
+function open(name, index, departure) {
+  // All routes back to the controls close the menu here. A new departure
+  // stays pending until the pilot accepts the card, so Back keeps the save.
+  let intro
+  if (!name) {
+    const flight = departure ?? s
+    if (missions[flight.id] && !flight.targetTime && !flight.attack && !openFlight(save.records, flight.id)) {
+      // A pre-Tour checkpoint may be on a route the pilot hasn't reached yet.
+      name = mainOrigin ? 'main' : 'tour'
+    } else {
+      intro = chapterOpening(flight, save)
+      if (intro === 'card') {
+        mainOrigin ||= 'continue'
+        return open('intro', { chapter: missions[flight.id].region.id, departure, back: panel })
+      }
+      if (departure) commitLaunch(departure)
+    }
+  }
   const previous = panel
   const returningToParent = name && name === parentMenu
   if (name !== previous) {
     const children = { logbook: ['album', 'replays', 'credits'], hangar: ['paint', 'trails'], settings: ['tuning'] }
     parentMenu = children[previous]?.includes(name) ? previous : undefined
-  }
-  if (!name && missions[s.id] && !s.targetTime && !s.attack && !openFlight(save.records, s.id)) {
-    // A pre-Tour checkpoint may be on a route the pilot hasn't reached yet.
-    name = mainOrigin ? 'main' : 'tour'
   }
   if (s.lesson && name && !mainOrigin && !['main', 'title', 'challenge', 'tuning', 'modeChange'].includes(name)) name = 'pause'
   if (['free', 'tour', 'challenges'].includes(name)) {
@@ -329,7 +341,7 @@ function open(name, index) {
     if (mainOrigin && save.lesson) s = save.lesson
     index = mainOrigin || 'continue'
     mainOrigin = ''
-  } else if (!name) mainOrigin = ''
+  } else if (!name || name === 'title') mainOrigin = ''
   const home = name === 'main' || name === 'title'
   if (name === 'title' && !device && matchMedia('(pointer: coarse)').matches) useDevice('touch')
   if (home || panel === 'main' || panel === 'title' || name === 'challenge') painted = false
@@ -348,7 +360,7 @@ function open(name, index) {
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
   panel = name
-  syncAudio()
+  if (intro !== 'scene') syncAudio()
   selection = index ?? (name === 'album' ? 0 : s.plane)
   if (name === 'school') {
     const next = mainOrigin && syllabus.find(id => save.school?.[id] == null)
@@ -407,6 +419,10 @@ function open(name, index) {
     const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'graduate'].includes(panel)
     if (home || panel === 'intro' || panel === 'ending' || (panel === 'pause' && selection === 'flight') ||
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
+  } else if (intro === 'scene') {
+    // Persist the chosen flight at time zero together with the seen flag.
+    markIntro(missions[s.id].region.id)
+    playOpening(false)
   } else focusFlight()
   persist()
   holdBack()
@@ -426,45 +442,43 @@ function tourSky(setup, id) {
   if (hour != null) setup.dayTime = dayLength * (hour % 24) / 24
 }
 function start(id, plane = s.plane, target) {
-  if (!target && !openFlight(save.records, id)) return open('tour')
-  const intro = panel === 'tour' && chapterOpening(draft.region, id, save.tourIntros)
-  if (intro === 'card') return open('intro', draft.region)
+  // Unversioned links and retries of old checkpoints keep their original route.
+  const courseVersion = panel === 'challenge' ? selection.courseVersion ?? 1
+    : !draft && id === s.id ? s.courseVersion ?? 1 : missions[id].courseVersion
+  const flight = launch(id, plane, courseVersion)
+  if (target || save.records[id] || panel === 'challenges') flight.attack = true
+  if (target) flight.targetTime = target
+  open('', undefined, flight)
+}
+function commitLaunch(flight) {
+  const { id, targetTime } = flight
   if (draft && missions[id].hour == null) applySky()
   if (panel === 'challenges') save.pace = draft.pace
   $('toast').textContent = ''
   // Introduce each weather system on a new route. A restart, challenge
   // or return to a completed route keeps the pilot's chosen forecast.
-  if (missions[id].hour == null && !draft && !save.records[id] && id !== s.id && !target) tourSky(save, id)
-  // Unversioned links and retries of old checkpoints keep their original route.
-  const courseVersion = panel === 'challenge' ? selection.courseVersion ?? 1
-    : !draft && id === s.id ? s.courseVersion ?? 1 : missions[id].courseVersion
-  s = launch(id, plane, courseVersion)
-  if (target || save.records[id]) s.attack = true
-  if (target) s.targetTime = target
+  if (missions[id].hour == null && !draft && !save.records[id] && id !== s.id && !targetTime) tourSky(save, id)
+  s = flight
   if (courseFor(s).convoy && !s.attack && save.supplyPath) s.supplyPath = save.supplyPath
   ghost = paceGhost(id, s.courseVersion)
   ready = true
   orbit = 0
-  if (intro === 'scene') playOpening(false)
-  else open('')
+}
+
+function markIntro(chapter) {
+  save.tourIntros ??= []
+  save.tourIntros.push(chapter)
 }
 
 // Only the disposable pose is passed to the renderer (gear, traffic, etc.).
 // A manual viewing keeps even the Tour panel and its scroll position alive.
 function playOpening(replay) {
-  const pose = launch(chapterFlights[draft.region][0].id, draft.plane)
-  const light = conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft))
-  opening = { shots: openings[draft.region], pose, light, replay, time: 0 }
-  if (replay) {
-    clear()
-    syncAudio()
-  } else {
-    // Save the launch at time zero before showing the scene. A reload
-    // resumes there with the chosen aircraft and forecast.
-    save.tourIntros ??= []
-    save.tourIntros.push(draft.region)
-    open('')
-  }
+  const chapter = replay ? draft.region : missions[s.id].region.id
+  const pose = replay ? launch(chapterFlights[chapter][0].id, draft.plane) : launch(s.id, s.plane, s.courseVersion)
+  const light = replay ? conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft)) : sky
+  opening = { shots: openings[chapter], pose, light, replay, time: 0 }
+  clear()
+  syncAudio()
   $('overlay').hidden = $('hud').hidden = $('world').inert = true
   allowZoom(false)
   $('opening').hidden = false
@@ -696,7 +710,7 @@ $('overlay').addEventListener('pointermove', (e) => {
 
 function resumeFlight() {
   open('')
-  if (!panel) go()
+  if (!panel && !opening) go()
 }
 // Coming from a menu, hold an airborne plane until the player takes the controls.
 function continueFlight() {
@@ -707,7 +721,7 @@ function continueFlight() {
     return open('ending', regions.length - 1)
   }
   open('')
-  if (panel) return
+  if (panel || opening) return
   if (s.parked || s.lesson || s.unloading) go()
   else ready = true
 }
@@ -773,9 +787,9 @@ document.addEventListener('click', (e) => {
   }
   if ('watch' in data) return playOpening(true)
   if ('intro' in data) {
-    save.tourIntros ??= []
-    save.tourIntros.push(selection)
-    return start(chapterFlights[selection][0].id, draft.plane)
+    markIntro(selection.chapter)
+    if (selection.departure) return open('', undefined, selection.departure)
+    return continueFlight()
   }
   if ('ending' in data) {
     delete s.ending
@@ -1274,6 +1288,7 @@ function togglePause(back = true) {
   if (panel === 'modeChange') return finishModeChange(false)
   if (panel === 'free' && draft.fromHangar) return returnToHangar()
   if (parentMenu) return open(parentMenu)
+  if (panel === 'intro') return open(selection.back === 'title' ? 'title' : backPanel())
   if (panel === 'ending') return $('overlay').querySelector('.primary').click()
   if (panel === 'main') return open('title')
   if (mainOrigin) return open(backPanel())
@@ -1734,7 +1749,7 @@ addEventListener('popstate', () => {
   else togglePause()
   holdBack()
 })
-if (!offerChallenge() && returning) open('title')
+if (!offerChallenge()) open('title')
 requestAnimationFrame((t) => {
   frame(t)
   $('loading').finish()

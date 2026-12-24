@@ -54,7 +54,7 @@ try {
   }, storageKey)
   const url = server.resolvedUrls.local[0]
   await page.goto(url)
-  await page.waitForSelector('#launch')
+  await page.waitForSelector('.title')
   const args = process.argv.slice(2)
   let path
   for (const arg of args.length ? args : [34,35,'legacy','link','race',39,36,30,33,32,37,38,31,40,41]) {

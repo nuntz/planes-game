@@ -59,7 +59,7 @@ try {
     }
   }, storageKey)
   await page.goto(server.resolvedUrls.local[0])
-  await page.waitForSelector('#launch')
+  await page.waitForSelector('.title')
   const args = process.argv.slice(2)
   for (const arg of args.length ? args : [6, 9, 12, 15, 10, 11, 13, 17, -6, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29]) {
     if (String(arg).endsWith('.json')) {
