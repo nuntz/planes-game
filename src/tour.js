@@ -13,7 +13,7 @@ export const chapters = [
   ],
   [
     "Trade winds",
-    "The breeze is picking up over the dunes. You’ll fly with the dune pilots and race their champion.",
+    "The club has sent you east to fly with the dune pilots. The breeze is picking up just in time for your race against their champion.",
     "Stay low over the dunes. Look for the red sails of The Scarlet Gull.",
     "The dune pilots are circling. Round them up.",
     "Roll twice, then take a breather.",
@@ -43,7 +43,7 @@ export const chapters = [
   ],
   [
     "Smoke on the horizon",
-    "At sunset the tower sends you out over the sea to check the route back to Copper Canyon.",
+    "At sunset, you spot smoke on the horizon above the Caldera. The tower sends you out over the sea to check the route back to Copper Canyon.",
     "Cross the sea to Copper Narrows. Stay on this frequency.",
     "The ash is dropping. Find a way out along the river.",
     "One last rehearsal. Keep the radio on.",
@@ -96,7 +96,7 @@ export const ending = "The silver plane lands beside you. Its pilot founded the 
 
 // Keep the six tower calls at indices 2–7 in each chapter.
 export const closings = [
-  "You’ve earned your stripes over the bay. The club is sending you east to fly with the dune pilots.",
+  "You’ve earned your stripes over the bay.",
   "You raced the champion all the way to Sunset Keys. Back on the ground, the dune pilots are wondering who’ll lead the airshow.",
   "You brought the squadron home in the rain. The silver plane that gave you the slip was circling the field as you landed.",
   "This time you kept up. After the last figure eight, the silver pilot gave you a wing wave and headed for the Caldera.",

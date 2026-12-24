@@ -181,9 +181,22 @@ test('both catalogues cover story prompts and the intro and preview leave the si
   assert.doesNotMatch(chapters[2].join(' '), /silver/i)
   assert.match(closings[2], /silver plane/i)
   assert.match(closings[3], /Caldera/)
-  assert.doesNotMatch(chapters[4][1], /Caldera|ash|eruption/i)
   assert.match(closings[4], /airshow is called off/i)
   assert.doesNotMatch(chapters[5][1], /airshow/i)
+})
+
+test('the eastbound assignment opens chapter 2 and chapter 5 hints at smoke without giving away the eruption', () => {
+  for (const [lang, east, smoke, spoilers] of [
+    [null, /east.*dune pilots/i, /smoke.*horizon.*Caldera/i, /ash|eruption|airshow/i],
+    [fr, /à l’est.*pilotes des dunes/i, /fumée.*horizon.*Caldeira/i, /cendres|éruption|spectacle aérien/i],
+    [es, /al este.*pilotos de las dunas/i, /humo.*horizonte.*Caldera/i, /ceniza|erupción|espectáculo aéreo/i],
+  ]) {
+    const text = line => lang ? lang[line] : line
+    assert.doesNotMatch(text(closings[0]), /dun[ea]/i)
+    assert.match(text(chapters[1][1]), east)
+    assert.match(text(chapters[4][1]), smoke)
+    assert.doesNotMatch(text(chapters[4][1]), spoilers)
+  }
 })
 
 test('the eruption holds the aircraft, survives a checkpoint and changes the world only on completion', () => {
