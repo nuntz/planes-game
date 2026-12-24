@@ -1,5 +1,5 @@
 import { tr, language, languageNames, decimal, coins } from './i18n.js'
-import { regions, missions, regionAt } from './world.js'
+import { regions, courseFor, missions, regionAt } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
 import { nextFlight, starCount } from './tour.js'
@@ -25,7 +25,7 @@ const entries = [
 
 export function flightName(s) {
   return s.lesson ? 'Flight school' : s.unloading ? 'Delivered' : s.delivery ? 'Delivery'
-    : s.thermal ? 'Thermal climb' : s.run ? 'Flyby Run' : missions[s.id]?.name ?? 'Free flight'
+    : s.thermal ? 'Thermal climb' : s.run ? 'Flyby Run' : courseFor(s)?.name ?? 'Free flight'
 }
 
 function locationLine(s) {
@@ -38,9 +38,9 @@ export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.
 export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')}</p>` : ''
 export const powerNotice = substitute => substitute
   ? `<p class="minor">${tr('Gliders have no engine. You’ll fly Bluebird.')}</p>` : ''
-export const progress = (s) => Math.floor(s.progress) + ' / ' + missions[s.id].goal
+export const progress = (s) => Math.floor(s.progress) + ' / ' + courseFor(s).goal
 const detail = (s) => tr(flightName(s)) + ' · ' +
-  (missions[s.id] ? tr(missions[s.id].unit) + ' ' + progress(s) : locationLine(s))
+  (courseFor(s) ? tr(courseFor(s).unit) + ' ' + progress(s) : locationLine(s))
 export const skyLabel = (sky) => fmt(sky.hour * 60).padStart(5, '0') + ' · ' + tr(sky.name)
 
 // The display flight has its own clock, traffic and sky. Never advance a
@@ -104,7 +104,7 @@ export function summary(key, s, save) {
   const runways = ['Runways', save.visited.length + ' / ' + regions.length]
   const planes = ['Planes', fleetSize(save) + ' / ' + fleet.length]
   const flights = ['Flights', Object.keys(records).length + ' / ' + missions.length]
-  const mission = missions[s.id]
+  const mission = courseFor(s)
   const sky = conditions(save, {}, pinnedSky(s, save))
   const next = nextFlight(records)
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')

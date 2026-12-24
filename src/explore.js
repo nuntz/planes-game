@@ -1,5 +1,5 @@
 import { conditions, dayLength, weatherLength, forecast } from './weather.js'
-import { bearing, clamp, dist, fields, height, hillSites, missions, random, regions, settlements, turn } from './world.js'
+import { bearing, clamp, dist, fields, height, hillSites, courseFor, random, regions, settlements, turn } from './world.js'
 
 // The navigation point is above the model so following a clue always
 // leads to an aerial view, including at the two mountain summits.
@@ -142,7 +142,7 @@ function spawn(s, save, sky) {
     rng = random(log.seed)
   // A circuit can fit entirely inside the horizon. Put the first group
   // in view beside the outbound leg before the player starts flying.
-  const mission = missions[s.id]
+  const mission = courseFor(s)
   const outbound = mission && !s.time
   const eta = outbound ? 2000 / s.speed : clamp(4300 / s.speed, 40, 120)
   const predict = (seconds) =>
@@ -285,7 +285,7 @@ export function explore(s, save, sky) {
     )
       log.events.splice(i, 1)
   }
-  if ((s.y > 95 || (!s.time && missions[s.id])) && s.time >= log.next && !log.events.length)
+  if ((s.y > 95 || (!s.time && courseFor(s))) && s.time >= log.next && !log.events.length)
     spawn(s, save, sky)
   for (const e of log.events) {
     if (e.when === 'wet') e.intensity = clamp(sky.rain * 2.7) * (1 - sky.night)

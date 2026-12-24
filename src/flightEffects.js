@@ -9,7 +9,7 @@ import { fixedGear } from './planes.js'
 const rim = new T.TorusGeometry(1, 0.062, 24, 160)
 const bloom = new T.RingGeometry(0.79, 1.21, 128)
 function gateColor(action) {
-  return action === 'roll' ? 0xff3389 : action === 'boost' ? 0x00dcff : 0xffbe10
+  return action === 'roll' ? 0xff3389 : action === 'boost' ? 0x00dcff : action === 'parcel' ? 0x45ffa2 : 0xffbe10
 }
 
 export function ring(action, active) {

@@ -1,3 +1,4 @@
+import { chart } from './courses.js'
 import { carve, caldera, volcano, reach } from './watersheds.js'
 import { cascadeLevel } from './cascades.js'
 import { highlands } from './highlands.js'
@@ -161,6 +162,7 @@ export const types = [
   ['Pursuit', 'Stay within 180 m of the lead plane', 'Seconds'],
   ['Sprint', 'Boost through blue rings with Shift', 'Rings'],
   ['Grand tour', 'Mix rolls and boosts on a long circuit', 'Rings'],
+  ['Airdrop', 'Level your wings at the parcel markers', 'Rings'],
 ]
 const titles = [
   ['First Flight', 'Bay Patrol', 'Sky Dancers', 'Slipstream', 'Cove Rush', 'Azure Classic'],
@@ -173,34 +175,38 @@ const titles = [
   ['Summit Run', 'Peak Patrol', 'High Wire', 'Air Thin', 'Snow Streak', 'Alpine Crown'],
   ['Lilac Laps', 'Purple Martins', 'Violet Spin', 'Afterglow', 'Cape Escape', 'Plane Perfection'],
 ]
-export const missions = regions.flatMap((region, i) =>
-  types.map(([type, description, unit], kind) => {
-    let id = i * 6 + kind,
-      route = []
-    if (!id) {
-      route = [
-        [0, 280, 785],
-        [-45, 261, 425],
-        [-128, 236, 36],
-        [-140, 224, -410],
-        [18, 245, -818],
-        [345, 321, -1110],
-        [791, 410, -1260],
-        [1170, 551, -1120],
-      ].map(([x, y, z]) => ({ x, y, z }))
-    } else {
-      const count = [21, 16, 22, 26, 23, 32][kind],
-        radius = [2040, 1850, 1940, 1900, 2100, 2440][kind]
-      for (let j = 0; j < count; j++) {
-        let t = (j / count) * TAU * (id % 2 ? -1 : 1),
-          a = t + id * 1.187
-        let rad = radius + Math.sin(t * 3 + id) * [320, 370, 240, 160, 300, 280][kind]
-        let x = region.x + Math.cos(a) * rad,
-          z = region.z + Math.sin(a) * rad * (kind === 5 ? 1 : 0.89)
-        let y = kind === 3 ? 520 : 140 + 80 * Math.sin(4 * a) + [0, 80, 255, 0, 35, 90][kind]
-        route.push({ x, y, z })
-      }
+function mission(region, slot, revised) {
+  const i = region.id, id = i * 6 + slot
+  const plan = revised && chart(id, region)
+  const kind = plan ? plan.kind : slot
+  const [type, description, unit] = types[kind]
+  let route = plan?.route
+  if (!id) {
+    route = [
+      [0, 280, 785],
+      [-45, 261, 425],
+      [-128, 236, 36],
+      [-140, 224, -410],
+      [18, 245, -818],
+      [345, 321, -1110],
+      [791, 410, -1260],
+      [1170, 551, -1120],
+    ].map(([x, y, z]) => ({ x, y, z }))
+  } else if (!plan) {
+    route = []
+    const count = [21, 16, 22, 26, 23, 32][kind],
+      radius = [2040, 1850, 1940, 1900, 2100, 2440][kind]
+    for (let j = 0; j < count; j++) {
+      let t = (j / count) * TAU * (id % 2 ? -1 : 1),
+        a = t + id * 1.187
+      let rad = radius + Math.sin(t * 3 + id) * [320, 370, 240, 160, 300, 280][kind]
+      let x = region.x + Math.cos(a) * rad,
+        z = region.z + Math.sin(a) * rad * (kind === 5 ? 1 : 0.89)
+      let y = kind === 3 ? 520 : 140 + 80 * Math.sin(4 * a) + [0, 80, 255, 0, 35, 90][kind]
+      route.push({ x, y, z })
     }
+  }
+  if (!plan) {
     // Keep the Trade Winds gates above the mast throughout the Scarlet Gull's orbit.
     if (id === 6) {
       route[16].y = 230
@@ -210,60 +216,81 @@ export const missions = regions.flatMap((region, i) =>
     // the southern terrace so there's room to follow on either wing.
     if (id === 13) route[2].y = route[3].y = 945
     if (id === 15) for (const j of [13, 14, 15]) route[j].z += 200
-    const first = route[0],
-      hd = id ? bearing(first, route[1]) : 0
-    const start = { x: first.x - Math.sin(hd) * 315, y: first.y, z: first.z + Math.cos(hd) * 315 }
-    // Build a climb envelope from ridges between gates, then propagate in both directions.
-    const path = [start, ...route]
-    if (kind === 3) path.push(first)
+  } else {
+    // Clear the structures as well as the ground beneath each pass.
+    const site = hillSites[['', '', 'temple', '', 'rocket', 'mill', '', 'castle', 'stars'][i]]
+    for (const p of route) {
+      if (site && Math.hypot(site.x - p.x, site.z - p.z) < 580)
+        p.y = Math.max(p.y, site.base + 300)
+      if (i === 1 && Math.hypot(p.x - 8020, p.z + 1320) < 580) p.y = Math.max(225, p.y)
+    }
+  }
+  const first = route[0],
+    hd = id ? bearing(first, route[1]) : 0
+  const start = { x: first.x - Math.sin(hd) * 315, y: first.y, z: first.z + Math.cos(hd) * 315 }
+  // Build a climb envelope from ridges between gates, then propagate in both directions.
+  const path = [start, ...route]
+  if (kind === 3) path.push(first)
+  for (let j = 1; j < path.length; j++) {
+    const a = path[j - 1],
+      b = path[j]
+    for (let k = 0; k <= 16; k++) {
+      let x = mix(a.x, b.x, k / 16),
+        z = mix(a.z, b.z, k / 16)
+      const floor =
+        Math.max(height(x, z), height(x + 65, z), height(x - 65, z), height(x, z + 65), height(x, z - 65)) +
+        (kind === 1 ? 185 : 133)
+      a.y = Math.max(a.y, floor - 7 * k)
+      b.y = Math.max(b.y, floor - 7 * (16 - k))
+    }
+  }
+  for (let pass = 0; pass < 4; pass++) {
     for (let j = 1; j < path.length; j++) {
-      const a = path[j - 1],
-        b = path[j]
-      for (let k = 0; k <= 16; k++) {
-        let x = mix(a.x, b.x, k / 16),
-          z = mix(a.z, b.z, k / 16)
-        const floor =
-          Math.max(height(x, z), height(x + 65, z), height(x - 65, z), height(x, z + 65), height(x, z - 65)) +
-          (kind === 1 ? 185 : 133)
-        a.y = Math.max(a.y, floor - 7 * k)
-        b.y = Math.max(b.y, floor - 7 * (16 - k))
-      }
+      let a = path[j - 1],
+        b = path[j],
+        d = Math.hypot(a.x - b.x, a.z - b.z) * 0.29
+      b.y = Math.max(b.y, a.y - d)
+      a.y = Math.max(a.y, b.y - d)
     }
-    for (let pass = 0; pass < 4; pass++) {
-      for (let j = 1; j < path.length; j++) {
-        let a = path[j - 1],
-          b = path[j],
-          d = Math.hypot(a.x - b.x, a.z - b.z) * 0.29
-        b.y = Math.max(b.y, a.y - d)
-        a.y = Math.max(a.y, b.y - d)
-      }
-      path.reverse()
-    }
-    if (kind === 3) path.pop()
-    const length = route.reduce((l, p, j) => l + dist(path[j], p), 0)
-    route.forEach((p, j) => {
-      p.heading = bearing(path[j], route[j + 1] || p)
-      p.action =
-        (kind === 2 || kind === 5) && j % 3 === 1
-          ? 'roll'
-          : (kind === 4 || kind === 5) && j % 3 === 2
-            ? 'boost'
-            : ''
-    })
-    return {
-      name: titles[i][kind],
-      id,
-      kind,
-      region,
-      type,
-      unit,
-      description,
-      route,
-      start,
-      hd,
-      length,
-      radius: kind === 1 ? 78 : id === 0 ? 52 : Math.max(49, 78 - i * 3),
-      goal: kind === 3 ? 90 + i * 8 : route.length,
-    }
-  }),
-)
+    path.reverse()
+  }
+  if (kind === 3) path.pop()
+  const length = route.reduce((l, p, j) => l + dist(path[j], p), 0)
+  route.forEach((p, j) => {
+    p.heading = bearing(path[j], route[j + 1] || p)
+    p.action ??=
+      (kind === 2 || kind === 5) && j % 3 === 1
+        ? 'roll'
+        : (kind === 4 || kind === 5) && j % 3 === 2
+          ? 'boost'
+          : ''
+  })
+  return {
+    name: titles[i][slot],
+    courseVersion: revised ? 2 : undefined,
+    escorts: revised && ({ 48: 2, 50: 4, 52: 6, 53: 8 })[id],
+    id,
+    kind,
+    region,
+    type,
+    unit,
+    description,
+    route,
+    start,
+    hd,
+    length,
+    radius: kind === 1 ? 78 : id === 0 ? 52 : Math.max(49, 78 - i * 3),
+    goal: plan ? plan.goal : kind === 3 ? 90 + i * 8 : route.length,
+  }
+}
+
+export const missions = regions.flatMap(r => titles[r.id].map((_, slot) => mission(r, slot, r.id > 0)))
+
+// Old checkpoints, replays and shared times still refer to the original
+// course. Only build its terrain envelope when someone actually flies it.
+const original = []
+export function courseFor({ id, courseVersion }) {
+  const current = missions[id]
+  if (!current?.courseVersion || courseVersion === current.courseVersion) return current
+  return original[id] ??= mission(current.region, id % 6, false)
+}

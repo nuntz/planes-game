@@ -1,5 +1,5 @@
 import { stars } from './stars.js'
-import { tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult } from './tourUI.js'
+import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
 import { credits, logbook } from './logbookUI.js'
 import { achievements, collected } from './logbook.js'
@@ -10,7 +10,7 @@ import { valleys, volcano } from './watersheds.js'
 import { board, courierProgress, receipt, paintShop, smokeShop } from './courierMenus.js'
 import { briefing, graduation } from './schoolUI.js'
 import { livery } from './deliveries.js'
-import { regions, missions, fields } from './world.js'
+import { regions, courseFor, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { freePanel, refreshSetup } from './freeFlightUI.js'
@@ -378,7 +378,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
         </div>
       </div>`
   } else if (panel === 'complete') {
-    const m = missions[s.id],
+    const m = courseFor(s),
       result = score(s)
     const finale = Object.keys(save.records).length === missions.length && earned
     const best = records[s.id]
@@ -412,7 +412,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
    </div>
    ${collected(save) ? `<button class="secondary" data-panel="credits">★ ${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
    <button class="primary" ${finale ? 'data-finish' : `data-launch="${m.id}"`}>${finale ? tr('Free flight with {plane}', { plane: fleet[s.id + 3].name }) : tr('Retry')} ${icon('arrow')}</button>
-   ${s.unranked ? '' : shareButton('flight', m.id, result.time, s.manual)}
+   ${s.unranked ? '' : shareButton('flight', m.id, result.time, s.manual, s.courseVersion ?? 1)}
    ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
    <div class="pair"><button class="secondary" data-panel="tour">${tr('Tour')}</button><button class="secondary" data-attack="${m.id}">${tr('Challenges')}</button></div></div>`
   } else {
@@ -430,6 +430,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       { start: fields[selection.from], route: [...(selection.leg?.markers ?? []), fields[selection.to]] },
       s,
     )
+  if (panel === 'tour') drawCourse(host.querySelector('[data-course]'))
   if (panel === 'school') showPlane(0, wallet.equipped, true)
   if (panel === 'paint') showPlane(selection.plane, selection.id)
   if (panel === 'free') {

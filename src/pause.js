@@ -1,6 +1,6 @@
 import { tr, language, languageNames } from './i18n.js'
 import { fleet } from './planes.js'
-import { missions, regions, regionAt } from './world.js'
+import { courseFor, regions, regionAt } from './world.js'
 import { times, weatherPresets, conditions, pinnedSky } from './weather.js'
 import { flightClock } from './flight.js'
 import { ringCourse } from './racing.js'
@@ -51,7 +51,7 @@ function resume(s) {
 }
 
 function flight(s, sky, camera, input) {
-  const mission = missions[s.id]
+  const mission = courseFor(s)
   const job = s.delivery
   const region = job ? regions[job.to] : regionAt(s.x, s.z)
   const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : s.thermal ? s.thermal.gain + ' m' : ''
@@ -137,7 +137,7 @@ export function settings(s, save, hasGhost, home = false) {
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
-    ${ringCourse(missions[s.id]) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
+    ${ringCourse(courseFor(s)) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
     <div class="conditions pitch platform" id="displayOptions" hidden>
       <span>${tr('Display')}</span><div>
         <button id="fullscreen" hidden></button>
@@ -218,7 +218,7 @@ function tuning(s, save, device) {
         ...(s.lesson
           ? []
           : [
-              ...(missions[s.id] ? [['Shift + R', 'Restart flight']] : []),
+              ...(courseFor(s) ? [['Shift + R', 'Restart flight']] : []),
               ['M / H', 'Tour · Hangar'],
               ...(s.run || s.thermal ? [] : [['J', 'Postcards']]),
             ]),

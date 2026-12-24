@@ -1,7 +1,7 @@
 import { windProfile } from './weather.js'
 import * as T from 'three'
 import { airplane, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
-import { clamp, missions } from './world.js'
+import { clamp, courseFor, missions } from './world.js'
 import { advanceSchedule, flightPose, timetable, yieldToPilot } from './itinerary.js'
 import { escortPath, flybyApproach } from './trajectory.js'
 import { target } from './flight.js'
@@ -132,8 +132,8 @@ export function createTraffic(seed) {
     p.userData.water = water
     return p
   })
-  const roundup = Array.from({ length: missions.find((m) => m.kind === 1).goal }, (_, i) =>
-    airplane([3, 7, 9][i % 3], true),
+  const roundup = Array.from({ length: Math.max(...missions.filter(m => m.kind === 1).map(m => m.goal)) }, (_, i) =>
+    airplane([3, 8, 9][i % 3], true),
   )
   const leader = airplane(3, true)
   const finishes = { factory: leader.children[0].geometry, silver: airplane(3, true, 'silver').children[0].geometry }
@@ -155,7 +155,7 @@ export function createTraffic(seed) {
     const runwayStart = current !== s && (s.parked || s.takeoff) && !s.landing && !s.afloat
     if (current !== s) reset(s)
     const t = s.time,
-      m = missions[s.id]
+      m = courseFor(s)
     const clock = t + (s.parkedTime || 0)
     const slots = (s.itineraries ??= timetable(services, seed ?? Math.floor(Math.random() * 4294967296)))
     advanceSchedule(services, slots, clock)
@@ -199,6 +199,8 @@ export function createTraffic(seed) {
       p.position.copy(g)
       p.rotation.set(g.pitch, -g.heading, g.bank, 'YXZ')
     }
+    // The silver pilot trades the lead for the first wing position.
+    const formation = m?.escorts
     leader.visible = m?.kind === 3 && !s.done
     if (leader.visible) {
       leader.userData.livery = m.region.id >= 2 ? 'silver' : 'factory'
@@ -206,10 +208,17 @@ export function createTraffic(seed) {
       pose(leader, target(s))
     }
     roundup.forEach((p, i) => {
-      p.visible = m?.kind === 1 && !s.done
+      p.visible = !s.done && (formation ? i < formation : m?.kind === 1 && i < m.goal)
+      if (i === 0) {
+        p.userData.livery = formation && m.id === 53 ? 'silver' : 'factory'
+        p.children[0].geometry = finishes[p.userData.livery]
+      }
+      // Wingmen in a display mirror the pilot and can neither cause
+      // collisions nor supply an endless stream of near misses.
+      p.userData.ghost = !!formation
       if (!p.visible) return
-      if (i < s.progress) {
-        const follow = (escorts[i] ??= escortPath(p, s, i, i < initialProgress))
+      if (formation || i < s.progress) {
+        const follow = (escorts[i] ??= escortPath(p, s, i, !!formation || i < initialProgress, formation))
         follow(s)
       } else pose(p, target(s, i))
     })

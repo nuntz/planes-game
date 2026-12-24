@@ -326,3 +326,25 @@ test('old glider checkpoints become free flights without losing records, ghosts 
     assert.deepEqual(loadGhost(0, restored.records[0], target), race.trace.frames)
   }
 })
+
+test('backups keep an original ring replay when the new course is a Pursuit', () => {
+  const save = pilot()
+  const old = launch(18, 0, 1)
+  const storage = memory()
+  recordPose(old)
+  old.time = 160
+  recordPose(old)
+  saveGhost(old, storage)
+  save.records[18] = { model: old.model, time: old.time, stars: 2, splits: Array(21).fill(7) }
+  save.flight = { ...old, progress: 20, centers: [4] }
+  const backup = parseBackup(exportBackup(save, storage))
+  const target = memory()
+  restoreBackup(backup, target)
+  assert.equal(backup.save.flight.progress, 20)
+  assert.deepEqual(loadGhost(18, backup.save.records[18], target), old.trace.frames)
+  assert.equal(timingRecord(18, backup.save, true), undefined)
+  save.flight = { ...launch(18), progress: 25.5 }
+  assert.equal(parseBackup(exportBackup(save, storage)).save.flight.courseVersion, 2)
+  save.flight.courseVersion = 3
+  assert.throws(() => parseBackup(exportBackup(save, storage)), /Invalid Azure Air Club backup/)
+})

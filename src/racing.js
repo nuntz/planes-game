@@ -1,6 +1,6 @@
 import { tickWeather } from './weather.js'
 import { language } from './i18n.js'
-import { bearing, dist, missions, mix, turn } from './world.js'
+import { bearing, dist, courseFor, missions, mix, turn } from './world.js'
 import { flyStep } from './dynamics.js'
 import { fleet } from './planes.js'
 
@@ -29,11 +29,13 @@ export const sweetSpot = 0.3
 // Firefly with well-timed boost averages 80–86 m/s over the campaign.
 // Allow for climbing and re-accelerating after each change of direction.
 // The clock, ghost and score all use the same cumulative leg times.
-const schedules = missions.map((m) => {
+const schedules = new WeakMap()
+function schedule(m) {
+  if (schedules.has(m)) return schedules.get(m)
   let time = 0,
     previous = m.start,
     heading = m.hd
-  return m.route.map((gate) => {
+  const splits = m.route.map((gate) => {
     const course = bearing(previous, gate)
     const corner = turn(course - heading)
     const climb = Math.max(0, gate.y - previous.y)
@@ -42,9 +44,11 @@ const schedules = missions.map((m) => {
     heading = course
     return time
   })
-})
-export const goldSplit = (m, index) => schedules[m.id][index]
-export const goldTime = (m) => (m.kind === 3 ? m.goal * 1.12 + 6 : schedules[m.id].at(-1))
+  schedules.set(m, splits)
+  return splits
+}
+export const goldSplit = (m, index) => schedule(m)[index]
+export const goldTime = (m) => (m.kind === 3 ? m.goal * 1.12 + 6 : schedule(m).at(-1))
 export const silverTime = (m) => (m.kind === 3 ? m.goal * 1.45 + 10 : goldTime(m) * 1.4)
 
 // Hold current controls. Advance a private weather clock and the same
@@ -96,7 +100,7 @@ export function aimAtGate(s, g, sky, radius) {
 
 // Splits include penalties. A retry keeps earlier gates but breaks the chain.
 export function checkpoint(s, offset) {
-  const m = missions[s.id]
+  const m = courseFor(s)
   s.splits ??= []
   s.splits[s.progress] = s.time + s.penalty
   if (!ringCourse(m)) return
@@ -118,12 +122,12 @@ export function checkpoint(s, offset) {
 
 // Use the same opponent for the clock and every checkpoint. Roundup has
 // splits but no ghost, so it can always use a complete personal record.
-export function timingRecord(id, save, ghost) {
-  const m = missions[id]
+export function timingRecord(id, save, ghost, m = missions[id]) {
   const best = recordsFor(save)[id]
   if (
     !m ||
     best?.model !== modelFor(save.manual) ||
+    best.courseVersion !== m.courseVersion ||
     best.splits?.length !== m.goal ||
     !best.splits.every(Number.isFinite)
   )
@@ -132,7 +136,7 @@ export function timingRecord(id, save, ghost) {
 }
 
 export function split(s, record) {
-  const m = missions[s.id]
+  const m = courseFor(s)
   const elapsed = s.splits[s.progress - 1]
   const best = record?.splits?.[s.progress - 1]
   if (best != null) return { label: 'Best', delta: elapsed - best }
@@ -154,7 +158,7 @@ export function raceTime(seconds) {
 // improve precision on a slower run without replacing their fastest ghost.
 export function finishRace(s, records, result) {
   const previous = records[s.id]
-  const comparable = previous && previous.model === result.model
+  const comparable = previous && previous.model === result.model && previous.courseVersion === result.courseVersion
   const faster = !comparable || result.time < previous.time
   if (faster) {
     if (!comparable && previous) s.firstModelFinish = true
@@ -162,8 +166,9 @@ export function finishRace(s, records, result) {
     if (previous?.stars) result.stars = Math.max(result.stars, previous.stars)
     records[s.id] = result
   }
-  if (s.longest != null || previous?.longest != null)
-    records[s.id].longest = Math.max(s.longest || 0, previous?.longest || 0)
+  const longest = previous?.courseVersion === result.courseVersion ? previous?.longest : undefined
+  if (s.longest != null || longest != null)
+    records[s.id].longest = Math.max(s.longest || 0, longest || 0)
   return faster
 }
 
@@ -172,6 +177,8 @@ export function finishRace(s, records, result) {
 export function finishMission(s, save, result) {
   const records = s.manual ? (save.manualRecords ??= {}) : save.records
   if (!s.unranked && !records[s.id]) s.firstModelFinish = true
+  // An old link can still unlock a plane, but cannot displace a new best.
+  if (records[s.id]?.courseVersion && !s.courseVersion) s.unranked = true
   const faster = !s.unranked && finishRace(s, records, result)
   const progress = save.records[s.id] ??= {}
   progress.stars = Math.max(progress.stars ?? 0, result.stars)
@@ -181,7 +188,7 @@ export function finishMission(s, save, result) {
 // Record in simulation time, independently of render rate. Keep a bounded
 // number of samples even if the pilot goes exploring halfway round a race.
 export function recordPose(s) {
-  if (!ringCourse(missions[s.id]) || s.parked) return
+  if (!ringCourse(courseFor(s)) || s.parked) return
   if (!s.trace) {
     if (s.time) return // A save from before recording was introduced.
     s.trace = { step: 20, frames: [] }
@@ -265,7 +272,7 @@ export function saveGhost(s, storage) {
 }
 
 export function loadGhost(id, record, storage) {
-  if (!ringCourse(missions[id]) || ![modelFor(false), flightModel].includes(record?.model)) return
+  if (![modelFor(false), flightModel].includes(record?.model) || !ringCourse(courseFor({ id, courseVersion: record.courseVersion }))) return
   try {
     const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id, record.model)))
     if (ghost?.time === record.time && validFrames(ghost.frames) && ghost.frames.length >= 2)

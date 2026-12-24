@@ -37,7 +37,7 @@ import {
   pacePlane,
 } from './flight.js'
 import { fleet, poweredPlane, unlocked, fleetSize, flybyGoal } from './planes.js'
-import { clamp, missions, regions, regionAt } from './world.js'
+import { clamp, courseFor, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu } from './menus.js'
 import { audioMode, motor, wake, sound, tyreSound, impactSound, gateSound, unlockSound } from './audio.js'
@@ -117,8 +117,9 @@ function ownedPlane() {
   if (!s.thermal || unlocked(s.plane, save)) return s.plane
   return unlocked(save.plane, save) ? save.plane : poweredPlane(s.plane)
 }
+if (!save.flight && !save.lesson && s.id >= 6) tourSky(save, s.id)
 const sky = conditions(save, {}, pinnedSky(s, save))
-let ghost = loadGhost(s.id, recordsFor(save)[s.id])
+let ghost = paceGhost(s.id, s.courseVersion)
 let crash = null,
   ready = !s.unloading && !s.lesson,
   mode = 0,
@@ -249,8 +250,7 @@ function flightSetup(mode, index) {
     const next = nextFlight(save.records)
     setup.region = tourPosition(save.records)
     if (s.done && earned) setup.plane = s.id + 3
-    if (next && missionWeather[next.id] && next.id !== s.id)
-      selectWeather(setup, weatherStart(missionWeather[next.id]))
+    if (next && next.id !== s.id) tourSky(setup, next.id)
   } else if (mode === 'challenges') {
     const id = index ?? (save.records[s.id] ? s.id : undefined)
     selectRace(setup, save.records, missions[id]?.region.id ?? raceRegions(save.records)[0]?.id ?? 0, id)
@@ -359,10 +359,19 @@ function open(name, index) {
   persist()
   holdBack()
 }
+function paceGhost(id, courseVersion) {
+  const record = recordsFor(save)[id]
+  return record?.courseVersion === courseVersion && loadGhost(id, record)
+}
 function applySky() {
   save.dayTime = draft.dayTime
   if (save.weatherTime !== draft.weatherTime || save.resumeWind !== draft.resumeWind)
     selectWeather(save, draft.weatherTime)
+}
+function tourSky(setup, id) {
+  if (missionWeather[id]) selectWeather(setup, weatherStart(missionWeather[id]))
+  const hour = id >= 36 && id < 42 ? 21 + (id - 36) : { 6: 16, 12: 9, 18: 13, 24: 17, 30: 6, 42: 6, 48: 13, 53: 17 }[id]
+  if (hour != null) setup.dayTime = dayLength * (hour % 24) / 24
 }
 function start(id, plane = s.plane, target) {
   if (!target && !openFlight(save.records, id)) return open('tour')
@@ -371,12 +380,14 @@ function start(id, plane = s.plane, target) {
   $('toast').textContent = ''
   // Introduce each weather system on a new route. A restart, challenge
   // or return to a completed route keeps the pilot's chosen forecast.
-  if (!draft && missionWeather[id] && !save.records[id] && id !== s.id && !target)
-    selectWeather(save, weatherStart(missionWeather[id]))
-  s = launch(id, plane)
+  if (!draft && !save.records[id] && id !== s.id && !target) tourSky(save, id)
+  // Unversioned links and retries of old checkpoints keep their original route.
+  const courseVersion = panel === 'challenge' ? selection.courseVersion ?? 1
+    : !draft && id === s.id ? s.courseVersion ?? 1 : missions[id].courseVersion
+  s = launch(id, plane, courseVersion)
   if (target || save.records[id]) s.attack = true
   if (target) s.targetTime = target
-  ghost = loadGhost(id, recordsFor(save)[id])
+  ghost = paceGhost(id, s.courseVersion)
   ready = true
   orbit = 0
   open('')
@@ -440,7 +451,7 @@ function beginLesson() {
 function endLesson() {
   const bill = s.lesson.bill
   s = save.flight || launch(firstUnfinished(), save.plane)
-  ghost = loadGhost(s.id, recordsFor(save)[s.id])
+  ghost = paceGhost(s.id, s.courseVersion)
   ready = !s.unloading
   orbit = 0
   open(bill ? 'graduate' : '', bill)
@@ -479,7 +490,7 @@ function enterStudio(source) {
   const record = finish ? s : recordsFor(save)[id]
   const clip = recent
     ? recorder.recent()
-    : source && ghostClip(finish ? s.trace.frames : loadGhost(id, record), id, record?.splits)
+    : source && ghostClip(finish ? s.trace.frames : loadGhost(id, record), id, record?.splits, record?.courseVersion)
   if (source && !clip) {
     if (panel) return open('replays')
     return toast(tr('Fly a little longer to record a replay'))
@@ -613,7 +624,7 @@ document.addEventListener('click', (e) => {
     if ('raceRegion' in data) selectRace(draft, save.records, +data.raceRegion)
     if ('race' in data) draft.id = +data.race
     if ('ghost' in data) {
-      const best = loadGhost(draft.id, recordsFor(save)[draft.id])
+      const best = paceGhost(draft.id, missions[draft.id].courseVersion)
       draft.pace = draft.pace === 'off' ? 'gold' : draft.pace === 'gold' && best ? 'best' : 'off'
     }
     open('challenges')
@@ -726,7 +737,7 @@ document.addEventListener('click', (e) => {
         if (s.delivery) delete s.delivery.targetTime
       }
       save.manual = data.runway === 'manual'
-      ghost = loadGhost(s.id, recordsFor(save)[s.id])
+      ghost = paceGhost(s.id, s.courseVersion)
     } else if ('quality' in data) {
       save.quality = data.quality
       view.setQuality(save.quality)
@@ -1314,7 +1325,7 @@ function frame(t) {
           view.pass(s)
           buzz(45, s.streak ? 0.18 : 0.11)
           if (save.audio) gateSound(s)
-          showSplit(s, timingRecord(s.id, save, ghost))
+          showSplit(s, timingRecord(s.id, save, ghost, courseFor(s)))
           persist()
         } else if (event === 'crash' || event === 'collision') {
           if (s.lesson) {
@@ -1378,7 +1389,7 @@ function frame(t) {
       }
     }
     const pose = crash?.pose || s
-    const record = timingRecord(s.id, save, ghost)
+    const record = timingRecord(s.id, save, ghost, courseFor(s))
     const pace =
       save.pace === 'off' || ready || crash || s.done
         ? null

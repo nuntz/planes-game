@@ -189,3 +189,34 @@ test('unusually long flights have bounded recordings', () => {
   assert.equal(s.trace.frames[0][0], 0)
   assert.ok(replayPose(s.trace.frames, 2800))
 })
+
+test('an airdrop only advances through a green gate with the wings level', () => {
+  const s = launch(30)
+  const drop = missions[30].route.findIndex(p => p.action === 'parcel')
+  s.progress = drop
+  s.bank = 1
+  assert.equal(cross(s), undefined)
+  assert.equal(s.miss, 'Level your wings')
+  assert.equal(s.progress, drop)
+  assert.equal(s.splits, undefined)
+  s.bank = 0
+  assert.equal(cross(s, 0, { roll: 1 }), undefined)
+  resetLeg(s)
+  assert.equal(cross(s), 'pass')
+  assert.equal(s.progress, drop + 1)
+  assert.equal(s.miss, '')
+  assert.equal(s.splits[drop], s.time + s.penalty)
+})
+
+test('old times cannot pace a new course even when the number of gates matches', () => {
+  const s = launch(6)
+  const records = { 6: { time: 50, model: s.model, stars: 3, longest: 21, splits: Array(21).fill(2) } }
+  const save = { pace: 'off', records }
+  assert.equal(timingRecord(6, save), undefined)
+  Object.assign(s, { time: 200, longest: 2, splits: Array(21).fill(9) })
+  assert.ok(finishRace(s, records, score(s)))
+  assert.equal(timingRecord(6, save).time, 200)
+  assert.equal(records[6].stars, 3)
+  assert.equal(records[6].longest, 2)
+  assert.equal(s.improvement, undefined)
+})

@@ -1,4 +1,4 @@
-import { missions, regions } from './world.js'
+import { courseFor, missions, regions } from './world.js'
 import { dailyContract, dateLabel, today } from './deliveries.js'
 import { raceTime } from './racing.js'
 import { tr } from './i18n.js'
@@ -6,11 +6,12 @@ import { tr } from './i18n.js'
 // Links contain only a course number or UTC day and an integer clock reading.
 // Resolve the whole route locally. Never accept a payout, save or label from a URL.
 export function parseChallenge(hash) {
-  const match = /^#challenge=(flight|daily)-(\d{1,5})-(\d{1,8})(-manual)?$/.exec(hash)
+  const match = /^#challenge=(flight|daily)-(\d{1,5})-(\d{1,8})(-manual)?(-v2)?$/.exec(hash)
   if (!match || !+match[3]) return
   const [, type, id, target] = match
   if (type === 'flight' ? !missions[+id] : +id > today()) return
-  return { type, id: +id, target: +target, ...(match[4] && { manual: true }) }
+  if (match[5] && (type !== 'flight' || !missions[+id].courseVersion)) return
+  return { type, id: +id, target: +target, ...(match[5] && { courseVersion: 2 }), ...(match[4] && { manual: true }) }
 }
 
 export function parseChallengeLink(text) {
@@ -23,8 +24,8 @@ export function parseChallengeLink(text) {
   }
 }
 
-export function shareButton(type, id, time, manual = false) {
-  const hash = '#challenge=' + type + '-' + id + '-' + Math.round(time * 100) + (manual ? '-manual' : '')
+export function shareButton(type, id, time, manual = false, courseVersion = type === 'flight' && missions[id]?.courseVersion) {
+  const hash = '#challenge=' + type + '-' + id + '-' + Math.round(time * 100) + (manual ? '-manual' : '') + (courseVersion === 2 ? '-v2' : '')
   return parseChallenge(hash)
     ? `<button class="secondary" data-share="${hash}">${tr('Copy challenge link')}</button>`
     : ''
@@ -42,8 +43,8 @@ export async function copyChallenge(button) {
   }
 }
 
-export function briefing({ type, id, target, manual }) {
-  const m = type === 'flight' && missions[id]
+export function briefing({ type, id, target, manual, courseVersion }) {
+  const m = type === 'flight' && courseFor({ id, courseVersion })
   const job = !m && dailyContract(id)
   return `<div class="reward">
     <label>${m ? tr(m.region.name) : tr('Daily contract') + ' · ' + dateLabel(id) + ' UTC'}</label>

@@ -99,3 +99,11 @@ section.flightSky { min-height: 0; padding: 12px }
 @media (prefers-reduced-motion: reduce) {
   .mode button, .intro button, .ending button, .paste button { transition: none; transform: none }
 }
+.radio { display: flow-root }
+.radio canvas {
+  float: right;
+  width: min(36%, 6.6em);
+  border-radius: 8px;
+  margin: 0 0 .35em .8em;
+}
+.radio small { display: block; margin-top: .55em; color: #cde3f7; font-weight: 700 }

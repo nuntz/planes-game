@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp, flightSurface, mix } from './world.js'
+import { clamp, courseFor, flightSurface, mix } from './world.js'
 import { fleet } from './planes.js'
 
 export const flightViews = ['Chase', 'Wide', 'Overhead', 'Cockpit']
@@ -28,8 +28,10 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   const pull = 1 - Math.exp(-t * 3)
   const sweep = (s.bank < 0 ? -1 : 1) * 0.59 * pull * t
   const kick = t * Math.exp(-11 * t)
+  const display = courseFor(s)?.escorts
+  const distance = mode === 'Wide' ? (display ? 85 : 27) : mode === 'Overhead' ? 15 : display ? 40 : 17.6
   const back =
-    (mode === 'Wide' ? 27 : mode === 'Overhead' ? 15 : 17.6) *
+    distance *
       Math.max(1, 1.33 / camera.aspect) *
       Math.max(1, plane.userData.span / 6.5) * plane.scale.x +
     (pull * 10 + t * 3 - kick * 55) * plane.scale.x

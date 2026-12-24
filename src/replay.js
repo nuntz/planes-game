@@ -1,5 +1,5 @@
 import { clamp, dist, mix } from './math.js'
-import { missions } from './world.js'
+import { courseFor } from './world.js'
 import { interpolateAttitude, ringCourse } from './racing.js'
 import { fleet } from './planes.js'
 import { daylight, dayLength } from './weather.js'
@@ -36,7 +36,7 @@ function clip(frames, splits) {
     }
     return pose
   }
-  const mission = missions[frames[0].id]
+  const mission = courseFor(frames[0])
   const rings =
     ringCourse(mission) &&
     (!splits || (Array.isArray(splits) && splits.length === mission.goal && splits.every(Number.isFinite)))
@@ -56,7 +56,7 @@ function clip(frames, splits) {
 
 // Ghosts store quarter metres, milliradians and a centisecond race
 // clock. Cut out penalty time and never interpolate through a respawn.
-export function ghostClip(frames, id, splits = []) {
+export function ghostClip(frames, id, splits = [], courseVersion) {
   if (!frames?.length) return
   const poses = []
   for (const [tick, x, y, z, heading, pitch, bank, plane, penalty] of frames) {
@@ -66,6 +66,7 @@ export function ghostClip(frames, id, splits = []) {
     const cut = previous && (previous.penalty !== penalty || previous.plane !== plane)
     const pose = {
       id,
+      courseVersion,
       at,
       time: at,
       clock: at,
@@ -108,6 +109,7 @@ export function flightRecorder() {
     const { altitude, heading, pitch, bank, travel } = s.gear
     const frame = {
       id: s.id,
+      courseVersion: s.courseVersion,
       run: s.run,
       progress: s.progress,
       at,

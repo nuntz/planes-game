@@ -3,9 +3,9 @@ import { lessonProgress } from './school.js'
 import { lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
+import { levelWings, flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
 import {
-  missions,
+  courseFor,
   regions,
   regionAt,
   settlements,
@@ -44,7 +44,7 @@ const glyphs = {
   play: '<path d="M6 4v16l14-8Z" fill="currentColor"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
   compass: '<circle cx="12" cy="12" r="10"/><path d="M17 7l-3 7-7 3 3-7Z"/>',
-  parcel: '<path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5V13"/>',
+  parcel: ringGlyph('parcel'),
   school: '<path d="M2 9l10-5 10 5-10 5zM6 12v5q6 5 12 0v-5M22 9v7"/>',
   pad: '<path d="M8 6h8q4 0 5 5l1 6q0 5-6-2H8q-6 7-6 2l1-6q1-5 5-5Z"/><path d="M6 11h4M8 9v4m7-1h.1m2.9-2h.1"/>',
   settings: '<path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
@@ -254,10 +254,10 @@ function radar(s, g, traffic, cards) {
   }
   for (const plane of traffic) {
     const p = plane.position
-    if (plane.visible && Math.abs(p.y - s.y) < 120 && plane.position.distanceToSquared(s) < 1200 ** 2)
+    if (plane.visible && !plane.userData.ghost && Math.abs(p.y - s.y) < 120 && plane.position.distanceToSquared(s) < 1200 ** 2)
       circle(c, x(p), y(p), 7, '#ff6950', navy, 2)
   }
-  const m = missions[s.id]
+  const m = courseFor(s)
   if (g) {
     c.beginPath()
     c.moveTo(0, 0)
@@ -370,9 +370,9 @@ function setText(node, value) {
 }
 let splitUntil = 0
 export function showSplit(s, record) {
-  const m = missions[s.id]
+  const m = courseFor(s)
   const action = m.route[s.progress - 1].action
-  const color = action === 'boost' ? '#4aefff' : action === 'roll' ? '#ff82b6' : gold
+  const color = action === 'boost' ? '#4aefff' : action === 'roll' ? '#ff82b6' : action === 'parcel' ? '#45ffa2' : gold
   const result = $('split')
   const { label, delta } = split(s, record)
   const verdict =
@@ -385,7 +385,7 @@ export function showSplit(s, record) {
           : action === 'boost'
             ? 'Boosted'
             : 'Cleared'
-  result.firstChild.textContent = tr(verdict) + (s.streak > 1 ? ' ×' + s.streak : '')
+  result.firstChild.textContent = tr(action === 'parcel' ? 'Delivered' : verdict) + (s.streak > 1 ? ' ×' + s.streak : '')
   result.lastChild.textContent = (delta < 0 ? '−' : '+') + decimal(Math.abs(delta), 2) + ' s · ' + tr(label)
   result.lastChild.classList.toggle('ahead', delta < 0)
   showFeedback(s, color, s.refill)
@@ -483,11 +483,12 @@ function flightHint(s, m, g, climb, mode, sky) {
   }
   if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
   if (s.run) return tr('Skim past within 10 m · Boost for more')
-  if (!s.progress && missionWeather[s.id] === sky.name) {
+  if (!s.progress && missionWeather[s.id] === sky.name && sky.speed && sky.name !== 'Mist') {
     if (sky.name === 'Squall') return tr('Dodge dark rain shafts · Pause → Weather')
     if (sky.name === 'Showers') return tr('Use small corrections · Pause → Weather')
     return tr('Aim into the wind · Pause → Weather')
   }
+  if (g?.action === 'parcel') return tr('Level your wings')
   if (g?.action === 'boost')
     return tr('Hold {key} through the blue ring', {
       key: tr({ keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode]),
@@ -558,7 +559,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   wind.hidden = windSpeed < 0.5
   wind.firstChild.style.transform = 'rotate(' + (Math.atan2(sky.windZ, sky.windX) - s.heading) + 'rad)'
   setText(wind.lastChild, Math.round(windSpeed * 3.6) + ' km/h')
-  const m = missions[s.id],
+  const m = courseFor(s),
     g = active?.g
   const touch = touchControls.matches && !document.body.classList.contains('keyboard')
   const mode =
@@ -618,6 +619,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     mode,
     climb,
     s.id,
+    s.courseVersion,
     s.run,
     !!s.thermal,
     s.flybys?.length,
@@ -773,7 +775,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
       : Math.max(top, pos.y - radius - 12)
     marker.hidden = !outside && d < (s.run ? 45 : 130) && m?.kind !== 3 && !action
-    const cue = (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
+    const cue = (action === 'parcel' && levelWings(s)) || (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
     if (marker.dataset.approach !== (active.approach || '')) marker.dataset.approach = active.approach || ''
     marker.classList.toggle('armed', !!cue)
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
@@ -781,7 +783,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       $('markerText'),
       (danger ? tr('Dodge') + ' · ' : active.approach === 'close' ? '✓ ' : '') +
         (g.region !== undefined ? '◆ ' : '') +
-        (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : 'Boost').toUpperCase() + ' · ' : '') +
+        (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : action === 'parcel' ? 'Airdrop' : 'Boost').toUpperCase() + ' · ' : '') +
         Math.round(d) +
         ' m',
     )
@@ -797,7 +799,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
           ? '#ff5a9c'
           : action === 'boost'
             ? '#4aefff'
-            : gold)
+            : action === 'parcel' ? '#45ffa2' : gold)
     marker.lastChild.style.transform =
       'rotate(' +
       (outside ? (!pos || Math.abs(angle) > 0.62 ? (angle < 0 ? 90 : -90) : pos.y < 100 ? 180 : 0) : 0) +

@@ -3,6 +3,7 @@ import {
   runwaySize,
   runwayIndex,
   runwayApproach,
+  courseFor,
   missions,
   dist,
   clamp,
@@ -27,11 +28,12 @@ export { goldTime }
 // Fleet-wide bound for course length and audio normalization.
 export const topSpeed = Math.max(...fleet.map((p) => p.topSpeed))
 
-export function launch(id, plane = 0) {
+export function launch(id, plane = 0, courseVersion = missions[id]?.courseVersion) {
   if (id >= 0) plane = poweredPlane(plane)
-  const mission = missions[id] || missions[0]
+  const mission = courseFor({ id, courseVersion }) || missions[0]
   return {
     ...mission.start,
+    ...(mission.courseVersion && { courseVersion: mission.courseVersion }),
     model: modelFor(false),
     plane,
     id,
@@ -100,8 +102,10 @@ function coursePose(prevPoint, a, b, nextPoint, along) {
     bank: turn(bearing(prev, corner) - bearing(corner, next)) * 4 * t * u,
   }
 }
+export const levelWings = s => Math.abs(s.bank) < 0.55 && !s.spin && !s.arc && Math.cos(s.pitch) > 0
+
 export function target(s, index = s.progress) {
-  const m = missions[s.id]
+  const m = courseFor(s)
   if (!m || s.done) return
   if (m.kind === 3) {
     const n = m.route.length
@@ -143,7 +147,7 @@ export function resetLeg(s) {
   delete s.waterLevel
   delete s.condensedAt
   delete s.landing
-  const m = missions[s.id]
+  const m = courseFor(s)
   Object.assign(s, {
     afloat: false,
     parked: false,
@@ -188,11 +192,12 @@ export function resetLeg(s) {
   s.penalty += 4
 }
 export function score(s) {
-  const m = missions[s.id],
+  const m = courseFor(s),
     time = s.time + s.penalty
   return {
     time,
     model: s.model,
+    courseVersion: s.courseVersion,
     splits: s.splits,
     stars: time < goldTime(m) ? 3 : time < silverTime(m) ? 2 : 1,
   }
@@ -419,7 +424,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
 }
 
 function stepFlight(s, input, dt, traffic, sky, obstacles) {
-  const m = missions[s.id],
+  const m = courseFor(s),
     p = fleet[s.plane]
   const { steer = 0, lift = 0, boost = false, brake = false } = input
   const heavy = s.delivery?.cargo === 'Heavy'
@@ -617,7 +622,8 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     const t = m.kind === 1 ? 1 : from / (from - to)
     const offset = Math.hypot(mix(x0, s.x, t) - g.x, mix(y0, s.y, t) - g.y, mix(z0, s.z, t) - g.z)
     if (offset >= m.radius) return
-    if (g.action === 'roll' && !s.rollReady) s.miss = 'Roll required'
+    if (g.action === 'parcel' && !levelWings(s)) s.miss = 'Level your wings'
+    else if (g.action === 'roll' && !s.rollReady) s.miss = 'Roll required'
     else if (g.action === 'boost' && !s.boost) s.miss = 'Boost required'
     else {
       checkpoint(s, offset)
@@ -717,7 +723,7 @@ export function runway(s, visited) {
 
 // The gold medal pace plane flies the same lines every run.
 export function pacePlane(s) {
-  const m = missions[s.id]
+  const m = courseFor(s)
   if (!ringCourse(m) || s.done) return
   const time = s.time + s.penalty
   let start = 0

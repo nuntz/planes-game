@@ -1,5 +1,5 @@
 import { languages } from './i18n.js'
-import { missions, fields } from './world.js'
+import { courseFor, missions, fields } from './world.js'
 import { fleet } from './planes.js'
 import { postcards, visitors } from './explore.js'
 import { route, smoke, liveries } from './deliveries.js'
@@ -91,7 +91,8 @@ function checkFlight(s, lesson) {
   )
   checkTarget(s.targetTime)
   if (s.attack !== undefined) check(typeof s.attack === 'boolean')
-  const m = missions[s.id]
+  check(s.courseVersion === undefined || s.courseVersion === missions[s.id]?.courseVersion)
+  const m = courseFor(s)
   check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
   check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
   if (s.guide != null) check(index(s.guide, fields))
@@ -234,6 +235,7 @@ function checkRecords(records, ghosts, manual, save) {
   for (const [id, record] of Object.entries(records)) {
     check(missions[id]?.id === Number(id) && (rating(record) ||
       (!manual && object(record) && record.time === undefined && record.model === undefined && [1, 2, 3].includes(record.stars))))
+    check(record.courseVersion === undefined || record.courseVersion === missions[id].courseVersion)
     const manualModel = record.model === 6 || record.model === modelFor(true)
     check(manualModel === manual && (!manual || Object.hasOwn(save.records, id)))
     if (record.splits)
@@ -242,7 +244,7 @@ function checkRecords(records, ghosts, manual, save) {
   for (const [id, frames] of Object.entries(ghosts)) {
     check(
       Object.hasOwn(records, id) &&
-        ringCourse(missions[id]) &&
+        ringCourse(courseFor({ id, courseVersion: records[id].courseVersion })) &&
         validFrames(frames) &&
         frames.length >= 2,
     )

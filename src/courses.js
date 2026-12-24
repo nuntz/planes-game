@@ -1,0 +1,118 @@
+import { mix } from './math.js'
+
+// Each chart gives the event, gate spacing in metres (or seconds in pursuit),
+// gate sequence and a line of bends in hundreds of metres east/south of centre.
+// A dash is a plain gate. B/R mark boosts and rolls. P marks a supply drop.
+const charts = [
+  // Sunset Keys. Long downwind straights, a pass by the Scarlet Gull and
+  // paired bursts with room between them to recharge in the turns.
+  [4, 555, '-B--BB---', -26,18, 24,18, 28,6, 23,-13, 16,-15, -9,-9],
+  [1, 800, '', -18,-20, 22,-19, 28,10],
+  [2, 530, '--RR---', 21,-20, -20,-20, -19,17, 15,19, 14,-9, -5,-9],
+  [3, 95, '', -22,10, -21,-19, 19,-23, 26,2, 8,18],
+  [4, 510, '-BBB----', -24,-25, -26,22, -10,28, 1,22, 0,5],
+  [5, 650, '--B-B---R-R-', -26,0, -14,25, 25,18, 27,-21, -23,-24, -26,1],
+
+  // Emerald Reach. Weave between the limestone towers, follow Kingfisher
+  // River upstream and cross the temple terrace from two directions.
+  [0, 420, '', 3,-28, 3,-6, 2,1, -14,7, -24,-2, -17,-24, -8,-26, -8,-7],
+  [1, 770, '', 22,1, 22,24, -6,13, -26,13, -21,-13],
+  [2, 460, '-R---R-R', -24,24, -26,-3, -5,-22, 20,-24],
+  [3, 112, '', -8,-24, 4,-22, 3,2, 22,16, 6,27, -23,18, -6,0],
+  [0, 505, '', 22,-6, 22,20, 4,25, -10,1],
+  [1, 950, '', -27,-21, -4,-26, 21,-12, 24,21, -6,18, -4,8, -6,-10, -24,-6],
+
+  // Palm Atoll. Two chases, a low figure eight over Turtle Lagoon and
+  // an ever tighter spiral back to the centre of the reef.
+  [3, 70, '', 1,0, 15,-15, 27,0, 12,16, -12,-16, -27,0, -13,14],
+  [0, 590, '', 24,0, 12,22, -14,26, -25,0],
+  [2, 485, '-R-R---', -21,0, -14,-18, 14,-16, 23,1, 10,17, -11,14, -13,-5, 5,-8, 8,4, 0,6],
+  [3, 125, '', 3,18, -19,20, -21,-18, 11,-21, 22,-3, -4,0],
+  [4, 595, '--BB--B', -26,8, -5,-5, 20,9, 27,-14],
+  [0, 425, '', -22,-4, -13,-18, 14,16, 23,5, 15,-15, -12,14, -22,5, 3,0],
+
+  // Copper Canyon. Leave the Caldera, cross open sea to Copper Narrows,
+  // then fly the river both ways and climb out past the launchpad.
+  [4, 710, '-B-BB----', 86,-27, 68,-17, 34,-19, 14,-12, 1,-13, -14,-13, -25,-3],
+  [0, 455, '', -23,2, -25,-15, -12,-14, 0,-13, 13,-12, 26,-13],
+  [5, 520, '--R--B-B-', -15,25, 22,16, 25,-22, -18,-21, -24,7, -4,16],
+  [1, 880, '', 23,-24, 22,16, -13,24],
+  [4, 575, '-B--BB-B--', 26,-5, 15,-13, -2,-13, -25,-14, -24,13, 1,24, 25,11],
+  [3, 118, '', 12,0, 22,21, -19,22, -23,-13, 20,-14, 24,-1],
+
+  // Mist Isles. Scout the fjord and reunite the relief squadron between
+  // supply runs. Leave long approaches for levelling the wings.
+  [6, 590, '--P---P-', -26,-10, -13,-10, 14,-4, 24,16],
+  [4, 690, '--B---', 5,25, -21,19, -25,-19],
+  [6, 535, '-P---', -24,19, 1,14, 24,22, 27,-12, 6,-23, -21,-17, -26,2],
+  [3, 86, '', -26,-10, -2,-10, 18,-22, 25,9, 5,21, -19,13],
+  [0, 535, '', -27,14, 16,22, 26,4, 11,-18],
+  [6, 610, '--P--P--P---', 24,23, -23,20, -22,-24, 21,-20, 19,6, -20,2],
+
+  // Polar Sound. Long night navigation legs between islands. Sweep
+  // across Blue Ice Sound and regroup above Penguin Passage.
+  [0, 920, '', 27,26, -24,24, -27,-19, -5,-27, 23,-17],
+  [6, 910, '--P---', 25,-23, 25,24, -25,19, -21,-16, 1,-25],
+  [0, 790, '', -26,1, -26,-23, 2,-27, 4,-12, 0,15],
+  [3, 140, '', -4,11, -24,12, -23,-19, 12,-23, 24,1, 15,10],
+  [4, 830, '-B----BB', -22,24, 22,23, 24,-24],
+  [1, 1080, '', -21,-25, 23,-21, 26,19, -27,22, -21,-9],
+
+  // Alpine Peaks. Wind up to Highwind Castle, dive out over the tarn
+  // and alternate climbing and descending passes in the rehearsal.
+  [0, 530, '', -19,25, -28,-16, 13,-27, 23,4, -6,17, -15,-7, 4,-9, 9,2, 0,1],
+  [1, 820, '', -26,-16, -3,-26, 25,-11, 24,22],
+  [2, 580, '--R-R---RR-', -7,-26, -17,17, 6,25, 23,9, 22,-21, 6,-22, -12,13],
+  [0, 490, '', 0,1, -7,-16, -6,-28, -25,-23, -27,9],
+  [4, 680, '--B---BB', -24,19, -27,-14, 7,-25],
+  [2, 535, '-R---RR---R-', -22,-14, 10,15, 21,13, 20,-17, 6,-16, -10,16, -21,17, -18,-7, 0,1],
+
+  // Lavender Cape. Cross the crowd line from different bearings, then
+  // lead the formation in two lobes meeting above Moonwatch Dome.
+  [5, 580, '-B-R---RR--B', -25,0, -18,-23, 26,-24, 24,16],
+  [1, 940, '', -25,25, 21,19, 27,-17],
+  [2, 500, '-R--RR--R-R--', -15,24, -25,0, 18,-19, 27,0, -20,10, -20,-21, 3,-25],
+  [3, 105, '', 1,-22, 26,1, 2,25, -24,1],
+  [5, 550, '--BB-R---R-B-', 27,0, -22,0, -27,-24, 18,-22],
+  [5, 510, '-R--B-R---BB--RR-B--', 0,19, -5,7, 0,0, 14,-18, 22,-2, 15,16, -15,-16, -22,2, -14,18, 0,0, 0,-19],
+]
+
+// Round the bends with quadratic arcs, then space gates by distance along
+// the line. Pursuit also needs a smooth join at the start of its next lap.
+export function chart(id, region) {
+  const [kind, step, sequence, ...points] = charts[id - 6]
+  const loop = kind === 3
+  const line = []
+  let length = 0
+  const n = points.length
+  for (let i = 0; i < n; i += 2) {
+    function sample(j, t) {
+      const a = points[j]
+      const before = !i && !loop ? a : points[(j + n - 2) % n]
+      const after = i === n - 2 && !loop ? a : points[(j + 2) % n]
+      return a + ((before - a) * (1 - t) ** 2 + (after - a) * t ** 2) / 2
+    }
+    for (let k = i ? 1 : 0; k <= 40; k++) {
+      const x = region.x + 100 * sample(i, k / 40)
+      const z = region.z + 100 * sample(i + 1, k / 40)
+      const prev = line.at(-1)
+      if (prev) length += Math.hypot(x - prev.x, z - prev.z)
+      line.push({ x, z, length })
+    }
+  }
+  const legs = Math.round(length / (loop ? 455 : step))
+  let cursor = 1
+  const route = Array.from({ length: legs + (loop ? 0 : 1) }, (_, j) => {
+    const distance = length * j / legs
+    while (cursor < line.length - 1 && line[cursor].length < distance) cursor++
+    const a = line[cursor - 1], b = line[cursor]
+    const t = (distance - a.length) / (b.length - a.length)
+    const x = mix(a.x, b.x, t), z = mix(a.z, b.z, t)
+    let y = [120, 225, 330, 200, 115, 230, 135][kind]
+    if (region.id === 3) y = 92
+    if (id === 42 || id === 45) y = mix(250, 1540, id === 42 ? j / legs : 1 - j / legs)
+    const action = { B: 'boost', R: 'roll', P: 'parcel' }[sequence[j % (sequence.length || 1)]] || ''
+    return { x, y, z, action }
+  })
+  return { kind, route, goal: loop ? step : route.length }
+}

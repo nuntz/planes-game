@@ -5,11 +5,11 @@ import { inboundSpeed } from './flyby.js'
 
 // Fly from the tag point toward a slot in the V, with limited turn rate and
 // acceleration so a sharp player turn cannot swing an escort sideways.
-export function escortPath(plane, s, index, restored) {
+export function escortPath(plane, s, index, restored, formation) {
   const frame = fleet[plane.userData.id]
   const row = 1 + Math.floor(index / 2)
-  const offset = (index % 2 ? 1 : -1) * (32 + row * 16)
-  const behind = 18 + row * 18
+  const offset = (index % 2 ? 1 : -1) * (formation ? 19 * row : 32 + row * 16)
+  const behind = formation ? row * 6 : 18 + row * 18
   const p = plane.position
   // A low target passes underneath before climbing into its assigned slot.
   const passBelow = !restored && p.y < s.y
@@ -23,7 +23,7 @@ export function escortPath(plane, s, index, restored) {
     const x = pilot.x + offset * cos - behind * sin
     const z = pilot.z + offset * sin + behind * cos
     const join = passBelow ? clamp((pilot.time - joined - 1.65) / 2.5) : 1
-    const y = pilot.y - 24 + (42 + row * 5) * join
+    const y = formation ? pilot.y + row * 1.5 : pilot.y - 24 + (42 + row * 5) * join
     if (restored || dt < 0 || dt > 0.25) {
       p.set(x, Math.max(y, height(x, z) + 55), z)
       plane.rotation.set(pilot.pitch, -pilot.heading, -pilot.bank, 'YXZ')

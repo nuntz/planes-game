@@ -2,6 +2,7 @@ import * as T from 'three'
 
 // One silhouette per action, shared by the gate, HUD and touch controls.
 const paths = {
+  parcel: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5V13',
   ring: 'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0 M14 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
   roll: 'M21 12a9 9 0 1 0-3 6.7M21 5v7h-7M6 14l12-4',
   boost: 'M14 2 3 14h8l-2 8 12-13h-9Z',

@@ -25,7 +25,7 @@ import { seaReflections } from './reflections.js'
 import { landscape } from './land.js'
 import { attachGear, playerGear, trafficGear } from './gear.js'
 import { zone } from './contracts.js'
-import { fields, missions, dist, clamp, mix, flightSurface } from './world.js'
+import { fields, courseFor, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, ringCourse, sweetSpot } from './racing.js'
 import { warmup } from './warmup.js'
@@ -127,7 +127,7 @@ export function createView(canvas, quality = 'auto') {
   const targetZone = precisionTarget()
   scene.add(targetZone.mesh)
   const rings = Array.from({ length: 5 }, (_, i) =>
-    ['', 'roll', 'boost'].map((action) => {
+    ['', 'roll', 'boost', 'parcel'].map((action) => {
       const gate = ring(action, !i)
       if (i) gate.children[0].material.opacity = 0.79 - i * 0.16
       if (action) {
@@ -367,7 +367,7 @@ export function createView(canvas, quality = 'auto') {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
-    scene.userData.volcano(s.attack ? undefined : missions[s.id]?.region.id)
+    scene.userData.volcano(s.attack ? undefined : courseFor(s)?.region.id)
     land(camera, t, sky, s.time, trafficTime, passes, s.run)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)
@@ -416,7 +416,7 @@ export function createView(canvas, quality = 'auto') {
       rival.rotation.set(pace.pitch, -pace.heading, -pace.bank, 'YXZ')
     }
     stream(studio || crash || inside || ready ? 0 : angle / 7)
-    const m = missions[s.id]
+    const m = courseFor(s)
     const job = s.delivery
     markings.visible = !studio && !!job?.id && (!job.leg || job.gate === 2)
     if (markings.visible) {
@@ -451,7 +451,7 @@ export function createView(canvas, quality = 'auto') {
       if ((chase && j) || (tag && j > 2)) return
       const g = target(s, s.progress + j)
       if (!g) return
-      let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : 0]
+      let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : g.action === 'parcel' ? 3 : 0]
       r.visible = !chase
       if (r.userData.badge) r.userData.badge.visible = !tag
       if (!j) r.userData.finish.value = !tag && s.progress === m.goal - 1
@@ -515,7 +515,7 @@ export function createView(canvas, quality = 'auto') {
     return { active: crash ? undefined : active, path }
   }
   function pass(s) {
-    sparks.emit(s, livePlane, missions[s.id].route[s.progress - 1].action)
+    sparks.emit(s, livePlane, courseFor(s).route[s.progress - 1].action)
   }
   function deflect(input, s, dt) {
     if (s.manual && s.takeoff && !s.afloat) livePlane?.surfaces(input, 0, dt)

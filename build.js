@@ -7,6 +7,8 @@ import { es } from './src/es.js'
 
 // The running game needs the incoming build's translations before it reloads.
 const notes = JSON.parse(await readFile('src/release-notes.json', 'utf8'))
+const keys = [...new Set([...Object.keys(fr), ...Object.keys(es)])]
+const messages = new Map(keys.map((key, i) => [key, i]))
 
 // One self-contained build also works when opened directly from the filesystem.
 const result = await build({
@@ -21,13 +23,34 @@ const result = await build({
       load(id) {
         if (id.endsWith('/src/es.js')) return "export { es } from './fr.js'"
         if (!id.endsWith('/src/fr.js')) return
-        const keys = new Set([...Object.keys(fr), ...Object.keys(es)])
         const rows = Array.from(keys, (key) => [key, fr[key], es[key]])
-        return `export const fr = {}, es = {}
+        return `export const fr = {}, es = {}, english = []
           for (const [key, french, spanish] of ${JSON.stringify(rows)}) {
+            english.push(key)
             if (french != null) fr[key] = french
             if (spanish != null) es[key] = spanish
           }`
+      },
+      // Reuse long English sentences where they're referenced by the game.
+      // Only replace literal expressions, never text inside HTML or shaders.
+      transform(code, id) {
+        if (!id.endsWith('.js') || !id.includes('/src/') || /\/(fr|es)\.js$/.test(id)) return
+        const edits = []
+        function visit(node, parent) {
+          if (!node?.type) return
+          if (node.type === 'Literal' && node.value?.length > 14 && messages.has(node.value)
+              && parent.key !== node && parent.source !== node)
+            edits.push(node)
+          for (const child of Object.values(node)) {
+            if (Array.isArray(child)) child.forEach(item => visit(item, node))
+            else if (child?.type) visit(child, node)
+          }
+        }
+        visit(this.parse(code))
+        if (!edits.length) return
+        for (const { start, end, value } of edits.sort((a, b) => b.start - a.start))
+          code = code.slice(0, start) + 'english[' + messages.get(value) + ']' + code.slice(end)
+        return "import { english } from './fr.js'\n" + code
       },
     },
     {

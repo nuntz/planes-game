@@ -352,7 +352,12 @@ The story picks up at the first unfinished flight. Older saves keep every plane,
 - **Airshow** — Roll as you approach each pink ring.
 - **Pursuit** — Boost to catch the lead plane. Stay within 180 m to accumulate formation time. Cruise speed matches the leader while close.
 - **Sprint** — Hold boost as you cross each blue ring.
-- **Grand tour** — Chain all three ring types together.
+- **Grand tour** — Chain gold, pink and blue rings together.
+- **Airdrop** — Level your wings as you cross each green ring with a parcel badge. The check mark tells you when the plane is steady enough. Supplies drop automatically.
+
+The tower gives each flight its own briefing. The map shows the route, with a white dot at the start and colored dots for special gates. Short runs alternate with longer crossings, chases and climbs. You can change the suggested sky before takeoff.
+
+Starting with **Sunset Keys**, the 48 redesigned routes have separate targets from their original versions. A saved attempt or older challenge link still flies the original course. **Challenges** shows the previous time and lets you watch its replay until your first ranked finish on the new route sets a new best. Earned stars and planes carry over.
 
 Look for a white symbol beside the distance to the active ring. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost gates also carry a badge you can see ahead of time. Look for a chequered rim at the finish.
 

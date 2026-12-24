@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
-import { parseChallengeLink } from '../src/challenge.js'
+import { parseChallengeLink, shareButton } from '../src/challenge.js'
 import { eruption } from '../src/eruption.js'
 import { airplane } from '../src/planes.js'
-import { launch } from '../src/flight.js'
+import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
 import { conditions } from '../src/weather.js'
 import { chapters, chapterState, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
-import { missions, regions } from '../src/world.js'
+import { courseFor, missions, regions } from '../src/world.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
 
@@ -85,4 +85,62 @@ test('Caldera vents in chapter five, smokes in six and seven and clears for the 
   }
   scene.userData.volcano()
   assert.ok(scene.children.every(p => p.visible))
+})
+
+test('each chapter has its own event order, pace and six distinct tower calls', () => {
+  const orders = new Set(), calls = new Set()
+  for (const region of regions) {
+    const flights = chapterState({}, region.id).flights
+    orders.add(flights.map(m => m.type).join('/'))
+    const messages = chapters[region.id].slice(2)
+    assert.equal(messages.length, flights.length)
+    messages.forEach(line => calls.add(line))
+    const lengths = flights.filter(m => m.kind !== 3).map(m => m.length)
+    assert.ok(Math.max(...lengths) > 1.5 * Math.min(...lengths), region.name)
+  }
+  assert.equal(orders.size, regions.length)
+  assert.equal(calls.size, missions.length)
+})
+
+test('new courses follow island features and vary the work between gates', () => {
+  const trades = missions[6].route
+  assert.ok(trades.some((p, j) => p.action === 'boost' && trades[j - 1].action === 'boost'))
+  assert.ok(missions[12].route.some(p => Math.hypot(p.x - 6300, p.z - 5290) < 225))
+  assert.ok(missions[23].route.some(p => p.y < 100))
+  assert.ok(missions[24].start.x > 2000 && missions[24].route.at(-1).x < -7000)
+  for (const id of [30, 32, 35, 37])
+    assert.ok(missions[id].route.filter(g => g.action === 'parcel').length >= 2)
+  assert.ok(missions[42].route.at(-1).y > missions[42].start.y + 1000)
+  assert.ok(missions[45].start.y > missions[45].route.at(-1).y + 1000)
+})
+
+test('the cape display grows in pairs, then releases its wingmen on a shorter Roundup', () => {
+  const traffic = createTraffic(123)
+  for (const [id, count] of [[48, 2], [50, 4], [52, 6], [53, 8]]) {
+    traffic.place(launch(id))
+    const escorts = traffic.roundup.filter(p => p.visible)
+    assert.equal(escorts.length, count)
+    assert.ok(escorts.every(p => p.userData.ghost && Number.isFinite(p.position.y)))
+    assert.equal(escorts[0].userData.livery === 'silver', id === 53)
+  }
+  traffic.place(launch(7))
+  assert.equal(traffic.roundup.filter(p => p.visible).length, missions[7].goal)
+  assert.ok(traffic.roundup.every(p => !p.userData.ghost))
+  assert.equal(traffic.roundup[0].userData.livery, 'factory')
+})
+
+test('old links and checkpoints keep their course when the flight changes event', () => {
+  const old = parseChallengeLink('#challenge=flight-18-10000')
+  const link = shareButton('flight', 18, 100, true).match(/data-share="([^"]+)"/)[1]
+  const current = parseChallengeLink(link)
+  assert.deepEqual(current, { ...old, manual: true, courseVersion: 2 })
+  assert.equal(courseFor(old).type, 'Circuit')
+  assert.equal(courseFor(current), missions[18])
+  assert.equal(missions[18].type, 'Pursuit')
+  assert.equal(parseChallengeLink('#challenge=daily-1-123-v2'), undefined)
+  const checkpoint = JSON.parse(JSON.stringify(launch(18, 0, 1)))
+  checkpoint.progress = 20
+  assert.equal(target(checkpoint), courseFor(old).route.at(-1))
+  assert.equal(score(checkpoint).courseVersion, undefined)
+  assert.equal(score(launch(18)).courseVersion, 2)
 })
