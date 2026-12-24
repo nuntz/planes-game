@@ -152,7 +152,11 @@ export function setupHUD() {
  <div id="toast" class="glass"></div>
  </div>
  <div id="overlay" hidden></div>
- <div id="opening" tabindex="-1" hidden><p id="caption" role="status"></p><button id="skip"></button></div>`,
+ <div id="opening" tabindex="-1" hidden>
+   <p id="caption" role="status"></p><button id="skip"></button>
+   <div id="welcome" class="glass" role="status"></div>
+   <button id="depart" class="glass"><i></i><span></span></button>
+ </div>`,
   )
   for (const node of document.querySelectorAll('#world, #hud [aria-label], #hud [title]')) {
     for (const attr of ['aria-label', 'title']) {

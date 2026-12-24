@@ -35,20 +35,21 @@ export function chapterOpening(s, save) {
 // Sample the same pose on every draw of a still, including after rotation.
 export function openingShot(shots, time, reduced, pose) {
   for (const shot of shots) {
-    if (time < shot.seconds) {
-      const progress = reduced ? .5 : time / shot.seconds
-      const offset = (progress - 1) * shot.seconds
-      if (shot.orbit != null) {
-        // Run in along the launch heading and reach the real start at the cut.
-        const start = missions[pose.id].start
-        pose.x = start.x + offset * pose.speed * Math.sin(pose.heading)
-        pose.z = start.z - offset * pose.speed * Math.cos(pose.heading)
-      }
-      const jets = shot.jets == null ? null : shot.jets + progress * shot.seconds
-      return { shot, progress, jets, offset }
-    }
+    if (time < shot.seconds) return shotPose(shot, reduced ? .5 : time / shot.seconds, pose)
     time -= shot.seconds
   }
+}
+
+export function shotPose(shot, progress, pose) {
+  const offset = (progress - 1) * shot.seconds
+  if (shot.orbit != null) {
+    // Run in along the launch heading and reach the real start at the cut.
+    const start = missions[pose.id].start
+    pose.x = start.x + offset * pose.speed * Math.sin(pose.heading)
+    pose.z = start.z - offset * pose.speed * Math.cos(pose.heading)
+  }
+  const jets = shot.jets == null ? null : shot.jets + progress * shot.seconds
+  return { shot, progress, jets, offset }
 }
 
 const subject = new Vector3()

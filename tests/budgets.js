@@ -55,6 +55,8 @@ try {
   await page.keyboard.press('Enter')
   await page.waitForSelector('#opening')
   await page.keyboard.press('Enter')
+  await page.waitForSelector('#welcome')
+  await page.keyboard.press('Enter')
   await page.waitForSelector('#clock')
   async function measure(name, warmup) {
     await page.waitForFunction(n => window.renderTimes.length >= n, warmup + 11, { timeout: 120000, polling: 200 })

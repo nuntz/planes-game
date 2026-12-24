@@ -74,6 +74,18 @@ test('Settings only offers available ghosts and Controls only shows the selected
   }
 })
 
+test('the first flight starts without a rings counter or a resume label', () => {
+  const s = launch(0)
+  const state = { ...save, plane: 0, courier: migrateCourier({}), logbook: { seconds: 0, landings: 0 } }
+  const title = titleScreen(s, state)
+  assert.match(title, /Start flight/)
+  assert.doesNotMatch(title, /Continue|Rings/)
+  assert.match(mainMenu(s, state, 'continue'), /Start flight<small>First Flight/)
+  assert.match(summary('continue', s, state), /Start flight/)
+  assert.match(titleScreen({ ...s, time: 1 }, state), /Continue · First Flight · Rings 0 \/ 8/)
+  assert.match(titleScreen(s, { ...state, tourIntros: [0] }), /Continue · First Flight/)
+})
+
 test('Main menu reads progress across modes and only flags an unplayed daily contract', () => {
   const state = structuredClone(save)
   const account = migrateCourier(state)

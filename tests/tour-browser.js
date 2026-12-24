@@ -112,19 +112,12 @@ export default async function tour(page) {
   assert.equal(await text('#skip'), 'Any key to skip')
   assert.ok(await page.isHidden('#hud'))
   assert.equal((await read()).flight.time, 0)
-  // A software-rendered frame can outlast the tower call's timeout.
-  await page.evaluate(() => {
-    const toast = document.getElementById('toast')
-    const observer = new MutationObserver(() => {
-      if (!toast.textContent) return
-      window.firstCall = toast.textContent
-      observer.disconnect()
-    })
-    observer.observe(toast, { childList: true })
-  })
   await press('Escape')
+  await visible('#welcome')
+  assert.ok((await text('#welcome')).includes(chapters[0][2]))
+  assert.equal(await page.textContent('#depart span'), 'Press Enter to start')
+  await press('Enter')
   await visible('#clock')
-  assert.ok((await page.evaluate(() => window.firstCall)).includes(chapters[0][2]))
   assert.deepEqual((await read()).tourIntros, [0])
   await press('h')
   await click('[data-select="55"]')
@@ -471,8 +464,16 @@ async function checkOpening(page, folder, read, desktop, phone) {
       assert.deepEqual(await read(), before)
     }
   }
+  await page.waitForSelector('#welcome')
+  assert.ok((await page.innerText('#welcome')).includes(fr[chapters[0][2]]))
+  assert.equal(await page.textContent('#depart span'), fr['Tap to start'])
+  const hold = await page.screenshot({ path: folder + '/welcome-fr-390x844.png' })
+  await draw(3000)
+  assert.ok(hold.equals(await page.screenshot()), 'the last frame moved while waiting to start')
+  assert.ok(await page.isHidden('#hud'))
+  await page.tap('#depart')
+  await draw(0)
   await page.waitForSelector('#clock')
-  assert.ok((await page.innerText('#toast')).includes(fr[chapters[0][2]]))
   await page.keyboard.press('p')
   const after = await read()
   assert.equal(after.flight.time, 0)
@@ -492,6 +493,11 @@ async function checkContinue(page, load, draw, read) {
       for (const main of [false, true]) {
         const label = [chapter + 1, device, main ? 'main' : 'title'].join(' ')
         await load(chapter ? completed : 'empty')
+        if (!chapter) {
+          const title = await page.textContent('[data-continue]')
+          assert.match(title, /Start flight/)
+          assert.doesNotMatch(title, /Continue|Rings/)
+        }
         if (device === 'gamepad') await page.evaluate(() => {
           const buttons = Array.from({ length: 17 }, () => ({ pressed: false }))
           navigator.getGamepads = () => [{ index: 0, mapping: 'standard', axes: [0, 0, 0, 0], buttons }]
@@ -530,6 +536,16 @@ async function checkContinue(page, load, draw, read) {
           assert.equal(await page.innerText('#caption'), openings[0][0].caption, label)
           if (main) await activate('#opening')
           else await draw(11000)
+          await draw(0)
+          await draw(7000)
+          assert.ok(await page.isVisible('#welcome'), label)
+          assert.ok(await page.isHidden('#hud'), label)
+          assert.ok(await page.isHidden('#caption'), label)
+          assert.equal(await page.textContent('#depart span'), {
+            mouse: 'Click to start', touch: 'Tap to start', keyboard: 'Press Enter to start', gamepad: 'Press A to start',
+          }[device], label)
+          assert.deepEqual(await read(), before)
+          await activate('#depart')
         }
         await draw(0)
         assert.ok(await page.isVisible('#clock'), label)

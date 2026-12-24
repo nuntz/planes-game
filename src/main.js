@@ -6,7 +6,7 @@ import './home.css'
 import './freeFlight.css'
 import './tour.css'
 import { phaseCall, signal } from './objectives.js'
-import { chapterOpening, openings, openingShot } from './openings.js'
+import { chapterOpening, openings, openingShot, shotPose } from './openings.js'
 import { chapters, chapterFlights, runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
@@ -487,44 +487,69 @@ function playOpening(replay) {
     : device === 'mouse' ? 'Click to skip' : 'Any key to skip')
   painted = false
 }
-function finishOpening() {
-  const { replay, time } = opening
+// Keep the scene and its audio alive for the welcome. Only a separate
+// input hands over the camera, starts the recorder and releases the clock.
+function finishOpening(cancel = false) {
+  const o = opening
+  clear()
+  if (!cancel && !o.replay && !o.hold) {
+    const shot = o.shots.at(-1)
+    // A skip can arrive before the last shot has ever been rendered.
+    if (o.frame?.shot !== shot) {
+      o.frame = shotPose(shot, view.reducedMotion.matches ? .5 : 1, o.pose)
+      painted = false
+    }
+    o.hold = true
+    $('opening').classList.add('waiting')
+    const region = missions[s.id].region
+    $('welcome').textContent = tr('{region} tower', { region: tr(region.name) }) + ' · ' + tr(chapters[region.id][2])
+    $('depart').lastChild.textContent = tr(device === 'gamepad' ? 'Press A to start' : device === 'touch' ? 'Tap to start'
+      : device === 'mouse' ? 'Click to start' : 'Press Enter to start')
+    return
+  }
   opening = null
   $('opening').hidden = true
+  $('opening').classList.remove('waiting')
   $('caption').textContent = ''
-  clear()
   painted = false
   syncAudio()
-  if (replay) {
+  if (o.replay) {
     allowZoom(true)
     $('overlay').hidden = false
     $('overlay').querySelector('[data-watch]').focus({ preventScroll: true })
   } else {
-    elapsed += time
+    elapsed += o.time
     last = null
     $('hud').hidden = $('world').inert = false
     focusFlight()
-    go()
-    const region = missions[s.id].region
-    toast(tr('{region} tower', { region: tr(region.name) }) + ' · ' + tr(chapters[region.id][2]), 5000)
+    if (!cancel) go()
   }
 }
 function drawOpening(t, dt) {
   const o = opening
   const still = view.reducedMotion.matches
-  if (o.last != null) o.time += Math.max(0, t - o.last) / 1000
-  o.last = t
-  const intro = openingShot(o.shots, o.time, still, o.pose)
-  if (!intro) return false
-  const { shot } = intro
-  if (!still || !painted || o.shot !== shot) {
-    view.render(o.pose, elapsed + o.time, still ? 0 : dt, o.light, courier.equipped, { intro })
-    if (o.shot !== shot) $('caption').textContent = tr(shot.caption)
-    o.shot = shot
+  if (!o.hold) {
+    const time = o.time + (o.last == null ? 0 : Math.max(0, t - o.last) / 1000)
+    o.last = t
+    const intro = openingShot(o.shots, time, still, o.pose)
+    if (!intro) {
+      finishOpening()
+      if (!opening) return
+    } else {
+      o.time = time
+      if (o.frame?.shot !== intro.shot) {
+        $('caption').textContent = tr(intro.shot.caption)
+        painted = false
+      }
+      o.frame = intro
+    }
+  }
+  // Leave the last canvas untouched. A resize redraws that same frozen pose.
+  if (!painted || (!o.hold && !still)) {
+    view.render(o.pose, elapsed + o.time, o.hold || still ? 0 : dt, o.light, courier.equipped, { intro: o.frame })
     painted = true
   }
   motor(o.pose, true, o.light, view.soundScene)
-  return true
 }
 function dispatchJob(offer, target) {
   if (!canCarry(poweredPlane(s.plane), offer)) return open('deliveries', offer)
@@ -767,7 +792,8 @@ function backPanel() {
 
 document.addEventListener('click', (e) => {
   if (studio || updates.dialog.contains(e.target)) return
-  if (opening) return finishOpening()
+  // Pointer presses already advanced the scene on pointerdown.
+  if (opening) return !e.detail && finishOpening()
   const b = e.target.closest('button')
   if (panel === 'title' && !b?.dataset.language) return b && 'continue' in b.dataset ? continueFlight() : open('main')
   if (!b) {
@@ -1427,11 +1453,9 @@ function frame(t) {
     return
   }
   if (opening) {
-    if (drawOpening(t, dt)) {
-      requestAnimationFrame(frame)
-      return
-    }
-    finishOpening()
+    drawOpening(t, dt)
+    requestAnimationFrame(frame)
+    return
   }
   if (last == null) {
     last = t
@@ -1728,7 +1752,7 @@ function frame(t) {
 function offerChallenge() {
   const challenge = parseChallenge(location.hash)
   if (!challenge || studio) return
-  if (opening) finishOpening()
+  if (opening) finishOpening(true)
   if (mainOrigin && save.lesson) s = save.lesson
   mainOrigin = ''
   history.replaceState(null, '', location.href.split('#')[0])

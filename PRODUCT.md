@@ -29,7 +29,7 @@ Four claims, all confirmed by the owner:
 
 ## Operating Context
 
-- **First visit:** The title screen focuses Continue. First Flight starts with a skippable view of three jets crossing Azure Bay. Flight school is offered but optional.
+- **First visit:** The title screen focuses Start flight. After a skippable view of three jets crossing Azure Bay, the last frame holds behind the tower’s welcome until the pilot takes control. Flight school is offered but optional.
 - **Later visits:** the title screen focuses Continue, which resumes the saved flight. The main menu leads to every mode.
 - **Interruptions are normal.** Sessions are short. Flights, clock and weather are saved, and quitting to the menu keeps the current flight.
 - **Devices:** phones, tablets and computers, in portrait and landscape, in a browser tab, fullscreen or installed.

@@ -50,8 +50,7 @@ export default async function school(page, shot) {
   await page.setViewportSize({ width: 1040, height: 700 })
   await page.reload()
   await page.waitForSelector('.title')
-  // Continue holds First Flight at the school prompt. A Tour opening
-  // hands control directly to the pilot.
+  // With the opening already seen, Continue holds First Flight at the school prompt.
   await key.press('Enter')
   await page.waitForSelector('#school')
   if (touch) {

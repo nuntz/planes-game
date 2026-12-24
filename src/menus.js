@@ -199,7 +199,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   let html = ''
   const wallet = save.courier
   const records = recordsFor(save)
-  if (panel === 'title') html = titleScreen(s)
+  if (panel === 'title') html = titleScreen(s, save)
   else if (panel === 'free') html = freePanel(draft, s, save, regionChart())
   else if (panel === 'tour') html = tourPanel(s, save, draft)
   else if (panel === 'challenges') html = challengesPanel(s, save, draft)

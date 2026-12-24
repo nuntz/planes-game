@@ -12,7 +12,7 @@ If you played on planes-game.ca, open the new site in the same browser and choos
 
 To run it locally, use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for the development server. `npm run build` creates the static website in `dist`, along with `dist/AzureAirClub.html`, a single file that contains the entire game and works offline in any WebGL 2 browser.
 
-On your first visit, choose **Continue · First Flight** on the title screen. Three jets cross Azure Bay before you take control. Press any key or controller button, click or tap to skip the scene and fly straight away.
+On your first visit, choose **Start flight** on the title screen. After three jets cross Azure Bay, your plane waits while you read the tower’s welcome. Click, tap, press **Enter** or press **A / ×** on a controller to start flying.
 
 ### Title screen and main menu
 
@@ -203,7 +203,7 @@ Skim past a fishing boat or a group of sailboats below 100 m for a two-blast rep
 
 Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash.
 
-The menus play *Full Boost*, an 80s arcade tune written for the game. The music then rests for a couple of minutes before it repeats. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. The last bars mark a new postcard or plane, and a longer version of the same ending closes each finished flight.
+The menus play *Full Boost*, an 80s arcade tune written for the game. It plays through the opening and the tower’s welcome, then fades into the engine sound when you start flying. In the menus the music rests for a couple of minutes before it repeats. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. The last bars mark a new postcard or plane, and a longer version of the same ending closes each finished flight.
 
 Choose **Pause → Settings → Music → Off** for chimes instead. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG.
 
@@ -352,9 +352,9 @@ Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned
 
 ## Tour and Challenges
 
-The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane, set the sky when available and press **Start flight**. Each chapter’s opening appears once before its first flight, whether you choose **Start flight** in the Tour or **Continue** on the title screen or main menu. A flight already underway resumes without an opening.
+The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane, set the sky when available and press **Start flight**. Each chapter’s opening appears once before its first flight, whether you enter from the Tour, title screen or main menu. A flight already underway resumes without an opening.
 
-Chapter 1 opens over Azure Bay with your chosen plane and sky. You take control after the last shot. Press any key or controller button, click or tap to skip straight to flight. With reduced motion, each caption appears over a still view. Choose **Watch intro** in the chapter panel to watch again and return to the Tour without changing your flight. Chapters 2 to 9 open with a text card. Choose **Continue** to launch.
+Chapter 1 opens over Azure Bay with your chosen plane and sky. Press any key or controller button, click or tap to skip the scene. Whether you watch or skip, the final view stays still behind the tower’s welcome. The flight HUD and clock appear when you start. With reduced motion, each caption appears over a still view. Choose **Watch intro** in the chapter panel to watch again and return to the Tour without changing your flight. Chapters 2 to 9 open with a text card. Choose **Continue** to launch.
 
 Each first finish earns a different aircraft. **Next flight** uses the new aircraft if it has an engine. On **Chapter complete**, read the closing and choose **Continue** to return to the Tour. Select a completed chapter to reread both parts. The hangar lets you preview locked planes, return to the Tour or switch to an eligible plane midair.
 

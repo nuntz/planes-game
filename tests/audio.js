@@ -21,6 +21,12 @@ export default async function audio(page) {
     window.radioStarts = 0
     // Only the music is in stereo. Rain and engines loop in mono.
     window.music = new Set()
+    window.musicStops = []
+    const stop = AudioBufferSourceNode.prototype.stop
+    AudioBufferSourceNode.prototype.stop = function (when) {
+      if (window.music.has(this)) window.musicStops.push(when - this.context.currentTime)
+      return stop.apply(this, arguments)
+    }
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.buffer?.sampleRate === 22050) window.ambient = true
@@ -200,4 +206,22 @@ export default async function audio(page) {
     }
     await page.click('.backMain')
   }
+
+  // The cutscene and the welcome share one uninterrupted track. Only the
+  // separate input to fly should start the longer fade into engine sound.
+  await page.evaluate(() => sessionStorage.setItem('audioTest', JSON.stringify({ records: {}, quality: 'low' })))
+  await page.reload()
+  await page.waitForSelector('.title [data-continue]')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#welcome')
+  await page.waitForFunction(() => window.music.size > 0)
+  await page.waitForTimeout(1200)
+  assert.deepEqual(await page.evaluate(() => window.musicStops), [])
+  assert.ok((await sample('Waiting for first flight')).rms > 0.002)
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#clock')
+  const stops = await page.evaluate(() => window.musicStops)
+  assert.ok(stops.length && stops.every(delay => delay > 4))
+  await page.waitForFunction(() => window.music.size === 0)
+  assert.ok((await sample('Flying after the opening')).rms > 0.002)
 }

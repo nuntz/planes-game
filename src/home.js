@@ -2,6 +2,7 @@ import { tr, language, languageNames, coins } from './i18n.js'
 import { regions, courseFor, missions, regionAt, types } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
+import { chapterOpening } from './openings.js'
 import { nextFlight, starCount } from './tour.js'
 import { phaseCall } from './objectives.js'
 import { flybyKey } from './racing.js'
@@ -85,12 +86,15 @@ export function hints(pause = false) {
 // A failed save fills this in once the menu is on screen.
 const saveError = '<p id="saveError" role="alert"></p>'
 
-export function titleScreen(s) {
+// Startup saves the initial position even before a new pilot takes control.
+const firstFlight = (s, save) => s.id === 0 && !Object.keys(save.records).length && !!chapterOpening(s, save)
+
+export function titleScreen(s, save) {
   return `<div role="heading" aria-level="1">${brand}</div><div class="titleActions">
     <button class="primary" data-continue>
       <kbd class="keyboardHint">${tr('Enter')}</kbd><kbd class="padHint">A / ×</kbd>
       <span class="mouseHint touchHint">${icon('play')}</span>
-      <span>${tr('Continue')} · ${detail(s)}</span>
+      <span>${firstFlight(s, save) ? tr('Start flight') : tr('Continue') + ' · ' + detail(s)}</span>
     </button>
     <button class="secondary" data-panel="main">
       <span>${tr('Main menu')}</span>
@@ -135,11 +139,12 @@ export function summary(key, s, save, input) {
   const sky = conditions(save, {}, pinnedSky(s, save))
   const next = nextFlight(records)
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
+  const firstVisit = firstFlight(s, save)
   const pages = {
     continue: [flightName(s), [modeName, locationLine(s), mission && plane[1]].filter(Boolean).join(' · '),
       menuHint(s, input),
-      [mission ? [unit(s), progress(s)] : plane,
-        ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
+      [mission && !firstVisit ? [unit(s), progress(s)] : plane,
+        ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], firstVisit ? 'Start flight' : s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
       next ? tr(next.region.name) + ' · ' + tr(next.name) : tr('Tour complete'),
       [flights, ['Regions', regions.length], planes], 'Tour'],
@@ -206,8 +211,9 @@ export function mainMenu(s, save, active, input) {
     .some((job) => job?.day === day)
   const next = nextFlight(records)
   const owned = ownedPlanes(save)
+  const firstVisit = firstFlight(s, save)
   const details = [
-    detail(s), !Object.keys(records).length ? tr('Fly the story and earn planes')
+    firstVisit ? tr(flightName(s)) : detail(s), !Object.keys(records).length ? tr('Fly the story and earn planes')
       : next ? tr('Chapter {n} of {total}', { n: next.region.id + 1, total: regions.length }) : tr('Tour complete'),
     tr(s.delivery && !s.lesson ? 'Current delivery' : fresh ? 'Daily contract ready' : 'Deliveries'),
     stars ? '★ ' + stars + ' / ' + missions.length * 3 : tr('Race friends or chase scores'), schoolProgress(save),
@@ -221,7 +227,7 @@ export function mainMenu(s, save, active, input) {
     <div class="choices" role="group" aria-label="${tr('Main menu')}">
     ${entries.map(([id, text, about], i) => `<button class="item" data-choice="${id}" ${id === active ? 'aria-current="true"' : ''}
       ${about ? `aria-describedby="about-${id}"` : ''}>
-      ${tr(text)}${id === 'deliveries' && fresh ? '<b>' + tr('New') + '</b>' : ''}<small>${details[i]}</small></button>`).join('')}
+      ${tr(id === 'continue' && firstVisit ? 'Start flight' : text)}${id === 'deliveries' && fresh ? '<b>' + tr('New') + '</b>' : ''}<small>${details[i]}</small></button>`).join('')}
     </div>
     <div hidden>${entries.filter((entry) => entry[2]).map(([id, , about]) => `<span id="about-${id}">${tr(about)}</span>`).join('')}</div>
     <article id="summary">${summary(active, s, save, input)}</article>

@@ -123,6 +123,8 @@ try {
     await page.evaluate(() => { window.season = true })
     await press('Enter')
     await page.waitForSelector('#opening')
+    await press('Enter')
+    await page.waitForSelector('#welcome')
     for (const m of missions) {
       if (m.id) {
         await click('[data-next]')
@@ -189,6 +191,10 @@ try {
     }
     await click('[data-launch="' + id + '"]')
     if (!replay && id > 0 && id % 6 === 0) await click('[data-intro]')
+    if (id === 0) {
+      await press('Enter')
+      await page.waitForSelector('#welcome')
+    }
     await press('Enter')
     await page.waitForFunction(id => window.flight().s.id === id && !window.flight().ready, id)
     await page.evaluate(() => new Promise(requestAnimationFrame))

@@ -46,7 +46,7 @@ export function createScore(ctx, output, worker) {
     load()
   }
 
-  function play(name) {
+  function play(name, fadeConstant = 0.09) {
     if (name === track) return
     const t = ctx.currentTime
     if (track === 'menu') {
@@ -61,8 +61,8 @@ export function createScore(ctx, output, worker) {
     for (const { source, fade } of queue) {
       source.onended = null
       fade.gain.cancelScheduledValues(t)
-      fade.gain.setTargetAtTime(0, t, 0.09)
-      source.stop(t + 0.8)
+      fade.gain.setTargetAtTime(0, t, fadeConstant)
+      source.stop(t + 9 * fadeConstant)
     }
     queue = []
     pending = false

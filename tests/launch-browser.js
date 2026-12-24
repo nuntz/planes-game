@@ -4,6 +4,8 @@
 export async function continueFlight(page) {
   await page.waitForSelector('.title [data-continue]')
   await page.keyboard.press('Enter')
+  // On a fresh profile skip to the frozen welcome before taking control.
+  if (await page.isVisible('#skip')) await page.keyboard.press('Enter')
   if (await page.isHidden('#overlay')) await page.keyboard.press('Enter')
 }
 

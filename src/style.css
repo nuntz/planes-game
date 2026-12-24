@@ -1438,6 +1438,7 @@ button.postcard:hover {
   background: #66ffdb;
 }
 #launch,
+#depart,
 #split,
 #recover {
   position: absolute;
@@ -1454,7 +1455,7 @@ button.postcard:hover {
   padding: 0 19px;
   font-weight: 850;
 }
-#launch {
+#launch, #depart {
   min-height: 52px;
   padding: 0 29px;
   color: var(--ink);
@@ -1467,12 +1468,12 @@ button.postcard:hover {
   letter-spacing: .35px;
 }
 @media (hover: hover) and (pointer: fine) {
-  #launch:hover { background: #ffe775; }
+  #launch:hover, #depart:hover { background: #ffe775; }
 }
-#launch:active {
+#launch:active, #depart:active {
   box-shadow: 0 2px 0 #b5670c, 0 4px 9px #03204460;
 }
-#launch i {
+#launch i, #depart i {
   width: 14px;
   height: 17px;
   background: currentColor;
