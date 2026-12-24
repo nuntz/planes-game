@@ -153,8 +153,8 @@ export function setupHUD() {
  </div>
  <div id="overlay" hidden></div>
  <div id="opening" tabindex="-1" hidden>
-   <p id="caption" role="status"></p><button id="skip"></button>
-   <div id="welcome" class="glass" role="status"></div>
+   <p id="caption" class="storyCaption glass" role="status"></p><button id="skip"></button>
+   <p id="welcome" class="storyCaption glass" role="status"></p>
    <button id="depart" class="glass"><i></i><span></span></button>
  </div>`,
   )
@@ -372,8 +372,9 @@ function compass(s) {
   compassLanguage = language
 }
 let timer = 0
-export function toast(t, duration = 2200) {
+export function toast(t, duration = 2200, kind = '') {
   clearTimeout(timer)
+  $('toast').classList.toggle('storyCaption', kind === 'radio')
   $('toast').textContent = t
   timer = setTimeout(() => ($('toast').textContent = ''), duration)
 }

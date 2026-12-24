@@ -470,6 +470,10 @@ function markIntro(chapter) {
   save.tourIntros.push(chapter)
 }
 
+function towerCall(region, line) {
+  return tr('{region} tower', { region: tr(region.name) }) + ' · ' + tr(line)
+}
+
 // Only the disposable pose is passed to the renderer (gear, traffic, etc.).
 // A manual viewing keeps even the Tour panel and its scroll position alive.
 function playOpening(replay) {
@@ -502,7 +506,7 @@ function finishOpening(cancel = false) {
     o.hold = true
     $('opening').classList.add('waiting')
     const region = missions[s.id].region
-    $('welcome').textContent = tr('{region} tower', { region: tr(region.name) }) + ' · ' + tr(chapters[region.id][2])
+    $('welcome').textContent = towerCall(region, chapters[region.id][2])
     $('depart').lastChild.textContent = tr(device === 'gamepad' ? 'Press A to start' : device === 'touch' ? 'Tap to start'
       : device === 'mouse' ? 'Click to start' : 'Press Enter to start')
     return
@@ -1564,7 +1568,7 @@ function frame(t) {
         if (event === 'phase') {
           const m = courseFor(s)
           const call = s.joining ? 'Turn over the approach light' : m.call ?? phaseCall[s.phase]
-          if (s.phase !== 'cargo') toast(tr('{region} tower', { region: tr(m.region.name) }) + ' · ' + tr(call), 5000)
+          if (s.phase !== 'cargo') toast(towerCall(m.region, call), 5000, 'radio')
           persist()
         }
         if (event === 'bounce') {
@@ -1742,6 +1746,7 @@ function frame(t) {
           number: call.runway,
         }),
         3200,
+        'radio',
       )
     motor(s, live, sky, view.soundScene, call, save.vario)
     updateHUD(pose, guidance, save, ready, crash, view.traffic.all, sky, record, device, pad.connected)

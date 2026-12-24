@@ -25,6 +25,11 @@ const records = count => Object.fromEntries(missions.slice(0, count).map(m => [m
   model: modelFor(false), stars: m.id % 3 ? 2 : 3, time: goldTime(m) + (m.id % 3 ? 5.4 : -1.2),
 }]))
 
+const captionStyle = (page, selector) => page.locator(selector).evaluate(el => {
+  const { font, color, background, padding, borderRadius, textAlign } = getComputedStyle(el)
+  return { font, color, background, padding, borderRadius, textAlign, bottom: el.getBoundingClientRect().bottom }
+})
+
 export default async function tour(page) {
   page.setDefaultTimeout(90000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -88,8 +93,9 @@ export default async function tour(page) {
   await press('ArrowDown')
   await press('Enter')
   await visible('.tour')
-  const story = () => page.locator('.chapterStory p').allTextContents()
+  const story = () => page.locator('.chapterStory .storyCaption').allTextContents()
   assert.deepEqual(await story(), [chapters[0][1]])
+  assert.ok((await text('.radio .storyCaption')).includes(chapters[0][2]))
   assert.equal((await read()).tourIntros, undefined)
   assert.equal(await page.locator('.chapters .locked').count(), 8)
   assert.ok(await page.isVisible('.tour footer .keyboardHint'))
@@ -109,11 +115,13 @@ export default async function tour(page) {
   await press('Enter')
   await visible('#caption')
   assert.equal(await text('#caption'), openings[0][0].caption)
+  const narration = await captionStyle(page, '#caption')
   assert.equal(await text('#skip'), 'Any key to skip')
   assert.ok(await page.isHidden('#hud'))
   assert.equal((await read()).flight.time, 0)
   await press('Escape')
   await visible('#welcome')
+  assert.deepEqual(await captionStyle(page, '#welcome'), narration)
   assert.ok((await text('#welcome')).includes(chapters[0][2]))
   assert.equal(await page.textContent('#depart span'), 'Press Enter to start')
   await press('Enter')
@@ -139,7 +147,7 @@ export default async function tour(page) {
   assert.equal((await read()).tourIntros, undefined)
   await visible('[data-next]')
   assert.match(await text('[data-next]'), /Next flight · Bay Patrol/)
-  assert.ok((await text('.complete')).includes(chapters[0][3]))
+  assert.ok((await text('.complete .storyCaption')).includes(chapters[0][3]))
   assert.ok(!(await text('.complete')).includes(closings[0]))
   assert.ok((await read()).records[0].stars > 0)
   await click('.complete [data-panel=tour]')
@@ -148,7 +156,7 @@ export default async function tour(page) {
   await visible('.complete')
   assert.match(await text('.complete h1'), /chapter complete/i)
   assert.equal((await text('.complete .primary')).trim(), 'Continue')
-  assert.ok((await text('.complete')).includes(closings[0]))
+  assert.ok((await text('.complete .storyCaption')).includes(closings[0]))
   assert.doesNotMatch(await text('.complete'), /Trade Winds|Next flight/i)
   await capture('chapter-complete')
   await click('[data-next]')
@@ -161,7 +169,7 @@ export default async function tour(page) {
   await click('[data-hour="0"]')
   await click('.flightSky .primary')
   await click('[data-launch="6"]')
-  assert.equal(await text('.intro p'), chapters[1][1])
+  assert.equal(await text('.intro .storyCaption'), chapters[1][1])
   assert.equal((await read()).flight, null)
   await press('Escape')
   await visible('[data-launch="6"]')
@@ -343,7 +351,7 @@ export default async function tour(page) {
 
   await seed({ flight: approach(53), records: records(53) }, 'Enter')
   await visible('.ending')
-  assert.equal(await text('.ending p'), ending)
+  assert.equal(await text('.ending .storyCaption.glass'), ending)
   await capture('ending')
   await click('[data-ending]')
   assert.match(await text('.complete h1'), /tour complete/i)
@@ -437,6 +445,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
   assert.equal((await read()).tourIntros, undefined)
 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  let lastCaption
   for (const size of [desktop, phone]) {
     await page.setViewportSize(size)
     await draw(0)
@@ -458,6 +467,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
       await page.screenshot({ path: folder + '/opening-fr-' + (i + 1) + '-' + size.width + 'x' + size.height + '.png' })
     }
     assert.deepEqual(await read(), before)
+    lastCaption = await captionStyle(page, '#caption')
     await draw(step + 50)
     if (size === desktop) {
       await page.waitForSelector('[data-watch]:focus')
@@ -465,6 +475,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     }
   }
   await page.waitForSelector('#welcome')
+  assert.deepEqual(await captionStyle(page, '#welcome'), lastCaption, 'French dialogue must wrap upward from the same caption position')
   assert.ok((await page.innerText('#welcome')).includes(fr[chapters[0][2]]))
   assert.equal(await page.textContent('#depart span'), fr['Tap to start'])
   const hold = await page.screenshot({ path: folder + '/welcome-fr-390x844.png' })

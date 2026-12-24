@@ -17,6 +17,7 @@ const number = i => String(i + 1).padStart(2, '0')
 const chapterLabel = i => tr('Chapter {n}', { n: i + 1 }) + ' · ' + tr(regions[i].name)
 const time = record => record?.grade != null ? record.grade + '%' : record?.matched != null ? String(record.matched) + ' ✓' : record?.time == null ? '—' : raceTime(record.time)
 const call = m => tr(chapters[m.region.id][2 + m.id % 6])
+const caption = text => `<p class="storyCaption">${text}</p>`
 const title = i => tr(chapters[i][0])
 const start = id => `<button class="primary" data-launch="${id}">${tr('Start flight')} ${icon('arrow')}</button>`
 
@@ -31,9 +32,9 @@ function tourStart(id, s, draft) {
 }
 
 export function storyPage(index, final) {
-  if (final) return `<p>${tr(ending)}</p><button class="primary" data-ending>${tr('Continue')} ${icon('arrow')}</button>`
+  if (final) return `<p class="storyCaption glass">${tr(ending)}</p><button class="primary" data-ending>${tr('Continue')} ${icon('arrow')}</button>`
   return `<label>${chapterLabel(index)}</label>
-    <h1>${title(index)}</h1><p>${tr(chapters[index][1])}</p>
+    <h1>${title(index)}</h1>${caption(tr(chapters[index][1]))}
     <button class="primary" data-intro>${tr('Continue')} ${icon('arrow')}</button>`
 }
 
@@ -64,7 +65,7 @@ export function tourResult(s, save, result) {
     <div id="showroom"></div><h2>${tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name })}</h2>
     <p>${tr(m.name)} · ${stars(result.stars)}${m.figures || m.style ? '' : ' · ' + raceTime(result.time)}${s.unranked ? ' · ' + tr('Unranked') : ''}</p>
     ${objectiveResult(s)}
-    ${complete ? `<p>${tr(closings[i])}</p>` : next.region === m.region ? `<p>${tr(next.type)} · “${call(next)}”</p>` : ''}
+    ${complete ? caption(tr(closings[i])) : next.region === m.region ? caption(`${tr(next.type)} · “${call(next)}”`) : ''}
     ${powerNotice(fleet[s.id + 3].glider)}
     <button class="primary" data-next>${complete ? tr('Continue') : tr('Next flight') + ' · ' + tr(next.name)} ${icon('arrow')}</button>
     <div class="pair">${complete ? '' : `<button class="secondary" data-panel="tour">${tr('Tour')}</button>`}
@@ -147,9 +148,9 @@ function chapterDetails(s, save, draft, next) {
   const story = reached ? tr(chapters[i][1]) : tr('Finish chapter {n} to open this part of the story.', { n: i })
   return `<article class="chapterStory">
     <h2>${reached ? title(i) : tr(regions[i].name)}</h2>
-    <p>${story}</p>
+    ${reached ? caption(story) : `<p>${story}</p>`}
     ${reached && openings[i] ? `<button class="secondary" data-watch>${icon('film')}${tr('Watch intro')}</button>` : ''}
-    ${reached && complete ? `<p>${tr(closings[i])}</p>` : ''}
+    ${reached && complete ? caption(tr(closings[i])) : ''}
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]
       if ((!reached || i >= 7 && next && m.id > next.id) && !done) return ''
@@ -163,7 +164,7 @@ function chapterDetails(s, save, draft, next) {
       <h2>${tr(next.name)}</h2>
       <div class="flightType">${tr('Next flight')} · ${tr(next.type)}</div>
       <div class="radio"><canvas width="200" height="200" data-course="${next.id}" aria-hidden="true"></canvas><b>${icon('sound')}${tr('{region} tower', { region: tr(regions[i].name) })}</b>
-      “${call(next)}”<small>${preview(next)}</small></div>
+      ${caption(`“${call(next)}”`)}<small>${preview(next)}</small></div>
     </div>` : `<h2>${tr(!next ? 'Tour complete' : !reached ? 'Locked' : 'Chapter complete')}</h2>`}
     <div class="flightActions">
       ${active ? `${flightChoices(draft, next)}

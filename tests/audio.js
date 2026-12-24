@@ -45,6 +45,7 @@ export default async function audio(page) {
         window.cue = {
           radio,
           caption: document.getElementById('toast').textContent,
+          storyCaption: document.getElementById('toast').classList.contains('storyCaption'),
           rms: Math.sqrt(signal.reduce((sum, x) => sum + x * x, 0) / signal.length),
         }
       }
@@ -157,6 +158,7 @@ export default async function audio(page) {
   const pier = landmarks[0]
   await resume({ ...freeFlight(launch(-1, 4)), x: pier.x, y: pier.y, z: pier.z })
   await page.waitForFunction(() => /New postcard/.test(document.getElementById('toast').textContent))
+  assert.equal(await page.locator('#toast.storyCaption').count(), 0)
   await page.waitForFunction(() => window.music.size === 1)
   assert.ok((await sample('New postcard')).rms > 0.005)
   await page.keyboard.press('Escape')
@@ -171,6 +173,7 @@ export default async function audio(page) {
   await page.waitForFunction(() => window.radioStarts === 1)
   const call = await page.evaluate(() => window.cue)
   assert.match(call.caption, /Azure Bay Tower · Runway 36/)
+  assert.ok(call.storyCaption)
   assert.ok(call.rms > 0.02)
   await page.keyboard.press('Escape')
   assert.ok((await sample('Paused radio')).rms < 0.0001)
