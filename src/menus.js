@@ -3,7 +3,7 @@ import { stars } from './stars.js'
 import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult, objectiveResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
 import { credits, logbook } from './logbookUI.js'
-import { achievements, collected } from './logbook.js'
+import { collected } from './logbook.js'
 import { tr, decimal, coins } from './i18n.js'
 import * as T from 'three'
 import { fleet, unlocked, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
@@ -218,9 +218,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   } else if (panel === 'challenge') {
     html = head('Challenge', 'Azure Air Club') + powerNotice(fleet[s.plane].glider) + challengeBriefing(selection, save.records)
   } else if (panel === 'logbook') {
-    const goals = achievements(save)
-    const progress = tr('Achievements') + ' · ' + goals.filter(a => a.earned).length + ' / ' + goals.length
-    html = modeHeader(save, 'Pilot', progress, back) + logbook(save, icon, goals) + modeFooter(panel, !fromMain)
+    html = modeHeader(save, 'Pilot', '', back) + logbook(save, icon) + modeFooter(panel, !fromMain)
   } else if (panel === 'credits' && collected(save)) {
     html = head('Full collection', tr('Credits')) + credits(save)
   } else if (panel === 'replays') {

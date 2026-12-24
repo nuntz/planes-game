@@ -50,7 +50,7 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    if (['tour', 'deliveries', 'challenges', 'school', 'free', 'hangar'].includes(mode)) {
+    if (mode !== 'settings') {
       assert.ok(await screen.locator('header .profile').isHidden())
       assert.ok(await screen.locator('footer').isHidden())
     } else {
@@ -283,6 +283,16 @@ export default async function menus(page, url) {
     await click('[data-choice=' + mode + ']')
     assert.equal(await page.textContent('#overlay h1'), title)
     await fullScreen(mode)
+    if (mode === 'logbook') {
+      assert.deepEqual(await page.locator('.logbook h2').allTextContents(), ['Logbook', 'Achievements 0 / 7', 'Regions 2 / 9'])
+      assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
+      await press('Tab')
+      assert.ok(await page.isVisible('footer .keyboardHint'))
+      await controller()
+      assert.ok(await page.isVisible('footer .padHint'))
+      await page.mouse.move(5, 5)
+      assert.ok(await page.isHidden('footer'))
+    }
     if (mode === 'hangar') {
       assert.match(await page.innerText('.hangar header'), /11 \/ 67 planes/)
       assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)

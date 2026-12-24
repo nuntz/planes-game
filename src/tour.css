@@ -42,7 +42,7 @@ button.flightRow:hover, .fleetRow:hover, .contractRow:hover, .regionTabs button:
 .flightRow[aria-current], .fleetRow[aria-current], .contractRow[aria-current] { border-color: var(--gold); background: #ffcc3223 }
 .flightRow[aria-current] b, .contractRow[aria-current] > span:last-child { color: var(--gold) }
 :is(.tour, .deliveries, .challenges, .school, .free, .hangar) header > span { margin-left: auto; color: #dfefff; font-variant-numeric: tabular-nums }
-:is([data-input=mouse], [data-input=touch]) :is(.tour, .deliveries, .challenges, .school, .free, .hangar) footer { display: none }
+:is([data-input=mouse], [data-input=touch]) :is(.tour, .deliveries, .challenges, .school, .free, .hangar, .logbook) footer { display: none }
 @media (width > 980px) {
   .tour .campaign { grid-template-columns: 1fr 1.45fr 1.32fr }
   .challenges .campaign { grid-template-columns: .85fr 1.6fr 1.3fr }
@@ -437,35 +437,64 @@ section.ending {
   .fleetFilter svg, .planeActions .primary svg, .planeActions [data-paint] span { display: none }
 }
 
-.pilotLog .scorecard {
+.logbook .campaign { grid-template-columns: 1fr 2.8fr }
+.logbook article {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0 0 .65em;
-  font-size: max(12px, .95em);
+  grid-template-columns: 1.6fr 1fr;
+  gap: 2.5em;
+}
+.logbook h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 2em;
+}
+.logbook h2 span {
+  font: 800 .5em 'Figtree Variable';
+  font-variant-numeric: tabular-nums;
+  color: #dfefff;
+}
+.campaign .pilotLog { gap: 20px; padding-top: 1.65em }
+.pilotLog dl { margin: 0; color: #dfefff }
+.pilotLog dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 12px;
+}
+.pilotLog dd {
+  margin: 0;
+  color: white;
+  font: italic 800 1.65em/1 var(--display);
   overflow-wrap: anywhere;
 }
-.pilotLog .scorecard strong { font: italic 800 1.65em/1 var(--display) }
-.pilotLog .contractRow span { display: flex; align-items: center; gap: .5em }
-.pilotLog .contractRow > svg { color: var(--gold) }
-.logbook h2 { margin-bottom: .4em }
-.logbook p, .logRow {
+.pilotLog .wings { margin-bottom: 0 }
+.logActions { display: grid; gap: 8px }
+.logActions .primary { margin: 0 }
+.logActions .contractRow:not(:hover) { background: #061b3766 }
+.logActions .contractRow span { display: flex; align-items: center; gap: 8px }
+.logActions .contractRow > svg { color: var(--gold) }
+.logbook p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: #cde3f7;
+  margin: 16px 0 8px;
+}
+.logbook p span { display: flex; align-items: center; gap: 6px }
+.logbook article svg { width: 18px; height: 18px; vertical-align: middle }
+.logRow {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: .96em;
-}
-.logbook article svg {
-  width: 18px;
-  height: 18px;
-}
-.logRow {
-  padding: 10px 0;
-  border-bottom: 1px solid #ffffff19;
+  padding-block: 10px;
+  font-size: max(13px, .96em);
   font-weight: 750;
 }
-.logRow > span {
-  flex: 1;
-}
+.logRow + .logRow, .pilotLog dl div + div { border-top: 1px solid #ffffff19 }
+.logRow > span { flex: 1 }
 .logRow small {
   display: block;
   color: #b6d3ea;
@@ -473,13 +502,24 @@ section.ending {
   font-weight: 600;
   margin-top: 3px;
 }
-.logRow b {
-  min-width: 18px;
-  text-align: center;
-  color: #70ffe1;
-  white-space: nowrap;
+.logRow b { color: #70ffe1; font-variant-numeric: tabular-nums }
+.logRow b:empty { width: 18px; height: 18px }
+.logRow.earned b { color: var(--gold) }
+@media (max-width: 1160px) {
+  .campaign .pilotLog { padding-top: 14px }
+  .logbook article { gap: 24px }
 }
-.logRow.earned, .logRow.earned b { color: var(--gold) }
+@media (max-width: 980px) {
+  .logbook .campaign { grid-template-columns: 100% }
+  .campaign .pilotLog { grid-template-columns: 1.5fr 1fr; align-items: center; padding: 0 }
+  .pilotLog dl { display: flex; justify-content: space-between; gap: 12px }
+  .pilotLog dl div { display: grid; align-content: end; padding: 0 }
+  .pilotLog dl div + div { border: none }
+}
+@media (max-width: 730px) {
+  .campaign .pilotLog, .logbook article { grid-template-columns: 100% }
+  .pilotLog dl { flex-wrap: wrap }
+}
 
 .settings .preferences { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 .settings .preferences > div { gap: 1.2em }
@@ -490,7 +530,6 @@ section.ending {
 .settings .pitch button { font-size: max(12px, .95em) }
 .settings #backupStatus { margin-top: .85em; line-height: 1.4; font-size: max(12px, .9em) }
 @media (max-width: 980px) {
-  .logbook article:last-child { grid-column: 1 / -1 }
   .settings .preferences { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .settings .preferences > div { grid-column: 1 / -1; grid-template-columns: inherit; align-items: start }
 }

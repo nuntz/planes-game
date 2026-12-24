@@ -36,7 +36,7 @@ export default async function career(page, shot) {
   await pause()
   await click('[data-choice=logbook]')
   assert.equal(await page.textContent('h1'), 'Piloto')
-  assert.equal(await page.textContent('.pilotLog label'), 'Diario de vuelo')
+  assert.equal(await page.textContent('.pilotLog h2'), 'Diario de vuelo')
   await fits()
   await shot('career-spanish-log')
   await click('.backMain')
