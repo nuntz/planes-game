@@ -50,7 +50,7 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    if (['tour', 'deliveries', 'challenges'].includes(mode)) {
+    if (['tour', 'deliveries', 'challenges', 'school'].includes(mode)) {
       assert.ok(await screen.locator('header .profile').isHidden())
       assert.ok(await screen.locator('footer').isHidden())
     } else {
@@ -62,8 +62,9 @@ export default async function menus(page, url) {
   // One top heading per screen, and rows that describe a selection, not a switch.
   async function outline(title) {
     assert.deepEqual(await page.locator('#overlay h1').allTextContents(), [title])
-    assert.equal(await page.locator('#overlay :is(.flightRow, [data-contract], [data-daily])[aria-pressed]').count(), 0)
-    assert.ok(await page.locator('#overlay :is(.flightRow, [data-contract], [data-daily])[aria-current]').count() > 0)
+    const rows = page.locator('#overlay :is(.flightRow, [data-contract], [data-daily], [data-study])')
+    assert.equal(await rows.and(page.locator('[aria-pressed]')).count(), 0)
+    assert.ok(await rows.and(page.locator('[aria-current]')).count() > 0)
     assert.equal(await page.locator('#overlay svg:not([aria-hidden])').count(), 0)
   }
   // Move the stick without pressing a button, so the title stays open.
@@ -261,8 +262,15 @@ export default async function menus(page, url) {
     await click('[data-choice=' + mode + ']')
     await fullScreen(mode)
     if (mode !== 'school') assert.match(await page.innerText('#overlay'), /Starting replaces your current flight/)
-    if (mode === 'deliveries' || mode === 'challenges') {
-      await outline(mode === 'deliveries' ? 'Courier' : 'Challenges')
+    if (mode === 'school') {
+      assert.equal(await page.locator('.lessonSteps li').count(), 4)
+      assert.ok(await page.isVisible('.school [data-lesson]:focus'))
+      await click('[data-study=show]')
+      assert.ok(await page.isVisible('[data-study=show][aria-current]'))
+      assert.ok(await page.isVisible('[data-lesson=show]:focus'))
+    }
+    if (mode !== 'free') {
+      await outline({ deliveries: 'Courier', challenges: 'Challenges', school: 'Flight school' }[mode])
       assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
       await press('Tab')
       assert.ok(await page.isVisible('footer .keyboardHint'))
@@ -270,10 +278,6 @@ export default async function menus(page, url) {
       assert.ok(await page.isVisible('footer .padHint'))
       await page.dispatchEvent('.' + mode, 'pointerdown', { pointerType: 'touch' })
       assert.ok(await page.isHidden('footer'))
-    }
-    if (mode === 'school') {
-      assert.equal(await page.locator('.school .flightRow').count(), 4)
-      assert.ok(await page.isVisible('.school [data-lesson]:focus'))
     }
     await back('.main')
   }

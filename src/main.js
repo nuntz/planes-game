@@ -377,11 +377,12 @@ function open(name, index) {
     $('overlay').querySelector('[data-cancel-mode]').focus()
   } else if (panel === 'school' || panel === 'deliveries') {
     if (previous !== panel) $('overlay').scrollTop = 0
-    const target = $('overlay').querySelector('[aria-current]') ?? $('overlay').querySelector('.primary')
+    const target = panel === 'school' ? $('overlay').querySelector('[data-lesson]')
+      : $('overlay').querySelector('[aria-current]') ?? $('overlay').querySelector('.primary')
     target.focus({ preventScroll: true })
-    if (panel === 'deliveries' && (device === 'keyboard' || device === 'gamepad'))
-      target.scrollIntoView({ block: 'nearest' })
-    if (panel === 'school' && previous === panel && device !== 'keyboard' && device !== 'gamepad')
+    const keys = device === 'keyboard' || device === 'gamepad'
+    // Arrow navigation moves focus back to the selected lesson row.
+    if (panel === 'school' && previous === panel ? !keys : keys)
       target.scrollIntoView({ block: 'nearest' })
   } else if (panel === 'free') {
     const child = (previous === 'hangar' && index == null) || previous === 'album'

@@ -153,13 +153,13 @@ export function focusMenu(host, direction) {
   } else if (current.closest('.school') && current.matches('[data-lesson], [data-study]') &&
     (direction === 'up' || direction === 'down' || direction === 'left')) {
     const rows = [...host.querySelectorAll('[data-study]')]
-    const i = rows.findIndex(row => row.matches('[aria-pressed=true]'))
+    const i = rows.findIndex(row => row.hasAttribute('aria-current'))
     const next = direction === 'left' ? i : i + (direction === 'up' ? -1 : 1)
     if (next < 0) target = host.querySelector('.backMain')
     else if (next >= rows.length) target = host.querySelector('.secondary') ?? host.querySelector('.primary')
     else {
       if (next !== i) rows[next].click()
-      target = host.querySelector('[data-study][aria-pressed=true]')
+      target = host.querySelector('[data-study][aria-current]')
     }
   } else if (current.matches('.hangar .primary') && direction === 'left') {
     target = host.querySelector('#fleet [aria-current]')

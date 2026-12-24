@@ -456,7 +456,6 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       s,
     )
   if (panel === 'tour') drawCourse(host.querySelector('[data-course]'))
-  if (panel === 'school') showPlane(0, wallet.equipped, true)
   if (panel === 'paint') showPlane(selection.plane, selection.id)
   if (panel === 'free') {
     drawMap(null, s)

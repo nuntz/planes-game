@@ -183,7 +183,7 @@ export function modeFooter(mode, shortcut = false, canChangeRegion = false) {
   return `<footer>
     <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
     <span class="padHint">${keys('A / ×', 'B / ○')}</span>
-    ${['tour', 'deliveries', 'challenges'].includes(mode) ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
+    ${['tour', 'deliveries', 'challenges', 'school'].includes(mode) ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
     <span class="touchHint">${tr('Tap to select')}</span>`}
   </footer>`
 }
@@ -197,7 +197,7 @@ export function modeHeader(save, title, progress = '', back = 'main') {
   return `<header>
     ${backButton(back)}
     <h1>${tr(title)}</h1>${progress && `<span>${progress}</span>`}
-    ${['Tour', 'Courier', 'Challenges'].includes(title) ? '' : profile(save)}
+    ${['Tour', 'Courier', 'Challenges', 'Flight school'].includes(title) ? '' : profile(save)}
   </header>`
 }
 

@@ -89,33 +89,36 @@ export function briefing(save, icon, fromMain, id = 'delivery') {
   const delivery = id === 'delivery'
   const best = save.school?.[id]
   const rows = syllabus.map((key, i) =>
-    `<button class="contractRow" data-study="${key}" aria-pressed="${id === key}">
-      <em>${i + 1}</em>${tr(lessons[key])}${save.school?.[key] != null ? icon('check') : ''}
+    `<button class="contractRow" data-study="${key}" ${id === key ? 'aria-current="true"' : ''}>
+      <em>${i + 1}</em>${tr(lessons[key])}${save.school?.[key] != null ? icon('check') + `<span class="unseen">${tr('Done')}</span>` : ''}
     </button>`).join('')
-  const steps = plans[id].map((key, i) => {
+  const steps = plans[id].map(key => {
     const [, title, tip, action] = cues[key]
     const keys = action ? ['keyboard', 'gamepad', 'mouse', 'touch'].map(mode =>
       `<kbd class="${mode === 'gamepad' ? 'pad' : mode}Hint">${lessonKey(action, mode, save)}</kbd>`).join('') : ''
-    return `<div class="flightRow"><em>${i + 1}</em><span>${tr(title)}<small>${tr(tip)}</small></span>${keys}</div>`
+    return `<li><div>${tr(title)}${keys}</div><small>${tr(tip)}</small></li>`
   })
   const name = delivery ? wallet.completed ? 'Landing practice' : 'Your first delivery' : lessons[id]
   const button = delivery ? wallet.completed ? 'Practise without pay' : 'Accept guided contract' : 'Start lesson'
   return `<div class="campaign">
-    <div class="chapters"><label>${tr('Lessons')}</label>${rows}</div>
+    <div class="chapters" role="group" aria-label="${tr('Lessons')}">${rows}</div>
     <article>
-      <label>${tr(delivery ? 'Route' : training[id]?.region.name ?? 'Flight school')}</label><h2>${tr(name)}</h2>
-      <p>${tr(delivery ? wallet.completed ? 'Practice keeps your coins, records and streak intact.'
-        : 'Fly fresh peaches to Lavender Cape. Beat the 1:48 par time to earn full pay for perishable cargo.' : brief[id])}</p>
-      ${ticket(false, id)}${graduateBadge(save, icon)}
-      ${best != null && training[id] ? `<p>${tr('Best')} · ${tr('Perfect')} ${best} / 4</p>` : ''}
-      ${save.lesson ? `<p>${tr('Starting replaces your current lesson.')}</p>` : ''}
-      <button class="primary" data-lesson="${id}">${tr(button)} ${icon('arrow')}</button>
-      ${fromMain ? `<button class="secondary" data-panel="">${tr(save.lesson ? 'Resume lesson' : 'Back to my flight')}</button>` : ''}
+      <div>
+        <h2>${tr(name)}</h2>
+        ${training[id] ? `<div class="flightType">${tr(training[id].region.name)}</div>` : ''}
+        <p>${tr(delivery ? wallet.completed ? 'Practice keeps your coins, records and streak intact.'
+          : 'Fly fresh peaches to Lavender Cape. Beat the 1:48 par time to earn full pay for perishable cargo.' : brief[id])}</p>
+        ${ticket(false, id)}${graduateBadge(save, icon)}
+        ${best != null && training[id] ? `<p>${tr('Best')} · ${tr('Perfect')} ${best} / 4</p>` : ''}
+        ${save.lesson ? `<p>${tr('Starting replaces your current lesson.')}</p>` : ''}
+        <button class="primary" data-lesson="${id}">${tr(button)} ${icon('arrow')}</button>
+        ${fromMain ? `<button class="secondary" data-panel="">${tr(save.lesson ? 'Resume lesson' : 'Back to my flight')}</button>` : ''}
+      </div>
+      <div class="lessonSteps">
+        <h3>${tr('Controls')} · ${fleet[0].name}</h3>
+        <ol>${steps.join('')}</ol>
+      </div>
     </article>
-    <div class="lessonSteps">
-      <label>${tr('Controls')} · ${fleet[0].name}</label>${steps.join('')}
-      <div id="aircraft"></div>
-    </div>
   </div>`
 }
 
