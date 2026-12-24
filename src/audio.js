@@ -363,7 +363,7 @@ export function sound(notes) {
   })
 }
 
-// A phrase of the club rag for a new postcard or plane. Return false
+// The last bars of Full Boost for a new postcard or plane. Return false
 // when there's no music, so the game can fall back to a chime.
 export function unlockSound() {
   if (!ctx || !enabled || !mixer.music) return false

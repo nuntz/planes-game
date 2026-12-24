@@ -119,7 +119,8 @@ const page = get('index.html')
     '</body>',
     () =>
       '<template id="licenses">' +
-      licenses.join('\n\n').replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
+      // Both fonts come with the same licence text.
+      [...new Set(licenses)].join('\n\n').replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
       '</template></body>',
   )
 await writeFile('dist/AzureAirClub.html', page)

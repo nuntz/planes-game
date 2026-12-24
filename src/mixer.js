@@ -1,5 +1,5 @@
 import SampleWorker from './sampleWorker.js?worker&inline'
-import { createScore } from './score.js'
+import { createScore, openings } from './score.js'
 import { soundscape } from './soundscape.js'
 
 export function createMixer(ctx, output) {
@@ -13,7 +13,8 @@ export function createMixer(ctx, output) {
   // A browser blocking workers can still run the live cockpit synth.
   try {
     const worker = new SampleWorker()
-    music = createScore(ctx, output, worker)
+    // Either tune may open a visit, so short ones don't always hear the same.
+    music = createScore(ctx, output, worker, openings[Math.floor(Math.random() * openings.length)])
     worker.onmessage = ({ data }) => {
       if (data.request) return music.accept(data)
       const { name, samples, sampleRate } = data

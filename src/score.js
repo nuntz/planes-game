@@ -1,13 +1,14 @@
-// The menus play the rag once through, then leave a long silence. In the
-// air, only a discovery gets a phrase of it.
-const programs = { menu: [0, 1, 2, 3, 4, 5, 6, 7, 8], ending: [7, 8], finish: [9], unlock: [10] }
-const rest = 150
+// The menus play two tunes in turn, with a short pause after the first and
+// a long silence after both. In the air, only a discovery gets a phrase.
+const programs = { menu: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], ending: [5, 6], finish: [12], unlock: [13] }
+export const openings = [0, 7]
+const pause = 12, rest = 150
 
-export function createScore(ctx, output, worker) {
+export function createScore(ctx, output, worker, opening = 0) {
   let track, request = 0, pending = false
   let queue = []
   // Return to the menu tune at the bar where the player left it.
-  let index = 0, offset = 0, saved = { index, offset }
+  let index = opening, offset = 0, saved = { index, offset }
 
   function load() {
     if (!track || pending || queue.length >= 2 || index >= programs[track].length) return
@@ -39,9 +40,9 @@ export function createScore(ctx, output, worker) {
     }
     offset = 0
     index++
-    if (track === 'menu' && index === programs.menu.length) {
-      index = 0
-      item.next += rest
+    if (track === 'menu') {
+      index %= programs.menu.length
+      if (openings.includes(index)) item.next += index === opening ? rest : pause
     }
     load()
   }

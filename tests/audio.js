@@ -19,12 +19,12 @@ export default async function audio(page) {
     // Monitor the rendered audio going to the speakers, without changing the game mix.
     const calls = new Set()
     window.radioStarts = 0
-    // Only the music is in stereo at the synthesiser's own rate.
+    // Only the music is in stereo. Rain and engines loop in mono.
     window.music = new Set()
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && this.buffer?.sampleRate === 22050) window.ambient = true
-      if (this.buffer?.sampleRate === 22050 && this.buffer.numberOfChannels === 2) {
+      if (this.buffer?.numberOfChannels === 2) {
         window.music.add(this)
         this.addEventListener('ended', () => window.music.delete(this))
       }
@@ -181,5 +181,6 @@ export default async function audio(page) {
   assert.ok(race.done)
   await resume(finalGate)
   await page.waitForSelector('.complete')
+  await page.waitForFunction(() => window.music.size === 1)
   assert.ok((await sample('Finish theme')).rms > 0.005)
 }

@@ -1,187 +1,266 @@
-import { clamp, random, TAU } from './math.js'
-import { sampleRate } from './samples.js'
-import {
-  again, cheer, close, finale, intro, onward, reprise, rompAgain, strollAgain, strollOn, strutAgain, strutHome,
-} from './rag.js'
+import { boost } from './boost.js'
+import { rag } from './rag.js'
+import { desk } from './synth.js'
 
-// A ragtime band plays the club tune: xylophone, banjo, double bass and a
-// few woodblocks. The first nine parts run in order, with every repeat in
-// the score. The others mark a finish and a discovery.
-const parts = [
-  [...intro, ...again], onward, strutAgain, strutHome, reprise,
-  strollAgain, strollOn, rompAgain, finale,
-  cheer, close,
+// Two tunes in the style of an 80s arcade. Each arrangement below covers
+// its whole song, and each part is a run of its bars. The last two parts
+// mark a finish and a discovery.
+const runs = (tune, ...bars) => bars.slice(1).map((to, i) => [tune, bars[i], to])
+export const parts = [
+  ...runs('drive', 0, 4, 12, 20, 28, 36, 44, 52), ...runs('boost', 0, 4, 12, 20, 28, 38),
+  ...runs('drive', 48, 52), ...runs('boost', 36, 38),
 ]
-const beat = 60 / 98
-const bar = 2 * beat
-const step = beat / 4
-const tail = 3.2
-const names = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 
-function notes(token) {
-  return Array.from(token.matchAll(/([a-g])([#b]?)(\d)/gi), ([, name, sign, octave]) => ({
-    bass: name >= 'a',
-    key: 12 + 12 * octave + names[name.toLowerCase()] + (sign === '#') - (sign === 'b'),
-  }))
+const names = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+const tone = (name) => names[name[0]] + (name[1] === '#') - (name[1] === 'b')
+const chordTones = {
+  '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], 9: [2, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11],
+  add9: [0, 2, 4, 7], m6: [0, 3, 7, 9], '7sus4': [0, 5, 7, 10], o7: [0, 3, 6, 9],
 }
 
-// Partials as frequency ratio, level and decay in dB/s.
-const instruments = {
-  xylophone: (hz) => [[1, 1, 34 + hz / 40], [3, 0.3, 75], [6.1, 0.1, 150]],
-  banjo(hz) {
-    const partials = []
-    for (let n = 1; n <= 20 && n * hz < 9000; n++) {
-      // Pluck close to the bridge. The drum head soaks up each note fast.
-      partials.push([
-        n * Math.sqrt(1 + 0.00005 * n * n),
-        0.75 * Math.abs(Math.sin(Math.PI * n * 0.1)) / n ** 0.75 * Math.exp(-n * hz / 6000),
-        (26 + hz * 0.05) * (1 + 0.07 * (n - 1)),
-      ])
+// Read a song into notes and chords, both timed in beats.
+function read(lines, steps) {
+  const notes = [], chords = []
+  let last
+  lines.forEach((text, bar) => {
+    const [melody, harmony] = text.split('|').map((side) => side.trim().split(/\s+/))
+    let step = 0
+    const now = () => 4 * (bar + step / steps)
+    const stop = () => {
+      if (last) last.beats = now() - last.at
+      last = null
     }
-    return partials
+    for (const token of melody) {
+      const [, pitches, dashes, dots] = token.match(/^([^-.]*)(-*)(\.*)/)
+      if (pitches) {
+        stop()
+        const keys = Array.from(pitches.matchAll(/(\D+)(\d)/g), ([, name, octave]) => 12 + 12 * octave + tone(name))
+        const top = Math.max(...keys)
+        notes.push((last = { at: now(), key: top, under: keys.filter((key) => key !== top) }))
+        step++
+      }
+      step += dashes.length
+      if (dots) stop()
+      step += dots.length
+    }
+    let at = 4 * bar
+    for (const text of harmony) {
+      const [symbol, eighths = 8 / harmony.length] = text.split(':')
+      const [, root, kind, bass = root] = symbol.match(/^([A-G][#b]?)(.*?)(?:\/(.+))?$/)
+      const beats = eighths / 2
+      chords.push({ at, beats, root: tone(root), bass: tone(bass), tones: chordTones[kind].map((n) => (n + tone(root)) % 12) })
+      at += beats
+    }
+  })
+  if (last) last.beats = 4 * lines.length - last.at
+  return { notes, chords }
+}
+const lift = (n, low) => low + ((n - low) % 12 + 12) % 12
+const voicing = (chord, low) => chord.tones.map((n) => lift(n, low)).sort((a, b) => a - b)
+const during = (chords, at) => chords.findLast((chord) => chord.at <= at + 1e-6)
+
+const saws = (cents, side) => [['saw', -cents, 0.5, -side], ['saw', cents, 0.5, side]]
+const lead = {
+  osc: [...saws(7, 0.35), ['pulse', 0, 0.3, 0, 0.35]], attack: 0.008, decay: 0.5, sustain: 0.75, release: 0.12,
+  cut: 2000, sweep: 1.8, open: 0.01, close: 0.35, hold: 0.45, res: 0.25, follow: 0.5, vibrato: [5.4, 16, 0.22],
+}
+const pad = {
+  osc: [...saws(8.5, 0.8), ['pulse', -1200, 0.22, 0, 0.42]], attack: 0.12, decay: 1, sustain: 0.85, release: 0.35,
+  cut: 950, sweep: 1.7, open: 0.5, close: 2, hold: 0.6, res: 0.15,
+}
+const bass = {
+  osc: [['saw', 0, 0.6], ['saw', 6, 0.35], ['pulse', -1200, 0.4]], release: 0.03,
+  cut: 230, sweep: 2.9, close: 0.13, hold: 0.12, res: 0.45, drive: 1.3, follow: 0.3,
+}
+const sequence = {
+  osc: [['pulse', 0, 0.5, 0, 0.3], ['saw', 5, 0.35]], attack: 0.002, decay: 0.16, sustain: 0.15, release: 0.07,
+  cut: 900, sweep: 2.4, close: 0.12, hold: 0.1, res: 0.4,
+}
+const stab = {
+  osc: saws(8.5, 0.6), attack: 0.012, decay: 0.35, sustain: 0.6, release: 0.09,
+  cut: 700, sweep: 2.4, open: 0.03, close: 0.25, hold: 0.4, res: 0.15,
+}
+const pair = (detune, level, other, shape, mods, otherMods) => [
+  { ...shape, level, detune, mods }, { ...shape, level: other, detune: -detune, mods: otherMods },
+]
+const brass = {
+  release: 0.05,
+  ops: pair(0.6, 0.55, 0.45, { attack: 0.018, decay: 0.8, sustain: 0.7 },
+    [{ level: 2.6, attack: 0.03, decay: 0.22, sustain: 0.45, feedback: 0.6 }], [{ level: 2.1, attack: 0.03, decay: 0.22, sustain: 0.45 }]),
+}
+const chime = { release: 0.3, ops: [{ level: 0.5, decay: 0.9, mods: [{ ratio: 3.5, level: 1.6, decay: 0.4 }] }, { ratio: 2, level: 0.2, decay: 0.5, detune: 1 }] }
+const slap = { release: 0.02, ops: [{ level: 0.9, decay: 0.45, sustain: 0.2, mods: [{ level: 3.2, decay: 0.09, sustain: 0.2, feedback: 0.7 }, { ratio: 5, level: 1.3, decay: 0.025 }] }] }
+const keys = { release: 0.08, ops: [{ level: 0.6, decay: 0.9, detune: 0.4, mods: [{ level: 1.3, decay: 0.5, sustain: 0.1 }] }, { level: 0.4, decay: 0.6, detune: -0.4, mods: [{ ratio: 14, level: 0.5, decay: 0.06 }] }] }
+const whistle = {
+  release: 0.06, vibrato: [5.8, 18, 0.18],
+  ops: pair(0.7, 0.6, 0.4, { decay: 0.8, sustain: 0.75 },
+    [{ ratio: 2, level: 1.5, decay: 0.25, sustain: 0.55, feedback: 0.5 }], [{ level: 1.1, decay: 0.3, sustain: 0.6 }]),
+}
+
+const drumTracks = {
+  kick: { gain: 0.35 }, snare: { gain: 0.42, space: 0.28 }, hat: { gain: 1.15 },
+  cymbal: { gain: 0.5, space: 0.2 }, tom: { gain: 0.25, space: 0.4 }, percussion: { gain: 0.26, space: 0.15 },
+}
+
+// Play a melody. A lead slides between neighbouring notes.
+function sing(play, track, patch, notes, { octave = 0, level = 1, length = 0.94, slide, pan } = {}) {
+  notes.forEach(({ at, key, beats }, i) => {
+    const before = notes[i - 1]
+    const from = slide && before && at - before.at <= 0.8 && Math.abs(before.key - key) < 8 && before.key + octave
+    play(track, patch, { key: key + octave, at, beats: beats * length, level: level * (at % 1 ? 0.92 : 0.96), pan, from })
+  })
+}
+// One digit per sixteenth of a bar gives each drum its level out of nine.
+function beat(drum, from, to, patterns) {
+  for (let bar = from; bar < to; bar++) {
+    for (const [name, text] of Object.entries(patterns)) {
+      for (let i = 0; i < text.length; i++) if (text[i] !== '.') drum(name, 4 * bar + i / 4, text[i] / 9)
+    }
+  }
+}
+// Tumble down the toms, highest digit first.
+function fill(drum, at, beats = 2, text = '99.88.7766.55.44') {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== '.') drum('tom', at + i * beats / text.length, 0.85, 82 * 1.19 ** (text[i] - 4), (6.5 - text[i]) / 4)
+  }
+}
+const pads = (analogue, chords, low) => chords.forEach((chord) => voicing(chord, low).forEach((key, i, all) =>
+  analogue('pad', pad, { key, at: chord.at, beats: chord.beats * 0.98, level: 0.8, pan: 0.6 * (i / (all.length - 1) - 0.5) })))
+
+const songs = {
+  // Pine Apple Rag at half speed: one bar of the rag fills a bar of 4/4.
+  drive: {
+    bpm: 122, ...read(rag, 8), room: [2.1, 0.9], echo: 0.38, level: 0.2,
+    tracks: {
+      ...drumTracks,
+      pad: { gain: 0.1, wide: 0.5, space: 0.4, duck: 0.6 }, bass: { gain: 0.26, duck: 0.45, recover: 0.08 },
+      sequence: { gain: 0.16, space: 0.25, repeat: 0.3, duck: 0.35 }, lead: { gain: 0.165, space: 0.28, repeat: 0.26 },
+      stab: { gain: 0.13, space: 0.3, wide: 0.4, duck: 0.3 }, chime: { gain: 0.15, space: 0.35, repeat: 0.3 },
+    },
+    play({ analogue, fm, drum }, { notes, chords }) {
+      const between = (from, to) => notes.filter(({ at }) => at >= 4 * from && at < 4 * to)
+      pads(analogue, chords, 55)
+      sing(fm, 'chime', chime, between(0, 4), { level: 0.9 })
+      sing(analogue, 'lead', { ...lead, cut: 930 }, between(0, 4), { level: 0.7 })
+      sing(analogue, 'lead', lead, between(4, 20), { slide: true })
+      sing(fm, 'lead', brass, between(20, 36), { level: 0.95, length: 0.85 })
+      sing(analogue, 'lead', lead, between(28, 36), { level: 0.45, octave: -12 })
+      sing(analogue, 'lead', lead, between(36, 52), { slide: true })
+      sing(fm, 'chime', chime, between(36, 52), { level: 0.5, octave: 12 })
+      for (const { at, beats, under } of between(4, 52))
+        for (const key of under) analogue('stab', stab, { key, at, beats: Math.min(1, beats) * 0.8, level: 0.85 })
+
+      const arpeggio = (from, to, level, opening) => {
+        for (let i = 0; i < 16 * (to - from); i++) {
+          const at = 4 * from + i / 4, chord = voicing(during(chords, at), 60), n = [0, 1, 2, 3, 4, 3, 2, 1][i % 8]
+          const cut = opening ? 900 * 2 ** (2.5 * (i / 64 - 1)) : 900
+          analogue('sequence', { ...sequence, cut }, {
+            key: chord[n % chord.length] + 12 * Math.floor(n / chord.length), at, beats: 0.175,
+            level: level * (i % 4 ? 0.8 : 1), pan: i % 2 ? 0.45 : -0.45,
+          })
+        }
+      }
+      arpeggio(0, 4, 1, true)
+      arpeggio(12, 20, 0.75)
+      arpeggio(28, 51, 0.8)
+      const pulse = (from, to, pattern, length = 0.8) => {
+        for (let i = 0; i < 8 * (to - from); i++) {
+          const up = pattern[i % 8], at = 4 * from + i / 2
+          if (up !== '.') analogue('bass', bass, { key: lift(during(chords, at).bass, 28) + 12 * up, at, beats: length / 2, level: at % 1 ? 0.86 : 1 })
+        }
+      }
+      pulse(4, 20, '00100010')
+      pulse(20, 28, '0..0..1.', 1.4)
+      pulse(28, 36, '00100010')
+      pulse(36, 51, '00100101')
+
+      const four = { kick: '9...9...9...9...', snare: '....9.......9...', hat: '..7...7...7...7.' }
+      const full = { ...four, hat: '5.744.744.744.74' }
+      drum('rise', 8, 0.8, 8)
+      beat(drum, 4, 11, four)
+      beat(drum, 11, 12, { ...four, snare: '....9.......9.77' })
+      beat(drum, 12, 19, full)
+      beat(drum, 19, 20, { kick: '9.......9.......', hat: '....7.......7...' })
+      beat(drum, 20, 28, { kick: '9.....7...9.....', clap: '....9.......9...', hat: '6.4.6.4.6.4.6.4.' })
+      beat(drum, 28, 35, four)
+      drum('rise', 136, 1, 8)
+      beat(drum, 35, 36, { kick: four.kick })
+      beat(drum, 36, 51, full)
+      for (const at of [14, 78, 142, 174]) fill(drum, at)
+      fill(drum, 202, 2, '99887766')
+      for (const [at, level] of [[16, 0.8], [80, 0.6], [144, 0.8], [176, 0.8], [204, 1]]) drum('crash', at, level)
+      drum('kick', 204, 1)
+      drum('snare', 204, 1)
+      analogue('bass', bass, { key: 39, at: 204, beats: 3.5 })
+    },
   },
-  bass: () => [
-    [1, 0.8, 13], [2, 0.62, 23], [3, 0.24, 28], [4, 0.12, 30],
-    [5, 0.045, 34], [6, 0.04, 40], [8, 0.018, 52],
-  ],
-}
-
-function pluck(kind, key) {
-  const hz = 440 * 2 ** ((key - 69) / 12)
-  const samples = new Float32Array(sampleRate * 2.4)
-  for (const [ratio, level, decay] of instruments[kind](hz)) {
-    const step = TAU * hz * ratio / sampleRate
-    if (step > 2.7) continue
-    // A resonator costs two multiplications per sample. Every partial
-    // sheds its first few decibels quickly, then rings.
-    const spin = 2 * Math.cos(step)
-    const slow = 10 ** (-decay / 20 / sampleRate), fast = 10 ** (-(decay + 70) / 20 / sampleRate)
-    let a = 0, b = Math.sin(step), ring = 0.58 * level, snap = 0.42 * level
-    for (let i = 0; i < samples.length; i++) {
-      samples[i] += a * (ring + snap)
-      const next = spin * b - a
-      a = b
-      b = next
-      ring *= slow
-      snap *= fast
-    }
-  }
-  // The mallet, fingerpick or string slap at the front of each note.
-  const rng = random(key * 97 + kind.length)
-  const colour = { xylophone: 0.3, banjo: 0.4, bass: 0.09 }[kind]
-  let soft = 0
-  for (let i = 0; i < 500; i++) {
-    soft += colour * (2 * rng() - 1 - soft)
-    samples[i] = samples[i] * Math.min(1, i / (kind === 'bass' ? 130 : 45)) + 0.16 * soft * Math.sin(Math.PI * i / 500) ** 2
-  }
-  return samples
-}
-
-// A small room. Four damped delay lines feed each other through a
-// lossless mix, so the tail stays dense without ringing at one pitch.
-function room(send, [left, right]) {
-  const lines = [1021, 1277, 1559, 1873].map((n) => new Float32Array(n))
-  const damp = [0, 0, 0, 0], at = [0, 0, 0, 0]
-  for (let i = 0; i < send.length; i++) {
-    const out = lines.map((line, n) => (damp[n] += 0.42 * (line[at[n]] - damp[n])))
-    const half = (out[0] + out[1] + out[2] + out[3]) / 2
-    for (let n = 0; n < 4; n++) {
-      lines[n][at[n]] = send[i] + 0.83 * (out[n] - half)
-      at[n] = (at[n] + 1) % lines[n].length
-    }
-    left[i] += out[0] - out[2]
-    right[i] += out[1] - out[3]
-  }
-}
-
-export function band() {
-  const strokes = new Map()
-  return (index) => {
-    const lines = parts[index]
-    const rng = random(400 + index)
-    const loose = (seconds) => (2 * rng() - 1) * seconds
-    const length = lines.length * bar
-    const size = Math.ceil((length + tail) * sampleRate)
-    const [xylophone, banjo, bass, kit] = Array.from({ length: 4 }, () => new Float32Array(size))
-    const buses = { xylophone, banjo, bass }
-
-    function play(kind, key, at, hold, level) {
-      const id = kind + key
-      if (!strokes.has(id)) strokes.set(id, pluck(kind, key))
-      const tape = strokes.get(id), out = buses[kind]
-      const start = Math.max(0, Math.round(at * sampleRate))
-      const stop = hold * sampleRate, release = sampleRate * 0.06
-      const n = Math.min(size - start, tape.length)
-      // Softer notes are also darker.
-      const tone = clamp(0.4 + 0.6 * level)
-      let y = 0, damp = 1
-      for (let i = 0; i < n && damp > 0.0005; i++) {
-        if (i > stop) damp *= 1 - 1 / release
-        y += tone * (tape[i] - y)
-        out[start + i] += y * level * damp
-      }
-    }
-    function knock(at, level, hz, decay) {
-      const start = Math.max(0, Math.round(at * sampleRate))
-      for (let i = 0; i < decay * 6 * sampleRate && start + i < size; i++) {
-        const t = i / sampleRate
-        kit[start + i] += level * Math.sin(TAU * hz * t * (1 + 0.25 * Math.exp(-t / 0.02))) * Math.exp(-t / decay) * Math.min(1, i / 40)
-      }
-    }
-    function brush(at, level) {
-      const start = Math.max(0, Math.round(at * sampleRate))
-      let high = 0, low = 0
-      for (let i = 0; i < 0.21 * sampleRate && start + i < size; i++) {
-        high += 0.9 * (2 * rng() - 1 - high)
-        low += 0.3 * (high - low)
-        kit[start + i] += (high - low) * level * Math.exp(-i / sampleRate / 0.03) * Math.min(1, i / 30)
-      }
-    }
-
-    // Lean into the middle of each eight-bar phrase. The four bars of
-    // introduction come before the first one, without woodblocks.
-    const lead = index ? 0 : intro.length
-    const place = (n) => (n - lead + 8) % 8
-    const swell = (n) => 0.08 * Math.sin(Math.PI * place(n) / 7) + 0.012 * Math.min(index, 8)
-    const hands = [[], []]
-    lines.forEach((text, n) => {
-      text.split('|').forEach((side, hand) => side.trim().split(/\s+/).forEach((token, at) => {
-        const chord = notes(token)
-        if (chord.length) hands[hand].push({ chord, bar: n, at, step: 8 * n + at })
-      }))
-      const time = (beats) => n * bar + beats * beat + loose(0.004)
-      brush(time(0.5), 0.42 + swell(n))
-      brush(time(1.5), 0.42 + swell(n))
-      knock(time(0), 0.4, 60, 0.07)
-      knock(time(1), 0.3, 60, 0.07)
-      if (n < lead) return
-      for (const at of place(n) === 7 ? [0, 0.5, 0.75, 1, 1.5] : [0, 0.75, 1.5]) knock(time(at), 0.16, at % 1 ? 1050 : 820, 0.014)
-    })
-    hands.forEach((hand, side) => hand.forEach(({ chord, bar, at, step: now }, i) => {
-      // Joplin's ties make the offbeats sing.
-      const steps = (hand[i + 1]?.step ?? 8 * lines.length) - now
-      const accent = at % 4 === 0 ? 0.04 : steps > 1 ? 0.08 : -0.05
-      chord.forEach(({ key, bass }, k) => {
-        const time = now * step + loose(0.005)
-        if (!side) play('xylophone', key, time, steps * step, (0.7 + swell(bar) + accent + loose(0.04)) * (k === chord.length - 1 ? 1 : 0.55))
-        else if (bass) play('bass', key, time, Math.min(steps, 4) * step * 1.1, 0.78 + swell(bar))
-        else play('banjo', key, time + k * 0.004, Math.min(steps, 4) * step * 0.75, 0.56 + swell(bar))
+  boost: {
+    bpm: 138, ...read(boost, 16), room: [1.5, 0.8], echo: 0.3, level: 0.16,
+    tracks: {
+      ...drumTracks,
+      bass: { gain: 0.33 }, keys: { gain: 0.13, wide: 0.45, space: 0.22 }, lead: { gain: 0.17, space: 0.22, repeat: 0.2 },
+      harmony: { gain: 0.09, space: 0.25 }, brass: { gain: 0.1, wide: 0.3, space: 0.28 }, pad: { gain: 0.05, wide: 0.5, space: 0.4, duck: 0.4 },
+    },
+    play({ analogue, fm, drum }, { notes, chords }) {
+      const between = (from, to) => notes.filter(({ at }) => at >= 4 * from && at < 4 * to)
+      // Follow the tune on the nearest chord tone at least a third below.
+      const below = (tune) => tune.map((note) => {
+        const { tones } = during(chords, note.at)
+        let key = note.key - 3
+        while (!tones.includes(key % 12)) key--
+        return { ...note, key }
       })
-    }))
+      sing(fm, 'lead', whistle, [...between(4, 20), ...between(28, 38)], { length: 0.88 })
+      sing(fm, 'harmony', whistle, below([...between(12, 20), ...between(28, 38)]), { length: 0.88, pan: 0.4 })
+      sing(analogue, 'lead', lead, between(20, 28), { level: 0.95, slide: true })
+      sing(fm, 'harmony', brass, below(between(20, 28)), { pan: -0.35 })
+      pads(analogue, chords.filter(({ at }) => at >= 80 && at < 112), 60)
 
-    const left = new Float32Array(size), right = new Float32Array(size), send = new Float32Array(size)
-    for (let i = 0; i < size; i++) {
-      const x = 0.063 * xylophone[i], j = 0.105 * banjo[i], b = 0.052 * bass[i], k = 0.038 * kit[i]
-      left[i] = x * 1.08 + j * 0.65 + b + k * 0.85
-      right[i] = x * 0.88 + j * 1.2 + b + k * 1.05
-      send[i] = 0.12 * (x + j) + 0.02 * b + 0.07 * k
-    }
-    room(send, [left, right])
-    const fade = sampleRate / 2
-    for (let i = 0; i < fade; i++) {
-      left[size - 1 - i] *= i / fade
-      right[size - 1 - i] *= i / fade
-    }
-    return { samples: [left, right], length, bars: lines.map((_, n) => n * bar) }
-  }
+      const comp = (track, patch, bar, hits, low, level, spread) => hits.forEach((hit) => {
+        const at = 4 * bar + hit / 4
+        voicing(during(chords, at), low).forEach((key, i) => fm(track, patch, { key, at, beats: 0.3, level: level * (hit ? 0.9 : 1), pan: spread * (i - 1.4) }))
+      })
+      const push = [0, 3, 6, 8, 11, 14]
+      for (let bar = 0; bar < 37; bar++) comp('keys', keys, bar, bar === 36 ? push : bar >= 20 && bar < 28 ? [0, 6, 10] : [0, 3, 6, 10, 13], 57, 0.8, 0.2)
+      for (const bar of [2, 3, 11, 19, 22, 23, 26, 27, 35]) comp('brass', brass, bar, bar === 3 || bar === 27 ? push : [6, 8], 62, 0.95, 0.25)
+
+      // Slap bass: sixteenth, semitones above the root, length.
+      const groove = [[0, 0, 2], [3, 0, 1], [4, 12, 1], [6, 0, 2], [8, 0, 1], [10, 12, 1], [11, 7, 1], [12, 0, 1], [14, 12, 1], [15, 10, 1]]
+      for (let bar = 2; bar < 37; bar++) {
+        for (const [step, up, length] of groove) {
+          const at = 4 * bar + step / 4, { bass: root, tones } = during(chords, at)
+          const interval = up === 10 && !tones.includes((root + 10) % 12) ? 7 : up
+          fm('bass', slap, { key: lift(root, 29) + interval, at, beats: length * 0.19, level: up === 12 ? 1 : 0.88 })
+        }
+      }
+
+      const bell = '7...7...7...7...', conga = '..5..58...5.588.'
+      const groovy = { kick: '9..5..7.9.....5.', snare: '....9.......9...', hat: '7.5.7.5.7.5.7.55', bell, conga }
+      const drop = { ...groovy, snare: '....9...........' }
+      beat(drum, 0, 2, { bell, conga, hat: '..5...5...5...5.' })
+      beat(drum, 2, 3, groovy)
+      beat(drum, 3, 4, { kick: '9.....9.....9...', bell: '7.......7.......' })
+      beat(drum, 4, 11, groovy)
+      beat(drum, 11, 12, drop)
+      beat(drum, 12, 19, groovy)
+      beat(drum, 19, 20, drop)
+      beat(drum, 20, 27, { kick: '9...9...9...9...', snare: groovy.snare, hat: '..8...8...8...8.', conga })
+      beat(drum, 28, 36, groovy)
+      beat(drum, 36, 37, { kick: '9..9..9.9..9..9.', snare: '....9.......9999' })
+      for (const at of [14, 46, 78, 142]) fill(drum, at)
+      fill(drum, 108, 4, '9988.77.66.55.44')
+      for (const at of [16, 48, 80, 112, 148]) drum('crash', at, 0.75)
+      drum('kick', 148, 1)
+      drum('snare', 148, 1)
+      fm('bass', slap, { key: 29, at: 148, beats: 1.4 })
+      ;[57, 60, 65, 67, 72].forEach((key, i) => fm('brass', brass, { key, at: 148, beats: 1.4, pan: i / 4 - 0.5 }))
+    },
+  },
+}
+
+export function perform(part) {
+  const [name, from, to] = parts[part], song = songs[name]
+  const studio = desk(song, from, to)
+  song.play(studio, song)
+  return studio.mix()
 }
