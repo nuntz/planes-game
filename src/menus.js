@@ -207,7 +207,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   else if (panel === 'paste') html = pastePanel()
   else if (panel === 'intro' || panel === 'ending') html = storyPage(selection, panel === 'ending')
   else if (panel === 'main') html = mainMenu(s, save, selection, device)
-  else if (panel === 'settings') html = modeHeader(save, 'Settings') + settings(s, save, hasGhost, true) + modeFooter(panel)
+  else if (panel === 'settings') html = modeHeader('Settings') + settings(s, save, hasGhost, true) + modeFooter(panel)
   else if (panel === 'tuning' && parent === 'settings')
     html = head('Controls', '') + tuning(s, save, selection, true)
   else if (panel === 'modeChange') {
@@ -218,7 +218,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   } else if (panel === 'challenge') {
     html = head('Challenge', 'Azure Air Club') + powerNotice(fleet[s.plane].glider) + challengeBriefing(selection, save.records)
   } else if (panel === 'logbook') {
-    html = modeHeader(save, 'Pilot', '', back) + logbook(save, icon) + modeFooter(panel, !fromMain)
+    html = modeHeader('Pilot', '', back) + logbook(save, icon) + modeFooter(panel, !fromMain)
   } else if (panel === 'credits' && collected(save)) {
     html = head('Full collection', tr('Credits')) + credits(save)
   } else if (panel === 'replays') {
@@ -239,12 +239,12 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
           : ''
       }`
   } else if (panel === 'school') {
-    html = modeHeader(save, 'Flight school', schoolProgress(save), back) +
+    html = modeHeader('Flight school', schoolProgress(save), back) +
       briefing(save, icon, fromMain, selection) + modeFooter(panel, !fromMain)
   } else if (panel === 'graduate') {
     html = head(selection.bill ? 'First landing' : 'Lesson complete', schoolProgress(save)) + debrief(save, selection, icon)
   } else if (panel === 'deliveries') {
-    html = modeHeader(save, 'Courier', courierProgress(wallet), back) +
+    html = modeHeader('Courier', courierProgress(wallet), back) +
       board(selection, wallet, s, icon, regionChart(selection, s.delivery), powerNotice(fleet[s.plane].glider) + replaces(s)) + modeFooter(panel, !fromMain)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
@@ -321,7 +321,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       <button data-fleet="owned" aria-pressed="${hangar.owned}">${tr('My planes')}</button>
       <button data-fleet="current">${icon('check')}${tr('Equipped plane')}</button>
     </div>`
-    html = modeHeader(save, 'Hangar', ownedPlanes(save), back) + `
+    html = modeHeader('Hangar', ownedPlanes(save), back) + `
    <div class="campaign">
     <div class="aircraftList">
       ${filter}

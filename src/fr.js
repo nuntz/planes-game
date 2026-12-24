@@ -341,8 +341,6 @@ export const fr = {
   'Done': 'Réussi',
   'Not yet': 'À faire',
   'Change option': 'Changer d’option',
-  'Click to select': 'Cliquez pour choisir',
-  'Tap to select': 'Touchez pour choisir',
   'Region': 'Région',
   'Change plane': 'Changer d’avion',
   'Start': 'Départ',

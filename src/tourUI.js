@@ -176,7 +176,7 @@ export function tourPanel(s, save, draft) {
   const records = save.records, next = nextFlight(records)
   const progress = (next ? tr('Chapter {n} of {total}', { n: tourPosition(records) + 1, total: regions.length }) : tr('Tour complete')) +
     ' · ' + Object.keys(records).length + ' / ' + missions.length + ' ' + tr('flights')
-  return `${modeHeader(save, 'Tour', progress)}
+  return `${modeHeader('Tour', progress)}
   <div class="campaign">
     <div class="chapters" role="group" aria-label="${tr('Chapters')}">
     ${chapters.map((_, i) => {
@@ -274,7 +274,7 @@ export function challengesPanel(s, save, draft) {
   const golds = missions.filter(m => !m.figures && !m.style && records[m.id]?.courseVersion === m.courseVersion && records[m.id]?.time < goldTime(m)).length
   const progress = '★ ' + starCount(save.records) + ' / ' + missions.length * 3 + ' · ' +
     golds + ' ' + tr('gold times') + ' · ' + tr(save.manual ? 'Manual' : 'Assisted')
-  return `${modeHeader(save, 'Challenges', progress)}
+  return `${modeHeader('Challenges', progress)}
     <div class="campaign">${events(draft)}
     <div class="timeAttack">
       <div class="raceHeading">

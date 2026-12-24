@@ -114,10 +114,10 @@ const toggle = [
   ['on', 'On'],
   ['off', 'Off'],
 ]
-function row(key, title, value, choices) {
+function row(key, title, value, choices, tag = 'span') {
   const isLanguage = key === 'language'
-  return `<div class="conditions pitch">
-    <span id="${key}Label">${tr(title)}</span>
+  return `<div class="conditions pitch${choices === toggle ? ' toggle' : ''}">
+    <${tag} id="${key}Label">${tr(title)}</${tag}>
     <div role="group" aria-labelledby="${key}Label">
       ${choices.map(([id, label]) => `<button data-${key}="${id}" ${isLanguage ? `lang="${id}"` : ''} aria-pressed="${id === value}">${isLanguage ? label : tr(label)}</button>`).join('')}
     </div></div>`
@@ -136,7 +136,7 @@ export function settings(s, save, hasGhost, home = false) {
     ${row('flightpath', 'Flight path marker', save.flightPath === false ? 'off' : 'on', toggle)}
     ${row('runway', 'Flight mode', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}`
   const sound = `
-    ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
+    ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle, home ? 'h2' : 'span')}
     <div class="soundOptions">
       <small role="status">${tr('Muted while Sound is off.')}</small>
       ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
@@ -152,20 +152,22 @@ export function settings(s, save, hasGhost, home = false) {
     ]) + (course.pacer ? '' : `<small>${tr('Gold pace shows a ghost flying the gold time.')}</small>`) : ''
   const display = `
     <div class="conditions pitch platform" id="displayOptions" hidden>
-      <span>${tr('Display')}</span><div>
+      ${home ? '' : `<span>${tr('Display')}</span>`}<div>
         <button id="fullscreen" hidden></button>
         <button id="install" hidden>${icon('download')}${tr('Install app')}</button>
       </div>
     </div>`
+  const backupStatus = `<div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>`
   const backup = `
+    ${home ? `<h2>${tr('Backup')}</h2>${backupStatus}` : ''}
     <div class="conditions pitch platform">
-      <span>${tr('Backup')}</span><div>
+      ${home ? '' : `<span>${tr('Backup')}</span>`}<div>
         <button id="exportSave">${icon('download')}${tr('Export save')}</button>
         <button id="importSave">${icon('upload')}${tr('Import save')}</button>
         <input id="backupFile" type="file" accept=".json,application/json" hidden>
       </div>
     </div>
-    <div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>
+    ${home ? '' : backupStatus}
     <button id="recoverSave" class="secondary" hidden>${icon('upload')}${tr('Import from planes-game.ca')}</button>`
   const app = `
     <button id="reviewUpdate" class="secondary" hidden>${icon('download')}${tr('Update available')}</button>
@@ -177,15 +179,14 @@ export function settings(s, save, hasGhost, home = false) {
   if (!home) return `<div class="preferences">
     ${general}${flightOptions}${sound}${ghost}${display}${backup}${resume(s)}${app}
   </div>`
-  return `<div class="campaign preferences">
-    <article><h2>${tr('Game')}</h2>${general}${display}${app}</article>
-    <article><h2>${tr('Flight')}</h2>${flightOptions}${ghost}
-      <button class="secondary" data-panel="tuning">${tr('Controls')} ${icon('chevron')}</button></article>
-    <div>
-      <article><h2>${tr('Sound')}</h2>${sound}</article>
-      <article>${backup}</article>
-    </div>
-  </div>`
+  return `<article class="preferences">
+    <div><h2>${tr('Game')}</h2>${general}${display}</div>
+    <div><h2>${tr('Flight')}</h2>${flightOptions}${ghost}
+      <button class="secondary" data-panel="tuning">${tr('Controls')} ${icon('chevron')}</button></div>
+    <div>${sound}</div>
+    <div>${backup}</div>
+  </article>
+  <div class="appInfo">${app}</div>`
 }
 
 function bindingList(pairs) {

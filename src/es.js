@@ -340,8 +340,6 @@ export const es = {
   'Done': 'Hecho',
   'Not yet': 'Pendiente',
   'Change option': 'Cambiar opción',
-  'Click to select': 'Haz clic para elegir',
-  'Tap to select': 'Toca para elegir',
   'Region': 'Región',
   'Change plane': 'Cambiar avión',
   'Start': 'Salida',

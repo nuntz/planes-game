@@ -50,13 +50,8 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    if (mode !== 'settings') {
-      assert.ok(await screen.locator('header .profile').isHidden())
-      assert.ok(await screen.locator('footer').isHidden())
-    } else {
-      assert.ok(await screen.locator('header .profile').isVisible())
-      assert.ok(await screen.locator('footer span:visible').count())
-    }
+    assert.ok(await screen.locator('header .profile').isHidden())
+    assert.ok(await screen.locator('footer').isHidden())
     await fit()
   }
   // One top heading per screen, and rows that describe a selection, not a switch.
@@ -283,8 +278,11 @@ export default async function menus(page, url) {
     await click('[data-choice=' + mode + ']')
     assert.equal(await page.textContent('#overlay h1'), title)
     await fullScreen(mode)
-    if (mode === 'logbook') {
+    if (mode === 'settings')
+      assert.deepEqual(await page.locator('.settings h2').allTextContents(), ['Game', 'Flight', 'Sound', 'Backup'])
+    if (mode === 'logbook')
       assert.deepEqual(await page.locator('.logbook h2').allTextContents(), ['Logbook', 'Achievements 0 / 7', 'Regions 2 / 9'])
+    if (mode === 'logbook' || mode === 'settings') {
       assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
       await press('Tab')
       assert.ok(await page.isVisible('footer .keyboardHint'))
@@ -372,6 +370,7 @@ export default async function menus(page, url) {
   assert.ok(await page.isVisible('.hangar [data-free]:focus'))
   await page.tap('.hangar .backMain')
   await page.tap('[data-choice=settings]')
+  await fullScreen('settings')
   assert.ok(await page.isVisible('.soundOptions [role=status]'))
   await page.tap('[data-audio=on]')
   assert.ok(await page.isHidden('.soundOptions [role=status]'))
@@ -402,6 +401,7 @@ export default async function menus(page, url) {
     await click('[data-choice=settings]')
     await click('[data-language=' + lang + ']')
     await fullScreen('settings')
+    assert.ok(await page.isVisible('.settings [data-language=' + lang + ']:focus'))
     await capture('settings-' + lang)
     await press('Escape')
     await page.setViewportSize({ width: 1280, height: 800 })

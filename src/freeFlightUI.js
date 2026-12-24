@@ -64,7 +64,7 @@ export function freePanel(draft, s, save, chart) {
   const plane = fleet[draft.plane]
   const counts = tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length }) +
     ' · ' + save.visited.length + ' / ' + regions.length + ' ' + tr('runways')
-  return `${modeHeader(save, 'Free flight', counts, draft.fromHangar ? 'hangar' : 'main')}
+  return `${modeHeader('Free flight', counts, draft.fromHangar ? 'hangar' : 'main')}
   <div class="campaign mapColumns">
     ${chart}
     <article class="flightDetail">

@@ -615,7 +615,8 @@ function aiming({ clientX: x, clientY: y }) {
   return Math.abs(heading) < 1.2 && heading > towards(box.top) - 0.6 && heading < towards(box.bottom) + 0.6
 }
 function showsInputHints() {
-  return draft || panel === 'title' || panel === 'main' || panel === 'school' || panel === 'deliveries' || panel === 'logbook'
+  return draft || panel === 'title' || panel === 'main' || panel === 'school' || panel === 'deliveries' ||
+    panel === 'logbook' || panel === 'settings'
 }
 $('overlay').addEventListener('pointermove', (e) => {
   if (!showsInputHints() || e.pointerType !== 'mouse') return
