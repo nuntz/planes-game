@@ -1,10 +1,10 @@
 import { windProfile } from './weather.js'
 import * as T from 'three'
 import { airplane, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
-import { clamp, courseFor, missions } from './world.js'
+import { clamp, courseFor, missions, fields, dist } from './world.js'
 import { advanceSchedule, flightPose, timetable, yieldToPilot } from './itinerary.js'
 import { escortPath, flybyApproach } from './trajectory.js'
-import { target } from './flight.js'
+import { target, racePose } from './flight.js'
 import { inboundSpeed, lanes, resolveFlyby } from './flyby.js'
 import { predictFlight } from './racing.js'
 import { runwayOffset } from './gear.js'
@@ -132,7 +132,7 @@ export function createTraffic(seed) {
     p.userData.water = water
     return p
   })
-  const roundup = Array.from({ length: Math.max(...missions.filter(m => m.kind === 1).map(m => m.goal)) }, (_, i) =>
+  const roundup = Array.from({ length: Math.max(...missions.filter(m => m.kind === 1).map(m => m.route.length)) }, (_, i) =>
     airplane([3, 8, 9][i % 3], true),
   )
   const leader = airplane(3, true)
@@ -201,14 +201,29 @@ export function createTraffic(seed) {
     }
     // The silver pilot trades the lead for the first wing position.
     const formation = m?.escorts
-    leader.visible = m?.kind === 3 && !s.done
+    let lead
+    if (!s.done && (m?.kind === 3 || s.phase === 'chase')) lead = target(s)
+    if (!s.done && m?.rival && !s.phase) {
+      lead = racePose(m, s.rivalTime || 0)
+      if (lead) {
+        lead.x += 32 * Math.cos(lead.heading)
+        lead.z += 32 * Math.sin(lead.heading)
+      }
+    }
+    if (m?.observer) {
+      const f = fields[m.region.id], angle = t / 12
+      lead = { x: f.x + 710 * Math.cos(angle), y: 610, z: f.z + 710 * Math.sin(angle),
+        heading: angle + Math.PI, pitch: 0, bank: -0.48 }
+    }
+    leader.visible = !!lead
+    leader.userData.ghost = !!m?.observer
     if (leader.visible) {
       leader.userData.livery = m.region.id >= 2 ? 'silver' : 'factory'
       leader.children[0].geometry = finishes[leader.userData.livery]
-      pose(leader, target(s))
+      pose(leader, lead)
     }
     roundup.forEach((p, i) => {
-      p.visible = !s.done && (formation ? i < formation : m?.kind === 1 && i < m.goal)
+      p.visible = !s.done && (formation ? i < formation : m?.kind === 1 && i < m.route.length)
       if (i === 0) {
         p.userData.livery = formation && m.id === 53 ? 'silver' : 'factory'
         p.children[0].geometry = finishes[p.userData.livery]
@@ -220,15 +235,20 @@ export function createTraffic(seed) {
       if (formation || i < s.progress) {
         const follow = (escorts[i] ??= escortPath(p, s, i, !!formation || i < initialProgress, formation))
         follow(s)
-      } else pose(p, target(s, i))
+      } else {
+        const point = target(s, i)
+        if (m.radio) p.visible = i === s.progress && dist(point, s) < 225
+        pose(p, point)
+      }
     })
     placeCourse(s)
   }
 
   function placeCourse(s) {
+    const m = courseFor(s)
     course.forEach((p, i) => {
-      p.visible = !!s.run
-      if (s.run) flybyApproach(p, lanes[i], i, s.time)
+      p.visible = !!(s.run || m?.flyby)
+      if (p.visible) flybyApproach(p, lanes[i], i, s.time, m?.flyby ? m.start : undefined)
     })
   }
 
@@ -263,7 +283,8 @@ export function createTraffic(seed) {
       path.end[i].z -= sweep
     }
     const [x, y] = lanes[course.indexOf(plane)]
-    approach.position.set(x, 1440 + y, plane.position.z)
+    const start = courseFor(s)?.start
+    approach.position.set((start?.x ?? 0) + x, (start?.y ?? 1440) + y, plane.position.z)
     approach.rotation.y = Math.PI
     approach.scale.copy(plane.scale)
     if (obstacle?.hull !== plane.userData.hull) obstacle = new Trace(plane)
@@ -278,7 +299,7 @@ export function createTraffic(seed) {
     place(s, sky)
     alignPlayer(s)
     const result = encounters.check(player, all, s.shield > 0, s.boost)
-    if (s.run) {
+    if (s.run || courseFor(s)?.flyby) {
       const hit = result === 'collision' ? encounters.hit : null
       resolveFlyby(s, course, hit ? null : encounters.pass, hit)
     }

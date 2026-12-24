@@ -4,6 +4,7 @@ import './platform.js'
 import './release.js'
 import './domain.js'
 import './tour.js'
+import './story.js'
 import './i18n.js'
 import './deliveries.js'
 import './contracts.js'
@@ -25,7 +26,7 @@ import './pause.js'
 import './input.js'
 import './racing.js'
 import { airMotion } from '../src/dynamics.js'
-import { goldSplit } from '../src/racing.js'
+import { goldSplit, ringCourse } from '../src/racing.js'
 import './studio.js'
 import './cockpit.js'
 import './gear.js'
@@ -164,7 +165,10 @@ function fly(s, digital = false, clock) {
   assert.ok(complete, label)
   assert.equal(s.crashes, 0, label)
   assert.equal(s.progress, m.goal, label)
-  if (m.kind !== 3) assert.equal(passed, m.goal - 1, label)
+  if (m.kind !== 3) {
+    const passes = m.corridor || m.flyby ? 0 : m.event ? (m.at ?? m.route.length) - 1 : m.goal - 1
+    assert.equal(passed, passes, label)
+  }
   return s.time
 }
 
@@ -776,7 +780,7 @@ test('Roundup aircraft fly through their orbit and join the V without teleportin
 })
 
 test('gold pace planes have continuous positions and headings across every race gate', () => {
-  for (const m of missions.filter((m) => [0, 4, 5].includes(m.kind))) {
+  for (const m of missions.filter((m) => ringCourse(m))) {
     const s = launch(m.id)
     for (let i = 0; i < m.route.length - 1; i++) {
       s.time = goldSplit(m, i) - 0.0001

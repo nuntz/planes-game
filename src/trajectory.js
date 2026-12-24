@@ -71,7 +71,7 @@ export function escortPath(plane, s, index, restored, formation) {
 
 // Align each inbound aircraft before even a boosted player can reach its
 // lane. Position, side speed and acceleration all settle to zero together.
-export function flybyApproach(plane, lane, index, time) {
+export function flybyApproach(plane, lane, index, time, start) {
   const duration = Math.min(22, 2 + index * 4)
   const t = clamp(time / duration),
     u = 1 - t
@@ -82,9 +82,9 @@ export function flybyApproach(plane, lane, index, time) {
   const drop = index ? duration * 4 : 0
   const vx = width * velocity
   plane.position.set(
-    lane[0] + width * offset,
-    1440 + lane[1] + drop * offset,
-    600 - 740 * index + time * inboundSpeed,
+    (start?.x ?? 0) + lane[0] + width * offset,
+    (start?.y ?? 1440) + lane[1] + drop * offset,
+    (start?.z ?? 1100) - 500 - 740 * index + time * inboundSpeed,
   )
   plane.rotation.set(
     Math.atan2(drop * velocity, Math.hypot(vx, inboundSpeed)),

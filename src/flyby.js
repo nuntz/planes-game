@@ -53,3 +53,10 @@ export function flybyScore(results = []) {
   }
   return { points, award, streak, longest, count, closest }
 }
+
+// The Tour uses the same lanes above the dunes. The aircraft are already
+// aligned by the time they reach the player.
+export function inbound(m, time, i) {
+  const [x, y] = lanes[i]
+  return { x: m.start.x + x, y: m.start.y + y, z: m.start.z - 500 - i * 740 + time * inboundSpeed }
+}

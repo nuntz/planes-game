@@ -1,5 +1,5 @@
 import { stars } from './stars.js'
-import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult } from './tourUI.js'
+import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult, objectiveResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
 import { credits, logbook } from './logbookUI.js'
 import { achievements, collected } from './logbook.js'
@@ -18,7 +18,7 @@ import { titleScreen, mainMenu, modeHeader, modeFooter, replaces, powerNotice } 
 import { pauseMenu, settings } from './pause.js'
 import { flightClock, planeRestriction, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
-import { raceTime, ringCourse, loadGhost, recordsFor } from './racing.js'
+import { raceTime, ringCourse, loadGhost, replayRecord, recordsFor } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
 export { unlocked } from './planes.js'
@@ -220,7 +220,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   } else if (panel === 'credits' && collected(save)) {
     html = head('Full collection', tr('Credits')) + credits(save)
   } else if (panel === 'replays') {
-    const saved = missions.filter((m) => loadGhost(m.id, records[m.id]))
+    const saved = missions.filter((m) => loadGhost(m.id, replayRecord(records[m.id])))
     html =
       head('Replays', 'Azure Air Club') +
       `
@@ -231,7 +231,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
           ? `<h2>${tr('My best')}</h2><div class="routes">${saved
               .map(
                 (m) =>
-                  `<button class="item" data-replay="${m.id}">${icon('play')} ${tr(m.name)}<small>${raceTime(records[m.id].time)}</small></button>`,
+                  `<button class="item" data-replay="${m.id}">${icon('play')} ${tr(m.name)}<small>${raceTime(replayRecord(records[m.id]).time)}</small></button>`,
               )
               .join('')}</div>`
           : ''
@@ -403,12 +403,13 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
    <div class="reward">
    <div id="showroom"></div>${stars(result.stars)}
    <h2>${earned ? tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name }) : tr(m.name)}</h2>
+   ${objectiveResult(s)}
    ${verdict(s.targetTime, result.time)}
    <div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
    <div class="scorecard">
    <div>${tr('Best time')}<strong>${best?.time == null ? '—' : raceTime(best.time)}</strong></div>
    <div>${tr('Gold time')}<strong>${raceTime(goldTime(m))}</strong></div>
-   ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${s.penalty} s</strong></div>`}
+   ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${Number.isInteger(s.penalty) ? s.penalty : decimal(s.penalty, 1)} s</strong></div>`}
    </div>
    ${collected(save) ? `<button class="secondary" data-panel="credits">★ ${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
    <button class="primary" ${finale ? 'data-finish' : `data-launch="${m.id}"`}>${finale ? tr('Free flight with {plane}', { plane: fleet[s.id + 3].name }) : tr('Retry')} ${icon('arrow')}</button>

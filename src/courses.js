@@ -1,4 +1,33 @@
+import { valleys } from './watersheds.js'
 import { mix } from './math.js'
+
+// Only these flights supersede the second edition charts below.
+// An event fires once at the specified progress (the last gate by default).
+export const stories = {
+  6: { corridor: 125, margin: 38, description: 'Skim the dunes past The Scarlet Gull' },
+  9: { event: 'dive', at: 18, chart: [3, 72, '', -19,16, -19,-14, -8,-14, -10,14] },
+  10: { flyby: true },
+  11: { event: 'final', rival: true, chart: [5, 600, '--B-B---R-R-', 24,4, 26,-20, -21,-23, -24,24, 10,32, 10,26, 10,21] },
+  12: { corridor: 46, margin: 12, description: 'Follow Kingfisher River below the trees' },
+  13: { radio: true, description: 'Find the squadron by radio' },
+  15: { event: 'chase', at: 7, chart: [0, 460, '', 4,-22, 20,-20, 20,-9, 20,23, -14,24, -20,-15, 4,-22] },
+  17: { event: 'final', observer: true, chart: [1, 880, '', -27,-21, -4,-26, 21,-12, 25,21, 10,33, 10,30, 10,21] },
+}
+
+// Line points describe a continuous track, never checkpoints. Follow the
+// river survey upstream from the estuary to the pool below the falls.
+export function lowRoute(id) {
+  if (id === 12) return valleys.find(v => v.name === 'Kingfisher River').sections
+    .filter(p => p.d >= 350 && (p.d - 350) % 20 === 0).reverse()
+    .map(({ x, y, z }) => ({ x, y: y + 21, z }))
+  if (id === 10) return [2200, -2150].map(z => ({ x: 4210, y: 230, z }))
+  return [
+    [4350, 1550, 165], [4280, 950, 182], [4280, 330, 177], [4440, -320, 175],
+    [4650, -780, 196], [5050, -890, 174], [5520, -810, 215], [5980, -760, 174],
+    [6470, -820, 126], [7100, -977, 145], [7550, -1160, 150],
+    [8020, -1320, 142], [8450, -1480, 100],
+  ].map(([x, z, y]) => ({ x, z, y }))
+}
 
 // Each chart gives the event, gate spacing in metres (or seconds in pursuit),
 // gate sequence and a line of bends in hundreds of metres east/south of centre.
@@ -79,8 +108,8 @@ const charts = [
 
 // Round the bends with quadratic arcs, then space gates by distance along
 // the line. Pursuit also needs a smooth join at the start of its next lap.
-export function chart(id, region) {
-  const [kind, step, sequence, ...points] = charts[id - 6]
+export function chart(id, region, story) {
+  const [kind, step, sequence, ...points] = story?.chart ?? charts[id - 6]
   const loop = kind === 3
   const line = []
   let length = 0

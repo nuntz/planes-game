@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { advance, launch, park, landingStatus, resetLeg, score, target, pacePlane } from '../src/flight.js'
 import { airMotion, flyStep, glideSink, minSink, turnRate } from '../src/dynamics.js'
 import { fields, missions, turn } from '../src/world.js'
+import { createTraffic } from '../src/traffic.js'
 import { fleet } from '../src/planes.js'
 import { conditions, dayLength, forecast, windProfile, weatherLength, weatherStart, tickWeather, weatherVibration } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
@@ -122,10 +123,11 @@ test('a trimmed glider sinks faster in a tighter circle at the same airspeed', (
 test('manual Firefly can still take gold on every course', () => {
   for (const m of missions) {
     const s = { ...launch(m.id), manual: true }
+    const traffic = m.flyby ? createTraffic(139) : undefined
     while (!s.done && s.time < goldTime(m)) {
       const input = control(s)
-      if (m.kind !== 3 && s.charge > 0.64) input.boost = true
-      for (let j = 0; j < 6; j++) advance(s, input, dt)
+      if (!(s.manual && m.corridor && m.length < 1000) && !s.phase && m.kind !== 3 && s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt, traffic)
     }
     assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
   }
@@ -501,10 +503,11 @@ test('old times and ghosts cannot win against current runs or erase earned stars
 test('three-star pace is achievable with the starter on all 54 routes', () => {
   for (const m of missions) {
     const s = launch(m.id)
+    const traffic = m.flyby ? createTraffic(139) : undefined
     while (!s.done && s.time < goldTime(m)) {
       const input = control(s)
-      if (m.kind !== 3 && s.charge > 0.64) input.boost = true
-      for (let j = 0; j < 6; j++) advance(s, input, dt)
+      if (!(s.manual && m.corridor && m.length < 1000) && !s.phase && m.kind !== 3 && s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt, traffic)
     }
     assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
     const reference = launch(m.id)

@@ -70,7 +70,7 @@ test('the Pursuit leader changes finish with the chapter, including on a return 
   const sky = conditions({ dayTime: 100, weatherTime: 0 })
   const silver = airplane(3, true, 'silver').getObjectByName('skin').geometry
   for (const id of [9, 15, 51, 3]) {
-    traffic.place(launch(id), sky)
+    traffic.place(launch(id, 0, 2), sky)
     const painted = traffic.all.filter(p => p.visible && p.getObjectByName('skin')?.geometry === silver)
     assert.equal(painted.length, id === 9 || id === 3 ? 0 : 1)
   }
@@ -103,9 +103,9 @@ test('each chapter has its own event order, pace and six distinct tower calls', 
 })
 
 test('new courses follow island features and vary the work between gates', () => {
-  const trades = missions[6].route
+  const trades = courseFor({ id: 6, courseVersion: 2 }).route
   assert.ok(trades.some((p, j) => p.action === 'boost' && trades[j - 1].action === 'boost'))
-  assert.ok(missions[12].route.some(p => Math.hypot(p.x - 6300, p.z - 5290) < 225))
+  assert.ok(courseFor({ id: 12, courseVersion: 2 }).route.some(p => Math.hypot(p.x - 6300, p.z - 5290) < 225))
   assert.ok(missions[23].route.some(p => p.y < 100))
   assert.ok(missions[24].start.x > 2000 && missions[24].route.at(-1).x < -7000)
   for (const id of [30, 32, 35, 37])

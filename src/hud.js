@@ -1,3 +1,4 @@
+import { linePoint, phaseCall, signal } from './objectives.js'
 import { missionWeather, windExposure } from './weather.js'
 import { lessonName } from './drills.js'
 import { lessonProgress } from './school.js'
@@ -23,7 +24,7 @@ import { exploring, landmarks, postcards, discoveryPosition } from './explore.js
 import { chartColor } from './land.js'
 import { network } from './routes.js'
 import { ringGlyph } from './ringSymbols.js'
-import { split, raceTime, ringCourse, sweetSpot, flybyKey } from './racing.js'
+import { split, raceTime, hasRings, sweetSpot, flybyKey } from './racing.js'
 import { flybyScore, lanes, maxMultiplier } from './flyby.js'
 
 export const $ = (id) => document.getElementById(id)
@@ -262,20 +263,25 @@ function radar(s, g, traffic, cards) {
   if (g) {
     c.beginPath()
     c.moveTo(0, 0)
-    c.lineTo(x(g), y(g))
+    // A distant radio contact supplies a bearing, never a map position.
+    const range = Math.hypot(x(g), y(g))
+    const a = m?.radio && range > 30 ? 162 / range : Math.min(1, 162 / range)
+    c.lineTo(x(g) * (m?.radio ? a : 1), y(g) * (m?.radio ? a : 1))
     if (s.delivery?.leg && s.delivery.gate === 0) {
       const next = s.delivery.leg.markers[1]
       c.lineTo(x(next), y(next))
     }
-    if (m && m?.kind !== 3) for (let p of m.route.slice(s.progress + 1, s.progress + 6)) c.lineTo(x(p), y(p))
+    const upcoming = m && !s.phase && !m.radio && !m.corridor && !m.flyby && m.kind !== 3
+      ? m.route.slice(s.progress + 1, s.progress + 6) : []
+    for (const p of upcoming) c.lineTo(x(p), y(p))
+    if (m?.corridor) for (const p of m.route)
+      if (p.along > s.progress * m.length / 100 + m.corridor * 1.65) c.lineTo(x(p), y(p))
     c.setLineDash([9, 9])
     c.strokeStyle = '#ffffffee'
     c.lineWidth = 4
     c.stroke()
     c.setLineDash([])
-    if (m && m?.kind !== 3)
-      for (let p of m.route.slice(s.progress + 1, s.progress + 6)) circle(c, x(p), y(p), 6, navy, 'white', 3)
-    let a = Math.min(1, 162 / Math.hypot(x(g), y(g)))
+    for (const p of upcoming) circle(c, x(p), y(p), 6, navy, 'white', 3)
     circle(c, x(g) * a, y(g) * a, 13, gold, navy, 4)
     circle(c, x(g) * a, y(g) * a, 6, navy)
   }
@@ -459,6 +465,7 @@ function showBindings(mode, gliding) {
     .join('')
 }
 function flightHint(s, m, g, climb, mode, sky) {
+  if (s.phase === 'final' && (!s.parked || s.landing && !s.afloat)) return tr(phaseCall.final)
   if (s.unloading) return tr('Braking · Unloading cargo')
   if (s.manual && !s.afloat && (s.parked || s.takeoff))
     return tr('Boost to start · Pull up at {speed} km/h', { speed: Math.ceil(rotationSpeed(s, sky) * 3.6) })
@@ -483,6 +490,9 @@ function flightHint(s, m, g, climb, mode, sky) {
     })
   }
   if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
+  if (s.phase === 'chase') return tr(s.follow >= 10 ? 'Too fast! We lost them.' : phaseCall.chase)
+  if (s.phase === 'dive' && !s.near) return tr(phaseCall.dive)
+  if (m?.corridor || m?.radio) return tr(m.description)
   if (s.run) return tr('Skim past within 10 m · Boost for more')
   if (!s.progress && missionWeather[s.id] === sky.name && sky.speed && sky.name !== 'Mist') {
     if (sky.name === 'Squall') return tr('Dodge dark rain shafts · Pause → Weather')
@@ -622,6 +632,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     climb,
     s.id,
     s.courseVersion,
+    s.phase, s.follow >= 10,
     s.run,
     !!s.thermal,
     s.flybys?.length,
@@ -665,7 +676,9 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
             ? run.count + ' / ' + lanes.length
             : save.nearMisses + ' / ' + flybyGoal
           : m
-            ? Math.floor(s.progress) + ' / ' + m.goal
+            ? m.corridor ? Math.floor(s.progress) + '%'
+              : s.phase === 'final' ? tr('Landing') : s.phase === 'chase' ? '' :
+                Math.floor(s.progress) + ' / ' + (m.event === 'final' ? m.route.length : m.goal)
             : s.thermal ? '' : save.visited.length + ' / 9'
     $('hint').textContent = s.lesson
       ? s.lesson?.hits?.length ? tr('Perfect') + ' · ' + (s.perfect || 0) + ' / ' + s.progress
@@ -674,7 +687,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
         ? tr('Flare')
         : flightHint(s, m, g, climb, mode, sky)
     const segment = (_, j) => {
-      if (s.run && j < s.flybys?.length) return s.flybys[j] ? 'perfect' : 'missed'
+      if (j < s.flybys?.length) return s.flybys[j] ? 'perfect' : 'missed'
       if (s.centers?.includes(j)) return 'perfect'
       return s.progress > j ? 'gold' : ''
     }
@@ -745,6 +758,13 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       : record ? tr('Best') + ' ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
     clock.classList.toggle('personal', !!record)
   }
+  if (m?.corridor && !s.parked && !ready) {
+    const limit = linePoint(m, m.length * s.progress / 100).y + m.margin
+    setText($('hint'), (s.miss ? tr(s.miss) + ' · ' : '') + tr('Below {height} m', { height: Math.floor(limit) }))
+    $('hint').classList.toggle('above', !!s.miss)
+  }
+  if (m?.flyby && !ready) setText($('count'), flybyScore(s.flybys).points + ' pts')
+  if (s.phase === 'chase') setText($('count'), Math.min(10, Math.floor(s.follow)) + ' / 10 s')
   compass(s)
   radar(s, g, traffic, save.cards)
   const status = landingStatus(s, sky)
@@ -758,32 +778,44 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     let { pos, radius, d } = active
     let angle = turn(bearing(s, g) - s.heading)
     const action = g.action
-    const symbol = ringCourse(m) ? action || 'ring' : ''
+    const symbol = !s.phase && hasRings(m) ? action || 'ring' : ''
     if (marker.dataset.symbol !== symbol) {
       marker.dataset.symbol = symbol
       $('ringSymbol').innerHTML = symbol ? icon(symbol) : ''
     }
     const danger = active.approach === 'danger'
-    const edge = action || danger ? 88 : g.region !== undefined || symbol ? 60 : 48
+    const edge = action || danger || m?.radio || m?.corridor ? 88 : g.region !== undefined || symbol ? 60 : 48
     const outside =
       !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
     // Keep visible mission targets clear. Allow the flight path marker
     // when the pilot breaks away to land with a mission still in progress.
     if (path && outside && s.pitch <= 0 && (status || runwayApproach(s))) vector = path
     if (!outside) correction = active.correction
-    const x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
+    let x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
     // Leave the objective panel clear on narrow portrait screens.
-    const top = innerHeight <= 520 ? 54 : symbol && innerWidth < 620 ? 165 : 109
+    const guidance = m?.radio || m?.corridor || s.phase
+    const top = innerHeight <= 520 ? 54 : (symbol || guidance) && innerWidth < 620 ? 165 : 109
     const y = outside
       ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
       : Math.max(top, pos.y - radius - 12)
-    marker.hidden = !outside && d < (s.run ? 45 : 130) && m?.kind !== 3 && !action
+    // A crossing aircraft can start behind the objective. Point back
+    // from the edge of the panel until there is room above the aircraft.
+    let beside = false
+    if (guidance && x < 430 && y < 310) {
+      const box = $('objective').getBoundingClientRect()
+      beside = x < box.right + edge && y < box.bottom + 46
+      if (beside) x = Math.min(innerWidth - edge, box.right + edge)
+    }
+    marker.hidden = !outside && d < (s.run || m?.flyby ? 45 : 130) && !m?.corridor && !m?.radio && !s.phase && m?.kind !== 3 && !action
     const cue = (action === 'parcel' && levelWings(s)) || (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
     if (marker.dataset.approach !== (active.approach || '')) marker.dataset.approach = active.approach || ''
     marker.classList.toggle('armed', !!cue)
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
     setText(
       $('markerText'),
+      m?.radio ? '▮'.repeat(1 + Math.round(4 * signal(d))) + ' · ' +
+        Math.round((bearing(s, g) / TAU + 1) * 360) % 360 + '°' :
+      m?.corridor ? tr(s.miss || 'On course') :
       (danger ? tr('Dodge') + ' · ' : active.approach === 'close' ? '✓ ' : '') +
         (g.region !== undefined ? '◆ ' : '') +
         (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : action === 'parcel' ? 'Airdrop' : 'Boost').toUpperCase() + ' · ' : '') +
@@ -805,10 +837,11 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
             : action === 'parcel' ? '#45ffa2' : gold)
     marker.lastChild.style.transform =
       'rotate(' +
-      (outside ? (!pos || Math.abs(angle) > 0.62 ? (angle < 0 ? 90 : -90) : pos.y < 100 ? 180 : 0) : 0) +
+      (beside ? 90 : outside ? (!pos || Math.abs(angle) > 0.62 ? (angle < 0 ? 90 : -90) : pos.y < 100 ? 180 : 0) : 0) +
       'deg)'
-    if (m && (Math.abs(angle) > 1.8 || (m.kind === 3 && d > 495))) {
-      retry = tr(s.miss || (m.kind === 3 && d > 495 ? 'Boost to catch up' : 'Turn back'))
+    const behind = (m?.kind === 3 || s.phase === 'chase') && d > 495
+    if (m && !(s.follow >= 10) && (Math.abs(angle) > 1.8 || behind)) {
+      retry = tr(s.miss || (behind ? 'Boost to catch up' : 'Turn back'))
       if (mode === 'gamepad' || mode === 'keyboard')
         alert = tr('{reason} · {key} to retry (+4 s)', { reason: retry, key: mode === 'gamepad' ? 'X' : 'R' })
     }
@@ -821,7 +854,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     $('aim').style.top = active.aim.y + 'px'
     $('aim').style.left = active.aim.x + 'px'
   }
-  if (s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
+  if (m?.corridor ? s.y - flightSurface(s.x, s.z) < 12 : s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
   const landing = landingHints[status]
   wheels.classList.toggle('warning', status === 'wheelsDown' || status === 'wheelsUp')
   if (landing !== undefined) alert = tr(landing)

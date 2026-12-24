@@ -1,5 +1,6 @@
 import { trainingCourses } from './training.js'
-import { chart } from './courses.js'
+import { lanes } from './flyby.js'
+import { chart, stories, lowRoute } from './courses.js'
 import { carve, caldera, volcano, reach } from './watersheds.js'
 import { cascadeLevel } from './cascades.js'
 import { highlands } from './highlands.js'
@@ -164,6 +165,8 @@ export const types = [
   ['Sprint', 'Boost through blue rings with Shift', 'Rings'],
   ['Grand tour', 'Mix rolls and boosts on a long circuit', 'Rings'],
   ['Airdrop', 'Level your wings at the parcel markers', 'Rings'],
+  ['Low flight', 'On course', 'Distance'],
+  ['Flyby Run', 'Skim past within 10 m · Boost for more', 'Planes'],
 ]
 const titles = [
   ['First Flight', 'Bay Patrol', 'Sky Dancers', 'Slipstream', 'Cove Rush', 'Azure Classic'],
@@ -176,9 +179,25 @@ const titles = [
   ['Summit Run', 'Peak Patrol', 'High Wire', 'Air Thin', 'Snow Streak', 'Alpine Crown'],
   ['Lilac Laps', 'Purple Martins', 'Violet Spin', 'Afterglow', 'Cape Escape', 'Plane Perfection'],
 ]
-function mission(region, slot, revised) {
+function mission(region, slot, courseVersion) {
   const i = region.id, id = i * 6 + slot
-  const plan = revised && chart(id, region)
+  const story = courseVersion === 3 && stories[id]
+  if (story?.corridor || story?.flyby) {
+    const route = lowRoute(id)
+    const start = route.shift(), hd = bearing(start, route[0])
+    let length = 0, previous = start
+    for (const p of route) {
+      length += Math.hypot(p.x - previous.x, p.z - previous.z)
+      p.along = length
+      p.heading = bearing(previous, p)
+      previous = p
+    }
+    const kind = story.flyby ? 8 : 7
+    const [type, description, unit] = types[kind]
+    return { id, region, name: titles[i][slot], kind, type, description, unit, courseVersion,
+      start, route, hd, length, radius: story.corridor || 10, goal: story.flyby ? lanes.length : 100, ...story }
+  }
+  const plan = courseVersion && chart(id, region, story)
   const kind = plan ? plan.kind : slot
   const [type, description, unit] = types[kind]
   let route = plan?.route
@@ -226,6 +245,8 @@ function mission(region, slot, revised) {
       if (i === 1 && Math.hypot(p.x - 8020, p.z + 1320) < 580) p.y = Math.max(225, p.y)
     }
   }
+  if (story?.event === 'dive') for (const p of route) p.y = 95
+  if (story?.event === 'chase') for (const p of route) p.y = 570
   const first = route[0],
     hd = id ? bearing(first, route[1]) : 0
   const start = { x: first.x - Math.sin(hd) * 315, y: first.y, z: first.z + Math.cos(hd) * 315 }
@@ -240,7 +261,7 @@ function mission(region, slot, revised) {
         z = mix(a.z, b.z, k / 16)
       const floor =
         Math.max(height(x, z), height(x + 65, z), height(x - 65, z), height(x, z + 65), height(x, z - 65)) +
-        (kind === 1 ? 185 : 133)
+        (story?.event === 'dive' ? 62 : kind === 1 ? 185 : 133)
       a.y = Math.max(a.y, floor - 7 * k)
       b.y = Math.max(b.y, floor - 7 * (16 - k))
     }
@@ -256,6 +277,13 @@ function mission(region, slot, revised) {
     path.reverse()
   }
   if (kind === 3) path.pop()
+  if (story?.event === 'final') {
+    const end = route.at(-1)
+    end.action = ''
+    // Leave a straight descent down the extended runway centreline.
+    route.at(-2).x = end.x
+  }
+  if (story?.event === 'dive') start.y = first.y + 180
   const length = route.reduce((l, p, j) => l + dist(path[j], p), 0)
   route.forEach((p, j) => {
     p.heading = bearing(path[j], route[j + 1] || p)
@@ -268,8 +296,8 @@ function mission(region, slot, revised) {
   })
   return {
     name: titles[i][slot],
-    courseVersion: revised ? 2 : undefined,
-    escorts: revised && ({ 48: 2, 50: 4, 52: 6, 53: 8 })[id],
+    courseVersion,
+    escorts: courseVersion && ({ 48: 2, 50: 4, 52: 6, 53: 8 })[id],
     id,
     kind,
     region,
@@ -281,19 +309,21 @@ function mission(region, slot, revised) {
     hd,
     length,
     radius: kind === 1 ? 78 : id === 0 ? 52 : Math.max(49, 78 - i * 3),
-    goal: plan ? plan.goal : kind === 3 ? 90 + i * 8 : route.length,
+    ...story,
+    goal: story?.event === 'final' ? route.length + 1 : story?.event === 'chase' ? story.at + 1 : plan ? plan.goal : kind === 3 ? 90 + i * 8 : route.length,
   }
 }
 
-export const missions = regions.flatMap(r => titles[r.id].map((_, slot) => mission(r, slot, r.id > 0)))
+export const missions = regions.flatMap(r => titles[r.id].map((_, slot) => mission(r, slot, stories[r.id * 6 + slot] ? 3 : r.id ? 2 : undefined)))
 
 // Old checkpoints, replays and shared times still refer to the original
 // course. Only build its terrain envelope when someone actually flies it.
-const original = []
+const original = [], second = []
 export const training = trainingCourses(regions)
 export function courseFor({ id, courseVersion, lesson }) {
   if (lesson?.drill && Object.hasOwn(training, lesson.drill)) return training[lesson.drill]
   const current = missions[id]
   if (!current?.courseVersion || courseVersion === current.courseVersion) return current
-  return original[id] ??= mission(current.region, id % 6, false)
+  if (courseVersion === 2) return second[id] ??= mission(current.region, id % 6, 2)
+  return original[id] ??= mission(current.region, id % 6)
 }

@@ -80,7 +80,13 @@ const result = await build({
       name: 'unused-material-shaders',
       transform(code, id) {
         if (!id.endsWith('/three/build/three.module.js')) return
-        return code.replace(/^\s*(?:lights_physical|envmap_physical|transmission|meshphysical|meshmatcap|meshtoon|lights_toon|gradientmap|meshnormal|linedashed|shadow|shadowmask)_\w+: [\w$]+,/gm, '')
+        // The club renders to a flat canvas with no XR sessions or
+        // prefiltered environment maps. Leave the renderer hooks inert so
+        // Rollup can discard those two optional Three subsystems.
+        return code
+          .replace('new WebXRManager( _this, _gl )', '({ enabled:false, isPresenting:false, getEnvironmentBlendMode(){}, addEventListener(){}, removeEventListener(){}, setAnimationLoop(){}, dispose(){} })')
+          .replace('new WebGLCubeUVMaps( _this )', '({ get: texture => texture, dispose(){} })')
+          .replace(/^\s*(?:lights_physical|envmap_physical|transmission|meshphysical|meshmatcap|meshtoon|lights_toon|gradientmap|meshnormal|linedashed|shadow|shadowmask)_\w+: [\w$]+,/gm, '')
       },
     },
     {

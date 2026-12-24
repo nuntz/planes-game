@@ -3,6 +3,7 @@ import { regions, courseFor, missions, regionAt } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
 import { nextFlight, starCount } from './tour.js'
+import { phaseCall } from './objectives.js'
 import { flybyKey } from './racing.js'
 import { exploring, postcards } from './explore.js'
 import { schoolProgress } from './schoolUI.js'
@@ -39,9 +40,16 @@ export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.
 export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')}</p>` : ''
 export const powerNotice = substitute => substitute
   ? `<p class="minor">${tr('Gliders have no engine. You’ll fly Bluebird.')}</p>` : ''
-export const progress = (s) => Math.floor(s.progress) + ' / ' + courseFor(s).goal
+export function progress(s) {
+  const m = courseFor(s)
+  if (m.corridor) return Math.floor(s.progress) + '%'
+  if (s.phase === 'final') return tr('Landing')
+  if (s.phase === 'chase') return Math.min(10, Math.floor(s.follow)) + ' / 10 s'
+  return Math.floor(s.progress) + ' / ' + (m.event === 'final' ? m.route.length : m.goal)
+}
+const unit = s => s.phase === 'chase' ? 'Seconds' : s.phase === 'final' ? 'Runway' : courseFor(s).unit
 const detail = (s) => tr(flightName(s)) + ' · ' +
-  (courseFor(s) ? tr(courseFor(s).unit) + ' ' + progress(s) : locationLine(s))
+  (courseFor(s) ? tr(unit(s)) + ' ' + progress(s) : locationLine(s))
 export const skyLabel = (sky) => fmt(sky.hour * 60).padStart(5, '0') + ' · ' + tr(sky.name)
 
 // The display flight has its own clock, traffic and sky. Never advance a
@@ -111,8 +119,8 @@ export function summary(key, s, save) {
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
-      tr(mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
-      [mission ? [mission.unit, progress(s)] : plane,
+      tr(phaseCall[s.phase] ?? mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
+      [mission ? [unit(s), progress(s)] : plane,
         ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
       next ? tr(next.region.name) + ' · ' + tr(next.name) : tr('Tour complete'),

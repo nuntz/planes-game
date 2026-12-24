@@ -97,7 +97,7 @@ export default async function weather(page, shot) {
     await press(page.locator('[data-intro]'))
     await press(page.locator(`[data-launch="${id}"]`))
     await page.waitForSelector(`#weather:text("${name}")`)
-    await page.waitForSelector('#hint:text("Pause → Weather")')
+    await page.waitForSelector(id === 12 ? '#hint:text("Kingfisher River")' : '#hint:text("Pause → Weather")')
     await check('mission-' + name)
   }
   await choose('Clear')

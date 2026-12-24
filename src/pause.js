@@ -4,9 +4,10 @@ import { fleet } from './planes.js'
 import { courseFor, regions, regionAt } from './world.js'
 import { times, weatherPresets, conditions, pinnedSky } from './weather.js'
 import { flightClock } from './flight.js'
+import { phaseCall } from './objectives.js'
 import { ringCourse } from './racing.js'
 import { icon, fmt } from './hud.js'
-import { flightName, hints, skyLabel } from './home.js'
+import { flightName, hints, skyLabel, progress as flightProgress } from './home.js'
 
 const sections = [
   ['flight', 'Flight', 'plane'],
@@ -55,7 +56,7 @@ function flight(s, sky, camera, input) {
   const mission = courseFor(s)
   const job = s.delivery
   const region = job ? regions[job.to] : regionAt(s.x, s.z)
-  const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : s.thermal ? s.thermal.gain + ' m' : ''
+  const progress = mission ? flightProgress(s) : s.thermal ? s.thermal.gain + ' m' : ''
   const retry = s.lesson
     ? `<button data-lesson>${tr('Restart lesson')}</button><button data-leave>${tr('Leave lesson')}</button>`
     : mission
@@ -64,7 +65,7 @@ function flight(s, sky, camera, input) {
   const row = (key, label, value) => `<button class="item" data-section="${key}">${tr(label)}
     <small>${value}</small>${icon('chevron')}</button>`
   const device = devices.find(([key]) => key === input) ?? devices[0]
-  const hint = mission?.description ?? (s.lesson ? lessonName(s) : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
+  const hint = phaseCall[s.phase] ?? mission?.description ?? (s.lesson ? lessonName(s) : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
   return `<header><div><label>${tr(region.name)}${mission ? ' · ' + tr(mission.type) : ''}</label>
     <h1>${tr('Paused')}</h1></div><b>${fmt(flightClock(s))}</b></header>
     <div class="currentFlight">

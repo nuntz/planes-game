@@ -365,10 +365,14 @@ The story picks up at the first unfinished flight. Older saves keep every plane,
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain gold, pink and blue rings together.
 - **Airdrop** — Level your wings as you cross each green ring with a parcel badge. The check mark tells you when the plane is steady enough. Supplies drop automatically.
+- **Low flight** — Follow the line on the radar. Stay below the height shown to earn low metres. Flying too high or wide costs time. If you lose the line, **Retry leg** returns you to it.
+- **Flyby Run** — Pass within 10 m of the oncoming pilots. Close passes and streaks improve your time.
+
+Watch for calls from the tower during a flight. The objective can change while you fly. In a radio search, turn toward the bearing and watch the signal bars or listen for faster pings. For a runway finish, line up with the strip and let the plane roll to a stop. **Retry leg** on final gives you another approach.
 
 The tower gives each flight its own briefing. The map shows the route, with a white dot at the start and colored dots for special gates. Short runs alternate with longer crossings, chases and climbs. You can change the suggested sky before takeoff.
 
-Starting with **Sunset Keys**, the 48 redesigned routes have separate targets from their original versions. A saved attempt or older challenge link still flies the original course. **Challenges** shows the previous time and lets you watch its replay until your first ranked finish on the new route sets a new best. Earned stars and planes carry over.
+Starting with **Sunset Keys**, revised routes have separate targets. A saved attempt or challenge link still flies its original course. **Challenges** shows the previous time until your first ranked finish on the new route sets a new best. Earned stars and planes carry over. On the eight new story flights, you can still watch a saved replay of the earlier course after setting a new time.
 
 Look for a white symbol beside the distance to the active ring. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost gates also carry a badge you can see ahead of time. Look for a chequered rim at the finish.
 
@@ -445,6 +449,8 @@ Run `npm run build`, `npx playwright install chromium` and `npm run budget` loca
 Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium (Vulkan on Linux). Use `node check.mjs fps path/to/AzureAirClub.html` to compare a saved build on the same machine. The benchmark flies the opening course at 1920 × 1080 on High with fixed traffic, visitors and simulation steps. Add `--forest` to either command for a low pass over the trees, meadows and rocks in Azure Bay. Both routes discard 30 warm-up frames, then measure 180 frames including a one-pixel GPU readback. Add `--journey` to fly for 90 seconds instead and count the frames that miss 60 fps while new scenery streams in. The reported FPS measures rendering throughput before display and compositing. Compare the two canvas checksums across runs to check the sampled frames. Add `gpu` to other Chromium checks such as `node check.mjs gpu shadows` to request hardware rendering.
 
 Run `node check.mjs tour` to check chapter progress, out-of-order saves, time attack, linked flights, Flyby Run and phone layouts. Screenshots go in `node_modules/.cache/planes-check/tour/`.
+
+Run `node tests/story-browser.js` to fly the eight revised Tour flights in Chromium with an automated pilot. It checks crashes, retries, checkpoint reloads, finishes and a previous-course save.
 
 Run `node check.mjs free` to check Free flight setup, starts, sky changes, cancellation, and phone layouts in all three languages. Screenshots go in `node_modules/.cache/planes-check/free/`.
 

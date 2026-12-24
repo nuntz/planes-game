@@ -5,6 +5,7 @@ import './pause.css'
 import './home.css'
 import './freeFlight.css'
 import './tour.css'
+import { phaseCall, signal } from './objectives.js'
 import { nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
@@ -22,6 +23,7 @@ import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby 
 import { cleared, flybyScore } from './flyby.js'
 import {
   launch,
+  target,
   thermalClimb,
   migrateGliders,
   planeRestriction,
@@ -38,11 +40,11 @@ import {
   pacePlane,
 } from './flight.js'
 import { fleet, poweredPlane, unlocked, fleetSize, flybyGoal } from './planes.js'
-import { clamp, courseFor, missions, regions, regionAt } from './world.js'
+import { clamp, dist, courseFor, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu } from './menus.js'
 import { audioMode, motor, wake, sound, tyreSound, impactSound, gateSound, unlockSound } from './audio.js'
-import { recordPose, replayPose, saveGhost, loadGhost, finishMission, recordsFor, flybyKey, thermalKey, timingRecord } from './racing.js'
+import { recordPose, replayPose, saveGhost, loadGhost, replayRecord, finishMission, recordsFor, flybyKey, thermalKey, timingRecord } from './racing.js'
 import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
 import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
@@ -134,6 +136,7 @@ let crash = null,
 const recorder = flightRecorder()
 const observe = wildlife()
 const approach = towerRadio()
+let pingAt = 0
 let studio, draft
 const keys = flightKeys()
 let titleShift = null
@@ -508,7 +511,8 @@ function enterStudio(source) {
   const recent = source === 'recent'
   const finish = source === 'finish'
   const id = finish ? s.id : Number(source)
-  const record = finish ? s : recordsFor(save)[id]
+  const best = recordsFor(save)[id]
+  const record = finish ? s : replayRecord(best)
   const clip = recent
     ? recorder.recent()
     : source && ghostClip(finish ? s.trace.frames : loadGhost(id, record), id, record?.splits, record?.courseVersion)
@@ -1306,6 +1310,10 @@ function frame(t) {
           }
           if (leg !== s.lesson.leg) persist()
         }
+        if (event === 'phase') {
+          toast(tr('{region} tower', { region: tr(courseFor(s).region.name) }) + ' · ' + tr(phaseCall[s.phase]), 4500)
+          persist()
+        }
         if (event === 'bounce') {
           buzz(80, 0.3)
           toast(tr('Bounce · Ease back or go around'))
@@ -1462,6 +1470,11 @@ function frame(t) {
     if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped, passes)
     if (live && !s.lesson && notifications.length && !$('toast').textContent)
       toast('★ ' + tr(notifications.shift()) + ' · ' + tr('Logbook'), 3500)
+    if (live && !s.done && courseFor(s)?.radio && t >= pingAt) {
+      const strength = signal(dist(s, target(s)))
+      beep([880])
+      pingAt = t + 1200 - 950 * strength
+    }
     const call = live && approach(s)
     if (call && !$('toast').textContent && !s.lesson)
       toast(

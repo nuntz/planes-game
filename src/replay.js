@@ -119,6 +119,7 @@ export function flightRecorder() {
       field: s.lesson?.drill === 'final' ? s.field : undefined,
       courseVersion: s.courseVersion,
       run: s.run,
+      phase: s.phase, phaseStart: s.phaseStart,
       progress: s.progress,
       at,
       clock,

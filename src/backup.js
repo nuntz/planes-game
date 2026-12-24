@@ -7,7 +7,7 @@ import { route, smoke, liveries } from './deliveries.js'
 import { cargoRules, premiums } from './contracts.js'
 import { defaults } from './controls.js'
 import { dayLength, forecast, weatherLength, skyVersion } from './weather.js'
-import { modelFor, ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
+import { modelFor, ghostKey, loadGhost, replayRecord, hasRings, ringCourse, validFrames } from './racing.js'
 import { services, closePass } from './traffic.js'
 import { thermalDuration, thermalStart } from './flight.js'
 import { lanes } from './flyby.js'
@@ -18,7 +18,7 @@ export const maxBackupSize = 12 * 1024 * 1024
 function recordings(records, storage) {
   const ghosts = {}
   for (const { id } of missions) {
-    const frames = loadGhost(id, records[id], storage)
+    const frames = loadGhost(id, replayRecord(records[id]), storage)
     if (frames) ghosts[id] = frames
   }
   return ghosts
@@ -38,6 +38,10 @@ const unique = (list, valid) => Array.isArray(list) && new Set(list).size === li
 const rating = (r) => object(r) && Number.isFinite(r.time) && r.time >= 0 && [1, 2, 3].includes(r.stars)
 function check(ok) {
   if (!ok) throw new Error('Invalid Azure Air Club backup')
+}
+
+function version(id, v) {
+  return v === undefined || (v === 2 || v === 3) && v <= missions[id]?.courseVersion
 }
 
 function checkTarget(target) {
@@ -92,10 +96,19 @@ function checkFlight(s, lesson) {
   )
   checkTarget(s.targetTime)
   if (s.attack !== undefined) check(typeof s.attack === 'boolean')
-  check(s.courseVersion === undefined || s.courseVersion === missions[s.id]?.courseVersion)
+  check(version(s.id, s.courseVersion))
   const m = courseFor(s)
   check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
-  check(m?.kind === 3 ? index(s.leg, m.route) : count(s.progress))
+  check(m?.kind === 3 ? index(s.leg, m.route) : m?.corridor || count(s.progress))
+  if (s.phase != null || (m?.event && s.progress >= (m.at ?? m.route.length))) {
+    check(m?.event === s.phase && s.progress >= (m.at ?? m.route.length))
+    check(Number.isFinite(s.phaseStart) && s.phaseStart >= 0 && s.phaseStart <= s.time)
+    if (s.phase === 'chase') check(Number.isFinite(s.follow) && s.follow >= 0 && s.follow < 13)
+    if (s.phase === 'final') check(s.field === m.region.id)
+  }
+  if (s.lowMetres != null) check(m?.corridor && Number.isFinite(s.lowMetres) && s.lowMetres >= 0 && s.lowMetres <= m.length + 1)
+  if (m?.flyby) check(Array.isArray(s.flybys))
+  if (s.rivalTime != null) check(m?.rival && Number.isFinite(s.rivalTime) && s.rivalTime >= 0)
   if (s.guide != null) check(index(s.guide, fields))
   if (s.field != null) check(s.field === -1 || index(s.field, fields))
   if (s.arc != null) {
@@ -118,14 +131,14 @@ function checkFlight(s, lesson) {
   for (const value of [s.buffet, s.separation, s.turbulence, s.cell])
     if (value != null) check(Number.isFinite(value) && value >= 0 && value <= 1)
   if (s.rollStart != null) check(Number.isFinite(s.rollStart) && s.rollStart <= s.time)
-  if (s.centers != null) check(ringCourse(m) && unique(s.centers, (i) => count(i) && i < s.progress))
+  if (s.centers != null) check(hasRings(m) && unique(s.centers, (i) => count(i) && i < s.progress))
   if (s.thermal != null) {
     check(object(s.thermal) && count(s.thermal.gain) && s.thermal.gain <= 2450 - thermalStart.y)
     check(s.id === -1 && fleet[s.plane].glider && s.time < thermalDuration)
     check(!lesson && !s.run && !s.delivery && !s.unloading && !s.parked && !s.takeoff && !s.crashes)
   }
   if (s.flybys != null) {
-    check(s.run && Array.isArray(s.flybys) && s.flybys.length <= lanes.length)
+    check((s.run || m?.flyby) && Array.isArray(s.flybys) && s.flybys.length <= lanes.length)
     for (const p of s.flybys) {
       if (p === null) continue
       check(object(p) && Number.isFinite(p.gap) && p.gap > 0 && p.gap < closePass)
@@ -252,7 +265,12 @@ function checkRecords(records, ghosts, manual, save) {
   for (const [id, record] of Object.entries(records)) {
     check(missions[id]?.id === Number(id) && (rating(record) ||
       (!manual && object(record) && record.time === undefined && record.model === undefined && [1, 2, 3].includes(record.stars))))
-    check(record.courseVersion === undefined || record.courseVersion === missions[id].courseVersion)
+    check(version(id, record.courseVersion))
+    if (record.previous != null) {
+      const old = record.previous
+      check(record.courseVersion === 3 && rating(old) && (old.courseVersion === undefined || old.courseVersion === 2))
+      if (old.splits) check(Array.isArray(old.splits) && old.splits.every(v => v === null || Number.isFinite(v)))
+    }
     const manualModel = record.model === 6 || record.model === modelFor(true)
     check(manualModel === manual && (!manual || Object.hasOwn(save.records, id)))
     if (record.splits)
@@ -261,7 +279,7 @@ function checkRecords(records, ghosts, manual, save) {
   for (const [id, frames] of Object.entries(ghosts)) {
     check(
       Object.hasOwn(records, id) &&
-        ringCourse(courseFor({ id, courseVersion: records[id].courseVersion })) &&
+        ringCourse(courseFor({ id, courseVersion: replayRecord(records[id]).courseVersion })) &&
         validFrames(frames) &&
         frames.length >= 2,
     )
@@ -281,8 +299,9 @@ export function restoreBackup({ save, ghosts, manualGhosts = {} }, storage) {
       const old = storage.getItem(key)
       const frames = (manual ? manualGhosts : ghosts)[id]
       if (old !== null || frames) previous.set(key, old)
-      if (frames && records[id].model === model)
-        pending.set(key, JSON.stringify({ time: records[id].time, frames }))
+      const record = replayRecord(records?.[id])
+      if (frames && record.model === model)
+        pending.set(key, JSON.stringify({ time: record.time, frames }))
     }
   }
   try {

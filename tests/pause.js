@@ -116,7 +116,7 @@ test('Tour resumes the saved flight first and warns before replacing another', (
   assert.match(detail(fresh), /class="primary" data-launch="6"/)
   assert.doesNotMatch(detail(fresh), /Resume flight|Starting replaces/)
   const saved = { ...launch(6), time: 30, progress: 4.7 }
-  assert.match(detail(saved), /class="primary" data-panel="">Resume flight · 4 \/ 21[\s\S]+class="secondary" data-launch="6">Restart flight/)
+  assert.match(detail(saved), /class="primary" data-panel="">Resume flight · 4%[\s\S]+class="secondary" data-launch="6">Restart flight/)
   assert.doesNotMatch(detail(saved), /Starting replaces/)
   assert.match(detail(saved, { changed: true }), /Starting replaces[\s\S]+class="primary" data-launch="6"[\s\S]+class="secondary" data-panel="">Resume flight/)
   const other = { ...launch(2), time: 12 }

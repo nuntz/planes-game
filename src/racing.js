@@ -4,7 +4,10 @@ import { bearing, dist, courseFor, missions, mix, turn } from './world.js'
 import { flyStep } from './dynamics.js'
 import { fleet } from './planes.js'
 
-export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
+// Mixed flights can show gold gates without scheduling a ghost past the
+// change of objective. School drills also have gates but no numbered kind.
+export const hasRings = m => m && !m.corridor && !m.flyby && m.kind !== 1 && m.kind !== 3
+export const ringCourse = m => hasRings(m) && !m.event
 // Weather changes both paths. Keep separate ghost namespaces, including legacy v5/v6.
 export const flightModel = 8
 export const modelFor = (manual) => manual ? flightModel : 7
@@ -48,7 +51,13 @@ function schedule(m) {
   return splits
 }
 export const goldSplit = (m, index) => schedule(m)[index]
-export const goldTime = (m) => (m.kind === 3 ? m.goal * 1.12 + 6 : schedule(m).at(-1))
+export function goldTime(m) {
+  if (m.corridor) return m.length / (m.corridor < 60 ? 48 : 70)
+  if (m.flyby) return 62
+  if (m.event === 'chase') return goldSplit(m, m.at - 1) + 15
+  if (m.kind === 3) return m.goal * 1.12 + 6
+  return schedule(m).at(-1) + (m.event === 'final' ? 27 : 0)
+}
 export const silverTime = (m) => (m.kind === 3 ? m.goal * 1.45 + 10 : goldTime(m) * 1.4)
 
 // Hold current controls. Advance a private weather clock and the same
@@ -103,7 +112,7 @@ export function checkpoint(s, offset) {
   const m = courseFor(s)
   s.splits ??= []
   s.splits[s.progress] = s.time + s.penalty
-  if (!ringCourse(m)) return
+  if (!hasRings(m)) return
   const perfect = offset <= m.radius * sweetSpot
   s.streak = perfect ? (s.streak || 0) + 1 : 0
   s.longest = Math.max(s.longest || 0, s.streak)
@@ -128,11 +137,11 @@ export function timingRecord(id, save, ghost, m = missions[id]) {
     !m ||
     best?.model !== modelFor(save.manual) ||
     best.courseVersion !== m.courseVersion ||
-    best.splits?.length !== m.goal ||
+    best.splits?.length !== (m.at ?? m.route.length) ||
     !best.splits.every(Number.isFinite)
   )
     return
-  if (m.kind === 1 || save.pace === 'off' || (save.pace === 'best' && ghost)) return best
+  if (!ringCourse(m) || save.pace === 'off' || (save.pace === 'best' && ghost)) return best
 }
 
 export function split(s, record) {
@@ -178,7 +187,12 @@ export function finishMission(s, save, result) {
   const records = s.manual ? (save.manualRecords ??= {}) : save.records
   if (!s.unranked && !records[s.id]) s.firstModelFinish = true
   // An old link can still unlock a plane, but cannot displace a new best.
-  if (records[s.id]?.courseVersion && !s.courseVersion) s.unranked = true
+  const previous = records[s.id]
+  if ((previous?.courseVersion ?? 1) > (s.courseVersion ?? 1)) s.unranked = true
+  // Mixed and ringless courses have no pace ghost. Keep the prior time and
+  // splits with its recording, including across subsequent improvements.
+  if (s.courseVersion === 3 && previous?.time != null)
+    result.previous = previous.courseVersion === 3 ? previous.previous : previous
   const faster = !s.unranked && finishRace(s, records, result)
   const progress = save.records[s.id] ??= {}
   progress.stars = Math.max(progress.stars ?? 0, result.stars)
@@ -271,6 +285,7 @@ export function saveGhost(s, storage) {
   }
 }
 
+export const replayRecord = record => record?.previous ?? record
 export function loadGhost(id, record, storage) {
   if (![modelFor(false), flightModel].includes(record?.model) || !ringCourse(courseFor({ id, courseVersion: record.courseVersion }))) return
   try {

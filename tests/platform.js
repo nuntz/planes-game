@@ -381,3 +381,34 @@ test('training checkpoints and best precision survive backup without replacing t
     assert.throws(() => parseBackup(exportBackup(copy, storage)))
   }
 })
+
+test('v2 records, checkpoints and ghosts survive a v3 finish and backup restore', () => {
+  const save = pilot(), storage = memory()
+  const s = launch(6, 0, 2)
+  recordPose(s)
+  s.time = 150
+  recordPose(s)
+  saveGhost(s, storage)
+  save.records[6] = { model: s.model, courseVersion: 2, time: s.time, stars: 3, splits: Array(21).fill(5) }
+  save.flight = { ...s, progress: 20, centers: [2] }
+  const old = parseBackup(exportBackup(save, storage))
+  assert.equal(old.save.flight.courseVersion, 2)
+  assert.equal(old.save.flight.progress, 20)
+  assert.deepEqual(old.ghosts[6], s.trace.frames)
+  save.flight = { ...launch(6), progress: 15.7 }
+  const result = { model: s.model, courseVersion: 3, time: 105, stars: 1 }
+  finishMission(save.flight, save, result)
+  finishMission(save.flight, save, { ...result, time: 104 })
+  assert.equal(finishMission(s, save, old.save.records[6]), false)
+  const backup = parseBackup(exportBackup(save, storage))
+  const restored = memory()
+  restoreBackup(backup, restored)
+  const record = backup.save.records[6]
+  assert.equal(record.time, 104)
+  assert.equal(record.stars, 3)
+  assert.deepEqual(record.previous, old.save.records[6])
+  assert.deepEqual(loadGhost(6, record.previous, restored), s.trace.frames)
+  assert.equal(backup.save.flight.progress, 15.7)
+  save.flight.phase = 'chase'
+  assert.throws(() => parseBackup(exportBackup(save, storage)))
+})

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, launch, resetLeg, score } from '../src/flight.js'
-import { missions, turn } from '../src/world.js'
+import { missions, turn, courseFor } from '../src/world.js'
 import {
   modelFor,
   raceTime,
@@ -209,13 +209,13 @@ test('an airdrop only advances through a green gate with the wings level', () =>
 })
 
 test('old times cannot pace a new course even when the number of gates matches', () => {
-  const s = launch(6)
+  const s = launch(6, 0, 2)
   const records = { 6: { time: 50, model: s.model, stars: 3, longest: 21, splits: Array(21).fill(2) } }
   const save = { pace: 'off', records }
-  assert.equal(timingRecord(6, save), undefined)
+  assert.equal(timingRecord(6, save, null, courseFor(s)), undefined)
   Object.assign(s, { time: 200, longest: 2, splits: Array(21).fill(9) })
   assert.ok(finishRace(s, records, score(s)))
-  assert.equal(timingRecord(6, save).time, 200)
+  assert.equal(timingRecord(6, save, null, courseFor(s)).time, 200)
   assert.equal(records[6].stars, 3)
   assert.equal(records[6].longest, 2)
   assert.equal(s.improvement, undefined)

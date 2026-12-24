@@ -1,21 +1,35 @@
 import { fleet } from '../src/planes.js'
 import { turnRate } from '../src/dynamics.js'
 import { target } from '../src/flight.js'
-import { bearing, turn, dist, clamp, missions } from '../src/world.js'
+import { bearing, turn, dist, clamp, courseFor } from '../src/world.js'
 
 export function control(s) {
   // Unload and let the wings level before pulling back toward the target.
   if (s.stalled || s.unload) return { steer: 0, lift: 0, boost: true }
-  const g = target(s),
-    d = dist(s, g)
+  const m = courseFor(s), g = target(s)
+  if (m.flyby) {
+    // Aim just above each wing and hold course through the pass.
+    g.y += 8
+    g.z = Math.min(s.z - 65, g.z)
+  }
+  const d = dist(s, g)
   const course = turn(bearing(s, g) - s.heading)
   const incline = Math.asin(clamp((g.y - s.y) / d, -1, 1))
   const p = fleet[s.plane]
   const rate = turnRate(p, s.speed, 1.02, 1)
-  const chase = missions[s.id].kind === 3
+  const chase = m.kind === 3 || s.phase === 'chase'
+  if (s.phase === 'final') {
+    if (s.parked) return {}
+    const low = s.y < 32
+    return {
+      steer: low ? 0 : clamp(2 * course, -1, 1),
+      lift: s.manual ? low ? -0.055 : 1.5 * incline : 0,
+      brake: s.manual && d < 200 && s.speed > 48,
+    }
+  }
   return {
     steer: clamp((2.25 * course) / Math.max(0.65, rate), -1, 1),
-    lift: clamp(1.65 * incline, -1, 1),
+    lift: clamp(1.65 * incline + (s.manual && m.corridor ? Math.abs(s.bank) * 0.09 : 0), -1, 1),
     boost: (g.action === 'boost' && d < 175) || (chase && d > 150 && s.charge > 0.1),
     roll: g.action === 'roll' && d < 120 ? 1 : 0,
   }

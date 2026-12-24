@@ -52,7 +52,7 @@ export const forecast = systems.map((slot) => previousForecast[slot])
 export const weatherPresets = forecast.flatMap(({ name }, i) =>
   forecast.findIndex(w => w.name === name) === i ? [[i, name]] : [])
 export const skyVersion = 3
-export const missionWeather = { 1: 'Breeze', 6: 'Breeze', 12: 'Showers', 18: 'Squall',
+export const missionWeather = { 1: 'Breeze', 6: 'Breeze', 12: 'Showers', 13: 'Showers', 17: 'Showers', 18: 'Squall',
   24: 'Breeze', 30: 'Mist', 32: 'Mist', 35: 'Mist', 36: 'Clear', 42: 'Clear', 48: 'Clear' }
 
 // Bearings point downwind. Adjacent wet and breezy slots belong to
@@ -136,6 +136,10 @@ export function daylight(dayTime, out = {}) {
 // A fresh, calm sky puts the same clouds over the canyon on every start.
 // The thermal cycle follows the saved flight clock, including after a pause.
 export function pinnedSky(s, save) {
+  // Hold the story front while it is selected. Keep the sun moving and
+  // respect a different forecast chosen in the sky picker or Pause.
+  if (s.courseVersion === 3 && missionWeather[s.id] && save.weatherTime === weatherStart(missionWeather[s.id]))
+    return { hold: true, elapsed: s.time }
   if (s.lesson?.drill) return {
     id: 'school', condition: 'Clear', wind: {}, elapsed: s.time,
     hour: ({ turns: 10, pitch: 13, timing: 16, show: 17, stall: 12, final: 10, solo: 17.5 })[s.lesson.drill],
@@ -217,7 +221,7 @@ export function tickWeather(save, dt, out, job) {
     save.wetness = Math.max(0, (out?.wetness ?? save.wetness ?? 0) - dt / 37)
     save.dayTime = (save.dayTime + dt) % dayLength
     const slot = Math.floor(save.weatherTime / weatherLength)
-    save.weatherTime = (save.weatherTime + dt) % (forecast.length * weatherLength)
+    if (!job?.hold) save.weatherTime = (save.weatherTime + dt) % (forecast.length * weatherLength)
     if (save.resumeWind != null) {
       const next = Math.floor(save.weatherTime / weatherLength)
       if (next !== slot && forecast[next] === clear) delete save.resumeWind

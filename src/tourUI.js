@@ -1,13 +1,14 @@
+import { flybyScore } from './flyby.js'
 import { stars } from './stars.js'
 import { tr, decimal } from './i18n.js'
-import { missions, regions } from './world.js'
+import { missions, regions, fields } from './world.js'
 import { fleet, thermalPlane } from './planes.js'
 import { atlas, icon } from './hud.js'
 import { conditions } from './weather.js'
 import { modeHeader, modeFooter, skyLabel, inProgress, replaces, powerNotice, progress as rings } from './home.js'
 import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
-import { thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost } from './racing.js'
+import { thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost, replayRecord } from './racing.js'
 import { chapters, chapterState, chapterFlights, ending, nextFlight, starCount, tourPosition } from './tour.js'
 
 const number = i => String(i + 1).padStart(2, '0')
@@ -33,6 +34,12 @@ export function storyPage(index, final) {
     <button class="primary" ${final ? 'data-ending' : 'data-intro'}>${tr('Continue')} ${icon('arrow')}</button>`
 }
 
+export function objectiveResult(s) {
+  if (s.flybys) return flybyScore(s.flybys).points + ' pts'
+  if (s.lowMetres != null) return tr('Low flight') + ' · ' + Math.round(s.lowMetres) + ' m'
+  return ''
+}
+
 export function tourResult(s, save, result) {
   const m = missions[s.id], i = m.region.id
   const { finished, complete } = chapterState(save.records, i)
@@ -42,6 +49,7 @@ export function tourResult(s, save, result) {
     <h1>${tr(complete ? 'Chapter complete' : 'Flight complete')}</h1>
     <div id="showroom"></div><h2>${tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name })}</h2>
     <p>${tr(m.name)} · ${stars(result.stars)} · ${raceTime(result.time)}${s.unranked ? ' · ' + tr('Unranked') : ''}</p>
+    ${objectiveResult(s)}
     ${next.region === m.region ? `<p>${tr(next.type)} · “${call(next)}”</p>` : ''}
     ${powerNotice(fleet[s.id + 3].glider)}
     <button class="primary" data-next>${tr('Next flight')} · ${tr(next.name)} ${icon('arrow')}</button>
@@ -73,6 +81,7 @@ export function drawCourse(canvas) {
   const m = missions[canvas.dataset.course]
   const points = [m.start, ...m.route]
   if (m.kind === 3) points.push(m.route[0])
+  if (m.event === 'final') points.push(fields[m.region.id])
   const bounds = axis => {
     const values = points.map(p => p[axis])
     return [Math.min(...values), Math.max(...values)]
@@ -85,7 +94,7 @@ export function drawCourse(canvas) {
   c.drawImage(atlas(), x({ x: -10000 }), y({ z: -10000 }), 20000 * scale, 20000 * scale)
   c.lineJoin = 'round'
   c.beginPath()
-  for (const p of points) c.lineTo(x(p), y(p))
+  if (!m.radio) for (const p of points) c.lineTo(x(p), y(p))
   for (const [width, color] of [[10, '#12324f'], [5, '#ffdc46']]) {
     c.lineWidth = width
     c.strokeStyle = color
@@ -101,6 +110,14 @@ export function drawCourse(canvas) {
     c.fill()
     c.stroke()
   }
+}
+
+function preview(m) {
+  if (m.event === 'chase') return tr(m.description)
+  const distance = decimal(m.length / 1000, 1) + ' km'
+  if (m.corridor) return distance
+  const count = tr(m.unit) + ' · ' + (m.event === 'final' ? m.route.length : m.goal)
+  return m.kind === 3 || m.flyby ? count : count + ' · ' + distance
 }
 
 function chapterDetails(s, save, draft, next) {
@@ -123,7 +140,7 @@ function chapterDetails(s, save, draft, next) {
     ${active ? `<label>${tr('Next flight')} · ${tr(next.type)}</label>
       <h2>${tr(next.name)}</h2>
       <div class="radio"><canvas width="200" height="200" data-course="${next.id}" aria-hidden="true"></canvas><b>${icon('sound')}${tr('{region} tower', { region: tr(regions[i].name) })}</b>
-      “${call(next)}”<small>${tr(next.unit)} · ${next.goal}${next.kind === 3 ? '' : ' · ' + decimal(next.length / 1000, 1) + ' km'}</small></div>
+      “${call(next)}”<small>${preview(next)}</small></div>
       ${flightChoices(draft)}
       <p class="prize">${tr('Finish to earn {plane} and continue the story.', { plane: fleet[next.id + 3].name })}</p>
       ${tourStart(next.id, s, draft)}`
@@ -201,7 +218,7 @@ function raceDetail(s, save, draft, record) {
   const gold = goldTime(m)
   const oldCourse = record?.time != null && record.courseVersion !== m.courseVersion
   const gap = record?.time == null || oldCourse ? '—' : (record.time <= gold ? '−' : '+') + decimal(Math.abs(record.time - gold), 2) + ' s'
-  const ghost = loadGhost(m.id, record)
+  const ghost = loadGhost(m.id, replayRecord(record))
   const previous = record?.time != null && record.model !== modelFor(save.manual)
   const pace = draft.pace === 'best' && (oldCourse || !ghost) ? 'gold' : draft.pace
   return header + `<div class="scorecard">${stat(oldCourse ? 'Previous course' : previous ? 'Previous model' : 'Your best', time(record))}${stat('Gold time', '★ ' + raceTime(gold))}${stat('To gold', gap)}</div>
@@ -209,7 +226,7 @@ function raceDetail(s, save, draft, record) {
     ${ringCourse(m) ? option('Ghost', tr({ gold: 'Gold pace', best: 'My best', off: 'Off' }[pace]), 'data-ghost') : ''}
     ${replaces(s)}${start(m.id)}
     <div class="pair">
-      ${ghost ? `<button class="secondary" data-replay="${m.id}">${tr('Watch best run')}</button>` : ''}
+      ${ghost ? `<button class="secondary" data-replay="${m.id}">${tr('Watch best run')}${record.previous ? ' · ' + tr('Previous course') : ''}</button>` : ''}
       ${previous || oldCourse || record?.time == null ? '' : shareButton('flight', m.id, record.time, save.manual)}
     </div>`
 }

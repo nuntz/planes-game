@@ -27,7 +27,7 @@ import { attachGear, playerGear, trafficGear } from './gear.js'
 import { zone } from './contracts.js'
 import { fields, courseFor, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
-import { aimAtGate, ringCourse, sweetSpot } from './racing.js'
+import { aimAtGate, hasRings, sweetSpot } from './racing.js'
 import { warmup } from './warmup.js'
 
 function updateTransform(object) {
@@ -269,8 +269,9 @@ export function createView(canvas, quality = 'auto') {
     if (livePlane) livePlane.visible = !replay
     if (playbackPlane) playbackPlane.visible = !!replay
     airTraffic.visible = !replay
-    challengers.visible = !!s.run
-    if (replay && s.run) traffic.placeCourse(s)
+    const m = courseFor(s)
+    challengers.visible = !!(s.run || m?.flyby)
+    if (replay && challengers.visible) traffic.placeCourse(s)
     effects.visible = !lens?.hidePlane && !replay
     if (player?.userData.id !== s.plane || player.userData.livery !== finish) {
       if (player) scene.remove(player)
@@ -388,7 +389,7 @@ export function createView(canvas, quality = 'auto') {
       if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime, s.waterLevel)
       beacons()
     }
-    if (!replay || s.run) propellers.forEach((spin, i) => {
+    if (!replay || challengers.visible) propellers.forEach((spin, i) => {
       const other = traffic.all[i]
       if (!spin || !other.visible || (replay && other.parent !== challengers)) return
       const { phase } = other.userData
@@ -416,9 +417,8 @@ export function createView(canvas, quality = 'auto') {
       rival.rotation.set(pace.pitch, -pace.heading, -pace.bank, 'YXZ')
     }
     stream(studio || crash || inside || ready ? 0 : angle / 7)
-    const m = courseFor(s)
     const job = s.delivery
-    markings.visible = !studio && (s.lesson?.drill === 'final' || (!!job?.id && (!job.leg || job.gate === 2)))
+    markings.visible = !studio && (s.phase === 'final' || s.lesson?.drill === 'final' || (!!job?.id && (!job.leg || job.gate === 2)))
     if (markings.visible) {
       const field = fields[job?.to ?? s.field]
       markings.position.set(field.x, 18.92, field.z)
@@ -434,18 +434,40 @@ export function createView(canvas, quality = 'auto') {
       }
     })
     let active
-    if (!studio && !m) {
-      const inbound = s.run && traffic.course.find((p) => p.position.z < s.z)
-      const g = s.run ? inbound?.position : guide(s) || runway(s, visited)
+    const flyby = s.run || m?.flyby
+    if (!studio && (!m || flyby)) {
+      const inbound = flyby && traffic.course.find((p) => p.position.z < s.z)
+      const g = flyby ? inbound?.position : guide(s) || runway(s, visited)
       if (g) {
         const point = discoveryPosition(g, s.time)
         active = { pos: project(point), radius: 6, g: point, d: dist(s, point) }
         if (inbound && !crash && !ready) active.approach = traffic.predict(s, sky, inbound)
       }
     }
+    const guidance = m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
+    if (guidance && !studio && !s.done) {
+      const g = target(s)
+      active = { pos: project(g), radius: 26, g, d: dist(s, g) }
+    }
     rings.forEach((row, j) => {
       row.forEach((r) => (r.visible = false))
       if ((studio && !lens.rings) || !m || s.done) return
+      if (guidance || flyby) {
+        // The remaining plain rings are the translucent preview meshes.
+        // Keep them on their old line while the new target takes over.
+        const fade = 1 - (s.time - s.phaseStart) / 1.4
+        if (j && s.phase === 'chase' && fade > 0 && !reducedMotion.matches) {
+          const gate = m.route[m.at + j - 1], r = row[0]
+          if (!gate) return
+          r.visible = true
+          r.position.copy(gate)
+          r.rotation.set(0, -gate.heading, 0)
+          r.scale.setScalar(m.radius)
+          r.children[0].material.opacity = (0.79 - j * 0.16) * fade
+        }
+        return
+      }
+      if (j) row[0].children[0].material.opacity = 0.79 - j * 0.16
       const chase = m.kind === 3,
         tag = m.kind === 1
       if ((chase && j) || (tag && j > 2)) return
@@ -454,7 +476,7 @@ export function createView(canvas, quality = 'auto') {
       let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : g.action === 'parcel' ? 3 : 0]
       r.visible = !chase
       if (r.userData.badge) r.userData.badge.visible = !tag
-      if (!j) r.userData.finish.value = !tag && s.progress === m.goal - 1
+      if (!j) r.userData.finish.value = !m.event && !tag && s.progress === m.goal - 1
       r.position.copy(g)
       // Roundup uses proximity. Its marker must stay readable even when the
       // circling aircraft is flying across the pilot's view.
@@ -469,8 +491,8 @@ export function createView(canvas, quality = 'auto') {
       }
     })
     targetZone.mesh.visible = false
-    if (active && m && !ready && !crash && !s.parked && !s.takeoff) {
-      if (ringCourse(m)) {
+    if (active && m && !flyby && !ready && !crash && !s.parked && !s.takeoff) {
+      if (!guidance && hasRings(m)) {
         const sight = aimAtGate(s, active.g, sky, m.radius)
         const opacity = targetZone.place(active.g, m.radius, active.d, !!sight?.centered)
         if (opacity && active.pos && sight && !sight.centered) {

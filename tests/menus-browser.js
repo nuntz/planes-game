@@ -96,7 +96,7 @@ export default async function menus(page, url) {
   await page.waitForSelector('#launch')
   assert.equal(await page.textContent('#title'), 'First Flight')
   assert.ok(await page.isHidden('#overlay'))
-  const flight = { ...launch(6), manual: false }
+  const flight = { ...launch(6, 0, 2), manual: false }
   for (let i = 0; flight.progress < 4 && i < 6000; i++) advance(flight, control(flight), 1 / 60)
   assert.equal(flight.progress, 4)
   const fixture = {
