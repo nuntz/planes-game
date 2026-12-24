@@ -207,7 +207,8 @@ function persist() {
   return true
 }
 function syncAudio() {
-  const scene = studio || updates.dialog.open ? 'pause' : panel
+  // Every screen reached from the main menu keeps its music.
+  const scene = studio || updates.dialog.open ? 'pause' : mainOrigin ? 'main' : panel
   audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, scene)
 }
 function setSound(toggle = false) {
@@ -756,6 +757,7 @@ document.addEventListener('click', (e) => {
   ) {
     if (toggle) {
       save[toggle] = data[toggle.toLowerCase()] === 'on'
+      if (toggle === 'music') syncAudio()
     } else if ('runway' in data) {
       if (save.manual !== (data.runway === 'manual')) {
         delete s.targetTime

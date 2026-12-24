@@ -183,4 +183,21 @@ export default async function audio(page) {
   await page.waitForSelector('.complete')
   await page.waitForFunction(() => window.music.size === 1)
   assert.ok((await sample('Finish theme')).rms > 0.005)
+
+  // The menu tune carries on through every screen opened from the main menu.
+  await page.reload()
+  await page.waitForSelector('.title [data-continue]')
+  await page.keyboard.press('Escape')
+  for (const choice of ['settings', 'logbook']) {
+    await page.click(`[data-choice="${choice}"]`)
+    await page.waitForFunction(() => window.music.size > 0)
+    assert.ok((await sample('Main menu, ' + choice)).rms > 0.002)
+    if (choice === 'settings') {
+      await page.click('[data-music="off"]')
+      assert.ok((await sample('Music switched off')).rms < 0.0001)
+      await page.click('[data-music="on"]')
+      await page.waitForFunction(() => window.music.size > 0)
+    }
+    await page.click('.backMain')
+  }
 }
