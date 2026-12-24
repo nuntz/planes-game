@@ -1,4 +1,4 @@
-import { fields, turnout, clamp, height, mix, turn, TAU, random } from './world.js'
+import { fields, runwaySize, turnout, clamp, height, mix, turn, TAU, random } from './world.js'
 
 // Sheltered north/south runs, away from the regattas and the island approaches.
 export const harbors = [
@@ -116,7 +116,19 @@ function profile(path) {
     points[i].floor = Math.max(points[i].floor, points[i + 1].floor - drop)
   return { points, step, n }
 }
-function airborne(p, path, d, speed, altitude, ground, overfly) {
+const goAroundTime = 9
+// A late go-around starts at the current height and vertical speed. Blend
+// into the normal flyover over nine seconds, continuing across the strip.
+function goAround(p, age, rise = 81, rate = 0) {
+  const u = clamp(age / goAroundTime)
+  const blend = u * u * (3 - 2 * u)
+  p.y += rise * blend
+  const climb = rate * blend + rise * 6 * u * (1 - u) / goAroundTime
+  p.pitch = Math.atan(Math.tan(p.pitch) + climb / p.speed)
+  p.phase = 'go-around'
+}
+
+function airborne(p, path, d, speed, altitude, ground, overfly, age) {
   const { points, step, n } = (path.profile ??= profile(path))
   const i = Math.min(n - 1, Math.floor(d / step)),
     t = d / step - i,
@@ -159,14 +171,7 @@ function airborne(p, path, d, speed, altitude, ground, overfly) {
     y = ground + 0.18 * edge * f * (2 - f)
     vy = (d < path.length / 2 ? 1 : -1) * 0.18 * f * (4 - 3 * f) * along
   }
-  if (overfly && edge < 900) {
-    // Raise the planned profile instead of replacing it. Both the offset
-    // and its slope join smoothly, even over a ridge on short final.
-    const u = edge / 900
-    y += 81 * (1 - u) ** 2 * (1 + 2 * u)
-    vy -= (d < path.length / 2 ? 1 : -1) * 0.54 * u * (1 - u) * step
-  }
-  const lift = overfly ? 0 : clamp(1 - edge / 115)
+  const lift = clamp(1 - edge / 115) * (overfly ? clamp(1 - age / 1.5) : 1)
   // Round out before reaching the threshold and hold the nose through
   // wheel contact. Match the slope of the climb farther from the strip.
   const flare = lift * lift * (3 - 2 * lift)
@@ -177,8 +182,12 @@ function airborne(p, path, d, speed, altitude, ground, overfly) {
   p.pitch = mix(Math.atan2(vy, along), 0.11, flare)
   p.bank = -Math.atan((curvature * speed * speed) / 9.81)
   p.phase = d < path.length / 2 ? (edge < 1800 ? 'climb' : 'cruise') : edge < 1800 ? 'approach' : 'cruise'
-  if (overfly && edge < 900) p.phase = 'go-around'
   p.speed = speed
+  if (overfly && edge < 900) {
+    const u = edge / 900
+    const rate = (d < path.length / 2 ? -1 : 1) * 0.54 * u * (1 - u) * speed
+    goAround(p, age, 81 * (1 - u) ** 2 * (1 + 2 * u), rate)
+  }
 }
 
 const rotate = 34,
@@ -187,6 +196,7 @@ const rotate = 34,
   rollTime = (2 * 150) / (rotate + taxi),
   taxiTime = (94 * Math.PI) / (2 * taxi)
 const parking = rollTime + taxiTime
+const taxiAngle = (dt) => clamp((dt - rollTime) / taxiTime) * Math.PI * 0.5
 
 const flyTime = (path, v) => (path.length - 2 * ramp) / v + (4 * ramp) / (rotate + v)
 function fly(p, trip, water, t, ground) {
@@ -206,13 +216,15 @@ function fly(p, trip, water, t, ground) {
     trip.altitude,
     ground,
     age < remaining ? trip.overfly : trip.missed,
+    age < remaining ? Infinity : t - (trip.missedAt ?? -Infinity),
   )
 }
 
 function turnaround(p, trip, port, t, ground) {
   const elapsed = t - trip.start
-  const arriving = elapsed < trip.depart - t
-  const dt = Math.min(elapsed, trip.depart - t)
+  const outbound = Math.min(trip.depart - t, trip.taxiLeft ?? Infinity)
+  const arriving = elapsed < outbound
+  const dt = Math.min(elapsed, outbound)
   const sign = arriving ? 1 : -1
   p.y = ground
   p.bank = 0
@@ -220,10 +232,9 @@ function turnaround(p, trip, port, t, ground) {
   p.heading = 0
   p.x = port.x
   if (trip.overfly) {
-    p.y += 81
     p.speed = rotate
     p.z = port.z + contact - elapsed * rotate
-    p.phase = 'go-around'
+    goAround(p, t - (trip.overflyAt ?? -Infinity))
   } else if (dt < rollTime) {
     p.speed = mix(rotate, taxi, dt / rollTime)
     p.z = port.z + sign * (contact - dt * (rotate + p.speed) * 0.5)
@@ -231,12 +242,13 @@ function turnaround(p, trip, port, t, ground) {
     p.pitch = 0.11 * u * u * (3 - 2 * u)
     p.phase = arriving ? 'rollout' : 'takeoff'
   } else {
-    const angle = clamp((dt - rollTime) / taxiTime) * Math.PI * 0.5
+    const angle = taxiAngle(dt)
     const { x, z, slope } = turnout(Math.sin(angle))
     p.x += x
     p.z = port.z + sign * z
     p.heading = sign * Math.atan(slope)
-    p.speed = taxi * Math.cos(angle) * Math.hypot(1, slope)
+    const stopped = !arriving && (trip.held || trip.depart - t > outbound)
+    p.speed = stopped ? 0 : taxi * Math.cos(angle) * Math.hypot(1, slope)
     p.phase = dt >= parking ? 'parked' : 'taxi'
   }
 }
@@ -280,7 +292,7 @@ function dispatch(planes, slots, i, release) {
     start = rebooking ? slot.start : slot.end
   const overfly = rebooking ? false : slot.missed
   const depart = rebooking
-    ? release + parking
+    ? release + (slot.taxiLeft ?? parking)
     : start + (overfly ? (2 * contact) / rotate : 2 * parking + 8 + 12 * rng())
   const altitude = 430 + Math.round(rng() * 10) * 47
   const speed = plane.speed * (0.91 + 0.12 * rng())
@@ -310,6 +322,8 @@ function dispatch(planes, slots, i, release) {
       )
         continue
       const next = { from, to, start, depart: departure, cruise, altitude, overfly, end }
+      if (rebooking && slot.taxiLeft) next.taxiLeft = slot.taxiLeft
+      if (overfly && slot.missedAt != null) next.overflyAt = slot.missedAt
       if (
         (!overfly || attempt < 6) &&
         slots.some((other, j) => j !== i && conflicts(next, plane, other, planes[j]))
@@ -338,35 +352,58 @@ export function advanceSchedule(planes, slots, t) {
   while (true) {
     let next = -1
     for (let i = 0; i < slots.length; i++) {
-      if (slots[i].end <= t && (next < 0 || slots[i].end < slots[next].end)) next = i
+      if (!slots[i].held && slots[i].end <= t && (next < 0 || slots[i].end < slots[next].end)) next = i
     }
     if (next < 0) return
     dispatch(planes, slots, next)
   }
 }
 
-// The pilot can sit and watch traffic without being run over. Commit to a
-// missed approach before the flare and fly through to the next island.
-export function yieldToPilot(s, slots, planes, t) {
+function holdDeparture(f, t, runwayStart) {
+  const remaining = f.depart - t
+  if (!f.held) {
+    if (runwayStart) {
+      // The inherited timetable can be mid-roll. Start that aircraft
+      // on the apron before the first frame of the new flight.
+      f.start = Math.min(f.start, t - parking)
+      f.taxiLeft = parking
+    } else {
+      // Let arrivals clear the strip and departures already on it finish.
+      if (t < f.start + parking || remaining > parking + 1) return
+      if (turnout(Math.sin(taxiAngle(remaining))).x <= runwaySize.width / 2) return
+      f.taxiLeft = Math.min(f.taxiLeft ?? parking, remaining)
+    }
+    f.held = true
+  }
+  // Freeze the outbound taxi position until we can rebook the flight.
+  const left = f.taxiLeft ?? parking
+  if (remaining < left + 1) {
+    const delay = left + 3 - remaining
+    f.depart += delay
+    f.end += delay
+  }
+}
+
+export function yieldToPilot(s, slots, planes, t, runwayStart = false) {
   if (s.y > 95 && !slots.some((f) => f.held)) return
   for (let i = 0; i < slots.length; i++) {
     const f = slots[i]
-    // If the pilot stops ahead, hold on the apron. Rebook the outgoing
-    // slot when the runway clears, retaining the aircraft's ground position.
-    const ports = planes[i].water ? harbors : fields
-    if (!f.overfly && t >= f.start + parking && t <= f.depart - parking + 0.5) {
+    const water = planes[i].water
+    const ports = water ? harbors : fields
+    if (!f.overfly && (f.held || t < f.depart)) {
       const port = ports[f.from]
-      if (Math.abs(s.x - port.x) < 34 && s.z > port.z - 600 && s.z < port.z + 55 && s.y < 45) {
-        if (t >= f.depart - parking - 1) {
-          f.held = true
-          f.depart += 3
-          f.end += 3
-        }
-      } else if (f.held) dispatch(planes, slots, i, t)
+      const dz = s.z - port.z
+      const blocked = s.y < 45 && Math.abs(s.x - port.x) < 34 && dz > -600 &&
+        (water ? dz < 55 : dz <= runwaySize.length / 2)
+      if (blocked) holdDeparture(f, t, runwayStart && !water)
+      else if (f.held) dispatch(planes, slots, i, t)
     }
-    if (s.y > 95 || f.end - t < 21 || f.end - t > 39) continue
+    if (s.y > 95 || f.missed || f.end - t > 39 || (water && f.end - t < 21)) continue
     const port = ports[f.to]
-    if (Math.abs(s.x - port.x) < 60 && Math.abs(s.z - port.z) < 920) f.missed = true
+    if (Math.abs(s.x - port.x) < 60 && Math.abs(s.z - port.z) < 920) {
+      f.missed = true
+      if (!runwayStart && f.end - t < 21) f.missedAt = t
+    }
   }
 }
 export function flightDuration(water, from, to, speed) {

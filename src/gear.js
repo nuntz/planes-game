@@ -180,6 +180,13 @@ function groundPose(s, g, spec) {
 // A scheduled flight has known touchdown and liftoff times. Evaluate the
 // stroke directly so coming into view halfway through a cycle is seamless.
 export function trafficGear(trip, time) {
+  // On short final the wheels can already be down. Retract from their
+  // current travel, even if the climb continues past scheduled touchdown.
+  const missed = trip.missedAt ?? trip.overflyAt
+  if (missed != null && time < missed + retract) {
+    const touchdown = trip.missedAt != null ? trip.end : trip.start
+    return clamp(clamp((missed - touchdown + 15) / extend) - (time - missed) / retract)
+  }
   const inbound = trip.missed ? 0 : clamp((time - trip.end + 15) / extend)
   const outbound = trip.overfly ? 0 : clamp(1 - (time - trip.depart - 1.6) / retract)
   return Math.max(inbound, outbound)

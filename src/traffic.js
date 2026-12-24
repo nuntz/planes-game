@@ -152,13 +152,14 @@ export function createTraffic(seed) {
   }
 
   function place(s, sky) {
+    const runwayStart = current !== s && (s.parked || s.takeoff) && !s.landing && !s.afloat
     if (current !== s) reset(s)
     const t = s.time,
       m = missions[s.id]
     const clock = t + (s.parkedTime || 0)
     const slots = (s.itineraries ??= timetable(services, seed ?? Math.floor(Math.random() * 4294967296)))
     advanceSchedule(services, slots, clock)
-    yieldToPilot(s, slots, services, clock)
+    yieldToPilot(s, slots, services, clock, runwayStart)
     planes.forEach((p, i) => {
       const { water } = services[i]
       const f = slots[i]

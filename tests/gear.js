@@ -122,6 +122,11 @@ test('a scheduled plane lowers on final, rolls and taxis with gear down and skip
   assert.equal(trafficGear(trip, 220), 1)
   assert.equal(trafficGear({ ...trip, missed: true }, 228), 0)
   assert.equal(trafficGear({ ...trip, overfly: true }, 0), 0)
+  const late = { ...trip, missed: true, missedAt: 229 }
+  assert.equal(trafficGear(late, 229), 1)
+  const next = { start: 230, depart: 244, end: 400, overfly: true, overflyAt: 229 }
+  close(trafficGear(next, 230.1), 0.5)
+  assert.equal(trafficGear(next, 232), 0)
 })
 
 test('the doors lead the rigid legs, mains lead the nose, and the tires meet the runway at both scales', () => {

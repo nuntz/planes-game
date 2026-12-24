@@ -4,7 +4,7 @@ import { floatWake } from '../src/marine.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { advance, flybyRun, launch, landingStatus, park, resetLeg } from '../src/flight.js'
-import { fields, missions, height, dist, turn, bearing } from '../src/world.js'
+import { fields, missions, height, dist, turn, bearing, runwayIndex } from '../src/world.js'
 import { createTraffic, services } from '../src/traffic.js'
 import { airplane, fleet } from '../src/planes.js'
 import { flightDuration, harbors, flightPose, advanceSchedule, timetable } from '../src/itinerary.js'
@@ -149,6 +149,80 @@ test('random schedules survive save, resume and a change in player position', ()
     traffic.place(s)
     reload.place(saved)
     traffic.planes.forEach((p, i) => assert.ok(dist(p.position, reload.planes[i].position) < 0.001))
+  }
+})
+
+test('starting on the runway keeps departures on the apron until the pilot leaves', () => {
+  const traffic = createTraffic(139)
+  for (const offset of [344, 440, -440]) {
+    const s = park(launch(-1), 0)
+    s.z = fields[0].z + offset
+    const plane = traffic.planes[0]
+    for (s.time = 0; s.time <= 45; s.time += 0.25) {
+      traffic.place(s)
+      assert.equal(plane.userData.phase, 'parked')
+      assert.equal(runwayIndex(plane.position), -1)
+    }
+    const waiting = plane.position.clone()
+    s.y = 120
+    traffic.place(s)
+    assert.ok(plane.position.distanceTo(waiting) < 0.01)
+    s.time += 18
+    traffic.place(s)
+    assert.equal(plane.userData.phase, 'takeoff')
+  }
+})
+
+test('a departure already taxiing stops short of the runway and resumes from the same spot after reload', () => {
+  const s = park(launch(-1), 3)
+  s.itineraries = timetable(services, 139)
+  const f = s.itineraries[3]
+  f.start = -40
+  f.end += 17 - f.depart
+  f.depart = 17
+  const traffic = createTraffic(139)
+  s.y = 120
+  traffic.place(s)
+  const plane = traffic.planes[3]
+  assert.equal(plane.userData.phase, 'taxi')
+  assert.equal(runwayIndex(plane.position), -1)
+  const before = plane.position.clone()
+  s.y = 20.6
+  traffic.place(s)
+  for (s.time = 0; s.time < 40; s.time += 0.25) {
+    traffic.place(s)
+    assert.ok(plane.position.distanceTo(before) < 0.01)
+    assert.equal(plane.userData.speed, 0)
+  }
+  const saved = JSON.parse(JSON.stringify(s))
+  const reload = createTraffic(4)
+  reload.place(saved)
+  saved.y = 100
+  reload.place(saved)
+  assert.ok(reload.planes[3].position.distanceTo(before) < 0.01)
+  saved.time += 12
+  reload.place(saved)
+  assert.equal(reload.planes[3].userData.phase, 'takeoff')
+})
+
+test('an arrival goes around smoothly if the runway becomes occupied on short final', () => {
+  const traffic = createTraffic(139)
+  const s = launch(-1)
+  s.itineraries = timetable(services, 139)
+  const { end, to } = s.itineraries[0]
+  s.time = end - 7
+  traffic.place(s)
+  const plane = traffic.planes[0]
+  assert.equal(plane.userData.phase, 'approach')
+  let last = plane.position.clone()
+  Object.assign(s, fields[to], { y: 20.6, parked: true })
+  for (let step = 0; step <= 300; step++) {
+    s.time = end - 7 + step / 10
+    traffic.place(s)
+    assert.equal(plane.userData.phase, 'go-around')
+    assert.ok(plane.position.distanceTo(last) < (step ? 6 : 0.001))
+    if (s.time >= end) assert.ok(plane.position.y > 70)
+    last.copy(plane.position)
   }
 })
 
