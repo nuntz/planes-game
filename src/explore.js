@@ -291,8 +291,11 @@ export function explore(s, save, sky) {
     if (e.when === 'wet') e.intensity = clamp(sky.rain * 2.7) * (1 - sky.night)
     if (e.when === 'dark') e.intensity = clamp(sky.night * 1.7)
   }
-  if (!s.time || s.shield > 0) return
+  // Reaching a named destination counts even just after a recovery.
+  const destination = courseFor(s)?.postcard
+  if (!s.time || (s.shield > 0 && !destination)) return
   for (const p of [...landmarks, ...log.events]) {
+    if (s.shield > 0 && p.id !== destination) continue
     if (p.collected || p.intensity < 0.1 || dist(s, discoveryPosition(p, s.time)) > 300) continue
     if (p.region !== undefined) {
       if (s.guide === p.region) delete s.guide

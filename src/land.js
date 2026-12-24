@@ -950,6 +950,13 @@ export function landscape(scene, boats) {
     sunlight.visibility.value = scene.fog.far
     sweep.update(camera, t, weather)
     lightPalette(dusk, night)
+    const shadow = weather.ash || 0
+    if (shadow) {
+      sunlight.skyShade.value.multiplyScalar(1 - 0.57 * shadow)
+      sunlight.skyPearl.value.multiplyScalar(1 - 0.45 * shadow)
+      sunlight.skyBeam.value.g *= 1 - 0.39 * shadow
+      sunlight.skyBeam.value.b *= 1 - 0.54 * shadow
+    }
     skyLight.color
       .set(0xe0f2ff)
       .lerp(sunlight.skyPearl.value, 0.45)
@@ -964,7 +971,7 @@ export function landscape(scene, boats) {
       .multiplyScalar(1 / Math.max(0.001, sun.color.r, sun.color.b))
       .lerp(sunlight.skyPearl.value, 0.32 * dusk)
       .lerp(moonlight, night)
-    sun.intensity = (3.18 - 2.13 * night) * (1 - 0.84 * cloud)
+    sun.intensity = (1 - 0.62 * shadow) * (3.18 - 2.13 * night) * (1 - 0.84 * cloud)
     sky.position.copy(camera.position)
     sunlight.drift.value.set(weather.driftX, weather.driftZ)
     sunlight.wind.value.set(weather.windX, weather.windZ)

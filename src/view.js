@@ -1,3 +1,6 @@
+import { plumeStrength } from './eruption.js'
+import { storyWeather, cutaway } from './storyWeather.js'
+import { demonstration, revealDuration } from './objectives.js'
 import { flyover } from './formation.js'
 import { photoPlanes } from './photoPlanes.js'
 import { ringBadges } from './ringSymbols.js'
@@ -40,7 +43,7 @@ function showHardware(plane, pilot, photo) {
 }
 
 const v = new T.Vector3()
-export function createView(canvas, quality = 'auto') {
+export function createView(canvas, quality = 'auto', records = {}) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: false,
@@ -86,6 +89,7 @@ export function createView(canvas, quality = 'auto') {
   const land = landscape(scene, boats),
     traffic = createTraffic(),
     burst = createBurst(scene)
+  const weatherEffects = storyWeather(scene)
   const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
   for (const plane of traffic.all) plane.children[0].material = trafficPaint
   const airTraffic = new T.Group()
@@ -295,7 +299,14 @@ export function createView(canvas, quality = 'auto') {
       })
     }
     const view = lens?.mode ?? flightViews[mode]
-    const inside = view === 'Cockpit' && !crash
+    const reveal = s.phase === 'eruption' && s.reveal < revealDuration
+    // Move in for the example only in level flight. Give the pilot the
+    // regular view back for every response and any evasive manoeuvre.
+    const example = m?.figures && !ready && !s.done && !s.spin && !s.arc &&
+      Math.abs(s.bank) < .3 && Math.abs(s.pitch) < .2 && s.y > 450 &&
+      s.time - s.cueStart >= 1.4 && demonstration(s, m).waiting < 0
+    const cinematic = !studio && !crash && (example || reveal || s.phase === 'farewell')
+    const inside = view === 'Cockpit' && !crash && !cinematic
     player.canopy.visible = !inside
     const flip = crash?.pose.flipLevel !== undefined
     player.visible = (!crash || flip) && !lens?.hidePlane
@@ -361,6 +372,7 @@ export function createView(canvas, quality = 'auto') {
     camera.near = inside ? 0.16 : 0.32
     camera.fov = inside ? 72 : 56 + angle
     if (lens) lens.place(camera, player, gear, s, studio.time)
+    else if (cinematic) cutaway(camera, s)
     else if (inside) pilotView(camera, player, orbit, lookHeight)
     else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash, reducedMotion.matches)
     if (inside) cabin ??= cockpit(scene)
@@ -368,7 +380,10 @@ export function createView(canvas, quality = 'auto') {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
-    scene.userData.volcano(s.attack ? undefined : courseFor(s)?.region.id)
+    const pressure = plumeStrength(records, s, reducedMotion.matches)
+    scene.userData.volcano(pressure, reducedMotion.matches, t)
+    if (s.phase === 'eruption') sky = { ...sky, ash: pressure, mist: reveal ? 0 : sky.mist }
+    weatherEffects(s, m, reducedMotion.matches, pressure)
     land(camera, t, sky, s.time, trafficTime, passes, s.run)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)
@@ -416,7 +431,7 @@ export function createView(canvas, quality = 'auto') {
       rival.position.copy(pace)
       rival.rotation.set(pace.pitch, -pace.heading, -pace.bank, 'YXZ')
     }
-    stream(studio || crash || inside || ready ? 0 : angle / 7)
+    stream(studio || crash || inside || ready || cinematic ? 0 : angle / 7)
     const job = s.delivery
     markings.visible = !studio && (s.phase === 'final' || s.lesson?.drill === 'final' || (!!job?.id && (!job.leg || job.gate === 2)))
     if (markings.visible) {
@@ -444,19 +459,20 @@ export function createView(canvas, quality = 'auto') {
         if (inbound && !crash && !ready) active.approach = traffic.predict(s, sky, inbound)
       }
     }
-    const guidance = m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
-    if (guidance && !studio && !s.done) {
+    const guidance = m?.figures || s.phase === 'pass' || m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
+    if (guidance && !m.figures && s.phase !== 'regroup' && !cinematic && !studio && !s.done) {
       const g = target(s)
       active = { pos: project(g), radius: 26, g, d: dist(s, g) }
     }
     rings.forEach((row, j) => {
       row.forEach((r) => (r.visible = false))
       if ((studio && !lens.rings) || !m || s.done) return
+      if (cinematic) return
       if (guidance || flyby) {
         // The remaining plain rings are the translucent preview meshes.
         // Keep them on their old line while the new target takes over.
         const fade = 1 - (s.time - s.phaseStart) / 1.4
-        if (j && s.phase === 'chase' && fade > 0 && !reducedMotion.matches) {
+        if (j && (s.phase === 'chase' || m.diversion) && fade > 0 && !reducedMotion.matches) {
           const gate = m.route[m.at + j - 1], r = row[0]
           if (!gate) return
           r.visible = true
@@ -476,7 +492,7 @@ export function createView(canvas, quality = 'auto') {
       let r = row[g.action === 'roll' ? 1 : g.action === 'boost' ? 2 : g.action === 'parcel' ? 3 : 0]
       r.visible = !chase
       if (r.userData.badge) r.userData.badge.visible = !tag
-      if (!j) r.userData.finish.value = !m.event && !tag && s.progress === m.goal - 1
+      if (!j) r.userData.finish.value = (!m.event || s.phase === 'eruption') && !tag && s.progress === m.goal - 1
       r.position.copy(g)
       // Roundup uses proximity. Its marker must stay readable even when the
       // circling aircraft is flying across the pilot's view.
@@ -526,7 +542,7 @@ export function createView(canvas, quality = 'auto') {
     const clouds = land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))
     const motion = !reducedMotion.matches && !crash
     const edge =
-      rich && motion && blurEdges && !studio && !inside && !ready ? edgeBlur(s, altitude - ground) : 0
+      rich && motion && blurEdges && !cinematic && !studio && !inside && !ready ? edgeBlur(s, altitude - ground) : 0
     const shutter =
       motion && lens?.shutter ? shutterExposure(studio, s, camera, player, cabin, wingTrails) : null
     const optics = rich && (quality === 'high' || auto.optics)
@@ -534,7 +550,7 @@ export function createView(canvas, quality = 'auto') {
     grade.render(scene, camera, rich, lens, edge, shutter)
     if (photo) photos.restore()
     if (ready && !studio) warm(s)
-    return { active: crash ? undefined : active, path }
+    return { active: crash ? undefined : active, path: cinematic ? null : path }
   }
   function pass(s) {
     sparks.emit(s, livePlane, courseFor(s).route[s.progress - 1].action)

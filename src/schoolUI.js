@@ -220,7 +220,7 @@ const cues = {
   landed: [4, 'Wheels down!', 'Release the controls. We’ll roll to a stop.'],
 }
 
-function lessonKey(action, mode, save) {
+export function lessonKey(action, mode, save) {
   if (action === 'left' || action === 'right') {
     const left = action === 'left'
     if (mode === 'keyboard') return left ? language === 'fr' ? 'Q / ←' : 'A / ←' : 'D / →'

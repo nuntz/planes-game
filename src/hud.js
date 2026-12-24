@@ -1,8 +1,8 @@
-import { linePoint, phaseCall, signal } from './objectives.js'
+import { demonstration, lineCeiling, phaseCall, revealDuration, signal } from './objectives.js'
 import { missionWeather, windExposure } from './weather.js'
 import { lessonName } from './drills.js'
 import { lessonProgress } from './school.js'
-import { lessonPrompt } from './schoolUI.js'
+import { lessonKey, lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
 import { levelWings, flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
@@ -492,6 +492,8 @@ function flightHint(s, m, g, climb, mode, sky) {
   if (s.delivery) return tr('Land at {region} · Line up N/S', { region: tr(regions[s.delivery.to].name) })
   if (s.phase === 'chase') return tr(s.follow >= 10 ? 'Too fast! We lost them.' : phaseCall.chase)
   if (s.phase === 'dive' && !s.near) return tr(phaseCall.dive)
+  if (s.phase === 'farewell' || s.phase === 'regroup') return tr(phaseCall[s.phase])
+  if (s.phase === 'pass') return tr(phaseCall.pass)
   if (m?.corridor || m?.radio) return tr(m.description)
   if (s.run) return tr('Skim past within 10 m · Boost for more')
   if (!s.progress && missionWeather[s.id] === sky.name && sky.speed && sky.name !== 'Mist') {
@@ -676,9 +678,9 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
             ? run.count + ' / ' + lanes.length
             : save.nearMisses + ' / ' + flybyGoal
           : m
-            ? m.corridor ? Math.floor(s.progress) + '%'
-              : s.phase === 'final' ? tr('Landing') : s.phase === 'chase' ? '' :
-                Math.floor(s.progress) + ' / ' + (m.event === 'final' ? m.route.length : m.goal)
+            ? m.corridor && !s.phase ? Math.floor(s.progress) + '%'
+              : s.phase === 'final' ? tr('Landing') : s.phase === 'farewell' ? '100%' : s.phase === 'chase' ? '' :
+                Math.floor(s.progress) + ' / ' + (m.event === 'final' || m.event === 'regroup' ? (m.at ?? m.route.length) : m.goal)
             : s.thermal ? '' : save.visited.length + ' / 9'
     $('hint').textContent = s.lesson
       ? s.lesson?.hits?.length ? tr('Perfect') + ' · ' + (s.perfect || 0) + ' / ' + s.progress
@@ -687,6 +689,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
         ? tr('Flare')
         : flightHint(s, m, g, climb, mode, sky)
     const segment = (_, j) => {
+      if (j < s.matches?.length) return s.matches[j] ? 'perfect' : 'missed'
       if (j < s.flybys?.length) return s.flybys[j] ? 'perfect' : 'missed'
       if (s.centers?.includes(j)) return 'perfect'
       return s.progress > j ? 'gold' : ''
@@ -750,7 +753,16 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     setText(clock.lastChild, tr('Height gained') + ' · ' + s.thermal.gain + ' m')
     clock.classList.remove('personal')
   }
-  if (m && !s.lesson) {
+  if (m?.figures && !s.done) {
+    $('clock').classList.remove('personal')
+    const { figure, waiting } = demonstration(s, m)
+    const name = tr(figure === 'loop' ? 'Loop' : 'Roll')
+    const cue = waiting < 0 ? tr('Watch') + ' · ' + name : s.copy ? name :
+      tr('Your turn') + ' · ' + name + ' · ' + lessonKey(figure, mode, save)
+    setText($('hint'), cue)
+    setText($('clock').firstChild, s.matches.filter(Boolean).length + ' / ' + m.goal)
+    setText($('clock').lastChild, tr('Figures matched'))
+  } else if (m && !s.lesson) {
     const clock = $('clock')
     setText(clock.firstChild, raceTime(s.time + s.penalty).slice(0, -1))
     setText(clock.lastChild, s.targetTime
@@ -758,8 +770,16 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       : record ? tr('Best') + ' ' + raceTime(record.time) : '★ ' + raceTime(goldTime(m)))
     clock.classList.toggle('personal', !!record)
   }
-  if (m?.corridor && !s.parked && !ready) {
-    const limit = linePoint(m, m.length * s.progress / 100).y + m.margin
+  if (s.phase === 'eruption' && !s.done) {
+    setText($('hint'), s.reveal < revealDuration ? tr('All aircraft, return to base!') :
+      flightHint(s, m, g, climb, mode, sky))
+  }
+  if (m?.guide && !s.phase && !s.parked && !ready) {
+    setText($('hint'), tr(s.miss || m.description))
+    $('hint').classList.toggle('above', !!s.miss)
+  }
+  if (((m?.corridor && !m.guide) || s.phase === 'pass') && !s.parked && !ready) {
+    const limit = m.lowPass?.ceiling ?? lineCeiling(m, m.length * s.progress / 100)
     setText($('hint'), (s.miss ? tr(s.miss) + ' · ' : '') + tr('Below {height} m', { height: Math.floor(limit) }))
     $('hint').classList.toggle('above', !!s.miss)
   }
@@ -778,7 +798,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     let { pos, radius, d } = active
     let angle = turn(bearing(s, g) - s.heading)
     const action = g.action
-    const symbol = !s.phase && hasRings(m) ? action || 'ring' : ''
+    const symbol = (!s.phase || s.phase === 'eruption') && hasRings(m) ? action || 'ring' : ''
     if (marker.dataset.symbol !== symbol) {
       marker.dataset.symbol = symbol
       $('ringSymbol').innerHTML = symbol ? icon(symbol) : ''
@@ -807,6 +827,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       if (beside) x = Math.min(innerWidth - edge, box.right + edge)
     }
     marker.hidden = !outside && d < (s.run || m?.flyby ? 45 : 130) && !m?.corridor && !m?.radio && !s.phase && m?.kind !== 3 && !action
+    if (m?.guide && m.guide !== 'opposite' && !s.phase && !outside && !s.miss) marker.hidden = true
     const cue = (action === 'parcel' && levelWings(s)) || (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
     if (marker.dataset.approach !== (active.approach || '')) marker.dataset.approach = active.approach || ''
     marker.classList.toggle('armed', !!cue)
@@ -815,7 +836,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       $('markerText'),
       m?.radio ? '▮'.repeat(1 + Math.round(4 * signal(d))) + ' · ' +
         Math.round((bearing(s, g) / TAU + 1) * 360) % 360 + '°' :
-      m?.corridor ? tr(s.miss || 'On course') :
+      m?.corridor && !s.phase ? tr(s.miss || 'On course') :
       (danger ? tr('Dodge') + ' · ' : active.approach === 'close' ? '✓ ' : '') +
         (g.region !== undefined ? '◆ ' : '') +
         (action ? (cue ? '✓ ' : '') + tr(action === 'roll' ? 'Roll' : action === 'parcel' ? 'Airdrop' : 'Boost').toUpperCase() + ' · ' : '') +

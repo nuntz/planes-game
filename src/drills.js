@@ -1,4 +1,5 @@
 import { clamp, fields, training } from './world.js'
+import { figureFinished } from './objectives.js'
 import { launch } from './flight.js'
 
 export const lessons = {
@@ -163,7 +164,7 @@ export function drillStep(s, event) {
       return retry(s, s.miss || (Math.abs(dx) > Math.abs(dy) ? horizontal : vertical))
     }
   } else if (drill === 'show') {
-    if (l.flying && !s.spin && !s.arc) {
+    if (l.flying && figureFinished(s)) {
       l.flying = false
       if (++l.leg === figures.length) return 'finish'
     }

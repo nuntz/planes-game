@@ -1,20 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { missions, courseFor, dist, fields, waterLevel } from '../src/world.js'
-import { advance, freeFlight, launch, resetLeg, target } from '../src/flight.js'
+import { missions, courseFor, dist, fields, height, waterLevel } from '../src/world.js'
+import { advance, freeFlight, launch, resetLeg, target, score } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
-import { ringCourse } from '../src/racing.js'
+import { ringCourse, finishMission } from '../src/racing.js'
 import { parseChallenge, shareButton } from '../src/challenge.js'
-import { beginPhase, linePoint, phaseCall, signal, skim } from '../src/objectives.js'
+import { explore, landmarks } from '../src/explore.js'
+import { plumeStrength } from '../src/eruption.js'
+import { lessonKey } from '../src/schoolUI.js'
+import { lowPassGate } from '../src/contracts.js'
+import { ashBanks, guidePose, lineCeiling, revealDuration, beginPhase, linePoint, phaseCall, signal, skim } from '../src/objectives.js'
 import { missionWeather, pinnedSky, tickWeather, weatherStart } from '../src/weather.js'
 import { chapters } from '../src/tour.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
 import { control } from './pilot.js'
 
-const changed = [6, 9, 10, 11, 12, 13, 15, 17]
+const changed = [6, 9, 10, 11, 12, 13, 15, 17, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29]
 const dt = 1 / 60
-test('only the eight story flights change edition, including in manual and assisted links', () => {
+test('only the revised story flights change edition, including in manual and assisted links', () => {
   assert.deepEqual(missions.filter(m => m.courseVersion === 3).map(m => m.id), changed)
   for (const m of missions) {
     if (!changed.includes(m.id)) {
@@ -168,10 +172,166 @@ test('selected story fronts hold through a long flight and can still be changed 
 test('both catalogues cover story prompts and the intro and preview leave the sighting for the flight', () => {
   for (const lang of [fr, es]) {
     for (const key of [...Object.values(phaseCall), 'Back to the line', 'Too high', 'On course',
-      'Below {height} m', 'Too fast! We lost them.', ...changed.flatMap(id => {
+      'Below {height} m', 'Too fast! We lost them.', 'In ash', 'Figures matched', 'Matched!',
+      'All aircraft, return to base!', missions[26].call, ...changed.flatMap(id => {
         const m = missions[id]
         return [m.type, m.description, m.unit]
       })]) assert.ok(lang[key], key)
   }
   assert.doesNotMatch(chapters[2].join(' '), /silver/i)
+})
+
+test('the eruption holds the aircraft, survives a checkpoint and changes the world only on completion', () => {
+  const m = missions[24], s = launch(24)
+  const records = Object.fromEntries(missions.slice(0, 24).map(m => [m.id, { stars: 1 }]))
+  while (!s.phase && s.time < 65) advance(s, control(s), dt)
+  assert.equal(s.phase, 'eruption')
+  assert.equal(s.progress, m.at)
+  const { time, x, z } = s
+  assert.ok(height(x, z) < 0)
+  assert.equal(plumeStrength(records, s), 0)
+  for (let i = 0; i < 90; i++) advance(s, { lift: -1 }, dt)
+  assert.ok(plumeStrength(records, s) > 0 && plumeStrength(records, s) < 1)
+  assert.equal(plumeStrength(records, s, true), 1)
+  assert.deepEqual([s.time, s.x, s.z], [time, x, z])
+  const restored = JSON.parse(JSON.stringify(s))
+  while (restored.reveal < revealDuration) advance(restored, {}, dt)
+  assert.equal(plumeStrength(records, restored), 1)
+  assert.equal(plumeStrength(records, freeFlight(restored)), 0)
+  resetLeg(restored)
+  while (!restored.done && restored.time < 300) assert.notEqual(advance(restored, control(restored), dt), 'phase')
+  assert.ok(restored.done)
+  finishMission(restored, { records }, score(restored))
+  assert.equal(plumeStrength(records, freeFlight(restored)), 1)
+})
+
+test('Turtle Lagoon stamps once, including on a last-second recovery', () => {
+  const save = { cards: [] }, s = launch(18)
+  const end = missions[18].route.at(-1)
+  assert.ok(dist(end, landmarks[3]) < 30)
+  Object.assign(s, end, { time: 70, shield: 1, charge: .2 })
+  const sky = { night: 0, rain: 0 }
+  assert.equal(explore(s, save, sky).card.id, 'turtle')
+  assert.equal(explore(s, save, sky), undefined)
+  assert.deepEqual(save.cards, ['turtle'])
+  assert.equal(s.charge, .2)
+})
+
+test('mirror flight scores completed figures, including mistakes, late starts and saved loops', () => {
+  const m = missions[20]
+  let s = launch(20)
+  for (const mode of ['keyboard', 'mouse', 'gamepad', 'touch'])
+    for (const action of ['roll', 'loop']) assert.ok(lessonKey(action, mode))
+  const pose = guidePose({ ...s, time: 2.5 }, m)
+  assert.ok(Math.abs(pose.bank) > 3)
+  while (s.progress < 1 && s.time < 6) advance(s, control(s), dt)
+  const top = guidePose({ ...s, time: s.cueStart + 3.7 }, m)
+  assert.ok(top.y > s.y + 60 && Math.cos(top.pitch) < 0)
+  while (!s.arc && s.time < 15) advance(s, control(s), dt)
+  assert.equal(s.copy, 'loop')
+  s = JSON.parse(JSON.stringify(s))
+  while (s.progress < 2 && s.time < 25) advance(s, {}, dt)
+  while (s.progress < 3 && s.time < 50) advance(s, {}, dt)
+  while (!s.done && s.time < 75) advance(s, { roll: +(s.time - s.cueStart > 7 && !s.copy) }, dt)
+  assert.deepEqual(s.matches, [true, true, false, false])
+  const save = { records: {} }
+  finishMission(s, save, score(s))
+  const perfect = { ...s, matches: Array(4).fill(true), time: 120 }
+  assert.equal(score(perfect).stars, 3)
+  assert.ok(finishMission(perfect, save, score(perfect)))
+  assert.equal(finishMission(s, save, score(s)), false)
+  assert.equal(save.records[20].matched, 4)
+})
+
+test('the concealed pilot leaves a recoverable route and the duet meets over the centre each lap', () => {
+  const s = launch(21), m = missions[21]
+  assert.ok(guidePose(s, m))
+  s.progress = 35
+  assert.equal(guidePose(s, m), undefined)
+  s.x += 4000
+  resetLeg(s)
+  assert.ok(dist(s, linePoint(m, .35 * m.length)) < .01)
+  assert.equal(missionWeather[21], 'Squall')
+  const duet = launch(23), eight = missions[23]
+  for (const progress of [25, 50, 75, 100]) {
+    duet.progress = progress
+    const other = guidePose(duet, eight)
+    const player = linePoint(eight, eight.length * progress / 100)
+    assert.ok(dist(other, eight.start) < 19)
+    assert.ok(Math.cos(player.heading - other.heading) < -.99)
+  }
+  assert.equal(beginPhase(duet, eight), 'phase')
+  duet.time += .3
+  assert.ok(guidePose(duet, eight).bank > .4)
+  duet.time += 3
+  assert.ok(guidePose(duet, eight).x > 100 && guidePose(duet, eight).z < eight.start.z)
+})
+
+test('a descending ceiling and drifting banks penalize exposure and leave room on the line', () => {
+  const river = missions[25]
+  let previous = Infinity
+  for (const p of river.route) {
+    const ceiling = lineCeiling(river, p.along)
+    assert.ok(ceiling > p.y && ceiling < previous)
+    previous = ceiling
+  }
+  const s = launch(29), m = missions[29]
+  const cloud = ashBanks(m, 0)[0]
+  assert.ok(dist(cloud, ashBanks(m, 7)[0]) > 40)
+  Object.assign(s, cloud, { progress: 18 })
+  advance(s, {}, dt)
+  assert.equal(s.miss, 'In ash')
+  assert.ok(!s.done && s.penalty >= dt * 2)
+  const still = { ...s, time: 7, penalty: 0 }
+  advance(still, { reducedMotion: true }, dt)
+  assert.equal(still.miss, 'In ash')
+  resetLeg(s)
+  assert.equal(s.miss, '')
+  assert.ok(dist(s, cloud) > cloud.radius)
+})
+
+test('diversion retires nine remaining gates and both canyon approaches lead to the runway', () => {
+  for (const id of [26, 29]) {
+    const m = missions[id], s = launch(id)
+    if (m.diversion) assert.equal(m.at * 2, m.route.length)
+    s.progress = m.at
+    assert.equal(beginPhase(s, m), 'phase')
+    resetLeg(s)
+    assert.equal(target(s).field, 4)
+    for (let j = 0; j < 2100 && !s.done; j++) advance(s, {}, dt)
+    assert.ok(s.parked && s.done && !s.speed)
+  }
+})
+
+test('each radio contact joins and the third stays on the wing through the home call', () => {
+  const s = launch(27), traffic = createTraffic(23)
+  const m = missions[27]
+  assert.equal(m.route.length, 3)
+  for (let i = 0; i < 3; i++) {
+    Object.assign(s, target(s))
+    advance(s, {}, dt)
+    traffic.place(s)
+    assert.equal(traffic.roundup.filter(p => p.visible).length, i + 1)
+  }
+  assert.equal(s.phase, 'regroup')
+  assert.equal(s.done, false)
+})
+
+test('the warning requires a complete low pass across the pad, with a second chance above the ceiling', () => {
+  const s = launch(28), m = missions[28], leg = m.lowPass
+  const [a, b] = leg.markers
+  assert.ok(a.x < landmarks[4].x && b.x > landmarks[4].x)
+  s.progress = m.route.length
+  beginPhase(s, m)
+  Object.assign(s, a)
+  advance(s, {}, dt)
+  assert.equal(target(s), b)
+  s.y = leg.ceiling + 1
+  advance(s, {}, dt)
+  assert.equal(s.miss, 'Too high')
+  assert.equal(target(s), a)
+  assert.equal(lowPassGate(s, leg, 1), 0)
+  resetLeg(s)
+  while (!s.done && s.time < 20) advance(s, control(s), dt)
+  assert.ok(s.done && !s.crashes)
 })

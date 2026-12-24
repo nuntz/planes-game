@@ -510,6 +510,10 @@ test('three-star pace is achievable with the starter on all 54 routes', () => {
       for (let j = 0; j < 6; j++) advance(s, input, dt, traffic)
     }
     assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
+    if (m.figures) {
+      assert.equal(score({ ...s, time: 999 }).stars, 3)
+      continue
+    }
     const reference = launch(m.id)
     reference.time = goldTime(m) + 0.01
     assert.equal(score(reference).stars, 2)

@@ -109,7 +109,7 @@ const log = pilotLog(save)
 const awarded = new Set(achievements(save).filter((a) => a.earned).map((a) => a.name))
 const notifications = []
 const settings = (save.controls = { ...defaults, ...save.controls })
-const view = createView($('world'), save.quality)
+const view = createView($('world'), save.quality, save.records)
 $('loading').stage('rendering')
 migrateGliders(save)
 const firstUnfinished = () => nextFlight(save.records)?.id ?? 0
@@ -1272,6 +1272,7 @@ function frame(t) {
         tickWeather(save, step, sky, pinnedSky(s, save))
         // Reserve the training corridor. Other pilots remain visible.
         const { x, y, z } = s
+        if (courseFor(s)?.guide === 'scout') command.reducedMotion = view.reducedMotion.matches
         const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
         // Use the last physics step, including wind and sink. Ignore any
         // rounding remainder after the final full step of the frame.
@@ -1310,8 +1311,13 @@ function frame(t) {
           }
           if (leg !== s.lesson.leg) persist()
         }
+        if (event === 'figure') {
+          toast(tr(s.matches.at(-1) ? 'Matched!' : 'Missed'))
+          persist()
+        }
         if (event === 'phase') {
-          toast(tr('{region} tower', { region: tr(courseFor(s).region.name) }) + ' · ' + tr(phaseCall[s.phase]), 4500)
+          const m = courseFor(s)
+          toast(tr('{region} tower', { region: tr(m.region.name) }) + ' · ' + tr(m.call ?? phaseCall[s.phase]), 5000)
           persist()
         }
         if (event === 'bounce') {
@@ -1470,7 +1476,7 @@ function frame(t) {
     if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped, passes)
     if (live && !s.lesson && notifications.length && !$('toast').textContent)
       toast('★ ' + tr(notifications.shift()) + ' · ' + tr('Logbook'), 3500)
-    if (live && !s.done && courseFor(s)?.radio && t >= pingAt) {
+    if (live && !s.done && courseFor(s)?.radio && !s.phase && t >= pingAt) {
       const strength = signal(dist(s, target(s)))
       beep([880])
       pingAt = t + 1200 - 950 * strength

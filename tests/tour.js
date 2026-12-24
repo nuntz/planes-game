@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { parseChallengeLink, shareButton } from '../src/challenge.js'
-import { eruption } from '../src/eruption.js'
+import { eruption, plumeStrength } from '../src/eruption.js'
 import { airplane } from '../src/planes.js'
 import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
@@ -76,15 +76,30 @@ test('the Pursuit leader changes finish with the chapter, including on a return 
   }
 })
 
-test('Caldera vents in chapter five, smokes in six and seven and clears for the finale', () => {
+test('the saved Tour prefix controls the vent in every mode, even with pre-update records', () => {
   const scene = new Scene()
   eruption(scene)
-  for (const [chapter, smoke, spray] of [[4,false,false], [5,true,true], [6,true,false], [7,true,false], [8,false,false]]) {
-    scene.userData.volcano(chapter - 1)
-    assert.deepEqual(scene.children.map(p => p.visible), [smoke, spray])
+  const [smoke, spray] = scene.children
+  const records = { 24: { stars: 1 } }
+  const free = launch(-1)
+  for (let id = 0; id < 24; id++) {
+    assert.equal(plumeStrength(records, free), 0, 'isolated challenge record')
+    records[id] = { stars: 1, courseVersion: 2 }
   }
-  scene.userData.volcano()
-  assert.ok(scene.children.every(p => p.visible))
+  for (const s of [free, { ...free, delivery: {} }, launch(48), launch(20), launch(24, 0, 2)]) {
+    assert.equal(plumeStrength(records, s), 1)
+    assert.equal(plumeStrength({}, s), 0)
+  }
+  scene.userData.volcano(0, false, 10)
+  assert.equal(smoke.visible, true)
+  assert.equal(smoke.material.uniforms.pressure.value, 0)
+  assert.equal(spray.visible, false)
+  scene.userData.volcano(1, false, 11)
+  assert.equal(spray.visible, true)
+  scene.userData.volcano(1, true, 12)
+  assert.equal(smoke.material.uniforms.time.value, 0)
+  assert.equal(smoke.material.uniforms.pressure.value, 1)
+  assert.equal(spray.visible, false)
 })
 
 test('each chapter has its own event order, pace and six distinct tower calls', () => {
@@ -133,7 +148,7 @@ test('old links and checkpoints keep their course when the flight changes event'
   const old = parseChallengeLink('#challenge=flight-18-10000')
   const link = shareButton('flight', 18, 100, true).match(/data-share="([^"]+)"/)[1]
   const current = parseChallengeLink(link)
-  assert.deepEqual(current, { ...old, manual: true, courseVersion: 2 })
+  assert.deepEqual(current, { ...old, manual: true, courseVersion: 3 })
   assert.equal(courseFor(old).type, 'Circuit')
   assert.equal(courseFor(current), missions[18])
   assert.equal(missions[18].type, 'Pursuit')
@@ -142,5 +157,5 @@ test('old links and checkpoints keep their course when the flight changes event'
   checkpoint.progress = 20
   assert.equal(target(checkpoint), courseFor(old).route.at(-1))
   assert.equal(score(checkpoint).courseVersion, undefined)
-  assert.equal(score(launch(18)).courseVersion, 2)
+  assert.equal(score(launch(18)).courseVersion, 3)
 })

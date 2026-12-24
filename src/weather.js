@@ -52,7 +52,7 @@ export const forecast = systems.map((slot) => previousForecast[slot])
 export const weatherPresets = forecast.flatMap(({ name }, i) =>
   forecast.findIndex(w => w.name === name) === i ? [[i, name]] : [])
 export const skyVersion = 3
-export const missionWeather = { 1: 'Breeze', 6: 'Breeze', 12: 'Showers', 13: 'Showers', 17: 'Showers', 18: 'Squall',
+export const missionWeather = { 1: 'Breeze', 6: 'Breeze', 12: 'Showers', 13: 'Showers', 17: 'Showers', 18: 'Squall', 21: 'Squall',
   24: 'Breeze', 30: 'Mist', 32: 'Mist', 35: 'Mist', 36: 'Clear', 42: 'Clear', 48: 'Clear' }
 
 // Bearings point downwind. Adjacent wet and breezy slots belong to

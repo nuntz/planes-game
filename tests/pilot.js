@@ -1,3 +1,4 @@
+import { demonstration } from '../src/objectives.js'
 import { fleet } from '../src/planes.js'
 import { turnRate } from '../src/dynamics.js'
 import { target } from '../src/flight.js'
@@ -7,6 +8,11 @@ export function control(s) {
   // Unload and let the wings level before pulling back toward the target.
   if (s.stalled || s.unload) return { steer: 0, lift: 0, boost: true }
   const m = courseFor(s), g = target(s)
+  if (m.figures) {
+    const { figure, waiting } = demonstration(s, m)
+    return waiting >= 0.25 && !s.copy ? { [figure]: 1 } : {}
+  }
+  if (s.phase === 'farewell' || s.phase === 'regroup') return {}
   if (m.flyby) {
     // Aim just above each wing and hold course through the pass.
     g.y += 8

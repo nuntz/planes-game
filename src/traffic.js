@@ -1,3 +1,4 @@
+import { guidePose } from './objectives.js'
 import { windProfile } from './weather.js'
 import * as T from 'three'
 import { airplane, fleet, fixedGear, axleHeight, tailDown } from './planes.js'
@@ -215,10 +216,11 @@ export function createTraffic(seed) {
       lead = { x: f.x + 710 * Math.cos(angle), y: 610, z: f.z + 710 * Math.sin(angle),
         heading: angle + Math.PI, pitch: 0, bank: -0.48 }
     }
+    if (!s.done && s.phase !== 'final' && (m?.guide || m?.figures)) lead = guidePose(s, m)
     leader.visible = !!lead
-    leader.userData.ghost = !!m?.observer
+    leader.userData.ghost = !!(m?.observer || m?.guide || m?.figures)
     if (leader.visible) {
-      leader.userData.livery = m.region.id >= 2 ? 'silver' : 'factory'
+      leader.userData.livery = m.region.id >= 2 && m.guide !== 'scout' ? 'silver' : 'factory'
       leader.children[0].geometry = finishes[leader.userData.livery]
       pose(leader, lead)
     }
@@ -230,7 +232,7 @@ export function createTraffic(seed) {
       }
       // Wingmen in a display mirror the pilot and can neither cause
       // collisions nor supply an endless stream of near misses.
-      p.userData.ghost = !!formation
+      p.userData.ghost = !!formation || m?.event === 'regroup'
       if (!p.visible) return
       if (formation || i < s.progress) {
         const follow = (escorts[i] ??= escortPath(p, s, i, !!formation || i < initialProgress, formation))

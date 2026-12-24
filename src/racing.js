@@ -6,7 +6,7 @@ import { fleet } from './planes.js'
 
 // Mixed flights can show gold gates without scheduling a ghost past the
 // change of objective. School drills also have gates but no numbered kind.
-export const hasRings = m => m && !m.corridor && !m.flyby && m.kind !== 1 && m.kind !== 3
+export const hasRings = m => m && !m.figures && !m.corridor && !m.flyby && m.kind !== 1 && m.kind !== 3
 export const ringCourse = m => hasRings(m) && !m.event
 // Weather changes both paths. Keep separate ghost namespaces, including legacy v5/v6.
 export const flightModel = 8
@@ -52,6 +52,11 @@ function schedule(m) {
 }
 export const goldSplit = (m, index) => schedule(m)[index]
 export function goldTime(m) {
+  if (m.figures) return 85
+  if (m.event === 'eruption') return schedule(m).at(-1) * 1.14
+  if (m.event === 'pass') return schedule(m).at(-1) + 16
+  if (m.diversion) return goldSplit(m, m.at - 1) + 33
+  if (m.guide) return m.length / 67 + (m.event === 'final' ? 30 : 8)
   if (m.corridor) return m.length / (m.corridor < 60 ? 48 : 70)
   if (m.flyby) return 62
   if (m.event === 'chase') return goldSplit(m, m.at - 1) + 15
@@ -168,10 +173,11 @@ export function raceTime(seconds) {
 export function finishRace(s, records, result) {
   const previous = records[s.id]
   const comparable = previous && previous.model === result.model && previous.courseVersion === result.courseVersion
-  const faster = !comparable || result.time < previous.time
+  const faster = !comparable || (result.matched != null
+    ? result.matched > previous.matched : result.time < previous.time)
   if (faster) {
     if (!comparable && previous) s.firstModelFinish = true
-    if (comparable) s.improvement = previous.time - result.time
+    if (comparable && result.matched == null) s.improvement = previous.time - result.time
     if (previous?.stars) result.stars = Math.max(result.stars, previous.stars)
     records[s.id] = result
   }

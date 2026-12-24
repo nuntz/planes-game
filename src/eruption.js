@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { random } from './math.js'
+import { revealDuration } from './objectives.js'
+import { clamp, random } from './math.js'
 import { height } from './world.js'
 import { fumaroles, mainVent, volcano } from './caldera.js'
 import { airGLSL, sunlight } from './lighting.js'
@@ -7,7 +8,7 @@ import { brushMap } from './brushes.js'
 
 const vertex = `
   attribute vec4 seed, source;
-  uniform float time, visibility;
+  uniform float time, visibility, pressure;
   uniform vec2 wind;
   varying vec2 disk;
   varying vec4 tint;
@@ -24,7 +25,7 @@ const ash = new T.ShaderMaterial({
     ${vertex}
     varying vec3 noiseUV;
     void main(){
-      float scale=source.w;
+      float scale=source.w<1. ? source.w : mix(.16,1.,pressure);
       float age=fract(seed.x+time*(.032+.008*seed.y)/sqrt(scale));
       float angle=6.28*seed.z+age*2.;
       vec2 curl=vec2(cos(angle),sin(angle));
@@ -37,17 +38,22 @@ const ash = new T.ShaderMaterial({
       if(scale<1.) radius*=1.54;
       vec4 eye=viewMatrix*vec4(p,1.);
       float d=length(eye.xyz);
-      float fog=aerialDepth(d,p.y);
+      // Keep the high plume visible above distant islands in clear weather.
+      float high=pressure*smoothstep(540.,1100.,p.y)*smoothstep(2400.,6200.,visibility);
+      float fog=aerialDepth(d,p.y)*(1.-.68*high);
       float overhead=smoothstep(.43,.92,abs(p.y-cameraPosition.y)/max(1.,d));
       float alpha=smoothstep(.01,.29,age)*(1.-smoothstep(.62,1.,age));
       alpha*=smoothstep(.74,2.12,d/radius)*(1.-.95*overhead)*(1.-fog);
-      float heat=(1.-smoothstep(.18,.5,age))*(1.+.32*sin(time*1.7+seed.z*5.));
+      float heat=pressure*(1.-smoothstep(.18,.5,age))*(1.+.32*sin(time*1.7+seed.z*5.));
       if(scale<1.) alpha*=.5;
       tint=vec4(heat,seed.y,age,alpha);
       disk=position.xy;
       noiseUV=vec3(disk*.24+seed.zw-time*.008, fog);
       eye.xy+=disk*radius;
       gl_Position=projectionMatrix*eye;
+      // Like the sky, distant smoke can lie beyond the landscape far
+      // plane. Keep its direction and still let nearer ridges occlude it.
+      gl_Position.z=min(gl_Position.z,gl_Position.w);
     }`,
   fragmentShader: `
     varying vec2 disk;
@@ -125,6 +131,15 @@ const spatter = new T.ShaderMaterial({
     }`,
 })
 
+// Use the existing campaign prefix, including manual and legacy finishes.
+// An isolated challenge win must not give away the story in other modes.
+export function plumeStrength(records, s, reduced) {
+  if (s.phase === 'eruption') return reduced ? 1 : clamp(s.reveal / (revealDuration * 0.63))
+  if (s.id === 24 && s.courseVersion === 3 && !s.done) return 0
+  for (let id = 0; id <= 24; id++) if (!records[id]) return 0
+  return 1
+}
+
 export function eruption(scene) {
   const rng = random(904)
   const plumes = []
@@ -157,11 +172,16 @@ export function eruption(scene) {
     scene.add(batch)
     plumes.push(batch)
   }
-  // Keep the normal volcanic landscape outside the Tour. During the story
-  // the fifth chapter vents lava, followed by two chapters of drifting ash.
   const [smoke, spray] = plumes
-  scene.userData.volcano = region => {
-    spray.visible = region == null || region === 4
-    smoke.visible = spray.visible || region === 5 || region === 6
+  // Keep the time override local to the vent. The other weather shaders
+  // still share the world's wind and clock.
+  smoke.material.uniforms.pressure = { value: 0 }
+  smoke.material.uniforms.time = { value: 0 }
+  scene.userData.volcano = (strength, reduced, t) => {
+    smoke.frustumCulled = !strength
+    smoke.material.uniforms.pressure.value = strength
+    smoke.material.uniforms.time.value = reduced ? 0 : t
+    spray.visible = strength > .3 && !reduced
   }
+  scene.userData.volcano(0, false, 0)
 }

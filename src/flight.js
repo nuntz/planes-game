@@ -13,10 +13,10 @@ import {
   mix,
   turn,
 } from './world.js'
-import { linePoint, skim, beginPhase, crossingPlane, finalAim, guideFinal, guideHeight } from './objectives.js'
+import { guidePose, mirrorStep, inAsh, revealDuration, linePoint, skim, beginPhase, crossingPlane, finalAim, guideFinal, guideHeight } from './objectives.js'
 import { inbound, flybyScore, cleared } from './flyby.js'
 import { windExposure, turbulence } from './weather.js'
-import { updateCargo } from './contracts.js'
+import { lowPassGate, updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { floatGear, floatHeight, openWater, runwayFinal, waterDrag } from './floats.js'
 import { fleet, poweredPlane, thermalPlane } from './planes.js'
@@ -36,6 +36,7 @@ export function launch(id, plane = 0, courseVersion = missions[id]?.courseVersio
   return {
     ...mission.start,
     ...(mission.corridor && { lowMetres: 0 }),
+    ...(mission.figures && { matches: [], cueStart: 0 }),
     ...(mission.flyby && { flybys: [] }),
     ...(mission.courseVersion && { courseVersion: mission.courseVersion }),
     model: modelFor(false),
@@ -112,6 +113,9 @@ export function target(s, index = s.progress) {
   const m = courseFor(s)
   if (!m || s.done) return
   if (s.phase === 'final') return finalAim(s)
+  if (s.phase === 'regroup') return m.route.at(-1)
+  if (s.phase === 'pass') return m.lowPass.markers[s.progress - m.route.length]
+  if (m.figures || s.phase === 'farewell') return guidePose(s, m)
   if (s.phase === 'chase') return crossingPlane(s, m)
   if (m.corridor) return linePoint(m, m.length * s.progress / 100 + m.corridor * 1.65)
   if (m.flyby) return inbound(m, s.time, Math.min(s.flybys.length, m.goal - 1))
@@ -192,11 +196,21 @@ export function resetLeg(s) {
     p = m.route[(s.leg + m.route.length - 1) % m.route.length]
   }
   if (m.corridor) p = linePoint(m, m.length * s.progress / 100)
+  if (m.figures) {
+    p = { ...m.start, x: m.start.x + s.progress * 680 }
+    s.cueStart = s.time
+    delete s.copy
+  }
+  if (s.phase === 'pass') {
+    s.progress = m.route.length
+    p = m.route.at(-1)
+  }
   if (s.phase === 'chase') {
     s.phaseStart = s.time
     s.follow = 0
   }
   if (s.phase === 'final') p = { ...fields[s.field], y: 175, z: fields[s.field].z + 1250 }
+  if (s.phase === 'regroup') p = m.route.at(-2)
   if (m.flyby) p = { ...m.start, z: s.z }
   if (m.rival && !s.phase) s.rivalTime = s.progress ? goldSplit(m, s.progress - 1) : 0
   const g = target(s)
@@ -205,7 +219,7 @@ export function resetLeg(s) {
     x: p.x,
     y: p.y,
     z: p.z,
-    heading: m.flyby ? 0 : bearing(p, g),
+    heading: m.flyby ? 0 : m.figures ? m.hd : !s.phase && m.guide ? (p.heading ?? m.hd) : bearing(p, g),
     charge: 1,
     miss: '',
     failed: false,
@@ -216,13 +230,16 @@ export function resetLeg(s) {
 }
 export function score(s) {
   const m = courseFor(s),
-    time = s.time + s.penalty
+    time = s.time + s.penalty,
+    matched = s.matches?.filter(Boolean).length
   return {
     time,
     model: s.model,
     courseVersion: s.courseVersion,
     splits: s.splits,
-    stars: time < goldTime(m) ? 3 : time < silverTime(m) ? 2 : 1,
+    ...(m.figures && { matched }),
+    stars: m.figures ? 1 + Math.floor(2 * matched / m.goal)
+      : time < goldTime(m) ? 3 : time < silverTime(m) ? 2 : 1,
   }
 }
 export function park(s, field) {
@@ -449,6 +466,18 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
 function stepFlight(s, input, dt, traffic, sky, obstacles) {
   const m = courseFor(s),
     p = fleet[s.plane]
+  // The cutaway uses simulation ticks, but costs no flight time or distance.
+  if (s.phase === 'eruption' && s.reveal < revealDuration) {
+    s.reveal += dt
+    return
+  }
+  // Keep the player clear of terrain while the camera follows the
+  // departing guide. A resume picks up the same wing wave.
+  if (s.phase === 'farewell') {
+    s.time += dt
+    if (s.time - s.phaseStart >= 5) return complete(s, m)
+    return
+  }
   const heavy = s.delivery?.cargo === 'Heavy'
   if (input.manual !== undefined) s.manual = input.manual
   if (m || s.run || s.thermal || s.delivery) trackModel(s)
@@ -457,7 +486,7 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
   const arrived = s.phase === 'final' && s.parked && !s.afloat && runwayIndex(s) === s.field
   if (!manual && !s.parked && !s.takeoff) {
     if (s.phase === 'final') input = guideFinal(s, input, sky)
-    if (m?.corridor) input = guideHeight(s, m, input)
+    if (m?.corridor && !s.phase) input = guideHeight(s, m, input)
   }
   const { steer = 0, lift = 0, boost = false, brake = false } = input
   const departing = manual ? boost && !brake : lift > 0 || boost
@@ -638,8 +667,37 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
   if (contact) return contact
   if (alighting && clearance <= floatHeight + 0.1) return land(s, y0, sky, level)
   if (!m || s.phase === 'final') return
+  if (m.figures) {
+    if (mirrorStep(s, m)) return s.progress === m.goal ? complete(s, m) : 'figure'
+    return
+  }
+  if (s.phase === 'pass') {
+    const before = s.progress - m.route.length
+    const gate = lowPassGate(s, m.lowPass, before)
+    s.miss = s.y > m.lowPass.ceiling ? 'Too high' : ''
+    s.progress = m.route.length + gate
+    if (s.progress === m.goal) return complete(s, m)
+    return
+  }
+  if (s.phase === 'regroup') {
+    if (s.time - s.phaseStart >= 5) return complete(s, m)
+    return
+  }
   if (m.corridor) {
     skim(s, m)
+    if (m.postcard && s.progress >= 100 - 1e-8 && dist(s, m.route.at(-1)) > 195) {
+      s.progress = 99.99
+      s.miss = 'Back to the line'
+      return
+    }
+    if (m.guide === 'scout' && inAsh(s, m, input.reducedMotion)) {
+      s.miss = 'In ash'
+      s.penalty += dt * 2
+    }
+    if (s.progress >= 100 - 1e-8 && m.event) {
+      s.progress = 100
+      return beginPhase(s, m)
+    }
     if (s.progress >= 100 - 1e-8) return complete(s, m)
     return
   }

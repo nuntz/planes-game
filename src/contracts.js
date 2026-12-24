@@ -88,10 +88,13 @@ export function updateCargo(s, dt, air) {
     if (!job.smoothness) job.damaged = true
   }
   if (job.cargo === 'Livestock' && (s.spin || s.arc || s.pitch < -Math.PI / 6)) job.damaged = true
-  const leg = job.leg
-  if (!leg || job.gate === 2) return
-  if (s.y > leg.ceiling) job.gate = 0
-  else if (distance(s, leg.markers[job.gate]) < 110) job.gate++
+  if (job.leg) job.gate = lowPassGate(s, job.leg, job.gate)
+}
+
+export function lowPassGate(s, leg, gate) {
+  if (gate === leg.markers.length) return gate
+  if (s.y > leg.ceiling) return 0
+  return gate + Number(distance(s, leg.markers[gate]) < 110)
 }
 
 // Keep direct and low-level records separate even with the same endpoints.

@@ -12,14 +12,46 @@ export const stories = {
   13: { radio: true, description: 'Find the squadron by radio' },
   15: { event: 'chase', at: 7, chart: [0, 460, '', 4,-22, 20,-20, 20,-9, 20,23, -14,24, -20,-15, 4,-22] },
   17: { event: 'final', observer: true, chart: [1, 880, '', -27,-21, -4,-26, 21,-12, 25,21, 10,33, 10,30, 10,21] },
+  18: { corridor: 90, postcard: 'turtle', guide: 'silver', type: 'Pursuit', description: 'Follow the silver plane to Turtle Lagoon',
+    chart: [0, 100, '', -27,8, -20,-14, -8,-17, 2.6,0] },
+  20: { figures: ['roll', 'loop', 'roll', 'loop'], type: 'Mirror flight', unit: 'Figures',
+    description: 'Watch the pilot, then copy each figure', chart: [2, 800, '', -22,0, 22,0] },
+  21: { corridor: 80, guide: 'trail', type: 'Hide and seek', description: 'Follow the vapour trail',
+    chart: [0, 100, '', 3,18, -19,20, -21,-18, 11,-21, 22,-3, -4,0] },
+  23: { corridor: 73, guide: 'opposite', type: 'Duet', event: 'farewell', at: 100,
+    description: 'Cross in the middle of each eight' },
+  24: { event: 'eruption', at: 4, description: 'Cross the sea to Copper Narrows',
+    chart: [4, 710, '-B-BB----', 86,-27, 68,-22, 34,-24, 14,-12, 1,-13, -14,-13, -25,-3] },
+  25: { corridor: 50, margin: 105, closing: 85, description: 'Stay under the falling ceiling' },
+  26: { event: 'final', at: 9, diversion: true, call: 'Rehearsal cancelled. Land at Copper Canyon now.', description: 'Rehearse the airshow circuit',
+    chart: [5, 550, '--R--B-------', -26,18, -14,31, 10,32, 10,23, 10,3, 22,-5, 26,-21] },
+  27: { radio: true, event: 'regroup', description: 'Find three pilots by radio', chart: [1, 3800, '', 23,-24, 22,16, -13,24] },
+  28: { event: 'pass', description: 'Race upriver to Canyon Launchpad',
+    chart: [4, 470, '-B--B---', 21,-12, 1,-13, -10,-14, -10,-8, -5,-3] },
+  29: { corridor: 100, guide: 'scout', type: 'Pursuit', event: 'final', at: 100,
+    description: 'Follow the scout around the clouds',
+    chart: [0, 110, '', 24,-17, -16,-21, -22,16, -10,24, 10,25, 10,21] },
 }
 
-// Line points describe a continuous track, never checkpoints. Follow the
-// river survey upstream from the estuary to the pool below the falls.
-export function lowRoute(id) {
-  if (id === 12) return valleys.find(v => v.name === 'Kingfisher River').sections
-    .filter(p => p.d >= 350 && (p.d - 350) % 20 === 0).reverse()
-    .map(({ x, y, z }) => ({ x, y: y + 21, z }))
+// Line points describe a continuous track. The river surveys run from
+// the falls towards the estuary. Reverse the samples to head upstream.
+export function lowRoute(id, region, story) {
+  if (story.chart) return chart(id, region, story).route
+  if (story.guide === 'opposite') {
+    // Two laps, equal arcs on either side of the crossing.
+    return Array.from({ length: 193 }, (_, j) => {
+      const t = j * Math.PI / 48
+      return { x: region.x - 1270 * Math.sin(t), z: region.z + 680 * Math.sin(2 * t), y: 88 }
+    })
+  }
+  if (id === 12 || id === 25) {
+    const upstream = id === 12
+    const name = upstream ? 'Kingfisher River' : 'Copper Narrows'
+    const points = valleys.find(v => v.name === name).sections
+      .filter(p => p.d >= 350 && (p.d - 350) % 20 === 0)
+      .map(({ x, y, z }) => ({ x, y: y + (upstream ? 21 : 49), z }))
+    return upstream ? points.reverse() : points
+  }
   if (id === 10) return [2200, -2150].map(z => ({ x: 4210, y: 230, z }))
   return [
     [4350, 1550, 165], [4280, 950, 182], [4280, 330, 177], [4440, -320, 175],

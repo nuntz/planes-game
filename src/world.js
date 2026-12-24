@@ -183,7 +183,21 @@ function mission(region, slot, courseVersion) {
   const i = region.id, id = i * 6 + slot
   const story = courseVersion === 3 && stories[id]
   if (story?.corridor || story?.flyby) {
-    const route = lowRoute(id)
+    const route = lowRoute(id, region, story)
+    if (story.guide) {
+      // Smooth a safe vertical profile through the curves, even at boost speed.
+      for (const p of route) {
+        delete p.action
+        p.y = Math.max(p.y, height(p.x, p.z) + 100)
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        route.reverse()
+        for (let j = 1; j < route.length; j++) {
+          const a = route[j - 1], b = route[j]
+          b.y = Math.max(b.y, a.y - Math.hypot(a.x - b.x, a.z - b.z) * 0.21)
+        }
+      }
+    }
     const start = route.shift(), hd = bearing(start, route[0])
     let length = 0, previous = start
     for (const p of route) {
@@ -195,7 +209,7 @@ function mission(region, slot, courseVersion) {
     const kind = story.flyby ? 8 : 7
     const [type, description, unit] = types[kind]
     return { id, region, name: titles[i][slot], kind, type, description, unit, courseVersion,
-      start, route, hd, length, radius: story.corridor || 10, goal: story.flyby ? lanes.length : 100, ...story }
+      start, route, hd, length, radius: story.corridor || 10, goal: story.flyby ? lanes.length : story.event ? 101 : 100, ...story }
   }
   const plan = courseVersion && chart(id, region, story)
   const kind = plan ? plan.kind : slot
@@ -245,6 +259,13 @@ function mission(region, slot, courseVersion) {
       if (i === 1 && Math.hypot(p.x - 8020, p.z + 1320) < 580) p.y = Math.max(225, p.y)
     }
   }
+  if (story?.event === 'pass') {
+    const pad = hillSites.rocket, ceiling = Math.ceil(pad.base + 260)
+    const markers = [-145, 95].map(dx => ({ x: pad.x + dx, y: ceiling - 65, z: pad.z }))
+    plan.lowPass = { markers, ceiling }
+    route.at(-1).y = markers[0].y
+  }
+  if (story?.figures) for (const p of route) p.y = 680
   if (story?.event === 'dive') for (const p of route) p.y = 95
   if (story?.event === 'chase') for (const p of route) p.y = 570
   const first = route[0],
@@ -277,7 +298,7 @@ function mission(region, slot, courseVersion) {
     path.reverse()
   }
   if (kind === 3) path.pop()
-  if (story?.event === 'final') {
+  if (story?.event === 'final' && !story.at) {
     const end = route.at(-1)
     end.action = ''
     // Leave a straight descent down the extended runway centreline.
@@ -294,6 +315,10 @@ function mission(region, slot, courseVersion) {
           ? 'boost'
           : ''
   })
+  let goal = plan?.goal ?? (kind === 3 ? 90 + i * 8 : route.length)
+  if (story?.figures) goal = story.figures.length
+  if (plan?.lowPass) goal += plan.lowPass.markers.length
+  if (['regroup', 'final', 'chase'].includes(story?.event)) goal = (story.at ?? route.length) + 1
   return {
     name: titles[i][slot],
     courseVersion,
@@ -310,7 +335,8 @@ function mission(region, slot, courseVersion) {
     length,
     radius: kind === 1 ? 78 : id === 0 ? 52 : Math.max(49, 78 - i * 3),
     ...story,
-    goal: story?.event === 'final' ? route.length + 1 : story?.event === 'chase' ? story.at + 1 : plan ? plan.goal : kind === 3 ? 90 + i * 8 : route.length,
+    lowPass: plan?.lowPass,
+    goal,
   }
 }
 

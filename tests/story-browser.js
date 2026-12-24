@@ -1,6 +1,7 @@
 // Run with node tests/story-browser.js. Use the live app and its normal
 // physics ticks, batching ticks between WebGL draws on software renderers.
 import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { storageKey, exportBackup, parseBackup } from '../src/backup.js'
@@ -14,6 +15,8 @@ const server = await createServer({
     name: 'tour-test-pilot',
     enforce: 'pre',
     transform(code, id) {
+      if (id.endsWith('/src/view.js'))
+        return code.replace('scene.userData.volcano(pressure,', 'scene.userData.volcano(window.pressure = pressure,')
       if (!id.endsWith('/src/main.js')) return
       return "import { control } from '/tests/pilot.js'\n" + code
         .replace('function frame(t) {', `window.flight = () => ({s, ready, panel, crash: !!crash})
@@ -27,6 +30,8 @@ const server = await createServer({
 await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] })
 try {
+  const folder = 'node_modules/.cache/planes-check/story'
+  await mkdir(folder, { recursive: true })
   const page = await browser.newPage({ viewport: { width: 480, height: 270 }, reducedMotion: 'reduce' })
   page.setDefaultTimeout(45000)
   const errors = []
@@ -55,7 +60,26 @@ try {
   }, storageKey)
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#launch')
-  for (const id of process.argv.slice(2).map(Number).concat(process.argv.length > 2 ? [] : [6, 9, 12, 15, 10, 11, 13, 17, -6])) {
+  const args = process.argv.slice(2)
+  for (const arg of args.length ? args : [6, 9, 12, 15, 10, 11, 13, 17, -6, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29]) {
+    if (String(arg).endsWith('.json')) {
+      // Optional pre-update localStorage snapshots taken mid-flight.
+      const snapshot = JSON.parse(await readFile(arg, 'utf8'))
+      await page.evaluate(seed => { sessionStorage.seed = JSON.stringify(seed) }, snapshot)
+      await page.reload()
+      await resume()
+      const { s } = await state()
+      assert.equal(s.id, snapshot.flight.id)
+      assert.equal(s.courseVersion, snapshot.flight.courseVersion)
+      assert.equal(s.progress, snapshot.flight.progress)
+      const strength = await page.evaluate(() => window.pressure)
+      assert.equal(strength, Number(!!snapshot.records[24]))
+      assert.ok((await step(15)).s.progress > s.progress)
+      assert.deepEqual((await read()).records, snapshot.records)
+      console.log('Resumed previous save', s.id, s.courseVersion, 'plume', strength)
+      continue
+    }
+    const id = Number(arg)
     const old = id < 0, n = Math.abs(id)
     const records = Object.fromEntries(missions.slice(0, n).map(m => [m.id, { stars: 1 }]))
     const flight = launch(n, 0, old ? 2 : 3)
@@ -66,10 +90,14 @@ try {
     }
     await page.evaluate(seed => { sessionStorage.seed = JSON.stringify(seed) }, {
       audio: false, quality: 'low', skyVersion, records, flight,
-      weatherTime: weatherStart(missionWeather[n] || 'Clear'), tourIntros: [0,1,2],
+      weatherTime: weatherStart(missionWeather[n] || 'Clear'), tourIntros: [0,1,2,3,4],
     })
     await page.reload()
     console.log('loaded', id)
+    if (id === 24) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+    }
     if (old) await resume()
     else {
       await page.waitForSelector('.title')
@@ -96,15 +124,33 @@ try {
     await page.waitForSelector('#launch')
     assert.equal((await state()).s.penalty, failed.s.penalty + 4)
     await press('Enter')
-    const duration = { 6: 38, 9: 32, 10: 22, 11: 231, 12: 5, 13: 40, 15: 50.5, 17: 184 }[id]
-    let now = await step(duration)
+    const duration = { 6: 38, 9: 32, 10: 22, 11: 231, 12: 5, 13: 40, 15: 50.5, 17: 184,
+      18: 32, 20: 8.1, 21: 35, 23: 259, 24: 43, 25: 13, 26: 79, 27: 31, 28: 75, 29: 175 }[id]
+    if (id === 29) {
+      await step(27)
+      await page.screenshot({ path: folder + '/scout.png' })
+    }
+    let now = await step(id === 29 ? duration - 27 : duration)
     console.log(m.name, 'checkpoint', now.s.progress, now.s.phase, now.s.time, now.s.crashes)
     assert.ok(!now.s.done && now.s.progress > 0 && !now.crash)
-    if (m.event && !now.s.phase) now = await step(6)
-    if (m.event) assert.equal(now.s.phase, m.event)
+    if (m.event && !m.radio && !now.s.phase) now = await step(6)
+    if (m.event && !m.radio) assert.equal(now.s.phase, m.event)
     if (id === 15) await page.emulateMedia({ reducedMotion: 'no-preference' })
     if (m.radio) assert.match(await page.textContent('#markerText'), /°/)
     if (id === 15) assert.match(await page.textContent('#hint'), /There! Follow that silver plane./)
+    if (id === 27) {
+      now = await step(92)
+      assert.equal(now.s.phase, 'regroup')
+    }
+    if (id === 21) assert.ok(await page.isHidden('#marker'))
+    if (id === 24) {
+      assert.ok(now.s.reveal < 5)
+      assert.ok(await page.evaluate(() => window.pressure > 0))
+      assert.match(await page.innerText('#hint'), /return to base/i)
+    }
+    if ([20, 21, 23, 24, 25, 26, 29].includes(n))
+      await page.screenshot({ path: folder + '/' + id + '.png' })
+    assert.doesNotMatch(await page.innerText('#hud'), /undefined|NaN/)
     await press('p')
     await page.waitForSelector('.pause')
     const saved = await read()
@@ -115,6 +161,14 @@ try {
     assert.equal(restored.time, saved.flight.time)
     assert.equal(restored.progress, saved.flight.progress)
     assert.equal(restored.phase, saved.flight.phase)
+    assert.equal(restored.reveal, saved.flight.reveal)
+    assert.deepEqual(restored.matches, saved.flight.matches)
+    if (id === 24) {
+      const after = await step(6)
+      assert.ok(after.s.reveal >= 5 && !after.crash)
+      assert.equal(await page.evaluate(() => window.pressure), 1)
+      await page.screenshot({ path: folder + '/return.png' })
+    }
     now = await step(320)
     for (let tries = 0; now.crash && tries < 3; tries++) {
       await page.waitForFunction(() => !window.flight().crash)
@@ -124,6 +178,12 @@ try {
     if (m.flyby) assert.ok(now.s.flybys.some(Boolean))
     if (m.event === 'final') assert.ok(now.s.parked && now.s.speed === 0)
     assert.equal(now.panel, 'complete', m.name)
+    if (id === 18) assert.ok((await read()).cards.includes('turtle'))
+    if (m.figures) assert.ok(now.s.matches.every(Boolean))
+    if (id === 24) {
+      await page.setViewportSize({ width: 480, height: 270 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+    }
     assert.equal((await read()).records[n].courseVersion, 3)
     assert.deepEqual(errors, [])
   }

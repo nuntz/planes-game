@@ -405,15 +405,15 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
    <h2>${earned ? tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name }) : tr(m.name)}</h2>
    ${objectiveResult(s)}
    ${verdict(s.targetTime, result.time)}
-   <div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
+   ${m.figures ? '' : `<div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
    <div class="scorecard">
    <div>${tr('Best time')}<strong>${best?.time == null ? '—' : raceTime(best.time)}</strong></div>
    <div>${tr('Gold time')}<strong>${raceTime(goldTime(m))}</strong></div>
    ${ringCourse(m) && s.perfect != null ? `<div>${tr('Perfect')}<strong>${s.perfect} / ${m.goal}</strong></div><div>${tr('Streak')}<strong>×${s.longest}</strong></div>` : `<div>${tr('Crashes')}<strong>${s.crashes}</strong></div><div>${tr('Penalty')}<strong>+${Number.isInteger(s.penalty) ? s.penalty : decimal(s.penalty, 1)} s</strong></div>`}
-   </div>
+   </div>`}
    ${collected(save) ? `<button class="secondary" data-panel="credits">★ ${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
    <button class="primary" ${finale ? 'data-finish' : `data-launch="${m.id}"`}>${finale ? tr('Free flight with {plane}', { plane: fleet[s.id + 3].name }) : tr('Retry')} ${icon('arrow')}</button>
-   ${s.unranked ? '' : shareButton('flight', m.id, result.time, s.manual, s.courseVersion ?? 1)}
+   ${s.unranked || m.figures ? '' : shareButton('flight', m.id, result.time, s.manual, s.courseVersion ?? 1)}
    ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
    <div class="pair"><button class="secondary" data-panel="tour">${tr('Tour')}</button><button class="secondary" data-attack="${m.id}">${tr('Challenges')}</button></div></div>`
   } else {

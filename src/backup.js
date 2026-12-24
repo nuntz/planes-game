@@ -106,6 +106,12 @@ function checkFlight(s, lesson) {
     if (s.phase === 'chase') check(Number.isFinite(s.follow) && s.follow >= 0 && s.follow < 13)
     if (s.phase === 'final') check(s.field === m.region.id)
   }
+  if (s.phase === 'eruption') check(Number.isFinite(s.reveal) && s.reveal >= 0 && s.reveal < 6)
+  if (m?.figures) {
+    check(Array.isArray(s.matches) && s.matches.length === s.progress && s.matches.every(v => typeof v === 'boolean'))
+    check(Number.isFinite(s.cueStart) && s.cueStart >= 0 && s.cueStart <= s.time)
+    if (s.copy != null) check(['roll', 'loop', 'immelmann'].includes(s.copy))
+  }
   if (s.lowMetres != null) check(m?.corridor && Number.isFinite(s.lowMetres) && s.lowMetres >= 0 && s.lowMetres <= m.length + 1)
   if (m?.flyby) check(Array.isArray(s.flybys))
   if (s.rivalTime != null) check(m?.rival && Number.isFinite(s.rivalTime) && s.rivalTime >= 0)
@@ -266,6 +272,8 @@ function checkRecords(records, ghosts, manual, save) {
     check(missions[id]?.id === Number(id) && (rating(record) ||
       (!manual && object(record) && record.time === undefined && record.model === undefined && [1, 2, 3].includes(record.stars))))
     check(version(id, record.courseVersion))
+    if (record.matched != null)
+      check(record.courseVersion === 3 && count(record.matched) && record.matched <= missions[id].figures?.length)
     if (record.previous != null) {
       const old = record.previous
       check(record.courseVersion === 3 && rating(old) && (old.courseVersion === undefined || old.courseVersion === 2))

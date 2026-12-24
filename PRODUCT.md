@@ -61,7 +61,7 @@ The catalogues in `src/fr.js` and `src/es.js` are the authority for terms.
 **Technical limits**
 
 - WebGL 2 is required. The stack is Vite, Three.js and plain JavaScript and CSS, with no UI framework.
-- The single-file offline build must stay within 1,600,000 bytes and 660,000 bytes gzipped (`tests/budgets.js`). Every font, image and string counts toward it.
+- The single-file offline build must stay within 2,000,000 bytes and 825,000 bytes gzipped (`tests/budgets.js`). Every font, image and string counts toward it.
 - Everything needed to play must work offline. Interface sound, music and effects are synthesised locally.
 - The loading screen paints before the game's styles, fonts and WebGL arrive.
 - Saves live in the browser profile. Existing planes, records, ghosts and coins must survive every update. Players can export and import a save.

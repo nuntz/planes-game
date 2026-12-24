@@ -344,9 +344,11 @@ test('backups keep an original ring replay when the new course is a Pursuit', ()
   assert.equal(backup.save.flight.progress, 20)
   assert.deepEqual(loadGhost(18, backup.save.records[18], target), old.trace.frames)
   assert.equal(timingRecord(18, backup.save, true), undefined)
-  save.flight = { ...launch(18), progress: 25.5 }
+  save.flight = { ...launch(18, 0, 2), progress: 25.5 }
   assert.equal(parseBackup(exportBackup(save, storage)).save.flight.courseVersion, 2)
   save.flight.courseVersion = 3
+  assert.equal(parseBackup(exportBackup(save, storage)).save.flight.progress, 25.5)
+  save.flight.courseVersion = 4
   assert.throws(() => parseBackup(exportBackup(save, storage)), /Invalid Azure Air Club backup/)
 })
 
@@ -410,5 +412,30 @@ test('v2 records, checkpoints and ghosts survive a v3 finish and backup restore'
   assert.deepEqual(loadGhost(6, record.previous, restored), s.trace.frames)
   assert.equal(backup.save.flight.progress, 15.7)
   save.flight.phase = 'chase'
+  assert.throws(() => parseBackup(exportBackup(save, storage)))
+})
+
+test('a mirror score preserves the old Palm Twist ghost, even after another improvement', () => {
+  const save = pilot(), storage = memory()
+  const old = launch(20, 0, 2)
+  recordPose(old)
+  old.time = 150
+  recordPose(old)
+  saveGhost(old, storage)
+  save.records[20] = { model: old.model, courseVersion: 2, time: old.time, stars: 3 }
+  const current = launch(20)
+  save.flight = { ...current, progress: 1, matches: [true], cueStart: 5, time: 9 }
+  for (const matched of [2, 4]) finishMission(current, save, {
+    courseVersion: 3, model: old.model, time: 40 + matched, matched, stars: 2,
+  })
+  const backup = parseBackup(exportBackup(save, storage))
+  const restored = memory()
+  restoreBackup(backup, restored)
+  const best = backup.save.records[20]
+  assert.equal(best.matched, 4)
+  assert.equal(best.stars, 3)
+  assert.deepEqual(loadGhost(20, best.previous, restored), old.trace.frames)
+  assert.deepEqual(backup.save.flight.matches, [true])
+  save.flight.matches = []
   assert.throws(() => parseBackup(exportBackup(save, storage)))
 })

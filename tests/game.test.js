@@ -166,25 +166,35 @@ function fly(s, digital = false, clock) {
   assert.equal(s.crashes, 0, label)
   assert.equal(s.progress, m.goal, label)
   if (m.kind !== 3) {
-    const passes = m.corridor || m.flyby ? 0 : m.event ? (m.at ?? m.route.length) - 1 : m.goal - 1
+    const passes = m.corridor || m.flyby || m.figures ? 0 : m.event === 'eruption' ? m.goal - 2 : m.event ? (m.at ?? m.route.length) - 1 : m.goal - 1
     assert.equal(passed, passes, label)
   }
   return s.time
 }
 
 test('campaign duration, including a conservative lower bound for a perfect run', () => {
-  // Treat both ends of every leg as if a pilot could enter and exit at the closest
-  // edges for free. Moving tag targets get extra slack. Pursuit uses formation time.
+  // Project each leg onto its intended direction. At a shared gate the
+  // same offset shortens one leg and lengthens the next, so subtract only
+  // the change in direction times the permitted offset. Omit continuous
+  // tracks, figures and scripted endings from this lower bound.
   let min = 0
   for (const m of missions) {
     if (m.kind === 3) {
       min += m.goal
       continue
     }
-    const slack = m.radius + (m.kind === 1 ? Math.hypot(47, 24) : 0)
-    m.route.forEach((p, j) => {
-      min += Math.max(0, dist(p, j ? m.route[j - 1] : m.start) - 2 * slack) / topSpeed
-    })
+    if (m.figures || m.corridor || m.flyby) continue
+    const slack = m.radius + (m.kind === 1 ? Math.hypot(54, 10) : 0)
+    let a = m.start, direction
+    for (const b of m.route.slice(0, m.event === 'eruption' ? undefined : m.at)) {
+      const leg = new T.Vector3().subVectors(b, a)
+      min += leg.length() / topSpeed
+      leg.normalize()
+      if (direction) min -= slack * direction.distanceTo(leg) / topSpeed
+      direction = leg
+      a = b
+    }
+    min -= slack / topSpeed
   }
   console.log('Conservative flight time at boost speed:', Math.floor(min), 'seconds')
   assert.ok(min > 3600)

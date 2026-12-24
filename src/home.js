@@ -42,10 +42,10 @@ export const powerNotice = substitute => substitute
   ? `<p class="minor">${tr('Gliders have no engine. You’ll fly Bluebird.')}</p>` : ''
 export function progress(s) {
   const m = courseFor(s)
-  if (m.corridor) return Math.floor(s.progress) + '%'
   if (s.phase === 'final') return tr('Landing')
+  if (m.corridor) return Math.floor(s.progress) + '%'
   if (s.phase === 'chase') return Math.min(10, Math.floor(s.follow)) + ' / 10 s'
-  return Math.floor(s.progress) + ' / ' + (m.event === 'final' ? m.route.length : m.goal)
+  return Math.floor(s.progress) + ' / ' + (m.event === 'final' || m.event === 'regroup' ? (m.at ?? m.route.length) : m.goal)
 }
 const unit = s => s.phase === 'chase' ? 'Seconds' : s.phase === 'final' ? 'Runway' : courseFor(s).unit
 const detail = (s) => tr(flightName(s)) + ' · ' +
@@ -119,7 +119,7 @@ export function summary(key, s, save) {
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
-      tr(phaseCall[s.phase] ?? mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
+      tr((s.phase !== 'eruption' && s.phase !== 'farewell' ? phaseCall[s.phase] : undefined) ?? mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
       [mission ? [unit(s), progress(s)] : plane,
         ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
