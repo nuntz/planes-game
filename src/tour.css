@@ -16,7 +16,6 @@
 .campaign .scorecard div { background: #dfedff1a; border-radius: 10px; padding: .85em .65em; flex: 1 }
 .campaign .scorecard strong { font: 850 1.13em 'Figtree Variable' }
 .flightDetail .scorecard div:nth-child(2) strong, .chapters em { color: var(--gold) }
-.flightRows { display: grid; gap: .42em }
 .flightRow, .fleetRow, .contractRow, .regionTabs button {
   display: flex;
   align-items: center;
@@ -40,27 +39,64 @@ button.flightRow:hover, .fleetRow:hover, .contractRow:hover, .regionTabs button:
 .chapters em { font: italic 800 1.65em var(--display) }
 .flightRow.cleared b, .radio b { color: #70ffe1 }
 .locked, .locked em { color: #b6d3ea }
-.flightRow[aria-current], .fleetRow[aria-current], .contractRow[aria-current], .chosen { border-color: var(--gold); background: #ffcc3223 }
-.flightRow[aria-current] b, .contractRow[aria-current] > span:last-child, .chosen b { color: var(--gold) }
-.chapterStory .flightRow { min-height: 3.45em; background-color: #dfedff10 }
-.chapterStory .minor { font-size: .86em; margin-bottom: 0 }
+.flightRow[aria-current], .fleetRow[aria-current], .contractRow[aria-current] { border-color: var(--gold); background: #ffcc3223 }
+.flightRow[aria-current] b, .contractRow[aria-current] > span:last-child { color: var(--gold) }
+.tour header > span { margin-left: auto; color: #dfefff; font-variant-numeric: tabular-nums }
+[data-input=mouse] .tour footer, [data-input=touch] .tour footer { display: none }
+@media (width > 980px) {
+  .tour .campaign { grid-template-columns: 1fr 1.45fr 1.32fr }
+}
+.tour .chapters { gap: 4px }
+.tour .chapters button.flightRow {
+  min-height: clamp(44px, 6.5dvh, 4em);
+  padding-block: .45em;
+}
+.tour .chapters .locked:not([aria-current], :hover) { background: #061b3766 }
+.tour .chapters .cleared:not([aria-current], :hover) { background: #153959bf }
+.tour .chapters em { min-width: .65em; text-align: center }
+.tour .flightRow b { white-space: nowrap }
+.tour .flightRow b svg { width: 18px; height: 18px }
+.chapterStory h2 { font-size: 2em }
+.chapterStory p { margin: 12px 0 0 }
+.flightRows:not(:empty) { margin-top: 20px }
+.chapterStory .flightRow {
+  min-height: 3.5em;
+  padding: .65em 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid #dfedff26;
+  border-radius: 0;
+}
+.chapterStory .flightRow em { color: #b6d3ea; font-variant-numeric: tabular-nums }
+.chapterStory .chosen, .chapterStory .chosen em { color: var(--gold) }
+.flightType { margin-top: 6px; color: var(--gold); font-weight: 800 }
+.tour .rewardPlane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+  color: #70ffe1;
+  font-weight: 750;
+}
+.tour [data-attack] { margin-top: 4px; font-size: max(12px, .9em); gap: 6px; color: #cde3f7; background: none }
+.tour [data-attack] svg { width: 16px }
 .regionTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: .42em; margin-bottom: .45em }
 .regionTabs button { min-height: 44px; font-size: max(12px, .9em); padding: .55em; justify-content: center; text-align: center }
 .regionTabs button[aria-pressed=true] { background: var(--gold); color: var(--ink) }
 .timeAttack .flightRow { min-height: 4.9em }
 .mode .offerHeader button { min-height: 44px }
 .timeAttack .stars { font-size: 1.15em }
-.radio, .flightDetail .prize {
+.flightDetail .prize {
   padding: .9em;
   border-radius: 12px;
   border: 1px solid #70ffe166;
   margin: 1em 0;
   line-height: 1.45;
-  font-size: .95em;
-  background: #dfedff0d;
+  color: #70ffe1;
+  font-size: max(12px, .9em);
+  font-weight: 750;
 }
-.radio b { display: flex; align-items: center; gap: .6em; margin-bottom: .65em; font-size: max(12px, .88em) }
-.flightDetail .prize { color: #70ffe1; font-size: max(12px, .9em); background: none; font-weight: 750 }
 .flightDetail .item { margin: .75em 0; font-size: .93em; min-height: max(44px, 3.6em); text-align: left }
 .flightDetail .item small { flex: 0 0 22%; font-size: 1em }
 .flightDetail .item svg { margin-left: auto; flex-shrink: 0 }
@@ -85,6 +121,7 @@ section.flightSky { min-height: 0; padding: 12px }
 #linkError { color: var(--gold) }
 @media (max-width: 980px) {
   .campaign { grid-template-columns: 1fr 1.5fr; gap: 16px }
+  .tour .campaign { reading-flow: grid-rows }
   .mapColumns { grid-template-columns: 1fr 1fr }
   .campaign .flightDetail { grid-column: 1 / -1 }
   :is(.tour,.challenges) .flightDetail { grid-row: 1 }
@@ -128,34 +165,43 @@ section.flightSky { min-height: 0; padding: 12px }
   .flightRows small { grid-column: 2 }
   .flightRows b { grid-column: 3; grid-row: 1 / 3 }
 }
+@media (560px <= width <= 980px) {
+  .tour .flightDetail:has(.briefing) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .tourActions > :first-child { margin-top: 0 }
+}
 /* Keep the briefing and launch together even on short phones. */
 @media (max-width: 980px) and (max-height: 680px) {
-  :is(.tour, .challenges, .deliveries, .free) .profile { display: none }
-  :is(.tour, .challenges) .flightDetail {
+  :is(.challenges, .deliveries, .free) .profile { display: none }
+  .tourActions, .challenges .flightDetail {
     display: flex;
     flex-direction: column;
     align-items: stretch;
   }
-  .flightDetail :is(.item, .prize, .secondary, .pair) { order: 1 }
+  .tourActions { reading-flow: flex-visual }
+  .flightDetail :is(.item, .rewardPlane, .secondary, .pair) { order: 1 }
   .flightDetail .item { margin: 8px 0 0 }
   .flightDetail .replaces { margin: 6px 0 0 }
 }
 @media (min-width: 560px) and (max-width: 980px) and (max-height: 550px) {
   .mode header { margin-bottom: 10px }
   .mode header > span { flex-basis: auto }
-  :is(.tour, .challenges) .flightDetail {
+  .challenges .flightDetail {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 16px;
     grid-auto-flow: row dense;
     align-items: start;
   }
-  .flightDetail > * { grid-column: 1 }
+  .challenges .flightDetail > * { grid-column: 1 }
   .flightDetail > :is(.replaces, .primary, .secondary, .item, .pair) { grid-column: 2 }
   .flightDetail > .replaces, .flightDetail:not(:has(.replaces)) > .primary { grid-row: 1 / span 2 }
   .flightDetail > .primary { margin: 0 }
-  .flightDetail > .radio, .flightDetail > .scorecard { grid-row: 3 / span 3 }
-  .flightDetail > .prize { margin: 0 }
+  .flightDetail > .scorecard { grid-row: 3 / span 3 }
+  .tourActions > .primary { margin-top: 0 }
   .mapColumns .departure:has(.replaces) { display: flex; gap: 12px; align-items: center }
   .departure .replaces { flex: 1; margin: 0 }
   .departure .replaces + .primary { width: 48% }
@@ -164,10 +210,11 @@ section.flightSky { min-height: 0; padding: 12px }
 @media (prefers-reduced-motion: reduce) {
   .mode button, .intro button, .ending button, .paste button { transition: none; transform: none }
 }
-.radio { display: flow-root }
+.radio { display: flow-root; margin: 1.25em 0; line-height: 1.45; font-size: .95em }
+.radio b { display: flex; align-items: center; gap: .6em; margin-bottom: .65em; font-size: max(12px, .88em) }
 .radio canvas {
   float: right;
-  width: min(36%, 6.6em);
+  width: min(36%, 8em);
   border-radius: 8px;
   margin: 0 0 .35em .8em;
 }

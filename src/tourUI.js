@@ -135,34 +135,40 @@ function preview(m) {
   return m.kind === 3 || m.flyby ? count : count + ' · ' + distance
 }
 
+function statusIcon(status) {
+  return `<span role="img" aria-label="${tr(status)}">${icon(status === 'Locked' ? 'lock' : 'check')}</span>`
+}
+
 function chapterDetails(s, save, draft, next) {
   const i = draft.region
   const { reached, flights } = chapterState(save.records, i)
   const active = i === next?.region.id
   const story = reached ? tr(chapters[i][1]) : tr('Finish chapter {n} to open this part of the story.', { n: i })
   return `<article class="chapterStory">
-    <label>${chapterLabel(i)}</label><h2>${reached ? title(i) : tr('Locked')}</h2>
+    <h2>${reached ? title(i) : tr(regions[i].name)}</h2>
     <p>${story}</p>
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]
-      if ((!reached || i >= 7 && next && m.id > next.id) && !done) return `<div class="flightRow locked"><em>${number(j)}</em><strong>${tr('Locked')}</strong></div>`
+      if ((!reached || i >= 7 && next && m.id > next.id) && !done) return ''
       return `<div class="flightRow ${m === next ? 'chosen' : done ? 'cleared' : 'locked'}">
         <em>${number(j)}</em><strong>${tr(m.name)}</strong><small>${tr(m.type)}</small>
-        <b>${tr(done ? 'Done' : m === next ? 'Next' : 'Locked')}</b></div>`
+        <b>${m === next ? tr('Next') : statusIcon(done ? 'Done' : 'Locked')}</b></div>`
     }).join('')}</div>
-    <p class="minor">${tr('Finish each flight once to move the story on.')}</p>
   </article>
   <article class="flightDetail">
-    ${active ? `<label>${tr('Next flight')} · ${tr(next.type)}</label>
+    ${active ? `<div class="briefing">
       <h2>${tr(next.name)}</h2>
+      <div class="flightType">${tr('Next flight')} · ${tr(next.type)}</div>
       <div class="radio"><canvas width="200" height="200" data-course="${next.id}" aria-hidden="true"></canvas><b>${icon('sound')}${tr('{region} tower', { region: tr(regions[i].name) })}</b>
       “${call(next)}”<small>${preview(next)}</small></div>
-      ${flightChoices(draft, next)}
-      <p class="prize">${tr('Finish to earn {plane} and continue the story.', { plane: fleet[next.id + 3].name })}</p>
-      ${tourStart(next.id, s, draft)}`
-      : `<label>${tr('Tour')}</label><h2>${tr(!next ? 'Tour complete' : !reached ? 'Locked' : 'Chapter complete')}</h2>
-        ${next ? `<button class="primary" data-chapter="${next.region.id}">${tr('Next flight')} · ${tr(next.name)}</button>` : ''}`}
-    <button class="secondary" data-attack="${flights.find(m => save.records[m.id])?.id ?? ''}">${tr('Replay finished flights in Challenges')}</button>
+    </div>` : `<h2>${tr(!next ? 'Tour complete' : !reached ? 'Locked' : 'Chapter complete')}</h2>`}
+    <div class="tourActions">
+      ${active ? `${flightChoices(draft, next)}
+        <p class="rewardPlane">${icon('plane')}${tr('Finish to earn {plane}', { plane: fleet[next.id + 3].name })}</p>
+        ${tourStart(next.id, s, draft)}`
+        : next ? `<button class="primary" data-chapter="${next.region.id}">${tr('Next flight')} · ${tr(next.name)}</button>` : ''}
+      ${Object.keys(save.records).length ? `<button class="secondary" data-attack="${flights.find(m => save.records[m.id])?.id ?? ''}">${tr('Replay in Challenges')} ${icon('chevron')}</button>` : ''}
+    </div>
   </article>`
 }
 
@@ -172,11 +178,11 @@ export function tourPanel(s, save, draft) {
     ' · ' + Object.keys(records).length + ' / ' + missions.length + ' ' + tr('flights')
   return `${modeHeader(save, 'Tour', progress)}
   <div class="campaign">
-    <div class="chapters"><label>${tr('Chapters')}</label>
+    <div class="chapters" role="group" aria-label="${tr('Chapters')}">
     ${chapters.map((_, i) => {
       const { reached, complete, finished, flights } = chapterState(records, i)
-      const status = reached && complete ? tr('Complete')
-        : reached || finished ? finished + ' / ' + flights.length : tr('Locked')
+      const status = reached && complete ? statusIcon('Complete')
+        : reached || finished ? finished + ' / ' + flights.length : statusIcon('Locked')
       return `<button class="flightRow ${!reached ? 'locked' : complete ? 'cleared' : ''}" data-chapter="${i}" ${i === draft.region ? 'aria-current="true"' : ''}>
         <em>${i + 1}</em><span>${reached ? `${title(i)}<small>${tr(regions[i].name)}</small>` : tr(regions[i].name)}</span><b>${!reached && finished ? tr('Locked') + ' · ' : ''}${status}</b>
       </button>`

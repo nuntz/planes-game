@@ -50,8 +50,13 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    assert.ok(await screen.locator('header .profile').isVisible())
-    assert.ok(await screen.locator('footer span:visible').count())
+    if (mode === 'tour') {
+      assert.ok(await screen.locator('header .profile').isHidden())
+      assert.ok(await screen.locator('footer').isHidden())
+    } else {
+      assert.ok(await screen.locator('header .profile').isVisible())
+      assert.ok(await screen.locator('footer span:visible').count())
+    }
     await fit()
   }
   // One top heading per screen, and rows that describe a selection, not a switch.

@@ -131,6 +131,7 @@ export default async function inputs(page, shot) {
   assert.ok(await page.locator('.intro .primary:focus').count())
   await button(0)
   assert.ok(await page.locator('.tour [data-chapter="0"]:focus').count())
+  assert.ok(await page.isVisible('.tour footer .padHint'))
   await button(13)
   assert.ok(await page.locator('.tour [data-chapter="1"]:focus').count())
   await button(12)
