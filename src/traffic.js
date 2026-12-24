@@ -345,5 +345,5 @@ export function createTraffic(seed) {
     if (result === 'collision') encounters.hit.visible = false
     return result
   }
-  return { planes, roundup, course, all, place, placeCourse, predict, check, reset }
+  return { planes, roundup, leader, course, all, place, placeCourse, predict, check, reset }
 }

@@ -8,7 +8,7 @@ import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
 import { conditions } from '../src/weather.js'
 import { chapters, chapterState, closings, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
-import { chapterOpening, openingShot, openings } from '../src/openings.js'
+import { chapterOpening, openingHold, openingShot, openings, shotPose } from '../src/openings.js'
 import { storyPage, tourPanel, tourResult } from '../src/tourUI.js'
 import { courseFor, missions, regions } from '../src/world.js'
 import { fr } from '../src/fr.js'
@@ -64,14 +64,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 4–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapters 5–9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 3 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 4 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id >= 3) {
+    if (id >= 4) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -91,7 +91,7 @@ test('checkpoints, completed courses, challenges and other modes never offer an 
     assert.equal(chapterOpening({ ...launch(-1), ...state }, save), undefined)
 })
 
-test('Tour scenes have translated captions and one fixed midpoint per reduced-motion shot', () => {
+test('Tour scenes have translated captions and one fixed pose per reduced-motion shot', () => {
   for (const [chapter, shots] of Object.entries(openings)) {
     assert.ok([2, 3].includes(shots.length))
     assert.ok(Number.isFinite(shots.at(-1).orbit))
@@ -101,7 +101,7 @@ test('Tour scenes have translated captions and one fixed midpoint per reduced-mo
       assert.ok(fr[shot.caption] && es[shot.caption])
       const early = openingShot(shots, start + .1, true, pose)
       assert.equal(early.shot, shot)
-      assert.equal(early.progress, .5)
+      assert.equal(early.progress, chapter === '3' && shot === shots.at(-1) ? 1 : .5)
       start += shot.seconds
       assert.deepEqual(openingShot(shots, start - .1, true, pose), early)
       assert.ok(openingShot(shots, start - .1, false, pose).progress > .9)
@@ -137,6 +137,55 @@ test('the squadron uses ordinary radio contacts even on a replay after the final
     assert.equal(traffic.roundup.filter(p => p.visible).length, i === 1 ? 3 : 0)
     assert.ok(!traffic.all.some(p => p.visible && p.userData.livery === 'silver'))
     assert.equal(still.pulse != null, i > 0)
+  }
+})
+
+test('Palm Atoll keeps the stranger and the replay out of the locked chapter', () => {
+  const records = Object.fromEntries(missions.slice(0, 17).map(m => [m.id, { stars: 1 }]))
+  const panel = () => tourPanel(launch(17), { records }, { region: 3, mode: 'tour', plane: 0, dayTime: 520, weatherTime: 0 })
+  assert.doesNotMatch(panel(), /data-watch|stranger|silver plane|Coral Circuit/i)
+  records[17] = { stars: 1 }
+  assert.match(panel(), /data-watch/)
+  assert.ok(!panel().includes(closings[3]))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const paragraph = text(chapters[3][1]).toLowerCase()
+    for (const shot of openings[3]) assert.ok(paragraph.includes(text(shot.caption).slice(0, -1).toLowerCase()))
+  }
+})
+
+test('the club falls behind and the silver guide hands over at the actual pursuit start', () => {
+  const traffic = createTraffic(12)
+  const [solo, pair, player] = openings[3]
+  const pose = launch(18)
+  const guide = traffic.leader
+  function draw(frame) {
+    traffic.place(pose)
+    frame.shot.follow.place(traffic, frame.time, frame.focus)
+    assert.ok(guide.visible && guide.userData.livery === 'silver')
+    return traffic.roundup.filter(p => p.visible)
+  }
+  assert.deepEqual(draw(shotPose(solo, .5, pose)), [])
+  function gap(progress) {
+    const club = draw(shotPose(pair, progress, pose))
+    assert.equal(club.length, 1)
+    assert.notEqual(club[0].userData.livery, 'silver')
+    return guide.position.distanceTo(club[0].position)
+  }
+  assert.ok(gap(0) < gap(1))
+  assert.deepEqual(draw(shotPose(player, 0, pose)), [])
+  const initialGap = guide.position.distanceTo(pose)
+  // Skip during either flyby or the run-in, or finish at a low frame rate.
+  for (const still of [false, true]) for (const time of [1, 6, 10, 11.9]) {
+    const frame = openingShot(openings[3], time, still, pose)
+    draw(frame)
+    draw(openingHold({ shots: openings[3], frame, pose }, still))
+    assert.ok(guide.position.distanceTo(pose) > initialGap)
+    const held = guide.position.clone()
+    const flight = launch(18)
+    traffic.place(flight)
+    assert.deepEqual(guide.position, held)
+    assert.deepEqual([pose.x, pose.y, pose.z, pose.time], [flight.x, flight.y, flight.z, 0])
   }
 })
 

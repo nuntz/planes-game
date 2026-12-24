@@ -96,11 +96,9 @@ export default async function weather(page, shot) {
     await reloadFlight(page)
     await page.keyboard.press('m')
     await press(page.locator(`[data-launch="${id}"]`))
-    if (id === 12) {
-      await press(page.locator('#opening'))
-      await page.waitForSelector(`#welcome:text("${chapters[2][2]}")`)
-      await press(page.locator('#depart'))
-    } else await press(page.locator('[data-intro]'))
+    await press(page.locator('#opening'))
+    await page.waitForSelector(`#welcome:text("${chapters[id / 6][2]}")`)
+    await press(page.locator('#depart'))
     await page.waitForSelector(`#weather:text("${name}")`)
     // Taking control after the welcome replaces the river briefing with a live ceiling.
     if (id === 12) assert.match(await page.innerText('#hint'), /Below \d+ m/)

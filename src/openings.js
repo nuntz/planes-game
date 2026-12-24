@@ -1,6 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three'
 import { chaseView } from './camera.js'
 import { jetTeam } from './formation.js'
+import { guidePose } from './objectives.js'
 import { chapterFlights } from './tour.js'
 import { missions, mix } from './world.js'
 
@@ -42,6 +43,45 @@ const squadron = {
       plane.position.set(side * 13, -side * 2, side ? 12 : 0).applyEuler(plane.rotation).add(focus)
     }
     return planes
+  },
+}
+
+// Borrow Coral Circuit's actual guide over the reef.
+const stranger = {
+  focus: t => new Vector3(-90 + 500 * Math.sin(.14 * t), 82, 5750 + 500 * (1 - Math.cos(.14 * t))),
+  place({ leader }, t, focus) {
+    leader.position.copy(focus)
+    leader.rotation.set(0, -Math.PI / 2 - .14 * t, -.74, 'YXZ')
+    return [leader]
+  },
+}
+
+// Track between the two aircraft as the club plane loses ground.
+const pursuit = {
+  focus: t => new Vector3(-95 + 64 * t, 80, 5743),
+  place({ leader, roundup }, t, focus) {
+    const club = roundup[2]
+    club.visible = true
+    const gap = 5 + 6 * t
+    const offset = new Vector3(gap, 2, 7)
+    leader.position.copy(focus).add(offset)
+    club.position.copy(focus).sub(offset)
+    leader.rotation.set(0, -Math.PI / 2, 0, 'YXZ')
+    club.rotation.copy(leader.rotation)
+    return [leader, club]
+  },
+}
+
+// Work backwards from the actual guide. It pulls away from the player
+// even with the fastest aircraft selected, reaching its station at t = 0.
+const breakaway = {
+  focus(t, pose) {
+    const guide = guidePose(pose, missions[pose.id])
+    const travel = t * (pose.speed + 20)
+    return new Vector3(guide.x + travel * Math.sin(pose.heading), guide.y, guide.z - travel * Math.cos(pose.heading))
+  },
+  place({ leader }, t, focus) {
+    leader.position.copy(focus)
   },
 }
 
@@ -93,6 +133,20 @@ export const openings = {
       orbit: .55, radio: [5205, 30, 4380],
     },
   ],
+  3: [
+    {
+      seconds: 4, caption: 'The silver plane is back over the lagoon.',
+      follow: stranger, start: -4, from: [15, 14, 27], to: [-16, 6, 22], fov: 40, routeSky: true,
+    },
+    {
+      seconds: 4.5, caption: 'Nobody has kept up for long.',
+      follow: pursuit, from: [-36, 12, 12], to: [-68, 9, 4], fov: 43, routeSky: true,
+    },
+    {
+      seconds: 3.5, caption: 'Nobody at the club knows the pilot.',
+      orbit: .78, follow: breakaway,
+    },
+  ],
 }
 
 export function chapterOpening(s, save) {
@@ -104,10 +158,21 @@ export function chapterOpening(s, save) {
   return openings[chapter] ? 'scene' : 'card'
 }
 
+// For a moving guide the still must already be the flight's start frame.
+const stillProgress = shot => shot.orbit != null && shot.follow ? 1 : .5
+
+// Freeze the last frame unless the player skipped an earlier shot or
+// the guide still has ground to cover before the pursuit starts.
+export function openingHold({ shots, frame, pose }, reduced) {
+  const last = shots.at(-1)
+  if (frame?.shot === last && (!last.follow || frame.progress === 1)) return frame
+  return shotPose(last, reduced ? stillProgress(last) : 1, pose)
+}
+
 // Sample the same pose on every draw of a still, including after rotation.
 export function openingShot(shots, time, reduced, pose) {
   for (const shot of shots) {
-    if (time < shot.seconds) return shotPose(shot, reduced ? .5 : time / shot.seconds, pose)
+    if (time < shot.seconds) return shotPose(shot, reduced ? stillProgress(shot) : time / shot.seconds, pose)
     time -= shot.seconds
   }
 }
@@ -120,12 +185,12 @@ export function shotPose(shot, progress, pose) {
     pose.x = start.x + offset * pose.speed * Math.sin(pose.heading)
     pose.z = start.z - offset * pose.speed * Math.cos(pose.heading)
   }
-  const time = (shot.start ?? 0) + progress * shot.seconds
+  const time = shot.orbit != null ? offset : (shot.start ?? 0) + progress * shot.seconds
   // Leave time for the chase camera to turn towards the river and
   // let the last pulse die away before the welcome.
   const phase = shot.orbit == null ? progress : (progress - .16) / .68
   const pulse = shot.radio && phase >= 0 && phase < 1 ? phase * 3 : undefined
-  return { shot, progress, time, offset, pulse, focus: shot.follow?.focus(time) }
+  return { shot, progress, time, offset, pulse, focus: shot.follow?.focus(time, pose) }
 }
 
 // Broadcast from the lead plane, then echo the same signal upriver.

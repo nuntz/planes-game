@@ -461,7 +461,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.waitForSelector('.title [data-continue]')
   }
   await checkContinue(page, load, draw, read)
-  for (const chapter of [0, 1, 2]) {
+  for (const chapter of [0, 1, 2, 3]) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await checkScene(chapter)
   }
@@ -541,7 +541,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
 // opening and make a direct jump to the controls look like a passing test.
 async function checkContinue(page, load, draw, read) {
   await page.setViewportSize({ width: 640, height: 360 })
-  for (const chapter of [0, 1, 2]) {
+  for (const chapter of [0, 1, 2, 3]) {
     const completed = JSON.stringify({ records: records(chapter * 6), flight: null, tourIntros: seenBefore(chapter) })
     for (const device of ['mouse', 'keyboard', 'touch', 'gamepad']) {
       for (const main of [false, true]) {

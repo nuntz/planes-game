@@ -107,7 +107,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   challengers.add(...traffic.course)
   scene.add(challengers)
   const formation = flyover(scene)
-  const actors = { formation, roundup: traffic.roundup }
+  const actors = { formation, roundup: traffic.roundup, leader: traffic.leader }
   const photos = photoPlanes(scene)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)

@@ -6,7 +6,7 @@ import './home.css'
 import './freeFlight.css'
 import './tour.css'
 import { phaseCall, signal } from './objectives.js'
-import { chapterOpening, openings, openingShot, shotPose } from './openings.js'
+import { chapterOpening, openings, openingShot, openingHold } from './openings.js'
 import { chapters, chapterFlights, runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
@@ -475,6 +475,8 @@ function towerCall(region, line) {
   return tr('{region} tower', { region: tr(region.name) }) + ' · ' + tr(line)
 }
 
+const useRouteSky = shot => shot.routeSky || shot.rainFront
+
 // Only the disposable pose is passed to the renderer (gear, traffic, etc.).
 // A manual viewing keeps even the Tour panel and its scroll position alive.
 function playOpening(replay) {
@@ -483,9 +485,9 @@ function playOpening(replay) {
   const light = replay ? conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft)) : sky
   const shots = openings[chapter]
   opening = { shots, pose, light, replay, time: 0 }
-  // The river and squadron are in the route's morning showers. Cut back
-  // to the pilot's actual sky for the run-in, including on a manual replay.
-  if (shots.some(shot => shot.rainFront)) {
+  // Stage the river and lagoon in their route weather. Cut back to
+  // the pilot's actual sky for the run-in, including on a manual replay.
+  if (shots.some(useRouteSky)) {
     const front = { ...save }
     tourSky(front, pose.id)
     opening.front = conditions(front)
@@ -506,12 +508,9 @@ function finishOpening(cancel = false) {
   const o = opening
   clear()
   if (!cancel && !o.replay && !o.hold) {
-    const shot = o.shots.at(-1)
-    // A skip can arrive before the last shot has ever been rendered.
-    if (o.frame?.shot !== shot) {
-      o.frame = shotPose(shot, view.reducedMotion.matches ? .5 : 1, o.pose)
-      painted = false
-    }
+    const frame = openingHold(o, view.reducedMotion.matches)
+    if (frame !== o.frame) painted = false
+    o.frame = frame
     o.hold = true
     $('opening').classList.add('waiting')
     const region = missions[s.id].region
@@ -560,7 +559,7 @@ function drawOpening(t, dt) {
     }
   }
   const range = o.frame.shot.rainFront
-  const light = range ? o.front : o.light
+  const light = useRouteSky(o.frame.shot) ? o.front : o.light
   if (range) light.visibility = mix(range[0], range[1], o.frame.progress)
   // Leave the last canvas untouched. A resize redraws that same frozen pose.
   if (!painted || (!o.hold && !still)) {
