@@ -7,7 +7,8 @@ import { airplane } from '../src/planes.js'
 import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
 import { conditions } from '../src/weather.js'
-import { chapters, chapterState, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
+import { chapters, chapterState, closings, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
+import { tourPanel, tourResult } from '../src/tourUI.js'
 import { courseFor, missions, regions } from '../src/world.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
@@ -51,9 +52,38 @@ test('a replayable flight does not reveal a chapter until every earlier flight i
   assert.equal(nextFlight(records).id, 31)
 })
 
-test('each chapter has a translated title, story and radio message', () => {
+test('every chapter has a translated title, opening, closing and six calls, with the runway ending last', () => {
   assert.equal(chapters.length, regions.length)
-  for (const key of [...chapters.flat(), ending]) assert.ok(fr[key] && es[key], key)
+  assert.equal(closings.length, chapters.length)
+  assert.equal(closings.at(-1), ending)
+  for (const key of [...chapters.flat(), ...closings]) assert.ok(fr[key] && es[key], key)
+  for (const lang of [null, fr, es]) {
+    const story = [...chapters.map(c => c[1]), ...closings]
+    assert.equal(new Set(story.map(line => lang ? lang[line] : line)).size, story.length)
+  }
+})
+
+test('a fully recorded final chapter stays hidden behind an earlier gap', () => {
+  const records = Object.fromEntries(missions.slice(48).map(m => [m.id, { stars: 1 }]))
+  const locked = tourPanel(launch(0), { records }, { region: 8, mode: 'tour' })
+  assert.match(locked, /Finish chapter 8/)
+  assert.ok(!locked.includes(chapters[8][1]) && !locked.includes(ending))
+})
+
+test('even the first flight can close a chapter without previewing the next flight', () => {
+  const records = {}
+  for (const { id } of regions) {
+    const [first, ...rest] = chapterState(records, id).flights
+    for (const m of rest) records[m.id] = { stars: 1 }
+    const s = launch(first.id)
+    records[first.id] = score(s)
+    const html = tourResult(s, { records }, records[first.id])
+    assert.ok(html.includes(closings[id]))
+    assert.match(html, /Chapter complete[\s\S]*Continue/)
+    assert.doesNotMatch(html, /Next flight/)
+    const next = nextFlight(records)
+    if (next) assert.ok(!html.includes(next.name))
+  }
 })
 
 test('pasted links use the same validated course, target and flight mode as direct links', () => {

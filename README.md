@@ -352,7 +352,9 @@ Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned
 
 ## Tour and Challenges
 
-The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane, set the sky when available and press **Start flight**. Each first finish earns a different aircraft. **Next flight** uses the new aircraft if it has an engine. The hangar lets you preview locked planes, return to the Tour or switch to an eligible plane midair.
+The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane, set the sky when available and press **Start flight**. On the first flight of a chapter, its opening appears once. Choose **Continue** to launch.
+
+Each first finish earns a different aircraft. **Next flight** uses the new aircraft if it has an engine. On **Chapter complete**, read the closing and choose **Continue** to return to the Tour. Select a completed chapter to reread both parts. The hangar lets you preview locked planes, return to the Tour or switch to an eligible plane midair.
 
 Tour flights, time attack, deliveries, Flyby Run and challenge links need an engine. If your current or newly earned aircraft is a glider, Bluebird, the starting twin prop, flies in its place. Flight school always uses Firefly. Older glider attempts in powered events resume in Free flight. Your stars, times and ghosts stay intact.
 

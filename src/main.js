@@ -6,7 +6,7 @@ import './home.css'
 import './freeFlight.css'
 import './tour.css'
 import { phaseCall, signal } from './objectives.js'
-import { runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
+import { chapterFlights, runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
 import { summary, titleFlight } from './home.js'
@@ -315,12 +315,7 @@ function open(name, index) {
       draft = flightSetup(name, index)
       mainOrigin = name
     }
-    if (name === 'tour' && draft.region === nextFlight(save.records)?.region.id
-      && !save.tourIntros?.includes(draft.region)) {
-      name = 'intro'
-      index = draft.region
-    }
-  } else if (!['hangar', 'album', 'flightSky', 'paste'].includes(name)) draft = null
+  } else if (!['hangar', 'album', 'flightSky', 'paste', 'intro'].includes(name)) draft = null
   if (name === 'hangar') {
     if (draft) index ??= draft.plane
     else {
@@ -431,6 +426,8 @@ function tourSky(setup, id) {
 }
 function start(id, plane = s.plane, target) {
   if (!target && !openFlight(save.records, id)) return open('tour')
+  if (panel === 'tour' && id === chapterFlights[draft.region][0].id && !save.tourIntros?.includes(draft.region))
+    return open('intro', draft.region)
   if (draft && missions[id].hour == null) applySky()
   if (panel === 'challenges') save.pace = draft.pace
   $('toast').textContent = ''
@@ -710,7 +707,7 @@ document.addEventListener('click', (e) => {
   if ('intro' in data) {
     save.tourIntros ??= []
     save.tourIntros.push(selection)
-    return open('tour')
+    return start(chapterFlights[selection][0].id, draft.plane)
   }
   if ('ending' in data) {
     delete s.ending
@@ -974,7 +971,7 @@ document.addEventListener('click', (e) => {
   }
   if ('next' in data) {
     const next = nextFlight(save.records)
-    if (next.region !== missions[s.id].region) return open('tour')
+    if (next?.region !== missions[s.id].region) return open('tour')
     start(next.id, s.id + 3)
   }
 })
@@ -1197,7 +1194,7 @@ function togglePause(back = true) {
   if (panel === 'modeChange') return finishModeChange(false)
   if (panel === 'free' && draft.fromHangar) return returnToHangar()
   if (parentMenu) return open(parentMenu)
-  if (panel === 'intro' || panel === 'ending') return $('overlay').querySelector('.primary').click()
+  if (panel === 'ending') return $('overlay').querySelector('.primary').click()
   if (panel === 'main') return open('title')
   if (mainOrigin) return open(backPanel())
   if (back && (panel === 'tuning' || (panel === 'pause' && selection !== 'flight')))

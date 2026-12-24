@@ -10,7 +10,7 @@ import { modeHeader, modeFooter, skyLabel, inProgress, replaces, powerNotice, pr
 import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
 import { racePlace, thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost, replayRecord } from './racing.js'
-import { chapters, chapterState, chapterFlights, ending, nextFlight, starCount, tourPosition } from './tour.js'
+import { chapters, chapterState, chapterFlights, closings, ending, nextFlight, starCount, tourPosition } from './tour.js'
 
 const number = i => String(i + 1).padStart(2, '0')
 const chapterLabel = i => tr('Chapter {n}', { n: i + 1 }) + ' · ' + tr(regions[i].name)
@@ -63,10 +63,10 @@ export function tourResult(s, save, result) {
     <div id="showroom"></div><h2>${tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name })}</h2>
     <p>${tr(m.name)} · ${stars(result.stars)}${m.figures || m.style ? '' : ' · ' + raceTime(result.time)}${s.unranked ? ' · ' + tr('Unranked') : ''}</p>
     ${objectiveResult(s)}
-    ${next.region === m.region ? `<p>${tr(next.type)} · “${call(next)}”</p>` : ''}
+    ${complete ? `<p>${tr(closings[i])}</p>` : next.region === m.region ? `<p>${tr(next.type)} · “${call(next)}”</p>` : ''}
     ${powerNotice(fleet[s.id + 3].glider)}
-    <button class="primary" data-next>${tr('Next flight')} · ${tr(next.name)} ${icon('arrow')}</button>
-    <div class="pair"><button class="secondary" data-panel="tour">${tr('Tour')}</button>
+    <button class="primary" data-next>${complete ? tr('Continue') : tr('Next flight') + ' · ' + tr(next.name)} ${icon('arrow')}</button>
+    <div class="pair">${complete ? '' : `<button class="secondary" data-panel="tour">${tr('Tour')}</button>`}
     <button class="secondary" data-attack="${m.id}">${tr('Challenges')}</button></div>
     ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
   </div>`
@@ -141,12 +141,13 @@ function statusIcon(status) {
 
 function chapterDetails(s, save, draft, next) {
   const i = draft.region
-  const { reached, flights } = chapterState(save.records, i)
+  const { reached, complete, flights } = chapterState(save.records, i)
   const active = i === next?.region.id
   const story = reached ? tr(chapters[i][1]) : tr('Finish chapter {n} to open this part of the story.', { n: i })
   return `<article class="chapterStory">
     <h2>${reached ? title(i) : tr(regions[i].name)}</h2>
     <p>${story}</p>
+    ${reached && complete ? `<p>${tr(closings[i])}</p>` : ''}
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]
       if ((!reached || i >= 7 && next && m.id > next.id) && !done) return ''

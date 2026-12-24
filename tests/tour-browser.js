@@ -3,7 +3,9 @@ import { mkdir } from 'node:fs/promises'
 import { storageKey } from '../src/backup.js'
 import { launch, advance } from '../src/flight.js'
 import { ghostKey, goldTime, modelFor, recordPose } from '../src/racing.js'
-import { chapters, ending } from '../src/tour.js'
+import { chapters, closings, ending } from '../src/tour.js'
+import { fr } from '../src/fr.js'
+import { es } from '../src/es.js'
 import { missions } from '../src/world.js'
 import { control } from './pilot.js'
 
@@ -24,6 +26,7 @@ const records = count => Object.fromEntries(missions.slice(0, count).map(m => [m
 
 export default async function tour(page) {
   page.setDefaultTimeout(90000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const folder = 'node_modules/.cache/planes-check/tour'
   await mkdir(folder, { recursive: true })
   const desktop = { width: 1440, height: 900 }, phone = { width: 390, height: 844 }
@@ -71,7 +74,7 @@ export default async function tour(page) {
   }, storageKey)
   async function seed(state, key = 'm') {
     await page.evaluate(save => { sessionStorage.tourTest = JSON.stringify(save) }, {
-      audio: false, courier: { coins: 340, completed: 8 }, ...state,
+      audio: false, quality: 'low', courier: { coins: 340, completed: 8 }, ...state,
     })
     await page.reload()
     await visible('.title')
@@ -81,9 +84,12 @@ export default async function tour(page) {
   }
 
   await press('m')
-  await click('[data-intro]')
+  await visible('.tour')
+  const story = () => page.locator('.chapterStory p').allTextContents()
+  assert.deepEqual(await story(), [chapters[0][1]])
+  assert.equal((await read()).tourIntros, undefined)
   assert.equal(await page.locator('.chapters .locked').count(), 8)
-  assert.ok(await page.isHidden('.tour footer'))
+  assert.ok(await page.isVisible('.tour footer .keyboardHint'))
   assert.ok(await page.isHidden('.tour [data-attack]'))
   assert.equal(await page.getByRole('button', { name: /Sunset Keys.*Locked/ }).count(), 1)
   assert.equal(await page.locator('.flightRows .locked').count(), 5)
@@ -94,33 +100,81 @@ export default async function tour(page) {
   assert.equal(await page.locator('[data-launch]').count(), 0)
   await press('ArrowUp')
   await press('Enter')
+  await visible('[data-intro]:focus')
+  assert.equal(await text('.intro p'), chapters[0][1])
+  await press('Enter')
   await visible('#launch')
+  assert.deepEqual((await read()).tourIntros, [0])
   await press('h')
   await click('[data-select="55"]')
   await click('.hangar [data-panel=tour]')
   await visible('[data-launch="0"]')
   assert.equal((await read()).flight.id, 0)
+  await click('[data-launch="0"]')
+  await visible('#launch')
+  assert.deepEqual((await read()).tourIntros, [0])
 
   await seed({ flight: approach(0), records: {}, tourIntros: [0] }, 'Enter')
   await visible('[data-next]')
+  assert.match(await text('[data-next]'), /Next flight · Bay Patrol/)
+  assert.ok((await text('.complete')).includes(chapters[0][3]))
+  assert.ok(!(await text('.complete')).includes(closings[0]))
   assert.ok((await read()).records[0].stars > 0)
   await click('.complete [data-panel=tour]')
   await visible('[data-launch="1"]')
   await seed({ flight: approach(5), records: records(5), tourIntros: [0] }, 'Enter')
   await visible('.complete')
   assert.match(await text('.complete h1'), /chapter complete/i)
+  assert.equal((await text('.complete .primary')).trim(), 'Continue')
+  assert.ok((await text('.complete')).includes(closings[0]))
+  assert.doesNotMatch(await text('.complete'), /Trade Winds|Next flight/i)
+  await capture('chapter-complete')
   await click('[data-next]')
-  await visible('.intro')
-  assert.match(await text('.intro h1'), /trade winds/i)
-  await click('[data-intro]')
   await visible('[data-launch="6"]')
-  await seed({ records: records(21), visited: [0, 1, 2, 4, 7], tourIntros: [0, 1, 2] })
-  await click('[data-choice=tour]')
-  await visible('.intro')
-  assert.equal(await text('.intro p'), chapters[3][1])
+  assert.deepEqual(await story(), [chapters[1][1]])
+  await click('[data-chapter="0"]')
+  assert.deepEqual(await story(), [chapters[0][1], closings[0]])
+  await click('.chapters [data-chapter="1"]')
+  await click('[data-panel=flightSky]')
+  await click('[data-hour="0"]')
+  await click('.flightSky .primary')
+  await click('[data-launch="6"]')
+  assert.equal(await text('.intro p'), chapters[1][1])
+  assert.equal((await read()).flight, null)
+  await press('Escape')
+  await visible('[data-launch="6"]')
+  assert.deepEqual((await read()).tourIntros, [0])
+  await click('[data-launch="6"]')
   await capture('intro')
   await click('[data-intro]')
+  await visible('#launch')
+  const launched = await read()
+  assert.equal(launched.flight.id, 6)
+  assert.equal(launched.flight.plane, 8)
+  assert.equal(launched.dayTime, 0)
+  assert.deepEqual(launched.tourIntros, [0, 1])
+
+  // An existing save has already seen the card, even if it never launched.
+  await seed({ records: records(6), tourIntros: [0, 1] })
+  await click('[data-choice=tour]')
+  await click('[data-launch="6"]')
+  await visible('#launch')
+  assert.deepEqual((await read()).tourIntros, [0, 1])
+
+  // Even a gap before the sixth flight can be the last record in the Tour.
+  const gap = records(54)
+  delete gap[0]
+  await seed({ records: gap, flight: approach(0) }, 'Enter')
+  await visible('.complete')
+  assert.ok((await text('.complete')).includes(closings[0]))
+  await click('[data-next]')
+  await visible('.tour')
+  assert.deepEqual(await story(), [chapters[8][1], ending])
+
+  await seed({ records: records(21), visited: [0, 1, 2, 4, 7], tourIntros: [0, 1, 2] })
+  await click('[data-choice=tour]')
   await visible('[data-launch="21"]')
+  assert.deepEqual(await story(), [chapters[3][1]])
   assert.doesNotMatch(await text('.tour'), /★|Gold time|Ghost/)
   await capture('tour')
   await page.setViewportSize({ width: 768, height: 1024 })
@@ -134,6 +188,8 @@ export default async function tour(page) {
   await click('[data-hour="0"]')
   await click('.flightSky .primary')
   await click('[data-launch]')
+  await visible('#launch')
+  assert.deepEqual((await read()).tourIntros, [0, 1, 2])
   assert.equal((await read()).flight.plane, 2)
   assert.equal((await read()).dayTime, 0)
   await click('nav [data-panel=tour]')
@@ -148,7 +204,6 @@ export default async function tour(page) {
     { key: ghostKey(2), frames: airshow.trace.frames, time: airshow.time })
   await seed({ records: past, flybyBest: 1240, flybyBestStreak: 4 })
   await click('[data-choice=tour]')
-  await click('[data-intro]')
   await visible('[data-launch="4"]')
   await click('[data-attack]')
   await click('[data-race="2"]')
@@ -197,7 +252,7 @@ export default async function tour(page) {
   await click('.chapters [data-chapter="5"]')
   assert.match(await text('.chapters [data-chapter="5"]'), /Locked[\s\S]*1 \/ 6/)
   assert.match(await text('.chapterStory'), /Finish chapter 5 to open this part of the story/)
-  for (const line of chapters[5]) assert.ok(!(await text('.tour')).includes(line))
+  for (const line of [...chapters[5], closings[5]]) assert.ok(!(await text('.tour')).includes(line))
   assert.equal(await page.locator('.intro, .radio').count(), 0)
   assert.equal(await page.locator('.flightRows .cleared').count(), 1)
   assert.equal(await page.locator('.flightRows .flightRow').count(), 1)
@@ -209,9 +264,8 @@ export default async function tour(page) {
   await capture('replay-unreached', '.timeAttack')
   await seed({ records: records(31) })
   await click('[data-choice=tour]')
-  assert.equal(await text('.intro p'), chapters[5][1])
-  await click('[data-intro]')
   await visible('[data-launch="31"]')
+  assert.deepEqual(await story(), [chapters[5][1]])
 
   for (const language of ['en', 'fr', 'es']) {
     for (const count of [1, 5, 9]) {
@@ -271,7 +325,9 @@ export default async function tour(page) {
   await capture('ending')
   await click('[data-ending]')
   assert.match(await text('.complete h1'), /tour complete/i)
+  assert.ok(!(await text('.complete')).includes(ending))
   await click('.complete [data-panel=tour]')
+  assert.deepEqual(await story(), [chapters[8][1], ending])
   assert.equal(await page.locator('.chapters .cleared').count(), 9)
   assert.equal(await page.locator('[data-launch]').count(), 0)
 
@@ -284,13 +340,24 @@ export default async function tour(page) {
   await visible('.main')
 
   await page.setViewportSize(phone)
-  for (const language of ['fr', 'es']) {
-    await seed({ records: records(51), language })
-    await press('ArrowDown')
-    await press('Enter')
-    assert.ok(await page.isVisible('[data-intro]'), language + ' ' + await text('#overlay'))
-    await fit()
+  for (const [language, lang] of Object.entries({ fr, es })) {
+    await seed({ records: records(11), flight: approach(11), language }, 'Enter')
+    await visible('.complete')
+    assert.ok((await text('.complete')).includes(lang[closings[1]]))
+    assert.equal((await text('.complete .primary')).trim(), lang.Continue)
+    await capture('chapter-complete-' + language)
+    await page.setViewportSize(phone)
+    await page.tap('[data-next]')
+    assert.deepEqual(await story(), [lang[chapters[2][1]]])
+    await page.tap('[data-launch="12"]')
+    assert.equal(await text('.intro p'), lang[chapters[2][1]])
+    await capture('intro-' + language)
+    await page.setViewportSize(phone)
     await page.tap('[data-intro]')
+    assert.equal((await read()).flight.id, 12)
+
+    await seed({ records: records(51), language })
+    await page.tap('[data-choice=tour]')
     await fit()
     assert.ok(await page.isHidden('.tour footer'))
     const launchBox = await page.locator('.flightDetail .primary').boundingBox()

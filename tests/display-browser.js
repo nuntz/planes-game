@@ -124,9 +124,10 @@ try {
     for (const m of missions) {
       if (m.id) {
         await click('[data-next]')
-        if ((await state()).panel === 'intro') {
-          await click('[data-intro]')
+        if (m.id % 6 === 0) {
+          assert.equal((await state()).panel, 'tour')
           await click('[data-launch="' + m.id + '"]')
+          await click('[data-intro]')
         }
       }
       assert.equal((await state()).s.id, m.id)
@@ -175,7 +176,7 @@ try {
     const records = Object.fromEntries(missions.slice(0, replay ? 54 : id).map(m => [m.id, { stars: 1 }]))
     if (replay) records[53] = { stars: 3, courseVersion: 2, time: 225, model: 7 }
     await page.evaluate(seed => window.loadFlight(seed), {
-      audio: false, quality: 'low', skyVersion, language, records, tourIntros: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      audio: false, quality: 'low', skyVersion, language, records, tourIntros: [],
     })
     await page.waitForSelector('.title')
     await press('m')
@@ -185,6 +186,7 @@ try {
       await click('[data-race="53"]')
     }
     await click('[data-launch="' + id + '"]')
+    if (!replay && id % 6 === 0) await click('[data-intro]')
     await press('Enter')
     await page.waitForFunction(id => window.flight().s.id === id && !window.flight().ready, id)
     await page.evaluate(() => new Promise(requestAnimationFrame))

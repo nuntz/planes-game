@@ -128,8 +128,6 @@ export default async function inputs(page, shot) {
   await button(0)
   assert.equal(await page.locator('#overlay').isVisible(), false)
   await button(14)
-  assert.ok(await page.locator('.intro .primary:focus').count())
-  await button(0)
   assert.ok(await page.locator('.tour [data-chapter="0"]:focus').count())
   assert.ok(await page.isVisible('.tour footer .padHint'))
   await button(13)

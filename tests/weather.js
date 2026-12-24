@@ -1,7 +1,7 @@
 import { continueFlight, reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, freeFlight } from '../src/flight.js'
-import { fields, flightSurface } from '../src/world.js'
+import { fields, flightSurface, missions } from '../src/world.js'
 import { dayLength, weatherLength, forecast, conditions, windExposure } from '../src/weather.js'
 
 export default async function weather(page, shot) {
@@ -94,10 +94,11 @@ export default async function weather(page, shot) {
     }, { key, id })
     await reloadFlight(page)
     await page.keyboard.press('m')
-    await press(page.locator('[data-intro]'))
     await press(page.locator(`[data-launch="${id}"]`))
+    await press(page.locator('[data-intro]'))
     await page.waitForSelector(`#weather:text("${name}")`)
-    await page.waitForSelector(id === 12 ? '#hint:text("Kingfisher River")' : '#hint:text("Pause → Weather")')
+    // Both routes keep their navigation objective visible in bad weather.
+    await page.waitForSelector(`#hint:text("${missions[id].description}")`)
     await check('mission-' + name)
   }
   await choose('Clear')

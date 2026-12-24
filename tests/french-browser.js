@@ -98,7 +98,6 @@ export default async function french(page, shot) {
   await pause()
   await click('[data-panel=main]')
   await click('[data-choice=tour]')
-  await click('[data-intro]')
   await checkPanel('tour')
   assert.equal(await text('.chapters [data-chapter="0"] small'), 'Baie d’Azur')
   await shot('fr-tour')

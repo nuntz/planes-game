@@ -90,7 +90,7 @@ try {
     }
     await page.evaluate(seed => { sessionStorage.seed = JSON.stringify(seed) }, {
       audio: false, quality: 'low', skyVersion, records, flight,
-      weatherTime: weatherStart(missionWeather[n] || 'Clear'), tourIntros: [0,1,2,3,4],
+      weatherTime: weatherStart(missionWeather[n] || 'Clear'),
     })
     await page.reload()
     console.log('loaded', id)
@@ -104,6 +104,7 @@ try {
       await press('m')
       await page.click('[data-choice=tour]')
       await page.click('[data-launch="' + id + '"]')
+      if (id % 6 === 0) await page.click('[data-intro]')
       await page.waitForSelector('#launch')
       await press('Enter')
     }

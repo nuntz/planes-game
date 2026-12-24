@@ -1,4 +1,4 @@
-import { openFlight } from './tour.js'
+import { openFlight, runwayEnding } from './tour.js'
 import { stars } from './stars.js'
 import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult, objectiveResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
@@ -405,7 +405,9 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
         : delta > 0
           ? tr('+{time} s from best', { time: decimal(delta, 2) })
           : tr('Matched best')
-    html = earned && !s.attack && !s.targetTime && !finale ? tourResult(s, save, result) :
+    // An older save can fill its last gap on any flight. Only the runway
+    // ending has already shown the closing before this result.
+    html = earned && !s.attack && !s.targetTime && !runwayEnding(s, save.records) ? tourResult(s, save, result) :
       head(
         finale
           ? 'Tour complete'

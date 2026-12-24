@@ -11,7 +11,7 @@ import { lessonKey } from '../src/schoolUI.js'
 import { lowPassGate } from '../src/contracts.js'
 import { ashBanks, guidePose, lineCeiling, revealDuration, beginPhase, linePoint, phaseCall, signal, skim } from '../src/objectives.js'
 import { missionWeather, pinnedSky, tickWeather, weatherStart } from '../src/weather.js'
-import { chapters } from '../src/tour.js'
+import { chapters, closings } from '../src/tour.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
 import { control } from './pilot.js'
@@ -179,6 +179,11 @@ test('both catalogues cover story prompts and the intro and preview leave the si
       })]) assert.ok(lang[key], key)
   }
   assert.doesNotMatch(chapters[2].join(' '), /silver/i)
+  assert.match(closings[2], /silver plane/i)
+  assert.match(closings[3], /Caldera/)
+  assert.doesNotMatch(chapters[4][1], /Caldera|ash|eruption/i)
+  assert.match(closings[4], /airshow is called off/i)
+  assert.doesNotMatch(chapters[5][1], /airshow/i)
 })
 
 test('the eruption holds the aircraft, survives a checkpoint and changes the world only on completion', () => {

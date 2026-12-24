@@ -52,8 +52,8 @@ export default async function school(page, shot) {
   await page.waitForSelector('.title')
   await key.press('m')
   await page.click('[data-choice=tour]')
-  await page.click('[data-intro]')
   await page.click('[data-launch="0"]')
+  await page.click('[data-intro]')
   await page.waitForSelector('#school')
   if (touch) {
     await page.setViewportSize({ width: 390, height: 844 })

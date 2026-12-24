@@ -129,8 +129,8 @@ export default async function exploration(page, shot) {
   await press('.album .primary')
   await shot('rainbow-trails')
   await page.keyboard.press('m')
-  await press('[data-intro]')
   await press('[data-launch="0"]')
+  await press('[data-intro]')
   await page.waitForSelector('#title:text("First Flight")')
   assert.equal(await page.locator('#album').isVisible(), false)
 }

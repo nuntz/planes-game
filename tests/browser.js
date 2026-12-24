@@ -8,7 +8,6 @@ export default async function (p, shot) {
   await p.click('[data-select="1"]')
   await p.click('[data-plane="1"]')
   await p.keyboard.press('m')
-  await p.click('[data-intro]')
   await shot('tour')
   await p.click('[data-chapter="4"]')
   assert.equal(await p.locator('[data-launch]').count(), 0)
@@ -21,6 +20,7 @@ export default async function (p, shot) {
   await p.click('.pause [data-panel="main"]')
   await p.click('[data-choice=tour]')
   await p.click('[data-launch="0"]')
+  await p.click('[data-intro]')
   // The simulation advances at most 200 ms per frame. Keep the flight to
   // the first ring affordable on SwiftShader, as in the delivery check.
   const desktop = p.viewportSize()

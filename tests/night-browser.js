@@ -64,7 +64,7 @@ try {
     const records = Object.fromEntries(missions.slice(0,id).map(m => [m.id, {stars:1, courseVersion:m.courseVersion}]))
     if (arg === 'legacy') records[34] = {stars:2, courseVersion:2, model:7, time:170}
     const seed = { audio:false, quality:'low', skyVersion, dayTime:400, weatherTime:0, records,
-      flight:launch(-1), tourIntros:[0,1,2,3,4,5,6], supplyPath:arg === 'legacy' ? undefined : path }
+      flight:launch(-1), supplyPath:arg === 'legacy' ? undefined : path }
     if (arg === 'race') records[35] = {stars:1, courseVersion:2, model:7, time:190}
     if (Number(arg) === 35 && path) {
       await page.click('[data-next]')
@@ -90,6 +90,7 @@ try {
           await page.click('[data-chapter="5"]')
         }
         await page.click('[data-launch="' + id + '"]')
+        if (id % 6 === 0) await page.click('[data-intro]')
       }
     }
     const start = await state()
