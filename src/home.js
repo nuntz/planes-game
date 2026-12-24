@@ -173,17 +173,17 @@ export function profile(save, stars = starCount(save.records)) {
     <span>${ownedPlanes(save)}</span><span aria-label="${tr('Stars')}">★ ${stars}</span></div>`
 }
 
-export function modeFooter(mode, shortcut = false) {
+export function modeFooter(mode, shortcut = false, canChangeRegion = false) {
   const move = mode === 'tour' ? 'Choose chapter' : mode === 'challenges' ? 'Choose flight' : 'Move focus'
   const selectAction = mode === 'free' ? 'Fly · Select' : 'Select'
   const keys = (select, back) =>
-    (mode === 'free' || mode === 'challenges' ? `<kbd>← →</kbd>${tr(mode === 'free' ? 'Change option' : 'Region')}` : '') +
+    (mode === 'free' || canChangeRegion ? `<kbd>← →</kbd>${tr(mode === 'free' ? 'Change option' : 'Region')}` : '') +
     `<kbd>↑ ↓</kbd>${tr(move)}<kbd>${select}</kbd>${tr(selectAction)}
     <kbd>${back}</kbd>${tr(shortcut ? 'Back' : 'Main menu')}`
   return `<footer>
     <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
     <span class="padHint">${keys('A / ×', 'B / ○')}</span>
-    ${mode === 'tour' || mode === 'deliveries' ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
+    ${['tour', 'deliveries', 'challenges'].includes(mode) ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
     <span class="touchHint">${tr('Tap to select')}</span>`}
   </footer>`
 }
@@ -197,7 +197,7 @@ export function modeHeader(save, title, progress = '', back = 'main') {
   return `<header>
     ${backButton(back)}
     <h1>${tr(title)}</h1>${progress && `<span>${progress}</span>`}
-    ${title === 'Tour' || title === 'Courier' ? '' : profile(save)}
+    ${['Tour', 'Courier', 'Challenges'].includes(title) ? '' : profile(save)}
   </header>`
 }
 

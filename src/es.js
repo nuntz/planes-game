@@ -193,7 +193,6 @@ export const es = {
   "Ghost": "Fantasma",
   "gold times": "tiempos de oro",
   "Time attack": "Contrarreloj",
-  "Flights finished in the Tour": "Vuelos completados en la Gira",
   "Finish in the Tour": "Completa en la Gira",
   "Follow the club’s story through nine chapters. Earn a plane on each flight.": "Sigue la historia del club en nueve capítulos. Gana un avión en cada vuelo.",
   "runways": "pistas",

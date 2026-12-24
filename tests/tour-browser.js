@@ -44,12 +44,12 @@ export default async function tour(page) {
       await page.setViewportSize(size)
       const path = folder + '/' + name + '-' + size.width + 'x' + size.height
       await fit()
-      if (name.startsWith('regions-')) {
+      if (await page.isVisible('.regionTabs')) {
         const grid = await page.locator('.regionTabs').evaluate(el => ({
           columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
           widths: [...el.children].map(button => button.offsetWidth),
         }))
-        assert.equal(grid.columns, size === phone ? 2 : 3)
+        assert.equal(grid.columns, size === phone || [2, 4].includes(grid.widths.length) ? 2 : 3)
         assert.ok(Math.max(...grid.widths) - Math.min(...grid.widths) <= 1)
       }
       await page.locator('#overlay').evaluate(el => { el.scrollTop = 0 })
@@ -162,6 +162,8 @@ export default async function tour(page) {
   await visible('[data-race="0"]:focus')
   await page.tap('[data-race="4"]')
   assert.equal(await page.locator('[data-launch]').count(), 0)
+  assert.equal(await text('#raceUnlock'), 'Finish in the Tour')
+  assert.equal(await page.locator('.timeAttack .locked[aria-describedby="raceUnlock"]').count(), 2)
   await capture('challenges-locked')
   await click('.flightDetail [data-panel=tour]')
   await visible('[data-launch="4"]')
@@ -219,7 +221,13 @@ export default async function tour(page) {
       await seed({ records: scores, language })
       await click('[data-choice=challenges]')
       const tabs = page.locator('[data-race-region]')
-      assert.equal(await tabs.count(), count)
+      assert.equal(await tabs.count(), count === 1 ? 0 : count)
+      assert.equal((await page.textContent('.challenges .keyboardHint')).includes('← →'), count > 1)
+      if (count === 1) {
+        const region = { en: 'Azure Bay', fr: 'Baie d’Azur', es: 'Bahía Azul' }
+        assert.ok((await page.textContent('.raceHeading')).includes(region[language]))
+      }
+      assert.ok(await page.isHidden('#raceUnlock'))
       const ratings = page.locator('.timeAttack .stars')
       for (let i = 0; i < 3; i++) {
         const row = ratings.nth(i)

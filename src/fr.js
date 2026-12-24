@@ -194,7 +194,6 @@ export const fr = {
   "Ghost": "Fantôme",
   "gold times": "temps d’or",
   "Time attack": "Contre-la-montre",
-  "Flights finished in the Tour": "Vols terminés dans la Tournée",
   "Finish in the Tour": "Finir dans la Tournée",
   "Follow the club’s story through nine chapters. Earn a plane on each flight.": "Suivez l’histoire du club en neuf chapitres. Gagnez un avion à chaque vol.",
   "runways": "pistes",

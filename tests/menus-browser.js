@@ -50,7 +50,7 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    if (mode === 'tour' || mode === 'deliveries') {
+    if (['tour', 'deliveries', 'challenges'].includes(mode)) {
       assert.ok(await screen.locator('header .profile').isHidden())
       assert.ok(await screen.locator('footer').isHidden())
     } else {
@@ -261,15 +261,15 @@ export default async function menus(page, url) {
     await click('[data-choice=' + mode + ']')
     await fullScreen(mode)
     if (mode !== 'school') assert.match(await page.innerText('#overlay'), /Starting replaces your current flight/)
-    if (mode === 'deliveries' || mode === 'challenges') await outline(mode === 'deliveries' ? 'Courier' : 'Challenges')
-    if (mode === 'deliveries') {
+    if (mode === 'deliveries' || mode === 'challenges') {
+      await outline(mode === 'deliveries' ? 'Courier' : 'Challenges')
       assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
       await press('Tab')
       assert.ok(await page.isVisible('footer .keyboardHint'))
       await controller()
       assert.ok(await page.isVisible('footer .padHint'))
-      await page.dispatchEvent('.deliveries', 'pointerdown', { pointerType: 'touch' })
-      assert.ok(await page.isHidden('.deliveries footer'))
+      await page.dispatchEvent('.' + mode, 'pointerdown', { pointerType: 'touch' })
+      assert.ok(await page.isHidden('footer'))
     }
     if (mode === 'school') {
       assert.equal(await page.locator('.school .flightRow').count(), 4)
