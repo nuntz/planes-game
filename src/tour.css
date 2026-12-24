@@ -583,3 +583,35 @@ section.ending {
   .settings .pitch { flex-direction: row; align-items: center }
   .settings .appInfo { justify-content: center }
 }
+
+.chapterStory [data-watch] { min-height: 44px; gap: 8px }
+#opening {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  padding: 0 max(16px, env(safe-area-inset-right)) max(4dvh, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(transparent 61%, #031b36e6);
+  text-align: center;
+  text-shadow: 0 2px 5px #071b38;
+}
+#caption {
+  margin: 0 0 1dvh;
+  max-width: 36em;
+  font-size: clamp(17px, 2.5dvh, 24px);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+#skip {
+  min-height: 44px;
+  color: #dfefff;
+  font-size: 13px;
+  text-shadow: inherit;
+  transform: none;
+}
+@media (max-height: 540px) {
+  #opening { padding-bottom: env(safe-area-inset-bottom); background: linear-gradient(transparent 58%, #031b36ed) }
+  #caption { font-size: 15px; max-width: none; margin: 0 }
+}

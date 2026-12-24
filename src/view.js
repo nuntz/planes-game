@@ -4,6 +4,7 @@ import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
 import { demonstration, revealDuration } from './objectives.js'
 import { smoke } from './deliveries.js'
+import { openingCamera } from './openings.js'
 import { flyover } from './formation.js'
 import { photoPlanes } from './photoPlanes.js'
 import { ringBadges } from './ringSymbols.js'
@@ -256,6 +257,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       pace,
       lookHeight = 0,
       studio,
+      intro,
     },
   ) {
     // Render stills at print resolution without paying the cost in flight.
@@ -312,7 +314,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const example = m?.figures && !m.judged && !ready && !s.done && !s.spin && !s.arc &&
       Math.abs(s.bank) < .3 && Math.abs(s.pitch) < .2 && s.y > 450 &&
       s.time - s.cueStart >= 1.4 && demonstration(s, m).waiting < 0
-    const cinematic = !studio && !crash && (example || reveal || s.phase === 'farewell' || s.phase === 'cargo')
+    const cinematic = !studio && !crash && (intro || example || reveal || s.phase === 'farewell' || s.phase === 'cargo')
     const inside = view === 'Cockpit' && !crash && !cinematic && !curtain
     player.canopy.visible = !inside
     const flip = crash?.pose.flipLevel !== undefined
@@ -328,7 +330,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
         ? s.gear
         : playerGear(s)
     const { altitude, pitch } = gear
-    if (!studio) pose = s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
+    if (!studio) pose = intro || s.parked || s.takeoff ? 0 : mix(pose, ready ? 1 : 0, 1 - Math.exp(-dt * 5))
     const sway = replay || inside || (studio && flightViews[mode] === 'Cockpit') ? 0 : pose
     const idle = reducedMotion.matches ? 0 : sway
     const roll = mix(-gear.bank, -0.215, sway) + idle * Math.sin(t * 0.72) * 0.025
@@ -381,6 +383,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     camera.near = inside ? 0.16 : 0.32
     camera.fov = inside ? 72 : 56 + angle
     if (lens) lens.place(camera, player, gear, s, studio.time)
+    else if (intro) openingCamera(camera, player, gear, s, intro)
     else if (curtain) {
       // A static two-shot leaves the lower third for the last radio call.
       const sign = Math.cos(s.heading), x = s.x - 9.5 * sign
@@ -411,7 +414,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
     }
     sights(lens?.mode === 'Free' ? { ...s, ...camera.position } : s, sky)
-    formation(s, sky, lens?.hidePlane, show, reducedMotion.matches)
+    formation(s, sky, lens?.hidePlane, show, reducedMotion.matches, intro)
     const snow = regions(camera, sky, !reducedMotion.matches)
     bows(camera, sky)
     sunlight.shaftRain.value = s.cell || 0

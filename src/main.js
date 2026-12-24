@@ -6,7 +6,8 @@ import './home.css'
 import './freeFlight.css'
 import './tour.css'
 import { phaseCall, signal } from './objectives.js'
-import { chapterFlights, runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
+import { chapterOpening, openings, openingShot } from './openings.js'
+import { chapters, chapterFlights, runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
 import { summary, titleFlight } from './home.js'
@@ -139,7 +140,7 @@ const recorder = flightRecorder()
 const observe = wildlife()
 const approach = towerRadio()
 let pingAt = 0
-let studio, draft, parentMenu
+let studio, draft, parentMenu, opening
 const hangar = { owned: false, plane: 0 }
 const keys = flightKeys()
 let titleShift = null
@@ -218,7 +219,7 @@ function persist() {
 }
 function syncAudio() {
   // Every screen reached from the main menu keeps its music.
-  const scene = studio || updates.dialog.open ? 'pause' : mainOrigin ? 'main' : panel
+  const scene = studio || updates.dialog.open ? 'pause' : opening ? 'opening' : mainOrigin ? 'main' : panel
   audioMode(save.audio && !document.hidden && document.hasFocus(), save.music, scene)
 }
 function setSound(toggle = false) {
@@ -426,8 +427,8 @@ function tourSky(setup, id) {
 }
 function start(id, plane = s.plane, target) {
   if (!target && !openFlight(save.records, id)) return open('tour')
-  if (panel === 'tour' && id === chapterFlights[draft.region][0].id && !save.tourIntros?.includes(draft.region))
-    return open('intro', draft.region)
+  const intro = panel === 'tour' && chapterOpening(draft.region, id, save.tourIntros)
+  if (intro === 'card') return open('intro', draft.region)
   if (draft && missions[id].hour == null) applySky()
   if (panel === 'challenges') save.pace = draft.pace
   $('toast').textContent = ''
@@ -444,7 +445,72 @@ function start(id, plane = s.plane, target) {
   ghost = paceGhost(id, s.courseVersion)
   ready = true
   orbit = 0
-  open('')
+  if (intro === 'scene') playOpening(false)
+  else open('')
+}
+
+// Only the disposable pose is passed to the renderer (gear, traffic, etc.).
+// A manual viewing keeps even the Tour panel and its scroll position alive.
+function playOpening(replay) {
+  const pose = launch(chapterFlights[draft.region][0].id, draft.plane)
+  const light = conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft))
+  opening = { shots: openings[draft.region], pose, light, replay, time: 0 }
+  if (replay) {
+    clear()
+    syncAudio()
+  } else {
+    // Save the launch at time zero before showing the scene. A reload
+    // resumes there with the chosen aircraft and forecast.
+    save.tourIntros ??= []
+    save.tourIntros.push(draft.region)
+    open('')
+  }
+  $('overlay').hidden = $('hud').hidden = $('world').inert = true
+  allowZoom(false)
+  $('opening').hidden = false
+  $('opening').focus({ preventScroll: true })
+  $('skip').textContent = tr(device === 'touch' ? 'Tap to skip' : device === 'gamepad' ? 'Any button to skip'
+    : device === 'mouse' ? 'Click to skip' : 'Any key to skip')
+  painted = false
+}
+function finishOpening() {
+  const { replay, time } = opening
+  opening = null
+  $('opening').hidden = true
+  $('caption').textContent = ''
+  clear()
+  painted = false
+  syncAudio()
+  if (replay) {
+    allowZoom(true)
+    $('overlay').hidden = false
+    $('overlay').querySelector('[data-watch]').focus({ preventScroll: true })
+  } else {
+    elapsed += time
+    last = null
+    $('hud').hidden = $('world').inert = false
+    focusFlight()
+    go()
+    const region = missions[s.id].region
+    toast(tr('{region} tower', { region: tr(region.name) }) + ' · ' + tr(chapters[region.id][2]), 5000)
+  }
+}
+function drawOpening(t, dt) {
+  const o = opening
+  const still = view.reducedMotion.matches
+  if (o.last != null) o.time += Math.max(0, t - o.last) / 1000
+  o.last = t
+  const intro = openingShot(o.shots, o.time, still, o.pose)
+  if (!intro) return false
+  const { shot } = intro
+  if (!still || !painted || o.shot !== shot) {
+    view.render(o.pose, elapsed + o.time, still ? 0 : dt, o.light, courier.equipped, { intro })
+    if (o.shot !== shot) $('caption').textContent = tr(shot.caption)
+    o.shot = shot
+    painted = true
+  }
+  motor(o.pose, true, o.light, view.soundScene)
+  return true
 }
 function dispatchJob(offer, target) {
   if (!canCarry(poweredPlane(s.plane), offer)) return open('deliveries', offer)
@@ -687,6 +753,7 @@ function backPanel() {
 
 document.addEventListener('click', (e) => {
   if (studio || updates.dialog.contains(e.target)) return
+  if (opening) return finishOpening()
   const b = e.target.closest('button')
   if (panel === 'title' && !b?.dataset.language) return b && 'continue' in b.dataset ? continueFlight() : open('main')
   if (!b) {
@@ -704,6 +771,7 @@ document.addEventListener('click', (e) => {
     if (s.lesson && choice !== 'free') s = save.flight ?? launch(firstUnfinished(), save.plane)
     return open(choice)
   }
+  if ('watch' in data) return playOpening(true)
   if ('intro' in data) {
     save.tourIntros ??= []
     save.tourIntros.push(selection)
@@ -1021,6 +1089,14 @@ addEventListener(
       if (e.repeat && (k === 'Enter' || k === 'Space')) e.preventDefault()
       return
     }
+    if (opening) {
+      e.preventDefault()
+      if (!e.repeat) {
+        useDevice('keyboard')
+        finishOpening()
+      }
+      return
+    }
     if (studio) {
       if (device === 'gamepad') useDevice('keyboard')
       return studio.keydown(e, k)
@@ -1136,6 +1212,10 @@ addEventListener('pointerdown', (e) => {
   wake()
   if (e.pointerType === 'touch') useDevice('touch')
   else if (e.pointerType === 'mouse' && (showsInputHints() || device === 'gamepad')) useDevice('mouse')
+  if (opening) {
+    e.preventDefault()
+    return finishOpening()
+  }
   if (panel || crash) return
   let key = e.target.closest('[data-key]')
   if (key) {
@@ -1254,6 +1334,7 @@ function pollController(t) {
     wake()
   }
   if (device !== 'gamepad') return
+  if (opening) return pad.intent && finishOpening()
   if (studio) return studio.controller(pad)
   const pressed = pad.pressed
   if (panel === 'title') {
@@ -1284,6 +1365,7 @@ function pollController(t) {
 addEventListener('visibilitychange', () => {
   view.sampleFrame(null)
   syncAudio()
+  if (opening) opening.last = null
   if (document.hidden) persist()
 })
 addEventListener('focus', syncAudio)
@@ -1320,13 +1402,25 @@ const flypast = titleFlight()
 const velocity = { x: 0, y: 0, z: 0 }
 addEventListener('resize', () => { painted = false })
 function frame(t) {
-  let dt = clamp((t - last) / 1000, 0, 0.2)
+  let dt = last == null ? 0 : clamp((t - last) / 1000, 0, 0.2)
   last = t
   pollController(t)
-  if (updates.dialog.open) {
+  if (updates.dialog.open || opening && document.hidden) {
+    if (opening) opening.last = null
     view.sampleFrame(null)
     requestAnimationFrame(frame)
     return
+  }
+  if (opening) {
+    if (drawOpening(t, dt)) {
+      requestAnimationFrame(frame)
+      return
+    }
+    finishOpening()
+  }
+  if (last == null) {
+    last = t
+    dt = 0
   }
   view.sampleFrame(panel || studio || document.hidden ? null : t)
   if (studio) {
@@ -1619,6 +1713,7 @@ function frame(t) {
 function offerChallenge() {
   const challenge = parseChallenge(location.hash)
   if (!challenge || studio) return
+  if (opening) finishOpening()
   if (mainOrigin && save.lesson) s = save.lesson
   mainOrigin = ''
   history.replaceState(null, '', location.href.split('#')[0])
@@ -1633,6 +1728,7 @@ addEventListener('popstate', () => {
   // A challenge link typed into this tab also arrives here.
   if (!back || parseChallenge(location.hash)) return
   if (updates.dialog.open) updates.dialog.close()
+  else if (opening) finishOpening()
   else if (studio) studio.close()
   else if (panel === 'title') return history.back()
   else togglePause()

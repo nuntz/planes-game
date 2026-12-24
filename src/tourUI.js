@@ -10,6 +10,7 @@ import { modeHeader, modeFooter, skyLabel, inProgress, replaces, powerNotice, pr
 import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
 import { racePlace, thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost, replayRecord } from './racing.js'
+import { openings } from './openings.js'
 import { chapters, chapterState, chapterFlights, closings, ending, nextFlight, starCount, tourPosition } from './tour.js'
 
 const number = i => String(i + 1).padStart(2, '0')
@@ -147,6 +148,7 @@ function chapterDetails(s, save, draft, next) {
   return `<article class="chapterStory">
     <h2>${reached ? title(i) : tr(regions[i].name)}</h2>
     <p>${story}</p>
+    ${reached && openings[i] ? `<button class="secondary" data-watch>${icon('film')}${tr('Watch intro')}</button>` : ''}
     ${reached && complete ? `<p>${tr(closings[i])}</p>` : ''}
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]

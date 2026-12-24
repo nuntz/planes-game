@@ -167,13 +167,15 @@ export function focusMenu(host, direction) {
     target = host.querySelector('.preview button')
   } else if (current.matches('[data-event]') && direction === 'right') {
     target = host.querySelector('[data-race][aria-current]') ?? host.querySelector('[data-race]')
+  } else if (current.hasAttribute('data-watch') && (direction === 'left' || direction === 'right')) {
+    target = host.querySelector(direction === 'left' ? '[data-chapter][aria-current]' : '.flightDetail button')
   } else if (current.matches('button.flightRow')) {
     const selected = host.querySelector('.regionTabs [aria-pressed=true]')
     if (direction === 'up') target = current.previousElementSibling
     if (direction === 'down') target = current.nextElementSibling
     if (direction === 'left' && current.hasAttribute('data-chapter')) return current
     if (direction === 'left') target = selected?.previousElementSibling ?? host.querySelector('[data-event]')
-    if (direction === 'right') target = selected?.nextElementSibling ?? host.querySelector('.flightDetail button')
+    if (direction === 'right') target = selected?.nextElementSibling ?? host.querySelector('[data-watch], .flightDetail button')
     if (target && !target.getClientRects().length) target = host.querySelector('[data-chapters]')
     if (!target?.matches('button'))
       target = direction === 'up' ? selected ?? host.querySelector('.backMain') : host.querySelector('.flightDetail button')

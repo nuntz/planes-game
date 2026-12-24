@@ -164,13 +164,13 @@ function tone(output, type, level = 0) {
 // All channels, including already scheduled chimes, pass through one fader.
 export function audioMode(on, music, panel) {
   enabled = on
-  const browsing = ['title', 'main', 'free', 'flightSky', 'tour', 'challenges', 'intro', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
+  const browsing = ['title', 'main', 'free', 'flightSky', 'tour', 'challenges', 'intro', 'opening', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
   const finished = ['complete', 'delivered', 'graduate', 'runResult'].includes(panel)
   track = on && music ? (panel === 'ending' ? panel : finished ? 'finish' : browsing ? 'menu' : null) : null
   if (!ctx) return
   output.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.015)
   mixer.music?.play(track)
-  if (!on || panel) quiet()
+  if (!on || panel && panel !== 'opening') quiet()
 }
 
 function quiet() {

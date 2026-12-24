@@ -33,7 +33,10 @@ try {
     const request = window.requestAnimationFrame.bind(window)
     window.renderTimes = []
     window.requestAnimationFrame = (fn) => request((stamp) => {
-      fn(stamp)
+      // Sample the whole opening even if this machine takes longer to
+      // draw ten frames than the duration of the scene.
+      fn(window.openingTime ?? stamp)
+      if (window.openingTime != null) window.openingTime += 1000
       // Ignore the poster paint. Creating a WebGL context here would also
       // override the renderer's own context options during startup.
       if (document.querySelector('#loading:not(.ready)')) return
@@ -51,18 +54,26 @@ try {
   const load = await page.evaluate(() => window.renderTimes[0])
   await page.keyboard.press('Enter')
   await page.waitForSelector('#clock')
-  await page.evaluate(() => { window.renderTimes.length = 0 })
-  await page.waitForFunction(() => window.renderTimes.length >= 16, null, { timeout: 120000, polling: 200 })
-  // Discard five warm-up frames, then measure ten full frame intervals.
-  const times = await page.evaluate(() => window.renderTimes.slice(5, 16))
-  const frames = times.slice(1).map((end, i) => end - times[i])
-
-  assert.deepEqual(errors, [])
-  console.log('Frame intervals (ms)', frames.map(Math.round).join(', '))
-  frames.sort((a, b) => a - b)
+  async function measure(name, warmup) {
+    await page.waitForFunction(n => window.renderTimes.length >= n, warmup + 11, { timeout: 120000, polling: 200 })
+    const times = await page.evaluate(n => window.renderTimes.slice(n, n + 11), warmup)
+    const frames = times.slice(1).map((end, i) => end - times[i])
+    assert.deepEqual(errors, [])
+    console.log(name + ' frame intervals (ms)', frames.map(Math.round).join(', '))
+    frames.sort((a, b) => a - b)
+    budget(name + ' median frame', (frames[4] + frames[5]) / 2, medianLimit, 'ms')
+    budget(name + ' p90 frame', frames[8], p90Limit, 'ms')
+  }
   budget('Cold start to rendered frame', load, 20000, 'ms')
-  budget('High quality median frame', (frames[4] + frames[5]) / 2, medianLimit, 'ms')
-  budget('High quality p90 frame', frames[8], p90Limit, 'ms')
+  await page.evaluate(() => { window.renderTimes.length = 0 })
+  await measure('High quality', 5)
+  await page.keyboard.press('m')
+  await page.locator('[data-watch]').evaluate(button => {
+    window.openingTime = performance.now()
+    window.renderTimes.length = 0
+    button.click()
+  })
+  await measure('Tour opening', 0)
 } finally {
   await browser.close()
 }

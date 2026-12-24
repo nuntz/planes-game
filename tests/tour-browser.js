@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { storageKey } from '../src/backup.js'
 import { launch, advance } from '../src/flight.js'
 import { ghostKey, goldTime, modelFor, recordPose } from '../src/racing.js'
+import { openings } from '../src/openings.js'
 import { chapters, closings, ending } from '../src/tour.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
@@ -99,21 +100,36 @@ export default async function tour(page) {
   assert.match(await text('.chapterStory'), /Finish chapter 1/)
   assert.equal(await page.locator('[data-launch]').count(), 0)
   await press('ArrowUp')
+  await press('ArrowRight')
+  await visible('[data-watch]:focus')
+  await press('ArrowLeft')
+  await visible('[data-chapter="0"]:focus')
   await press('Enter')
-  await visible('[data-intro]:focus')
-  assert.equal(await text('.intro p'), chapters[0][1])
-  await press('Enter')
-  await visible('#launch')
+  await visible('#caption')
+  assert.equal(await text('#caption'), openings[0][0].caption)
+  assert.equal(await text('#skip'), 'Any key to skip')
+  assert.ok(await page.isHidden('#hud'))
+  assert.equal((await read()).flight.time, 0)
+  await press('Escape')
+  await visible('#clock')
+  assert.ok((await text('#toast')).includes(chapters[0][2]))
   assert.deepEqual((await read()).tourIntros, [0])
   await press('h')
   await click('[data-select="55"]')
   await click('.hangar [data-panel=tour]')
   await visible('[data-launch="0"]')
   assert.equal((await read()).flight.id, 0)
+  const checkpoint = await read()
+  await click('[data-watch]')
+  await visible('#caption')
+  await page.tap('#opening')
+  await visible('[data-watch]:focus')
+  assert.deepEqual(await read(), checkpoint)
   await click('[data-launch="0"]')
   await visible('#launch')
   assert.deepEqual((await read()).tourIntros, [0])
 
+  await checkOpening(page, folder, read, desktop, phone)
   await seed({ flight: approach(0), records: {}, tourIntros: [0] }, 'Enter')
   await visible('[data-next]')
   assert.match(await text('[data-next]'), /Next flight · Bay Patrol/)
@@ -370,4 +386,77 @@ export default async function tour(page) {
     await fit()
     assert.doesNotMatch(await text('.flightDetail'), /Finish this flight/)
   }
+}
+
+// Step only the browser clock. The production scene, camera, save and input
+// handlers run unchanged even on a renderer slower than a single caption.
+async function checkOpening(page, folder, read, desktop, phone) {
+  await page.addInitScript(key => {
+    if (!sessionStorage.openingTest) return
+    delete sessionStorage.openingTest
+    localStorage.setItem(key, JSON.stringify({ records: {}, quality: 'high', language: 'fr', audio: false }))
+    const request = requestAnimationFrame.bind(window)
+    let stamp = 1000
+    const queue = []
+    window.requestAnimationFrame = fn => document.getElementById('hud') ? queue.push(fn) : request(fn)
+    window.draw = ms => {
+      stamp += ms
+      for (const fn of queue.splice(0)) fn(stamp)
+      return new Promise(resolve => request(() => request(() => resolve())))
+    }
+  }, storageKey)
+  await page.evaluate(() => { sessionStorage.openingTest = '1' })
+  await page.reload()
+  await page.waitForSelector('#hud', { state: 'attached' })
+  const draw = ms => page.evaluate(ms => window.draw(ms), ms)
+  await draw(0)
+  await page.evaluate(() => document.fonts.ready)
+  await page.keyboard.press('m')
+  await page.click('[data-choice=tour]')
+  await page.click('[data-watch]')
+  await draw(0)
+  const still = await page.screenshot()
+  await draw(2000)
+  assert.ok(still.equals(await page.screenshot()), 'the reduced-motion frame moved')
+  await draw(9000)
+  await page.waitForSelector('[data-watch]:focus')
+  assert.equal((await read()).tourIntros, undefined)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  for (const size of [desktop, phone]) {
+    await page.setViewportSize(size)
+    await draw(0)
+    if (size === phone) await page.tap('[data-launch="0"]')
+    else await page.click('[data-watch]')
+    await draw(0)
+    const before = await read()
+    assert.equal(before.flight.time, 0)
+    assert.equal(before.flight.trace, undefined)
+    assert.equal(await page.innerText('#skip'), fr[size === phone ? 'Tap to skip' : 'Click to skip'])
+    let step = 0
+    for (const [i, shot] of openings[0].entries()) {
+      await draw(step + shot.seconds * 500)
+      step = shot.seconds * 500
+      assert.ok(await page.isHidden('#hud') && await page.isHidden('#overlay'))
+      assert.equal(await page.innerText('#caption'), fr[shot.caption])
+      const box = await page.locator('#caption').boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= size.width && box.y > size.height * .67)
+      await page.screenshot({ path: folder + '/opening-fr-' + (i + 1) + '-' + size.width + 'x' + size.height + '.png' })
+    }
+    assert.deepEqual(await read(), before)
+    await draw(step + 50)
+    if (size === desktop) {
+      await page.waitForSelector('[data-watch]:focus')
+      assert.deepEqual(await read(), before)
+    }
+  }
+  await page.waitForSelector('#clock')
+  assert.ok((await page.innerText('#toast')).includes(fr[chapters[0][2]]))
+  await page.keyboard.press('p')
+  const after = await read()
+  assert.equal(after.flight.time, 0)
+  assert.deepEqual(after.flight.trace.frames.map(frame => frame[0]), [0])
+  assert.deepEqual(after.tourIntros, [0])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize(desktop)
 }

@@ -186,7 +186,7 @@ try {
       await click('[data-race="53"]')
     }
     await click('[data-launch="' + id + '"]')
-    if (!replay && id % 6 === 0) await click('[data-intro]')
+    if (!replay && id > 0 && id % 6 === 0) await click('[data-intro]')
     await press('Enter')
     await page.waitForFunction(id => window.flight().s.id === id && !window.flight().ready, id)
     await page.evaluate(() => new Promise(requestAnimationFrame))

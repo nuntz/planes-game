@@ -8,7 +8,8 @@ import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
 import { conditions } from '../src/weather.js'
 import { chapters, chapterState, closings, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
-import { tourPanel, tourResult } from '../src/tourUI.js'
+import { chapterOpening, openingShot, openings } from '../src/openings.js'
+import { storyPage, tourPanel, tourResult } from '../src/tourUI.js'
 import { courseFor, missions, regions } from '../src/world.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
@@ -60,6 +61,40 @@ test('every chapter has a translated title, opening, closing and six calls, with
   for (const lang of [null, fr, es]) {
     const story = [...chapters.map(c => c[1]), ...closings]
     assert.equal(new Set(story.map(line => lang ? lang[line] : line)).size, story.length)
+  }
+})
+
+test('only a first unseen Tour launch gets an opening, with a card for chapters 2–9', () => {
+  for (const { id } of regions) {
+    const first = chapterState({}, id).flights[0].id
+    assert.equal(chapterOpening(id, first), id === 0 ? 'scene' : 'card')
+    assert.equal(chapterOpening(id, first, [id]), undefined)
+    assert.equal(chapterOpening(id, first + 1), undefined)
+    if (id) {
+      const html = storyPage(id, false)
+      assert.ok(html.includes(chapters[id][1]))
+      assert.match(html, /data-intro/)
+    }
+  }
+})
+
+test('Tour scenes have translated captions and one fixed midpoint per reduced-motion shot', () => {
+  for (const shots of Object.values(openings)) {
+    assert.ok([2, 3].includes(shots.length))
+    assert.ok(Number.isFinite(shots.at(-1).orbit))
+    const pose = launch(0)
+    let start = 0
+    for (const shot of shots) {
+      assert.ok(fr[shot.caption] && es[shot.caption])
+      const early = openingShot(shots, start + .1, true, pose)
+      assert.equal(early.shot, shot)
+      assert.equal(early.progress, .5)
+      start += shot.seconds
+      assert.deepEqual(openingShot(shots, start - .1, true, pose), early)
+      assert.ok(openingShot(shots, start - .1, false, pose).progress > .9)
+    }
+    assert.ok(start >= 10 && start <= 15)
+    assert.equal(openingShot(shots, start, false, pose), undefined)
   }
 })
 

@@ -8,7 +8,7 @@ import { sunlight, sunlit } from './lighting.js'
 // The display team pulls out of a dive over the east ridge and climbs
 // across the bay. Sampling the same path behind the jets keeps their smoke
 // intact on the starting screen and when scrubbing backwards in replay.
-function path(out, time, side, field) {
+export function formationPath(out, time, side, field) {
   const t = time - Math.abs(side) * 0.26
   const climb = t < 0 ? Math.sin(t * 0.51) : t * 0.51
   if (field) return out.set(field.x - 83 * t + side * 7, 179 + 38 * climb + side * 9, field.z - 202 + side * 13)
@@ -83,8 +83,8 @@ function smoke(color) {
       material.uniforms.clock.value = time
       for (let i = 0; i <= segments; i++) {
         const t = time - 0.04 - (i * lifetime) / segments
-        path(point, t, side, field)
-        path(tangent, t - 0.01, side, field).sub(point)
+        formationPath(point, t, side, field)
+        formationPath(tangent, t - 0.01, side, field).sub(point)
         for (let j = i * 2; j < i * 2 + 2; j++) {
           positions.setXYZ(j, point.x, point.y, point.z)
           tangents.setXYZ(j, tangent.x, tangent.y, tangent.z)
@@ -112,7 +112,7 @@ export function flyover(scene) {
   const direction = new T.Vector3()
   const field = fields[8]
   let spectators, sparks, fireworks
-  return (s, sky, hidden, show, reduced) => {
+  return (s, sky, hidden, show, reduced, intro) => {
     if (show && !spectators) {
       // Build one strip of people on the grass, away from the taxiway.
       const crowd = model(scene, field.x + 46, 18, field.z)
@@ -134,13 +134,15 @@ export function flyover(scene) {
     }
     if (sparks) sparks.visible = !!celebrate
     if (celebrate) fireworks(s.time * .54)
-    const t = show ? s.time - 5 : s.time
-    group.visible = !hidden && (show ? s.id === 48 && !reduced : s.id === 0) && t < 26 && sky.rain < 0.5
+    const jets = intro?.jets
+    const t = jets ?? intro?.offset ?? (show ? s.time - 5 : s.time)
+    if (intro && jets == null && intro.shot.orbit == null) hidden = true
+    group.visible = !hidden && (show ? s.id === 48 && !reduced : s.id === 0) && t < 26 && (jets != null || sky.rain < 0.5)
     if (!group.visible) return
-    const opacity = (1 - T.MathUtils.smoothstep(t, 19, 26)) * (1 - 2 * sky.rain)
+    const opacity = (1 - T.MathUtils.smoothstep(t, 19, 26)) * (jets != null ? 1 : 1 - 2 * sky.rain)
     for (const { jet, plume, side, paint } of team) {
-      path(jet.position, t, side, show && field)
-      path(direction, t + 0.01, side, show && field).sub(jet.position).normalize()
+      formationPath(jet.position, t, side, show && field)
+      formationPath(direction, t + 0.01, side, show && field).sub(jet.position).normalize()
       jet.rotation.set(Math.asin(direction.y), Math.atan2(-direction.x, -direction.z), -0.73, 'YXZ')
       paint.opacity = opacity
       plume.mesh.visible = t < lifetime && (!show || !reduced)
