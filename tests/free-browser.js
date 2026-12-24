@@ -61,6 +61,9 @@ export default async function freeSetup(page) {
   assert.match(await page.innerText('#discover'), /Plane earned[\s\S]+Collected[\s\S]+3 \/ 9/)
   assert.equal(await page.textContent('#thermal'), 'Strong over sunlit land')
   await capture('visited')
+  const fly = await page.locator('[data-fly]').boundingBox()
+  const weather = await page.locator('[data-weather="1"]').boundingBox()
+  assert.ok(fly.y > weather.y + weather.height && fly.x <= weather.x && fly.x + fly.width >= weather.x + weather.width)
   await press('ArrowRight')
   await selected('[data-region="1"]')
   assert.equal(await page.textContent('[data-here="0"]'), 'Fly there')
@@ -104,6 +107,12 @@ export default async function freeSetup(page) {
     await click('[data-language=' + lang + ']')
     await press('Escape')
     await click('[data-choice=free]')
+    await page.setViewportSize({ width: 667, height: 375 })
+    await fit()
+    const bar = await page.locator('.departure').boundingBox()
+    const mapBottom = await page.locator('[data-region]').evaluateAll(nodes =>
+      Math.max(...nodes.map(node => node.getBoundingClientRect().bottom)))
+    assert.ok(mapBottom <= bar.y && bar.y + bar.height <= 375, 'all regions and Fly should be visible in landscape')
     for (const width of [320, 390]) {
       await page.setViewportSize({ ...phone, width })
       for (const region of regions) {

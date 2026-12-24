@@ -50,7 +50,7 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    if (['tour', 'deliveries', 'challenges', 'school'].includes(mode)) {
+    if (['tour', 'deliveries', 'challenges', 'school', 'free'].includes(mode)) {
       assert.ok(await screen.locator('header .profile').isHidden())
       assert.ok(await screen.locator('footer').isHidden())
     } else {
@@ -269,16 +269,14 @@ export default async function menus(page, url) {
       assert.ok(await page.isVisible('[data-study=show][aria-current]'))
       assert.ok(await page.isVisible('[data-lesson=show]:focus'))
     }
-    if (mode !== 'free') {
-      await outline({ deliveries: 'Courier', challenges: 'Challenges', school: 'Flight school' }[mode])
-      assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
-      await press('Tab')
-      assert.ok(await page.isVisible('footer .keyboardHint'))
-      await controller()
-      assert.ok(await page.isVisible('footer .padHint'))
-      await page.dispatchEvent('.' + mode, 'pointerdown', { pointerType: 'touch' })
-      assert.ok(await page.isHidden('footer'))
-    }
+    if (mode !== 'free') await outline({ deliveries: 'Courier', challenges: 'Challenges', school: 'Flight school' }[mode])
+    assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
+    await press('Tab')
+    assert.ok(await page.isVisible('footer .keyboardHint'))
+    await controller()
+    assert.ok(await page.isVisible('footer .padHint'))
+    await page.dispatchEvent('.' + mode, 'pointerdown', { pointerType: 'touch' })
+    assert.ok(await page.isHidden('footer'))
     await back('.main')
   }
   for (const [mode, title] of [['hangar', 'Hangar'], ['logbook', 'Pilot'], ['settings', 'Settings']]) {

@@ -3,7 +3,7 @@ import { regions, regionAt, islands, height, waterLevel } from './world.js'
 import { fleet } from './planes.js'
 import { conditions, forecast, times, weatherPresets } from './weather.js'
 import { solarHeating, surfaceHeating } from './cloudBanks.js'
-import { exploring, landmarks, visitors, postcards } from './explore.js'
+import { landmarks, visitors, postcards } from './explore.js'
 import { modeHeader, modeFooter, replaces } from './home.js'
 import { $, icon } from './hud.js'
 
@@ -66,24 +66,24 @@ export function freePanel(draft, s, save, chart) {
     ' · ' + save.visited.length + ' / ' + regions.length + ' ' + tr('runways')
   return `${modeHeader(save, 'Free flight', counts, draft.fromHangar ? 'hangar' : 'main')}
   <div class="campaign mapColumns">
-    <div><label>${tr('Choose where to start')}</label>${chart}</div>
-    <article>
-      <div class="planeChoice"><div id="aircraft"></div>
-        <div><label>${tr(plane.type)} · ${tr('No.')} ${plane.number}</label><h2>${plane.name}</h2>
-        <button class="secondary" data-panel="hangar">${tr('Change plane')}</button></div>
-      </div>
-      ${group('Start', 'here', [[0, 'Fly there'], [1, 'Where I am']])}
-      ${skyOptions()}
-      <div class="lift">${tr('Thermals')} <b id="thermal" aria-live="polite"></b></div>
-    </article>
+    ${chart}
     <article class="flightDetail">
-      <div class="discoveries"><label>${tr('To discover')}</label><div id="discover" aria-live="polite"></div>
-        ${exploring(s) ? `<p>${tr('Follow the turquoise diamonds to collect postcards.')}</p>` : ''}
-        <button class="secondary" data-panel="album">${tr('Postcard album')}</button>
+      <div class="flightOptions">
+        <div class="planeChoice"><div id="aircraft"></div>
+          <div><h2>${plane.name}</h2>
+          <button class="secondary" data-panel="hangar">${tr('Change plane')}</button></div>
+        </div>
+        ${group('Start', 'here', [[0, 'Fly there'], [1, 'Where I am']])}
+        ${skyOptions()}
+        <div class="lift">${tr('Thermals')} <b id="thermal" aria-live="polite"></b></div>
       </div>
       <div class="departure">${replaces(s)}
         <button class="primary" data-fly><span id="flyLabel"></span> ${icon('arrow')}</button>
       </div>
+    </article>
+    <article class="discoveries">
+      <div id="discover" aria-live="polite"></div>
+      <button class="secondary" data-panel="album">${tr('Postcard album')}</button>
     </article>
   </div>${modeFooter('free', draft.fromHangar)}`
 }

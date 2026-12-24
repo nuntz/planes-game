@@ -34,14 +34,13 @@ section.mode {
   align-items: center;
   gap: .8em;
 }
-.planeChoice #aircraft { flex-basis: 54%; min-width: 0 }
-.planeChoice #aircraft canvas { aspect-ratio: 1.5 }
+.free #chart { align-self: start }
+.planeChoice #aircraft { flex-basis: 50%; min-width: 0 }
 .mode label { color: var(--gold); font-size: max(12px, .9em); font-weight: 850 }
-.planeChoice label { font-size: max(12px, .82em) }
-.planeChoice h2 { font-size: 2em; margin-top: .25em }
+.planeChoice h2 { font-size: 2em }
 .mode .primary { min-height: 44px }
 .mode .secondary { font-size: 1em; min-height: 44px; border: 0; background-color: #e1f3ff19 }
-.planeChoice .secondary { margin-top: 6px; padding: .5em; font-size: max(12px, .92em) }
+.planeChoice .secondary { margin-top: 8px; padding: .5em .8em; font-size: max(12px, .92em) }
 .mode .conditions { margin-top: 1.3em; font-size: .95em; color: #cde3f7 }
 .mode .conditions > div { background: none; margin: .45em 0 0; padding: 0; gap: 5px }
 .mode .conditions button {
@@ -55,19 +54,17 @@ section.mode {
 .mode .conditions [aria-pressed=true] { background: var(--gold); color: var(--ink) }
 .mode .secondary:hover, .mode .conditions [aria-pressed=false]:hover { background-color: #fff3 }
 .mode button:focus-visible { outline-color: #70ffe1 }
-.lift, #discover > div {
-  border-radius: 10px;
-  background: #dfedff12;
-  padding: .9em;
-  font-size: .94em;
-}
-.lift { margin-top: 1.2em; gap: .6em; color: #cde3f7 }
-.lift b, #discover .found { color: #70ffe1 }
+.free .conditions { margin-top: 1em }
+.free .conditions > div { flex-wrap: wrap }
+.free .conditions [aria-pressed=true] { background: #ffcc3223; color: var(--gold); box-shadow: inset 0 0 0 1px }
+.lift { margin: 12px 0 16px; font-size: .94em; color: #cde3f7 }
+.lift b, #discover b { margin-left: auto; text-align: right }
+#discover .found { color: #70ffe1 }
 .mode article > label { text-transform: uppercase; letter-spacing: .12em }
-#discover h2 { margin: .2em 0 .4em }
-#discover > div { display: flex; flex-wrap: wrap; gap: .45em; margin-top: .45em; align-items: center; min-height: 3.2em }
-#discover b { margin-left: auto; text-align: right }
-#discover small { flex: 1 0 100%; font-size: 1em; line-height: 1.4; color: #cde3f7 }
+#discover h2 { margin-bottom: 4px; text-wrap: balance }
+#discover > div { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 1em; font-size: .95em }
+#discover > div + div { border-top: 1px solid #dfedff26 }
+#discover small { flex: 1 0 100%; font-size: 1em; font-weight: 600; line-height: 1.4; color: #cde3f7 }
 .mode p { font-size: .95em; margin: 1.2em 0; line-height: 1.4 }
 .mode footer span { flex-wrap: wrap }
 .mode footer { margin-top: auto; padding-top: 2em }
@@ -81,6 +78,14 @@ section.mode {
 @media (max-width: 980px) {
   .mode header { flex-wrap: wrap; margin-bottom: 20px; gap: 12px }
   .mode .profile { margin: 0 }
+  .free .flightOptions {
+    min-width: 0;
+    background: inherit;
+    border: inherit;
+    border-radius: inherit;
+    padding: inherit;
+  }
+  .free .lift { margin-bottom: 0 }
 }
 @media (max-width: 730px) {
   section.mode { padding: 16px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) }
