@@ -6,6 +6,7 @@ import { eruption, plumeStrength } from '../src/eruption.js'
 import { airplane } from '../src/planes.js'
 import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
+import { vapor } from '../src/vapor.js'
 import { conditions } from '../src/weather.js'
 import { chapters, chapterState, closings, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
 import { chapterOpening, openingHold, openingShot, openings, shotPose } from '../src/openings.js'
@@ -64,14 +65,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 5–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapters 6–9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 4 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 5 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id >= 4) {
+    if (id >= 5) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -189,6 +190,38 @@ test('the club falls behind and the silver guide hands over at the actual pursui
   }
 })
 
+test('Copper Canyon keeps the scene locked and cuts its captions from the opening alone', () => {
+  const records = Object.fromEntries(missions.slice(0, 23).map(m => [m.id, { stars: 1 }]))
+  const panel = () => tourPanel(launch(23), { records }, { region: 4, mode: 'tour', plane: 0, dayTime: 680, weatherTime: 0 })
+  assert.doesNotMatch(panel(), /data-watch|Smoke on the horizon|Caldera|Canyon Carve/i)
+  records[23] = { stars: 1 }
+  assert.match(panel(), /data-watch/)
+  assert.ok(!panel().includes(closings[4]))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const captions = openings[4].map(shot => text(shot.caption)).join(' ')
+    assert.equal(captions.replace('… …', ' '), text(chapters[4][1]))
+  }
+})
+
+test('only the distant sunset shot places smoke, even when replayed after the finale', () => {
+  const pose = launch(24)
+  const records = Object.fromEntries(missions.map(m => [m.id, { stars: 1 }]))
+  const traffic = createTraffic(12)
+  traffic.place(launch(53))
+  const smoke = vapor(26)
+  for (const [i, shot] of openings[4].entries()) {
+    const frame = openingShot([shot], 0, true, pose)
+    traffic.place(pose)
+    smoke.visible = false
+    shot.follow?.place({ ...traffic, smoke }, frame.time, frame.focus)
+    assert.equal(smoke.visible, i === 0)
+    assert.equal(!!shot.routeSky, i < 2)
+    assert.equal(plumeStrength(records, pose, false), 0)
+    assert.ok(!traffic.all.some(p => p.visible && p.userData.livery === 'silver'))
+  }
+})
+
 test('a fully recorded final chapter stays hidden behind an earlier gap', () => {
   const records = Object.fromEntries(missions.slice(48).map(m => [m.id, { stars: 1 }]))
   const locked = tourPanel(launch(0), { records }, { region: 8, mode: 'tour' })
@@ -246,6 +279,9 @@ test('the saved Tour prefix controls the vent in every mode, even with pre-updat
     assert.equal(plumeStrength(records, s), 1)
     assert.equal(plumeStrength({}, s), 0)
   }
+  scene.userData.volcano(0, false, 9, true)
+  assert.equal(smoke.visible, false)
+  assert.equal(spray.visible, false)
   scene.userData.volcano(0, false, 10)
   assert.equal(smoke.visible, true)
   assert.equal(smoke.material.uniforms.pressure.value, 0)

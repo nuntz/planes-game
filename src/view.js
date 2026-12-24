@@ -4,6 +4,7 @@ import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
 import { demonstration, revealDuration } from './objectives.js'
 import { smoke } from './deliveries.js'
+import { vapor } from './vapor.js'
 import { openingCamera, radioWaves } from './openings.js'
 import { flyover } from './formation.js'
 import { photoPlanes } from './photoPlanes.js'
@@ -107,7 +108,19 @@ export function createView(canvas, quality = 'auto', records = {}) {
   challengers.add(...traffic.course)
   scene.add(challengers)
   const formation = flyover(scene)
-  const actors = { formation, roundup: traffic.roundup, leader: traffic.leader }
+  let wisp
+  const actors = {
+    formation, roundup: traffic.roundup, leader: traffic.leader,
+    // Allocating a mesh consumes randomness also used by the traffic timetable.
+    // Leave earlier chapters alone until this subject is actually on camera.
+    get smoke() {
+      if (!wisp) {
+        wisp = vapor(26)
+        scene.add(wisp)
+      }
+      return wisp
+    },
+  }
   const photos = photoPlanes(scene)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
@@ -402,10 +415,14 @@ export function createView(canvas, quality = 'auto', records = {}) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
+    // Even at zero pressure the real rim has smoking vents and molten rock.
+    const dormant = !!intro && s.id === 24
+    scene.userData.lava(!dormant)
     const pressure = plumeStrength(records, s, reducedMotion.matches)
-    scene.userData.volcano(pressure, reducedMotion.matches, t)
+    scene.userData.volcano(pressure, reducedMotion.matches, t, dormant)
     if (s.phase === 'eruption') sky = { ...sky, ash: pressure, mist: reveal ? 0 : sky.mist }
     weatherEffects(s, m, reducedMotion.matches, pressure, intro?.shot.rainFront)
+    if (wisp) wisp.visible = false
     waves(intro, camera)
     const station = signals(s, m, camera, studio)
     if (m?.hour != null) sky = { ...sky, station, steady: reducedMotion.matches }

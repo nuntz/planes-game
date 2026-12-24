@@ -9,6 +9,7 @@ channels.minFilter = T.LinearMipmapLinearFilter
 channels.generateMipmaps = true
 channels.needsUpdate = true
 export const lavaMap = { value: channels }
+export const dormant = { value: false }
 
 const fire = `
   vec3 molten(float heat) {
@@ -22,6 +23,7 @@ const fire = `
 // The bed stays fixed while rafts of crust travel down in elevation.
 export const basaltGLSL = `
   uniform sampler2D lavaMap;
+  uniform bool dormant;
   ${fire}
   vec3 basalt(vec3 p, vec3 n, out vec3 emission) {
     vec2 local=p.xz-vec2(${volcano.x}.,${volcano.z}.);
@@ -38,6 +40,7 @@ export const basaltGLSL = `
     stone=mix(stone,vec3(.48,.115,.056),rust*(.32+.65*ash));
     stone+=vec3(.21,.13,.065)*smoothstep(.89,1.32,seam)*(.32+rust)*ash;
     stone*=clamp(.98+.75*field+.68*grain+1.24*(grit.b-.54),.3,1.8);
+    if(dormant) { emission=vec3(0.); return stone; }
     stone*=1.-.77*smoothstep(.01,.5,bed);
     float pool=(1.-smoothstep(158.,273.,length(local)))*exp2(-max(0.,p.y-${volcano.level}.)*.016);
     emission=vec3(1.35,.119,.009)*pool*(.91+.19*seam+.52*grain+.12*sin(time*2.+field*5.));
@@ -122,4 +125,8 @@ export function lavaLake(scene) {
   disk.rotation.x = -Math.PI / 2
   disk.position.set(volcano.x, volcano.level, volcano.z)
   scene.add(disk)
+  scene.userData.lava = visible => {
+    disk.visible = visible
+    dormant.value = !visible
+  }
 }

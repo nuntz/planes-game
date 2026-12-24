@@ -87,7 +87,7 @@ export default async function weather(page, shot) {
   await page.waitForSelector('#hint:text("windward slopes")')
   await choose('Squall')
   await page.waitForSelector('#hint:text("downdraughts")')
-  for (const [id, name] of [[12, 'Showers'], [18, 'Squall']]) {
+  for (const [id, name] of [[12, 'Showers'], [18, 'Squall'], [24, 'Breeze']]) {
     await page.addInitScript(({ key, id }) => {
       const save = JSON.parse(localStorage.getItem(key))
       save.records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
@@ -98,10 +98,11 @@ export default async function weather(page, shot) {
     await press(page.locator(`[data-launch="${id}"]`))
     await press(page.locator('#opening'))
     await page.waitForSelector(`#welcome:text("${chapters[id / 6][2]}")`)
+    if (id === 24) assert.equal((await read()).dayTime, dayLength * 17 / 24)
     await press(page.locator('#depart'))
     await page.waitForSelector(`#weather:text("${name}")`)
-    // Taking control after the welcome replaces the river briefing with a live ceiling.
     if (id === 12) assert.match(await page.innerText('#hint'), /Below \d+ m/)
+    else if (id === 24) assert.match(await page.innerText('#hint'), /Aim into the wind/)
     else await page.waitForSelector(`#hint:text("${missions[id].description}")`)
     await check('mission-' + name)
   }

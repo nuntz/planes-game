@@ -1,4 +1,5 @@
-import { Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three'
+import { Color, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three'
+import { mainVent } from './caldera.js'
 import { chaseView } from './camera.js'
 import { jetTeam } from './formation.js'
 import { guidePose } from './objectives.js'
@@ -85,6 +86,24 @@ const breakaway = {
   },
 }
 
+// Only the distant view sees the wisp. Sample the rising puffs directly
+// from shot time so a still or a resize needs no particle history.
+const smokeTint = new Color(0x41394b)
+const wisp = {
+  focus: () => new Vector3(mainVent.x, 615, mainVent.z),
+  place({ smoke }, t, { x, z }) {
+    smoke.visible = true
+    const count = smoke.geometry.instanceCount
+    for (let i = 0; i < count; i++) {
+      const age = (i / count + t / 24) % 1
+      const drift = 195 * age ** 2 + 12 * Math.sin(17 * age - t * .55)
+      smoke.setPuff(i, x + drift, 700 + 480 * age, z - drift * .2,
+        25 + 51 * age, smokeTint, .62 * (1 - age ** 2))
+    }
+    smoke.refresh()
+  },
+}
+
 // A tracked subject supplies a focus point and places its models at the
 // same time, optionally returning aircraft to draw in full detail.
 // Camera offsets are world metres. End on the normal chase camera.
@@ -145,6 +164,20 @@ export const openings = {
     {
       seconds: 3.5, caption: 'Nobody at the club knows the pilot.',
       orbit: .78, follow: breakaway,
+    },
+  ],
+  4: [
+    {
+      seconds: 5, caption: 'At sunset, you spot smoke on the horizon above the Caldera.',
+      follow: wisp, from: [1180, 40, 1770], to: [935, 30, 1630], fov: 72, routeSky: true,
+    },
+    {
+      seconds: 3, caption: 'The tower sends you out over the sea…',
+      aim: [-3200, 72, 3990], from: [1620, 285, -485], to: [1120, 122, -390], fov: 48, routeSky: true,
+    },
+    {
+      seconds: 4, caption: '…to check the route back to Copper Canyon.',
+      orbit: -.95,
     },
   ],
 }

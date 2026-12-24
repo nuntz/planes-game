@@ -461,7 +461,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.waitForSelector('.title [data-continue]')
   }
   await checkContinue(page, load, draw, read)
-  for (const chapter of [0, 1, 2, 3]) {
+  for (const chapter of Object.keys(openings).map(Number)) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await checkScene(chapter)
   }
@@ -541,11 +541,29 @@ async function checkOpening(page, folder, read, desktop, phone) {
 // opening and make a direct jump to the controls look like a passing test.
 async function checkContinue(page, load, draw, read) {
   await page.setViewportSize({ width: 640, height: 360 })
-  for (const chapter of [0, 1, 2, 3]) {
-    const completed = JSON.stringify({ records: records(chapter * 6), flight: null, tourIntros: seenBefore(chapter) })
+  // Pause on the first controllable frame, before a single physics tick.
+  // Compare the actual saved flight, never the disposable camera pose.
+  function startState({ id, plane, x, y, z, heading, speed, time, trace }) {
+    return { id, plane, x, y, z, heading, speed, time, trace }
+  }
+  for (const chapter of Object.keys(openings).map(Number)) {
+    const progress = { records: records(chapter * 6), flight: null }
+    const completed = JSON.stringify({ ...progress, tourIntros: seenBefore(chapter) })
+    await load(JSON.stringify({ ...progress, tourIntros: seenBefore(chapter + 1) }))
+    await page.keyboard.press('Enter')
+    await draw(0)
+    assert.ok(await page.isVisible('#launch'))
+    await page.keyboard.press('Enter')
+    await draw(0)
+    assert.ok(await page.isVisible('#clock'))
+    await page.keyboard.press('p')
+    const direct = startState((await read()).flight)
+    assert.equal(direct.time, 0)
     for (const device of ['mouse', 'keyboard', 'touch', 'gamepad']) {
+      const reducedMotion = device === 'touch' || device === 'gamepad' ? 'reduce' : 'no-preference'
+      await page.emulateMedia({ reducedMotion })
       for (const main of [false, true]) {
-        const label = [chapter + 1, device, main ? 'main' : 'title'].join(' ')
+        const label = [chapter + 1, device, main ? 'main skip' : 'title play', reducedMotion].join(' ')
         await load(chapter ? completed : 'empty')
         if (!chapter) {
           const title = await page.textContent('[data-continue]')
@@ -582,7 +600,15 @@ async function checkContinue(page, load, draw, read) {
         assert.deepEqual(before.tourIntros, seenBefore(chapter + 1), label)
         assert.equal(await page.innerText('#caption'), openings[chapter][0].caption, label)
         if (main) await activate('#opening')
-        else await draw(15000)
+        else {
+          // Draw each shot, including the run-in that moves the scene plane.
+          for (const shot of openings[chapter]) {
+            await draw(shot.seconds * 500)
+            assert.equal(await page.innerText('#caption'), shot.caption, label)
+            await draw(shot.seconds * 500)
+          }
+          await draw(100)
+        }
         await draw(0)
         await draw(7000)
         assert.ok(await page.isVisible('#welcome'), label)
@@ -600,6 +626,7 @@ async function checkContinue(page, load, draw, read) {
         await page.keyboard.press('p')
         const after = await read()
         assert.equal(after.flight.time, 0, label)
+        assert.deepEqual(startState(after.flight), direct, label)
         assert.deepEqual(after.tourIntros, seenBefore(chapter + 1), label)
         console.log('Continue', label, 'passed')
       }

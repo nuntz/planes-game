@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { sunlit, sunlight, waterEdgeGLSL } from './lighting.js'
 import { volcano } from './watersheds.js'
-import { basaltGLSL, lavaMap } from './lava.js'
+import { basaltGLSL, lavaMap, dormant } from './lava.js'
 import { basin, dunes, farmland, lakeLevel } from './relief.js'
 import { height, regions } from './world.js'
 import { brushMap } from './brushes.js'
@@ -74,7 +74,7 @@ function biomeMaterial() {
   material.onBeforeCompile = (shader) => {
     lightSurface(shader)
     vegetationShader(shader, sunlight)
-    Object.assign(shader.uniforms, { brushMap, groundShade, shadeOrigin, lavaMap })
+    Object.assign(shader.uniforms, { brushMap, groundShade, shadeOrigin, lavaMap, dormant })
     shader.uniforms.rocks = { value: rocks }
     shader.vertexShader =
       'flat varying float surfaceCode; varying vec3 hillNormal;\n' +

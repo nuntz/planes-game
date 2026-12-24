@@ -177,11 +177,12 @@ export function eruption(scene) {
   // still share the world's wind and clock.
   smoke.material.uniforms.pressure = { value: 0 }
   smoke.material.uniforms.time = { value: 0 }
-  scene.userData.volcano = (strength, reduced, t) => {
+  scene.userData.volcano = (strength, reduced, t, dormant = false) => {
+    smoke.visible = !dormant
     smoke.frustumCulled = !strength
     smoke.material.uniforms.pressure.value = strength
     smoke.material.uniforms.time.value = reduced ? 0 : t
-    spray.visible = strength > .3 && !reduced
+    spray.visible = !dormant && strength > .3 && !reduced
   }
   scene.userData.volcano(0, false, 0)
 }

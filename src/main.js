@@ -485,7 +485,7 @@ function playOpening(replay) {
   const light = replay ? conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft)) : sky
   const shots = openings[chapter]
   opening = { shots, pose, light, replay, time: 0 }
-  // Stage the river and lagoon in their route weather. Cut back to
+  // Stage the establishing shots in their route weather. Cut back to
   // the pilot's actual sky for the run-in, including on a manual replay.
   if (shots.some(useRouteSky)) {
     const front = { ...save }
