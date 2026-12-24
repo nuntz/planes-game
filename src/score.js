@@ -1,6 +1,6 @@
-// The menus play the waltz once through, then leave a long silence. In the
+// The menus play the rag once through, then leave a long silence. In the
 // air, only a discovery gets a phrase of it.
-const programs = { menu: [0, 1, 2, 3, 4, 5], ending: [4, 5], finish: [6], unlock: [7] }
+const programs = { menu: [0, 1, 2, 3, 4, 5, 6, 7, 8], ending: [7, 8], finish: [9], unlock: [10] }
 const rest = 150
 
 export function createScore(ctx, output, worker) {

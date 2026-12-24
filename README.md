@@ -203,9 +203,9 @@ Skim past a fishing boat or a group of sailboats below 100 m for a two-blast rep
 
 Showers tap against the canopy. In a squall, listen for thunder about four seconds after a flash.
 
-In the menus, a vibraphone, guitar and double bass play *Je te veux*, a café waltz by Erik Satie. It plays once through, then rests for a couple of minutes. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. A phrase of the waltz marks a new postcard or plane, and another closes each finished flight.
+In the menus, a xylophone, banjo, double bass and woodblocks play Scott Joplin’s *Pine Apple Rag*. It plays once through, then rests for a couple of minutes. Leave for a flight and it picks up at the same bar when you return. There is no background music in the air. A phrase of the rag marks a new postcard or plane, and another closes each finished flight.
 
-Choose **Pause → Settings → Music → Off** for chimes instead. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG. The waltz was published in 1903 and is in the public domain. The notes come from the CC0 [OpenScore Lieder](https://musescore.com/score/6986302) edition.
+Choose **Pause → Settings → Music → Off** for chimes instead. All audio works offline. The game synthesises the effects and music locally and includes short English, French and Spanish radio clips generated with eSpeak NG. The rag was published in 1908 and is in the public domain. The notes come from the CC0 [Mutopia Project](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1899) edition.
 
 ## Time and weather
 

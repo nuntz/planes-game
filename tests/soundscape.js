@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { instruments, sampleRate } from '../src/samples.js'
-import { trio } from '../src/trio.js'
+import { band } from '../src/band.js'
 import { createScore } from '../src/score.js'
 import { shoreline, soundscape } from '../src/soundscape.js'
 import { settlements } from '../src/world.js'
@@ -109,9 +109,9 @@ test('all synthesised clips are audible, bounded and fit a small offline buffer 
   assert.ok(bytes < 7 * 1024 * 1024)
 })
 
-test('the trio plays every part in time, with headroom for the cockpit', () => {
-  const perform = trio()
-  for (let part = 0; part < 8; part++) {
+test('the band plays every part in time, with headroom for the cockpit', () => {
+  const perform = band()
+  for (let part = 0; part < 11; part++) {
     const { samples, length, bars } = perform(part)
     const [left, right] = samples
     assert.equal(samples.length, 2)
@@ -133,7 +133,7 @@ test('the trio plays every part in time, with headroom for the cockpit', () => {
   }
 })
 
-test('the menu waltz plays once, resumes at the bar and rests before repeating', () => {
+test('the menu rag plays once, resumes at the bar and rests before repeating', () => {
   const param = { setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} }
   const started = [], asked = []
   const ctx = {
@@ -166,7 +166,7 @@ test('the menu waltz plays once, resumes at the bar and rests before repeating',
   music.play(null)
   assert.ok(started.every(({ source }) => source.stopped))
   music.play('unlock')
-  assert.equal(asked.at(-1).part, 7)
+  assert.equal(asked.at(-1).part, 10)
   reply()
   const cues = asked.length
   started.at(-1).source.onended()
@@ -178,13 +178,13 @@ test('the menu waltz plays once, resumes at the bar and rests before repeating',
 
   // Run to the end. Nothing starts again for at least two minutes.
   const first = started.length - 1
-  for (let part = 1; part < 6; part++) {
+  for (let part = 1; part < 9; part++) {
     reply()
     started[first + part - 1].source.onended()
   }
   reply()
   const runs = started.slice(first)
-  assert.equal(asked.at(-2).part, 5)
+  assert.equal(asked.at(-2).part, 8)
   assert.equal(asked.at(-1).part, 0)
   assert.ok(runs.at(-1).at - runs.at(-2).at > 140)
 })
