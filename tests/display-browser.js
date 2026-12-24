@@ -118,7 +118,7 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('.title')
   async function skipOpening(id) {
-    if (id === 0 || id === 6) {
+    if ([0, 6, 12].includes(id)) {
       await page.waitForSelector('#opening')
       await press('Enter')
       await page.waitForSelector('#welcome')

@@ -104,7 +104,7 @@ try {
       await press('m')
       await page.click('[data-choice=tour]')
       await page.click('[data-launch="' + id + '"]')
-      if (id === 0 || id === 6) {
+      if ([0, 6, 12].includes(id)) {
         await page.waitForSelector('#opening')
         await press('Enter')
         await page.waitForSelector('#welcome')

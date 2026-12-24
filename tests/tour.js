@@ -64,14 +64,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 3–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapters 4–9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 2 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 3 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id >= 2) {
+    if (id >= 3) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -108,6 +108,35 @@ test('Tour scenes have translated captions and one fixed midpoint per reduced-mo
     }
     assert.ok(start >= 10 && start <= 15)
     assert.equal(openingShot(shots, start, false, pose), undefined)
+  }
+})
+
+test('the Emerald Reach scene stays locked and tells only the opening paragraph', () => {
+  const records = Object.fromEntries(missions.slice(0, 11).map(m => [m.id, { stars: 1 }]))
+  const panel = () => tourPanel(launch(11), { records }, { region: 2, mode: 'tour', plane: 0, dayTime: 360, weatherTime: 0 })
+  assert.doesNotMatch(panel(), /data-watch|Under the canopy|squadron/)
+  records[11] = { stars: 1 }
+  assert.match(panel(), /data-watch/)
+  assert.ok(!panel().includes(closings[2]))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const captions = openings[2].map(shot => text(shot.caption)).join(' ')
+    assert.equal(captions.replace('… …', ', '), text(chapters[2][1]))
+  }
+})
+
+test('the squadron uses ordinary radio contacts even on a replay after the finale', () => {
+  const traffic = createTraffic(12)
+  traffic.place(launch(53))
+  assert.equal(traffic.roundup[0].userData.livery, 'silver')
+  const pose = launch(12)
+  for (const [i, shot] of openings[2].entries()) {
+    const still = openingShot([shot], 0, true, pose)
+    traffic.place(pose)
+    shot.follow?.place(traffic, still.time, still.focus)
+    assert.equal(traffic.roundup.filter(p => p.visible).length, i === 1 ? 3 : 0)
+    assert.ok(!traffic.all.some(p => p.visible && p.userData.livery === 'silver'))
+    assert.equal(still.pulse != null, i > 0)
   }
 })
 

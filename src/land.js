@@ -940,7 +940,7 @@ export function landscape(scene, boats) {
     sunlight.frost.value = frost
     sunlight.haze.value = haze
     scene.fog.color.copy(blue).lerp(ice, frost).lerp(peach, dusk).lerp(rainCloud, cloud).lerp(midnight, night)
-    scene.fog.far = (7050 - haze * 3600) * (1 - mist) + 1420 * mist
+    scene.fog.far = weather.visibility ?? (7050 - haze * 3600) * (1 - mist) + 1420 * mist
     const immersion = cloudCover(camera.position, trafficTime, weather)
     update.strike = cloudCover.strike
     sunlight.immersion.value = immersion

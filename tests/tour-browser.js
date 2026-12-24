@@ -7,6 +7,7 @@ import { openings } from '../src/openings.js'
 import { chapters, closings, ending } from '../src/tour.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
+import { dayLength } from '../src/weather.js'
 import { missions } from '../src/world.js'
 import { control } from './pilot.js'
 
@@ -192,6 +193,14 @@ export default async function tour(page) {
   await click('[data-launch="6"]')
   await visible('#launch')
   assert.deepEqual((await read()).tourIntros, [0, 1])
+
+  // Reaching Emerald Reach unlocks a replay for players who saw its old card.
+  await seed({ records: records(12), tourIntros: [0, 1, 2] })
+  await click('[data-choice=tour]')
+  await visible('[data-watch]')
+  await click('[data-launch="12"]')
+  await visible('#launch')
+  assert.deepEqual((await read()).tourIntros, [0, 1, 2])
 
   // Even a gap before the sixth flight can be the last record in the Tour.
   const gap = records(54)
@@ -381,12 +390,30 @@ export default async function tour(page) {
     await page.setViewportSize(phone)
     await page.tap('[data-next]')
     assert.deepEqual(await story(), [lang[chapters[2][1]]])
+    if (language === 'es') {
+      await page.tap('[data-panel=flightSky]')
+      await page.tap('[data-hour="18"]')
+      await page.tap('[data-weather="0"]')
+      await page.tap('.flightSky .primary')
+    }
     await page.tap('[data-launch="12"]')
-    assert.equal(await text('.intro p'), lang[chapters[2][1]])
-    await capture('intro-' + language)
-    await page.setViewportSize(phone)
-    await page.tap('[data-intro]')
-    assert.equal((await read()).flight.id, 12)
+    await visible('#caption')
+    assert.equal(await text('#caption'), lang[openings[2][0].caption])
+    await page.tap('#opening')
+    await visible('#welcome')
+    assert.ok((await text('#welcome')).includes(lang[chapters[2][2]]))
+    assert.equal(await page.textContent('#depart span'), lang['Tap to start'])
+    const launched = await read()
+    assert.equal(launched.flight.id, 12)
+    assert.equal(launched.flight.time, 0)
+    assert.equal(launched.flight.trace, undefined)
+    assert.ok(launched.tourIntros.includes(2))
+    if (language === 'es') {
+      assert.equal(launched.weatherTime, 0)
+      assert.equal(launched.dayTime, dayLength * 18 / 24)
+    }
+    await page.tap('#depart')
+    await visible('#clock')
 
     await seed({ records: records(51), language })
     await page.tap('[data-choice=tour]')
@@ -403,6 +430,8 @@ export default async function tour(page) {
     assert.doesNotMatch(await text('.flightDetail'), /Finish this flight/)
   }
 }
+
+const seenBefore = chapter => chapter ? Array.from({ length: chapter }, (_, i) => i) : undefined
 
 // Step only the browser clock. The production scene, camera, save and input
 // handlers run unchanged even on a renderer slower than a single caption.
@@ -432,7 +461,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.waitForSelector('.title [data-continue]')
   }
   await checkContinue(page, load, draw, read)
-  for (const chapter of [0, 1]) {
+  for (const chapter of [0, 1, 2]) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await checkScene(chapter)
   }
@@ -442,8 +471,8 @@ async function checkOpening(page, folder, read, desktop, phone) {
   async function checkScene(chapter) {
     await page.setViewportSize(desktop)
     const id = chapter * 6
-    const prefix = chapter ? 'opening-2-fr-' : 'opening-fr-'
-    await load(JSON.stringify({ records: records(id), tourIntros: chapter ? [0] : undefined, quality: 'high', language: 'fr', audio: false }))
+    const prefix = chapter ? 'opening-' + (chapter + 1) + '-fr-' : 'opening-fr-'
+    await load(JSON.stringify({ records: records(id), tourIntros: seenBefore(chapter), quality: 'high', language: 'fr', audio: false }))
     await page.evaluate(() => document.fonts.ready)
     await page.keyboard.press('m')
     await page.click('[data-choice=tour]')
@@ -501,10 +530,10 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.keyboard.press('p')
     const after = await read()
     assert.equal(after.flight.time, 0)
-    // Trade Winds is a low flight. Only ring courses record a race ghost.
+    // Only ring courses record a race ghost.
     if (chapter === 0) assert.deepEqual(after.flight.trace.frames.map(frame => frame[0]), [0])
     else assert.equal(after.flight.trace, undefined)
-    assert.deepEqual(after.tourIntros, chapter ? [0, 1] : [0])
+    assert.deepEqual(after.tourIntros, seenBefore(chapter + 1))
   }
 }
 
@@ -512,8 +541,8 @@ async function checkOpening(page, folder, read, desktop, phone) {
 // opening and make a direct jump to the controls look like a passing test.
 async function checkContinue(page, load, draw, read) {
   await page.setViewportSize({ width: 640, height: 360 })
-  const completed = JSON.stringify({ records: records(6), flight: null, tourIntros: [0] })
-  for (const chapter of [0, 1]) {
+  for (const chapter of [0, 1, 2]) {
+    const completed = JSON.stringify({ records: records(chapter * 6), flight: null, tourIntros: seenBefore(chapter) })
     for (const device of ['mouse', 'keyboard', 'touch', 'gamepad']) {
       for (const main of [false, true]) {
         const label = [chapter + 1, device, main ? 'main' : 'title'].join(' ')
@@ -542,7 +571,7 @@ async function checkContinue(page, load, draw, read) {
         await draw(1000)
         if (main) await activate('.title .secondary', true)
         assert.ok(await page.isHidden('#opening'), label)
-        assert.deepEqual((await read()).tourIntros, chapter ? [0] : undefined, label)
+        assert.deepEqual((await read()).tourIntros, seenBefore(chapter), label)
         await activate(main ? '[data-choice=continue]' : '[data-continue]')
         await draw(0)
         assert.ok(await page.isHidden('#hud'), label)
@@ -550,7 +579,7 @@ async function checkContinue(page, load, draw, read) {
         assert.equal(before.flight.id, chapter * 6, label)
         assert.equal(before.flight.time, 0, label)
         assert.equal(before.flight.trace, undefined, label)
-        assert.deepEqual(before.tourIntros, chapter ? [0, 1] : [0], label)
+        assert.deepEqual(before.tourIntros, seenBefore(chapter + 1), label)
         assert.equal(await page.innerText('#caption'), openings[chapter][0].caption, label)
         if (main) await activate('#opening')
         else await draw(15000)
@@ -571,7 +600,7 @@ async function checkContinue(page, load, draw, read) {
         await page.keyboard.press('p')
         const after = await read()
         assert.equal(after.flight.time, 0, label)
-        assert.deepEqual(after.tourIntros, chapter ? [0, 1] : [0], label)
+        assert.deepEqual(after.tourIntros, seenBefore(chapter + 1), label)
         console.log('Continue', label, 'passed')
       }
     }

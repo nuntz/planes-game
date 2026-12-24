@@ -26,17 +26,23 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript((key) => {
-    localStorage.setItem(key, JSON.stringify({ quality: 'high', audio: false }))
+    const records = Object.fromEntries(Array.from({ length: Number(sessionStorage.completed || 0) }, (_, i) => [i, { stars: 1 }]))
+    localStorage.setItem(key, JSON.stringify({ quality: 'high', audio: false, records }))
     // Wait for the GPU before the canvas is presented. Otherwise queued WebGL
     // commands make several slow frames look like one outlier and many fast ones.
     const pixel = new Uint8Array(4)
     const request = window.requestAnimationFrame.bind(window)
     window.renderTimes = []
+    window.captions = new Set()
     window.requestAnimationFrame = (fn) => request((stamp) => {
       // Sample the whole opening even if this machine takes longer to
       // draw ten frames than the duration of the scene.
       fn(window.openingTime ?? stamp)
-      if (window.openingTime != null) window.openingTime += 1000
+      if (window.openingTime != null) {
+        window.openingTime += 1000
+        const caption = document.getElementById('caption').textContent
+        if (caption) window.captions.add(caption)
+      }
       // Ignore the poster paint. Creating a WebGL context here would also
       // override the renderer's own context options during startup.
       if (document.querySelector('#loading:not(.ready)')) return
@@ -72,12 +78,21 @@ try {
   await page.evaluate(() => { window.renderTimes.length = 0 })
   await measure('High quality', 5)
   await page.keyboard.press('m')
-  await page.locator('[data-watch]').evaluate(button => {
-    window.openingTime = performance.now()
-    window.renderTimes.length = 0
-    button.click()
-  })
-  await measure('Tour opening', 0)
+  async function measureOpening(selector, name) {
+    await page.locator(selector).evaluate(button => {
+      window.openingTime = performance.now()
+      window.renderTimes.length = 0
+      button.click()
+    })
+    await measure(name, 0)
+    assert.equal(await page.evaluate(() => window.captions.size), 3, name + ' must sample all three shots')
+  }
+  await measureOpening('[data-watch]', 'Tour opening')
+  // Start the first flight after Sunset Keys, with its default sky.
+  await page.evaluate(() => { sessionStorage.completed = 12 })
+  await page.reload()
+  await page.waitForSelector('.title [data-continue]', { timeout: 60000 })
+  await measureOpening('[data-continue]', 'Emerald Reach opening')
 } finally {
   await browser.close()
 }

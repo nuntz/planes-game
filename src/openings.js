@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three'
 import { chaseView } from './camera.js'
 import { jetTeam } from './formation.js'
 import { chapterFlights } from './tour.js'
@@ -27,6 +27,21 @@ const champion = {
     plane.position.copy(focus)
     plane.rotation.set(.092, -.18 * t, -.91, 'YXZ')
     return [plane]
+  },
+}
+
+// The three radio contacts bank upstream into the rain at the bend.
+const squadron = {
+  focus: t => new Vector3(5135 + 330 * (1 - Math.cos(.18 * t)), 85 + 12 * t, 4560 + 330 * Math.sin(.18 * t)),
+  place({ roundup }, t, focus) {
+    const planes = roundup.slice(0, 3)
+    for (const [i, plane] of planes.entries()) {
+      const side = [0, -1, 1][i]
+      plane.visible = true
+      plane.rotation.set(.2, Math.PI + .18 * t, .37, 'YXZ')
+      plane.position.set(side * 13, -side * 2, side ? 12 : 0).applyEuler(plane.rotation).add(focus)
+    }
+    return planes
   },
 }
 
@@ -62,6 +77,22 @@ export const openings = {
       orbit: 1.35,
     },
   ],
+  2: [
+    {
+      seconds: 3.6, caption: 'When the rain hides the jungle…',
+      aim: [5140, 59, 4580], from: [142, 138, -242], to: [42, 51, -151], fov: 48,
+      rainFront: [1050, 470],
+    },
+    {
+      seconds: 4, caption: '…the squadron flies by ear.',
+      follow: squadron, start: -4, from: [55, 18, -44], to: [-7, 14, -66], fov: 44,
+      rainFront: [470, 430], radio: true,
+    },
+    {
+      seconds: 4.4, caption: 'Listen for their radio signals and watch the bearing.',
+      orbit: .55, radio: [5205, 30, 4380],
+    },
+  ],
 }
 
 export function chapterOpening(s, save) {
@@ -90,7 +121,41 @@ export function shotPose(shot, progress, pose) {
     pose.z = start.z - offset * pose.speed * Math.cos(pose.heading)
   }
   const time = (shot.start ?? 0) + progress * shot.seconds
-  return { shot, progress, time, offset, focus: shot.follow?.focus(time) }
+  // Leave time for the chase camera to turn towards the river and
+  // let the last pulse die away before the welcome.
+  const phase = shot.orbit == null ? progress : (progress - .16) / .68
+  const pulse = shot.radio && phase >= 0 && phase < 1 ? phase * 3 : undefined
+  return { shot, progress, time, offset, pulse, focus: shot.follow?.focus(time) }
+}
+
+// Broadcast from the lead plane, then echo the same signal upriver.
+// These arcs are in world space so the camera can turn onto the bearing.
+export function radioWaves(scene) {
+  const waves = new Group()
+  const arc = new RingGeometry(.957, 1, 24, 1, -.63, 1.26)
+  for (const side of [0, Math.PI]) {
+    for (let i = 0; i < 3; i++) {
+      const wave = new Mesh(arc, new MeshBasicMaterial({
+        color: 0xffefac, transparent: true, depthWrite: false, fog: false,
+      }))
+      wave.rotation.z = side
+      wave.renderOrder = 2
+      waves.add(wave)
+    }
+  }
+  scene.add(waves)
+  return (frame, camera) => {
+    waves.visible = frame?.pulse != null
+    if (!waves.visible) return
+    if (frame.focus) waves.position.copy(frame.focus)
+    else waves.position.fromArray(frame.shot.radio)
+    waves.quaternion.copy(camera.quaternion)
+    waves.children.forEach((wave, i) => {
+      const age = frame.pulse % 1 - (i % 3) * .16
+      wave.scale.setScalar((frame.focus ? 5 : 18) * (1 + age))
+      wave.material.opacity = age > 0 && age < .68 ? Math.sin(Math.PI * age / .68) * .88 : 0
+    })
+  }
 }
 
 const fixed = new Vector3()

@@ -1,6 +1,7 @@
 import { continueFlight, reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { launch, freeFlight } from '../src/flight.js'
+import { chapters } from '../src/tour.js'
 import { fields, flightSurface, missions } from '../src/world.js'
 import { dayLength, weatherLength, forecast, conditions, windExposure } from '../src/weather.js'
 
@@ -95,10 +96,15 @@ export default async function weather(page, shot) {
     await reloadFlight(page)
     await page.keyboard.press('m')
     await press(page.locator(`[data-launch="${id}"]`))
-    await press(page.locator('[data-intro]'))
+    if (id === 12) {
+      await press(page.locator('#opening'))
+      await page.waitForSelector(`#welcome:text("${chapters[2][2]}")`)
+      await press(page.locator('#depart'))
+    } else await press(page.locator('[data-intro]'))
     await page.waitForSelector(`#weather:text("${name}")`)
-    // Both routes keep their navigation objective visible in bad weather.
-    await page.waitForSelector(`#hint:text("${missions[id].description}")`)
+    // Taking control after the welcome replaces the river briefing with a live ceiling.
+    if (id === 12) assert.match(await page.innerText('#hint'), /Below \d+ m/)
+    else await page.waitForSelector(`#hint:text("${missions[id].description}")`)
     await check('mission-' + name)
   }
   await choose('Clear')

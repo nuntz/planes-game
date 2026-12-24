@@ -41,7 +41,7 @@ import {
   pacePlane,
 } from './flight.js'
 import { fleet, poweredPlane, unlocked, fleetSize, flybyGoal } from './planes.js'
-import { clamp, dist, courseFor, missions, regions, regionAt } from './world.js'
+import { clamp, mix, dist, courseFor, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
 import { menu } from './menus.js'
 import { inputLabel } from './pause.js'
@@ -178,6 +178,7 @@ const focusFlight = () => $('world').focus({ preventScroll: true })
 const beep = (notes) => {
   if (save.audio) sound(notes)
 }
+const radioPing = () => beep([880])
 const celebrate = (notes) => (save.audio && save.music && unlockSound()) || beep(notes)
 function persist() {
   if (restoring) return
@@ -480,7 +481,15 @@ function playOpening(replay) {
   const chapter = replay ? draft.region : missions[s.id].region.id
   const pose = replay ? launch(chapterFlights[chapter][0].id, draft.plane) : launch(s.id, s.plane, s.courseVersion)
   const light = replay ? conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft)) : sky
-  opening = { shots: openings[chapter], pose, light, replay, time: 0 }
+  const shots = openings[chapter]
+  opening = { shots, pose, light, replay, time: 0 }
+  // The river and squadron are in the route's morning showers. Cut back
+  // to the pilot's actual sky for the run-in, including on a manual replay.
+  if (shots.some(shot => shot.rainFront)) {
+    const front = { ...save }
+    tourSky(front, pose.id)
+    opening.front = conditions(front)
+  }
   clear()
   syncAudio()
   $('overlay').hidden = $('hud').hidden = $('world').inert = true
@@ -545,15 +554,20 @@ function drawOpening(t, dt) {
         $('caption').textContent = tr(intro.shot.caption)
         painted = false
       }
+      if (intro.pulse != null && (o.frame?.shot !== intro.shot || Math.floor(intro.pulse) !== Math.floor(o.frame.pulse)))
+        radioPing()
       o.frame = intro
     }
   }
+  const range = o.frame.shot.rainFront
+  const light = range ? o.front : o.light
+  if (range) light.visibility = mix(range[0], range[1], o.frame.progress)
   // Leave the last canvas untouched. A resize redraws that same frozen pose.
   if (!painted || (!o.hold && !still)) {
-    view.render(o.pose, elapsed + o.time, o.hold || still ? 0 : dt, o.light, courier.equipped, { intro: o.frame })
+    view.render(o.pose, elapsed + o.time, o.hold || still ? 0 : dt, light, courier.equipped, { intro: o.frame })
     painted = true
   }
-  motor(o.pose, true, o.light, view.soundScene)
+  motor(o.pose, true, light, view.soundScene)
 }
 function dispatchJob(offer, target) {
   if (!canCarry(poweredPlane(s.plane), offer)) return open('deliveries', offer)
@@ -1735,7 +1749,7 @@ function frame(t) {
       toast('★ ' + tr(notifications.shift()) + ' · ' + tr('Logbook'), 3500)
     if (live && !s.done && (courseFor(s)?.radio || courseFor(s)?.finale && s.progress === 2) && !s.phase && t >= pingAt) {
       const strength = signal(dist(s, target(s)))
-      beep([880])
+      radioPing()
       pingAt = t + 1200 - 950 * strength
     }
     const call = live && approach(s)

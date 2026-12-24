@@ -83,11 +83,18 @@ function billows(scene) {
     matrix.makeScale(w, h, alpha).setPosition(p.x, p.y, p.z)
     batch.setMatrixAt(batch.count++, matrix)
   }
-  return (m, s, along, reduced) => {
+  return (m, s, along, reduced, rainFront) => {
     batch.count = 0
     const white = m?.guide === 'trail'
     material.uniforms.shade.value.set(m?.survey ? 0x778ea6 : white ? 0xe8faff : 0x514957)
-    if (white) {
+    if (rainFront) {
+      // Wisps over the river mouth, a gap, then a bank across the bend.
+      material.uniforms.shade.value.set(0x9cb7cf)
+      for (let i = -3; i <= 3; i++) {
+        puff({ x: 5205 + i * 50, y: 56, z: 4360 + 12 * Math.sin(i * 5) }, 74, 48, .36)
+        puff({ x: 5138 + i * 58, y: 93, z: 4520 + 19 * Math.sin(i * 4) }, 85, 48, .45)
+      }
+    } else if (white) {
       const p = linePoint(m, 690)
       for (let j = 0; j < 16; j++) puff({
         x: p.x + 140 * Math.cos(j * 4), y: p.y + 45 * Math.sin(j * 7), z: p.z + 143 * Math.sin(j * 4),
@@ -166,11 +173,11 @@ export function storyWeather(scene) {
   flakes.frustumCulled = false
   flakes.renderOrder = 12
   scene.add(flakes)
-  return (s, m, reduced, strength) => {
+  return (s, m, reduced, strength, rainFront) => {
     flakes.visible = s.phase === 'eruption' && !reduced && strength > .55
     flakes.material.uniforms.age.value = s.time + (s.reveal || 0)
     const along = m?.corridor ? m.length * s.progress / 100 : 0
-    cloud(m, s, along, reduced)
+    cloud(m, s, along, reduced, rainFront)
     trail(m, along)
   }
 }

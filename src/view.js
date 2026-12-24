@@ -4,7 +4,7 @@ import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
 import { demonstration, revealDuration } from './objectives.js'
 import { smoke } from './deliveries.js'
-import { openingCamera } from './openings.js'
+import { openingCamera, radioWaves } from './openings.js'
 import { flyover } from './formation.js'
 import { photoPlanes } from './photoPlanes.js'
 import { ringBadges } from './ringSymbols.js'
@@ -93,6 +93,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   const land = landscape(scene, boats),
     traffic = createTraffic(),
     burst = createBurst(scene)
+  const waves = radioWaves(scene)
   const weatherEffects = storyWeather(scene)
   const signals = navigationLights(scene)
   const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
@@ -404,7 +405,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const pressure = plumeStrength(records, s, reducedMotion.matches)
     scene.userData.volcano(pressure, reducedMotion.matches, t)
     if (s.phase === 'eruption') sky = { ...sky, ash: pressure, mist: reveal ? 0 : sky.mist }
-    weatherEffects(s, m, reducedMotion.matches, pressure)
+    weatherEffects(s, m, reducedMotion.matches, pressure, intro?.shot.rainFront)
+    waves(intro, camera)
     const station = signals(s, m, camera, studio)
     if (m?.hour != null) sky = { ...sky, station, steady: reducedMotion.matches }
     land(camera, t, sky, s.time, trafficTime, passes, s.run)
