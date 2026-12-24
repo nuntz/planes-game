@@ -227,6 +227,7 @@ export const fr = {
   'Menu': 'Menu',
   'Point to preview · Click to select': 'Survolez pour voir les détails · Cliquez pour choisir',
   'Free up storage space, or export your save in Settings.': 'Libérez de l’espace de stockage ou exportez votre progression dans Réglages.',
+  'Performance': 'Performances',
   'Aircraft': 'Avion',
   'Runways': 'Pistes',
   'Flights': 'Vols',

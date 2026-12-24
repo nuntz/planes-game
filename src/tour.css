@@ -20,7 +20,7 @@
 .campaign .scorecard strong { font: 850 1.13em 'Figtree Variable' }
 .flightDetail .scorecard div:nth-child(2) strong, .chapters em { color: var(--gold) }
 .flightRows { display: grid; gap: .42em }
-.flightRow, .contractRow, .regionTabs button {
+.flightRow, .fleetRow, .contractRow, .regionTabs button {
   display: flex;
   align-items: center;
   width: 100%;
@@ -34,16 +34,16 @@
   font-size: .96em;
   font-weight: 800;
 }
-button.flightRow:hover, .contractRow:hover, .regionTabs button:hover { background: #fff3 }
-.flightRow small, .contractRow small { color: #cde3f7; font-weight: 600; font-size: .86em }
-.flightRow span small, .contractRow small { display: block; margin-top: .25em }
+button.flightRow:hover, .fleetRow:hover, .contractRow:hover, .regionTabs button:hover { background: #fff3 }
+.flightRow small, .fleetRow small, .contractRow small { color: #cde3f7; font-weight: 600; font-size: .86em }
+.flightRow span small, .fleetRow small, .contractRow small { display: block; margin-top: .25em }
 .flightRow b { display: flex; align-items: center; gap: .35em; margin-left: auto; text-align: right; font-size: .88em }
 .flightRow b svg { flex-shrink: 0; width: 1.1em }
 .flightRow em { font: 600 .9em 'Figtree Variable' }
 .chapters em { font: italic 800 1.65em var(--display) }
 .flightRow.cleared b, .radio b { color: #70ffe1 }
 .locked, .locked em { color: #b6d3ea }
-.flightRow[aria-current], .contractRow[aria-current], .chosen { border-color: var(--gold); background: #ffcc3223 }
+.flightRow[aria-current], .fleetRow[aria-current], .contractRow[aria-current], .chosen { border-color: var(--gold); background: #ffcc3223 }
 .flightRow[aria-current] b, .contractRow[aria-current] > span:last-child, .chosen b { color: var(--gold) }
 .chapterStory .flightRow { min-height: 3.45em; background-color: #dfedff10 }
 .chapterStory .minor { font-size: .86em; margin-bottom: 0 }
@@ -166,4 +166,107 @@ section.ending {
 }
 @media (max-width: 720px) and (min-height: 521px) {
   #hud.displayFlight #toast { top: max(194px, 22%); bottom: auto }
+}
+
+#fleet {
+  position: relative;
+  display: grid;
+  gap: .42em;
+  max-height: max(270px, 68dvh);
+  overflow-y: auto;
+  scrollbar-color: var(--gold) #0b223f;
+  scrollbar-width: thin;
+  padding-block: 3px;
+  margin-block: -3px;
+}
+.fleetRow span { flex: 1 }
+.fleetRow small { font-size: max(12px, .86em) }
+.fleetRow svg { width: 17px }
+.fleetRow i { transform: rotate(35deg) }
+.fleetRow i svg { width: 2em; height: 2em }
+.fleetRow:focus-visible { outline-offset: -4px }
+.fleetRow[aria-current] { color: var(--gold) }
+.hangar #showroom canvas { height: auto; max-height: 44dvh }
+.hangar .primary { min-height: 44px }
+.preview .pair { align-items: stretch; gap: .6em }
+.preview .secondary { padding-inline: .5em }
+.stats { display: grid; gap: .42em; margin-top: 1em }
+.stats div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em;
+  border-radius: 11px;
+  background: #dfedff12;
+  color: #cde3f7;
+  padding: 1em;
+  font-size: .95em;
+}
+.stats b { white-space: nowrap; color: white }
+
+.pilotLog .scorecard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 .65em;
+  font-size: max(12px, .95em);
+  overflow-wrap: anywhere;
+}
+.pilotLog .scorecard strong { font: italic 800 1.65em/1 var(--display) }
+.pilotLog .contractRow span { display: flex; align-items: center; gap: .5em }
+.pilotLog .contractRow > svg { color: var(--gold) }
+.logbook h2 { margin-bottom: .4em }
+.logbook p, .logRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .96em;
+}
+.logbook article svg {
+  width: 18px;
+  height: 18px;
+}
+.logRow {
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff19;
+  font-weight: 750;
+}
+.logRow > span {
+  flex: 1;
+}
+.logRow small {
+  display: block;
+  color: #b6d3ea;
+  font-size: max(12px, .9em);
+  font-weight: 600;
+  margin-top: 3px;
+}
+.logRow b {
+  min-width: 18px;
+  text-align: center;
+  color: #70ffe1;
+  white-space: nowrap;
+}
+.logRow.earned, .logRow.earned b { color: var(--gold) }
+
+.settings .preferences { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.settings .preferences > div { gap: 1.2em }
+.settings .pitch { display: block; font-size: 1em }
+.settings .pitch:first-child { margin: 0 }
+.settings .pitch:first-child > span { color: var(--gold); font-weight: 850; text-transform: uppercase; letter-spacing: .1em; font-size: max(12px, .9em) }
+.settings .pitch > div { margin: .45em 0 0 }
+.settings .pitch button { font-size: max(12px, .95em) }
+.settings #backupStatus { margin-top: .85em; line-height: 1.4; font-size: max(12px, .9em) }
+@media (max-width: 980px) {
+  .performance, .logbook article:last-child { grid-column: 1 / -1 }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .settings .preferences { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .settings .preferences > div { grid-column: 1 / -1; grid-template-columns: inherit; align-items: start }
+}
+@media (max-width: 730px) {
+  .hangar .preview { grid-row: 1 }
+  .hangar #showroom canvas { max-height: 25dvh }
+  #fleet { max-height: clamp(180px, 30dvh, 300px) }
+  .stats div { display: block; text-align: center; padding: .65em .3em }
+  .stats b { display: block; margin-top: .3em }
+  .settings .preferences { grid-template-columns: 100% }
 }

@@ -126,26 +126,36 @@ function row(key, title, value, choices) {
 }
 
 export function settings(s, save, hasGhost, home = false) {
-  return `<div class="preferences">
+  const general = `
     ${row('language', 'Language', language, languageNames)}
     ${row('quality', 'Graphics', save.quality, [
       ['auto', 'Auto'],
       ['low', 'Light'],
       ['high', 'High'],
     ])}
-    ${row('edgeblur', 'Edge blur', save.edgeBlur === false ? 'off' : 'on', toggle)}
+    ${row('edgeblur', 'Edge blur', save.edgeBlur === false ? 'off' : 'on', toggle)}`
+  const flightOptions = `
     ${row('flightpath', 'Flight path marker', save.flightPath === false ? 'off' : 'on', toggle)}
-    ${row('runway', 'Flight mode', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}
+    ${row('runway', 'Flight mode', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}`
+  const sound = `
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
-    ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
-    ${ringCourse(courseFor(s)) && !courseFor(s).team ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', courseFor(s)?.pacer ? 'Pacer' : 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
+    ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}`
+  const course = courseFor(s)
+  const ghost = ringCourse(course) && !course.team
+    ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [
+      ['gold', course.pacer ? 'Pacer' : 'Gold pace'],
+      ...(hasGhost ? [['best', 'My best']] : []),
+      ['off', 'Off'],
+    ]) : ''
+  const display = `
     <div class="conditions pitch platform" id="displayOptions" hidden>
       <span>${tr('Display')}</span><div>
         <button id="fullscreen" hidden></button>
         <button id="install" hidden>${icon('download')}${tr('Install app')}</button>
       </div>
-    </div>
+    </div>`
+  const backup = `
     <div class="conditions pitch platform">
       <span>${tr('Backup')}</span><div>
         <button id="exportSave">${icon('download')}${tr('Export save')}</button>
@@ -154,13 +164,24 @@ export function settings(s, save, hasGhost, home = false) {
       </div>
     </div>
     <div id="backupStatus" role="status">${tr('Export a file before clearing browser data or changing devices.')}</div>
-    <button id="recoverSave" class="secondary" hidden>${icon('upload')}${tr('Import from planes-game.ca')}</button>
-    ${home ? `<button class="primary" data-panel="main">${tr('Main menu')}</button>` : resume(s)}
+    <button id="recoverSave" class="secondary" hidden>${icon('upload')}${tr('Import from planes-game.ca')}</button>`
+  const app = `
     <button id="reviewUpdate" class="secondary" hidden>${icon('download')}${tr('Update available')}</button>
     <div id="offline" role="status"></div>
     <a class="repo" href="https://github.com/nuntz/planes-game" target="_blank" rel="noopener noreferrer" aria-label="${tr('View on GitHub (opens in a new tab)')}">
       ${icon('github')} ${tr('View on GitHub')} ${icon('external')}
-    </a>
+    </a>`
+
+  if (!home) return `<div class="preferences">
+    ${general}${flightOptions}${sound}${ghost}${display}${backup}${resume(s)}${app}
+  </div>`
+  return `<div class="campaign preferences">
+    <article><h2>${tr('Game')}</h2>${general}${display}${app}</article>
+    <article><h2>${tr('Flight')}</h2>${flightOptions}${ghost}</article>
+    <div>
+      <article><h2>${tr('Sound')}</h2>${sound}</article>
+      <article>${backup}</article>
+    </div>
   </div>`
 }
 

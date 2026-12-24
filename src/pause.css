@@ -13,7 +13,6 @@ header .backMain {
   transform: rotate(180deg);
   width: 16px;
 }
-section.settings,
 section.pause,
 section.tuning {
   /* Keep the section switcher still as the content below it changes. */
@@ -134,7 +133,7 @@ section.pause:has(.currentFlight) {
 :is(.pauseTabs, .retryActions) button:hover {
   background-color: #fff2;
 }
-:is(.pause, .tuning, .settings) .conditions button[aria-pressed='true'] {
+:is(.pause, .tuning) .conditions button[aria-pressed='true'] {
   background: #86ead9;
 }
 .skyChoices h2 {
@@ -242,7 +241,7 @@ section.pause:has(.currentFlight) {
     gap: 0;
     padding: 4px 0;
   }
-  :is(.tuning, .pause, .settings) .pitch > span {
+  :is(.tuning, .pause) .pitch > span {
     flex-basis: auto;
   }
 }
@@ -318,45 +317,10 @@ section.pause:has(.currentFlight) {
   color: #81ffdd;
 }
 
-.logbook, .credits {
+.credits {
   width: min(760px, 100%);
 }
-.logbook .columns {
-  margin-top: 18px;
-}
-.logbook p, .logRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-.logbook svg {
-  width: 18px;
-  height: 18px;
-}
-.logRow {
-  padding: 10px 0;
-  border-bottom: 1px solid #ffffff19;
-  font-weight: 750;
-}
-.logRow > span {
-  flex: 1;
-}
-.logRow small {
-  display: block;
-  color: #b6d3ea;
-  font-weight: 550;
-  margin-top: 3px;
-}
-.logRow b {
-  min-width: 18px;
-  text-align: center;
-  color: #70ffe1;
-  white-space: nowrap;
-}
-.logRow.earned, .logRow.earned b, .roll label {
-  color: var(--gold);
-}
+.roll label { color: var(--gold) }
 .roll {
   display: grid;
   gap: 6px;

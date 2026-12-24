@@ -172,10 +172,15 @@ export function modeFooter(mode, shortcut = false) {
   </footer>`
 }
 
-export function modeHeader(save, title, progress, fromMain = true) {
+export function backButton(panel) {
+  const label = { main: 'Main menu', free: 'Free flight', tour: 'Tour', challenges: 'Challenges' }[panel]
+  return `<button class="backMain" data-panel="${panel}">${icon('arrow')}${tr(label ?? 'Back to my flight')}</button>`
+}
+
+export function modeHeader(save, title, progress = '', back = 'main') {
   return `<header>
-    <button class="backMain" data-panel="${fromMain ? 'main' : ''}">${icon('arrow')}${tr(fromMain ? 'Main menu' : 'Back to my flight')}</button>
-    <h1>${tr(title)}</h1><span>${progress}</span>
+    ${backButton(back)}
+    <h1>${tr(title)}</h1>${progress && `<span>${progress}</span>`}
     ${profile(save, title === 'Tour' ? null : undefined)}
   </header>`
 }

@@ -705,7 +705,6 @@ section {
   margin: 0;
 }
 header,
-.stats,
 .columns,
 .pair,
 .item,
@@ -719,7 +718,6 @@ header {
   margin-bottom: 24px;
 }
 header label,
-.stats b,
 .details label {
   color: var(--gold);
 }
@@ -780,18 +778,14 @@ header button:hover,
   background: var(--gold);
   color: var(--ink);
 }
-.info,
-#fleet {
+.info {
   flex: 1;
   min-width: 0;
 }
-.routes,
-#fleet {
+.routes {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.routes {
   margin-top: 16px;
 }
 .item,
@@ -837,52 +831,12 @@ p {
 .primary:hover {
   background: #ffdf62;
 }
-#fleet {
-  max-height: 505px;
-  overflow-y: auto;
-  padding-right: 8px;
-  scrollbar-color: #ffcf32 #0b223f;
-  scrollbar-width: thin;
-  touch-action: manipulation;
-}
-#fleet .item {
-  text-align: left;
-}
-#fleet span {
-  flex: 1;
-}
-#fleet small {
-  display: block;
-  margin-top: 2px;
-}
-#fleet svg {
-  width: 17px;
-}
-#fleet i svg {
-  transform: rotate(35deg);
-  width: 32px;
-  height: 32px;
-}
 .details {
   width: 58%;
   text-align: center;
 }
 .details label {
   justify-content: center;
-}
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px 4px;
-  font-size: 13px;
-  margin: 20px auto;
-  color: #d1eaff;
-}
-.stats b {
-  display: block;
-  font-size: 17px;
-  margin-top: 3px;
-  color: white;
 }
 #showroom {
   background: radial-gradient(closest-side, #3776af7a, transparent);
@@ -1080,9 +1034,6 @@ body[data-input='gamepad'] #touch {
     font-size: 10px;
     padding: 4px;
   }
-  #fleet {
-    max-height: 425px;
-  }
   #showroom canvas {
     height: 240px;
   }
@@ -1097,10 +1048,6 @@ body[data-input='gamepad'] #touch {
   .details,
   #chart {
     width: 100%;
-  }
-  #fleet {
-    flex: auto;
-    max-height: 240px;
   }
   #chart {
     max-width: 320px;
@@ -1118,12 +1065,6 @@ body[data-input='gamepad'] #touch {
   .keys kbd {
     min-width: 41px;
     font-size: 10px;
-  }
-  .stats {
-    margin: 12px auto;
-  }
-  .stats b {
-    font-size: 14px;
   }
 }
 #clock {

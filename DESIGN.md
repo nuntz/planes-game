@@ -260,9 +260,9 @@ Clocks, distances and scores that update use tabular numerals.
 
 **The title and main menu** are full-bleed. The title centres its wordmark above and two stacked actions below, leaving the racer clear between them. The main menu lists its rows down the left and places one summary panel at the lower right. At 730px wide or less the summary goes away and the rows take its space. The title footer holds the three languages as buttons, with the current one underlined in mint.
 
-**Mode screens** (Free flight, Tour, Challenges) fill the viewport up to 1600px, with a header strip, up to three columns and a hint line at the bottom. Column gaps are 1.65vw. Type inside scales from the screen's own size, clamp(13px, 1.12vw, 17px).
+**Mode screens** (Free flight, Tour, Courier, Challenges, Flight school, Hangar, Pilot, Settings) fill the viewport up to 1600px, with a header strip, up to three columns and a hint line at the bottom. Column gaps are 1.65vw. Type inside scales from the screen's own size, clamp(13px, 1.12vw, 17px).
 
-**Dialogs** (Pause, Settings, Hangar, Deliveries, results) are a single centred panel. Widths run from 460px for short messages to 950px for two-column work. Panel padding is 28px, or 16px on small screens.
+**Dialogs** (Pause, Liveries, results) are a single centred panel. Widths run from 460px for short messages to 950px for two-column work. Panel padding is 28px, or 16px on small screens.
 
 **Rhythm.** Rows stack 6px apart, related controls 8px apart, and contents within a control 14px apart. Two-column dialogs use a 28px gutter.
 
@@ -320,7 +320,7 @@ Controls should feel quick and confident. They respond in 160ms, lift 2px under 
 
 ### Segmented Choices
 - Equal-weight options in one line, such as time of day, weather and start. The chosen option is filled gold. Options wrap on narrow screens.
-- In Pause and Settings the chosen option is currently mint (#86ead9). When extending those screens, match their neighbours.
+- The Pause menu uses mint (#86ead9) for the chosen option.
 
 ### Panels
 - **Corner Style:** 24px, or 25px on dialogs.

@@ -161,6 +161,10 @@ export function focusMenu(host, direction) {
       if (next !== i) rows[next].click()
       target = host.querySelector('[data-study][aria-pressed=true]')
     }
+  } else if (current.matches('.hangar .primary') && direction === 'left') {
+    target = host.querySelector('#fleet [aria-current]')
+  } else if (current.matches('[data-select]') && direction === 'right') {
+    target = host.querySelector('.preview button')
   } else if (current.matches('button.flightRow')) {
     const selected = host.querySelector('.regionTabs [aria-pressed=true]')
     if (direction === 'up') target = current.previousElementSibling

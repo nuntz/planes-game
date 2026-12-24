@@ -3,23 +3,34 @@ import { tr, decimal } from './i18n.js'
 import { regions } from './world.js'
 import { fleet } from './planes.js'
 import { postcards } from './explore.js'
-import { achievements, collected, pilotLog } from './logbook.js'
+import { collected, pilotLog } from './logbook.js'
 
-export function logbook(save, icon) {
+export function logbook(save, icon, goals) {
   const log = pilotLog(save)
   const clock = [Math.floor(log.seconds / 3600), Math.floor(log.seconds / 60) % 60, Math.floor(log.seconds % 60)]
     .map((n, i) => i ? String(n).padStart(2, '0') : n)
     .join(':')
-  return `<div class="scorecard">
-    <div>${tr('Air time')}<strong>${clock}</strong></div>
-    <div>${tr('Distance')}<strong>${decimal(log.metres / 1000, 1)} km</strong></div>
-    <div>${tr('Landings')}<strong>${log.landings}</strong></div>
-    <div>${tr('Regions')}<strong>${log.regions.length} / ${regions.length}</strong></div>
-  </div>
-  ${graduateBadge(save, icon)}
-  ${collected(save) ? `<button class="primary" data-panel="credits">${icon('film')}${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
-  <div class="columns">
-    <div class="info">
+  return `<div class="campaign">
+    <div class="pilotLog">
+      <label>${tr('Logbook')}</label>
+      <div class="scorecard">
+        <div>${tr('Air time')}<strong>${clock}</strong></div>
+        <div>${tr('Distance')}<strong>${decimal(log.metres / 1000, 1)} km</strong></div>
+        <div>${tr('Landings')}<strong>${log.landings}</strong></div>
+        <div>${tr('Regions')}<strong>${log.regions.length} / ${regions.length}</strong></div>
+      </div>
+      ${graduateBadge(save, icon)}
+      ${collected(save) ? `<button class="primary" data-panel="credits">${icon('film')}${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
+      <button class="contractRow" data-panel="album">${icon('postcard')}${tr('Postcards')}<span>${save.cards.length} / ${postcards.length} ${icon('chevron')}</span></button>
+      <button class="contractRow" data-panel="replays">${icon('film')}${tr('Replays')}<span>${icon('chevron')}</span></button>
+    </div>
+    <article>
+      <h2>${tr('Achievements')}</h2>
+      ${goals.map(({ name, goal, count, target, earned }) => `
+        <div class="logRow ${earned ? 'earned' : ''}"><span>${tr(name)}<small>${tr(goal)}</small></span>
+        <b>${earned ? '★' : count + ' / ' + target}</b></div>`).join('')}
+    </article>
+    <article>
       <h2>${tr('Regions')}</h2>
       <p>${icon('plane')} ${tr('Visited')} &nbsp; ${icon('moon')} ${tr('Night landing')}</p>
       ${regions.map(({ name, id }) => `<div class="logRow">
@@ -27,13 +38,7 @@ export function logbook(save, icon) {
         <b>${log.regions.includes(id) ? `<span role="img" aria-label="${tr('Visited')}">${icon('plane')}</span>` : '–'}</b>
         <b>${log.nights.includes(id) ? `<span role="img" aria-label="${tr('Night landing')}">${icon('moon')}</span>` : '–'}</b>
       </div>`).join('')}
-    </div>
-    <div class="info">
-      <h2>${tr('Achievements')}</h2>
-      ${achievements(save).map(({ name, goal, count, target, earned }) => `
-        <div class="logRow ${earned ? 'earned' : ''}"><span>${tr(name)}<small>${tr(goal)}</small></span>
-        <b>${earned ? '★' : count + ' / ' + target}</b></div>`).join('')}
-    </div>
+    </article>
   </div>`
 }
 

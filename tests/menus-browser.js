@@ -225,9 +225,13 @@ export default async function menus(page, url) {
   await page.waitForSelector('.tour')
   await outline('Tour')
   await fullScreen('tour')
-  assert.match(await page.innerText('.flightDetail .primary'), /^Resume flight · 4 \/ 21/)
+  assert.match(await page.innerText('.flightDetail .primary'), /^Resume flight · Previous course · 4 \/ 21/)
   assert.equal((await page.innerText('.flightDetail [data-launch]')).trim(), 'Restart flight')
   await capture('tour-resume')
+  await click('.tour [data-panel=hangar]')
+  await fullScreen('hangar')
+  await click('.hangar .backMain[data-panel=tour]')
+  assert.ok(await page.isVisible('.tour [data-panel=hangar]:focus'))
   // Another sky needs a new start, with the same warning as other flights.
   await click('.tour [data-panel=flightSky]')
   await click('[data-hour="0"]')
@@ -253,6 +257,21 @@ export default async function menus(page, url) {
     }
     await back('.main')
   }
+  for (const [mode, title] of [['hangar', 'Hangar'], ['logbook', 'Pilot'], ['settings', 'Settings']]) {
+    await click('[data-choice=' + mode + ']')
+    assert.equal(await page.textContent('#overlay h1'), title)
+    await fullScreen(mode)
+    if (mode === 'hangar') {
+      await page.focus('.hangar .primary')
+      await press('ArrowLeft')
+      assert.ok(await page.isVisible('#fleet [aria-current]:focus'))
+      await press('ArrowDown')
+      await press('Enter')
+      assert.ok(await page.isVisible('.hangar [data-plane="1"]:focus'))
+    }
+    await capture(mode)
+    await click('.backMain[data-panel=main]')
+  }
   await page.focus('[data-choice=continue]')
   assert.deepEqual((await read()).flight, paused.flight)
   await press('Enter')
@@ -275,7 +294,14 @@ export default async function menus(page, url) {
   await capture('main')
   assert.ok(await page.isHidden('#summary'))
   assert.match(await page.getAttribute('meta[name=viewport]', 'content'), /viewport-fit=cover$/, 'menus must allow pinch zoom')
+  await page.tap('[data-choice=hangar]')
+  await fullScreen('hangar')
+  await page.tap('[data-select="1"]')
+  await capture('hangar')
+  await page.tap('.hangar .backMain')
   await page.tap('[data-choice=logbook]')
+  await fullScreen('logbook')
+  await capture('logbook')
   await click('.logbook [data-panel=album]')
   await press('Escape')
   await press('Escape')
@@ -287,6 +313,8 @@ export default async function menus(page, url) {
   ]) {
     await click('[data-choice=settings]')
     await click('[data-language=' + lang + ']')
+    await fullScreen('settings')
+    await capture('settings-' + lang)
     await press('Escape')
     await page.setViewportSize({ width: 1280, height: 800 })
     for (const row of await page.locator('[data-choice]').all()) {

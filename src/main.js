@@ -343,6 +343,7 @@ function open(name, index) {
   if (name === 'replays') selection = recorder.recent()?.duration
   menu(panel, s, save, selection, earned, !!ghost, !!mainOrigin, flightViews[mode], device, draft)
   if (home || panel === 'settings' || (panel === 'pause' && selection === 'settings')) bindSettings(view.autoHigh)
+  if (previous !== panel && (panel === 'hangar' || panel === 'logbook')) $('overlay').scrollTop = 0
   if (home || panel === 'graduate' || panel === 'settings' || panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel === 'school' || panel === 'deliveries') {
     if (previous !== panel) $('overlay').scrollTop = 0

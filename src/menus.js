@@ -15,7 +15,7 @@ import { regions, courseFor, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { freePanel, refreshSetup } from './freeFlightUI.js'
-import { titleScreen, mainMenu, modeHeader, modeFooter, replaces, powerNotice } from './home.js'
+import { titleScreen, mainMenu, backButton, modeHeader, modeFooter, replaces, powerNotice } from './home.js'
 import { pauseMenu, settings } from './pause.js'
 import { flightClock, planeRestriction, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
@@ -194,9 +194,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
     count: Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal,
   })
   const back = draft?.mode ?? (fromMain ? 'main' : '')
-  const club = fromMain
-    ? `<button class="backMain" data-panel="${back}">${icon('arrow')}${tr({ free: 'Free flight', tour: 'Tour', challenges: 'Challenges' }[back] ?? 'Main menu')}</button>`
-    : `<label>Azure Air Club</label>`
+  const club = fromMain ? backButton(back) : '<label>Azure Air Club</label>'
   const head = (title, sub) => `<header><div>${club}<h1>${tr(title)}</h1></div><b>${sub}</b>
  <button aria-label="${tr('Close')}" data-panel="${back}">${icon('close')}</button></header>`
   let html = ''
@@ -210,14 +208,13 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   else if (panel === 'paste') html = pastePanel()
   else if (panel === 'intro' || panel === 'ending') html = storyPage(selection, panel === 'ending')
   else if (panel === 'main') html = mainMenu(s, save, selection)
-  else if (panel === 'settings') html = head('Settings', '') + settings(s, save, hasGhost, true)
+  else if (panel === 'settings') html = modeHeader(save, 'Settings') + settings(s, save, hasGhost, true) + modeFooter(panel)
   else if (panel === 'challenge') {
     html = head('Challenge', 'Azure Air Club') + powerNotice(fleet[s.plane].glider) + challengeBriefing(selection, save.records)
   } else if (panel === 'logbook') {
     const goals = achievements(save)
-    html = head('Logbook', '★ ' + goals.filter((a) => a.earned).length + ' / ' + goals.length) +
-      `<div class="pair"><button class="secondary" data-panel="album">${icon('postcard')}${tr('Postcards')}</button>
-       <button class="secondary" data-panel="replays">${icon('film')}${tr('Replays')}</button></div>` + logbook(save, icon)
+    const progress = tr('Achievements') + ' · ' + goals.filter(a => a.earned).length + ' / ' + goals.length
+    html = modeHeader(save, 'Pilot', progress, back) + logbook(save, icon, goals) + modeFooter(panel, !fromMain)
   } else if (panel === 'credits' && collected(save)) {
     html = head('Full collection', tr('Credits')) + credits(save)
   } else if (panel === 'replays') {
@@ -238,12 +235,12 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
           : ''
       }`
   } else if (panel === 'school') {
-    html = modeHeader(save, 'Flight school', schoolProgress(save), fromMain) +
+    html = modeHeader(save, 'Flight school', schoolProgress(save), back) +
       briefing(save, icon, fromMain, selection) + modeFooter(panel, !fromMain)
   } else if (panel === 'graduate') {
     html = head(selection.bill ? 'First landing' : 'Lesson complete', schoolProgress(save)) + debrief(save, selection, icon)
   } else if (panel === 'deliveries') {
-    html = modeHeader(save, 'Courier', courierProgress(wallet), fromMain) +
+    html = modeHeader(save, 'Courier', courierProgress(wallet), back) +
       board(selection, wallet, s, icon, regionChart(selection, s.delivery), powerNotice(fleet[s.plane].glider) + replaces(s)) + modeFooter(panel, !fromMain)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
@@ -315,28 +312,35 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
     else
       action = `<button class="primary" ${secret ? `data-free="${path.id}"` : 'data-panel="tour"'}>${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`
     const planes = draft ? fleet.filter(p => unlocked(p.id, save)) : fleet
-    html =
-      head('Hangar', tr('{count} / {total} planes', { count: total, total: fleet.length })) +
-      `
-   <div class="columns">
-   <div class="details">
-    <div id="showroom"></div>
-    <label>${tr(a.type)} · ${tr('No.')} ${a.number}</label><h2>${a.name}</h2>
-    <div class="stats">
-      <div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div>
-      <div>${tr('Top speed')}<b>${Math.round(a.topSpeed * 3.6)} km/h</b></div>
-      <div>${tr('Stall')}<b>${Math.round(a.stall * 3.6)} km/h</b></div>
-      <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(minSink, 1)} m/s</b></div>
-      <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
-      ${a.glider ? '' : `<div>${tr('Boost')}<b>${a.boost} s</b></div>`}
+    html = modeHeader(save, 'Hangar', '', back) + `
+   <div class="campaign">
+    <div class="aircraftList">
+      <label>${tr('Aircraft')}</label>
+      <div id="fleet">${planes.map((p) => `<button data-select="${p.id}" class="fleetRow" ${a === p ? 'aria-current="true"' : ''}>
+        <i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>
+        ${p.id === (draft?.plane ?? s.plane) ? icon('check') : !unlocked(p.id, save) || planeRestriction(p.id, s, draft) ? icon('lock') : ''}
+      </button>`).join('')}</div>
     </div>
-    ${restriction && (own || a.glider) ? `<p>${tr(restriction)}</p>` : ''}
-    ${action}
-    ${own && !draft ? `<div class="pair"><button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>
-      <button class="secondary" data-panel="trails">${tr('Wing trails')}</button></div>` : ''}
-   </div>
-   <div id="fleet">${planes.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>${p.id === (draft?.plane ?? s.plane) ? icon('check') : !unlocked(p.id, save) || planeRestriction(p.id, s, draft) ? icon('lock') : ''}</button>`).join('')}</div>
-   </div>`
+    <article class="preview">
+      <label>${tr(a.type)} · ${tr('No.')} ${a.number}</label><h2>${a.name}</h2>
+      <div id="showroom"></div>
+      ${restriction && (own || a.glider) ? `<p>${tr(restriction)}</p>` : ''}
+      ${action}
+      ${own && !draft ? `<div class="pair"><button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>
+        <button class="secondary" data-panel="trails">${tr('Wing trails')}</button></div>` : ''}
+    </article>
+    <article class="performance">
+      <label>${tr('Performance')}</label>
+      <div class="stats">
+        <div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div>
+        <div>${tr('Top speed')}<b>${Math.round(a.topSpeed * 3.6)} km/h</b></div>
+        <div>${tr('Stall')}<b>${Math.round(a.stall * 3.6)} km/h</b></div>
+        <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(minSink, 1)} m/s</b></div>
+        <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
+        ${a.glider ? '' : `<div>${tr('Boost')}<b>${a.boost} s</b></div>`}
+      </div>
+    </article>
+   </div>` + modeFooter(panel, back !== 'main')
   } else if (panel === 'runResult' && selection.thermal) {
     const { plane, points, previous, end, unranked, replay } = selection
     const note = unranked ? 'Unranked' : points > previous ? 'New best' : ''
@@ -426,7 +430,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       pauseMenu(s, save, active, active === 'flight' ? device : selection, hasGhost, camera)
   }
   const scroll = $('fleet')?.scrollTop
-  const mode = ['free', 'tour', 'challenges', 'deliveries', 'school', 'flightSky'].includes(panel)
+  const mode = ['free', 'tour', 'challenges', 'deliveries', 'school', 'flightSky', 'hangar', 'logbook', 'settings'].includes(panel)
   host.innerHTML = '<section class="' + panel + (mode ? ' mode' : '') + '">' + html + '</section>'
   if (panel === 'pause' && selection === 'flight') showPlane(s.plane, wallet.equipped, true)
   if (panel === 'deliveries')
@@ -445,8 +449,8 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   if (panel === 'flightSky') refreshSetup(draft, save)
   if (panel === 'hangar') {
     showPlane(selection, wallet.equipped)
-    if (scroll != null) $('fleet').scrollTop = scroll
-    else $('fleet').querySelector('.selected').scrollIntoView({ block: 'nearest' })
+    const list = $('fleet')
+    list.scrollTop = scroll ?? (list.querySelector('[aria-current]').offsetTop - list.clientHeight / 2)
   }
   if (panel === 'credits') showPlane(s.plane, wallet.equipped)
   if (panel === 'complete') showPlane(earned ? s.id + 3 : s.plane, wallet.equipped)
