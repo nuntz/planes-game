@@ -183,7 +183,7 @@ export function modeFooter(mode, shortcut = false) {
   return `<footer>
     <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
     <span class="padHint">${keys('A / ×', 'B / ○')}</span>
-    ${mode === 'tour' ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
+    ${mode === 'tour' || mode === 'deliveries' ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
     <span class="touchHint">${tr('Tap to select')}</span>`}
   </footer>`
 }
@@ -197,7 +197,7 @@ export function modeHeader(save, title, progress = '', back = 'main') {
   return `<header>
     ${backButton(back)}
     <h1>${tr(title)}</h1>${progress && `<span>${progress}</span>`}
-    ${title === 'Tour' ? '' : profile(save)}
+    ${title === 'Tour' || title === 'Courier' ? '' : profile(save)}
   </header>`
 }
 

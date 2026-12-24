@@ -23,17 +23,24 @@ export function instructions(job) {
   return tr('Land at {region}. Follow the gold marker and line up north or south.', { region: destination })
 }
 
+function cargoLine(item) {
+  const premium = premiums[item.condition]
+  return tr(item.cargo) + ' · ' + tr(item.condition) + (premium > 1 ? ' ' + factor(premium) : '')
+}
+
 function card(item, selected) {
   return `<button class="contractRow" data-contract="${item.slot}"
       data-destination="${item.to}" ${selected ? 'aria-current="true"' : ''}>
-      <span>${tr(regions[item.to].name)}${item.leg ? ' · ' + tr('Low pass') : ''}<small>${tr(item.cargo)} · ${tr(item.condition)} ${factor(premiums[item.condition])}</small></span>
-      <span>${time(item.par)}<small>${decimal(item.distance / 1000, 1)} km</small></span>
+      <span>${tr(regions[item.to].name)}${item.leg ? ' · ' + tr('Low pass') : ''}<small>${cargoLine(item)}</small></span>
+      <span>${time(item.par)}</span>
     </button>`
 }
 
 export function courierProgress(account) {
   const streak = account.streak ?? 0
-  return tr('{count} delivered', { count: account.completed }) + ' · ' + tr('Streak') + ' ' + streak + ' · ' + factor(streakFactor(streak))
+  const delivered = tr('{count} delivered', { count: account.completed })
+  const bonus = streak ? ' · ' + tr('Streak') + ' ' + streak + ' ' + factor(streakFactor(streak)) : ''
+  return tr(rank(account).name) + ' · ' + delivered + bonus + ' · ' + coins(account.coins)
 }
 
 export function board(selection, account, s, icon, chart, warning) {
@@ -49,31 +56,27 @@ export function board(selection, account, s, icon, chart, warning) {
     : tr('All 72 routes open')
   const best = scores.bests?.[offer.id]
   const record = offer.path && routeBest(scores, offer.path)
+  const showBest = best && (best.time !== record?.time || best.stars !== record?.stars)
   const promotion = ranks.find((r) => r.required > account.completed)
   const departure = tr('From {region}', { region: tr(regions[from].name) })
-  const offers = current
-    ? `<article>
-        <label>${tr('Cargo aboard')}</label><h2>${departure}</h2>
-        ${offer.day != null ? `<p>${tr('Daily contract')} · ${dateLabel(offer.day)} UTC</p>` : ''}
-        <p>${instructions(current)}</p>
-      </article>`
-    : `<article>
-        <label>${tr('Contracts')}</label><h2>${departure}</h2>
-        <div class="offerHeader"><button data-refresh>${tr('New offers')} ↻</button>
-          <strong>${tr('Par')}</strong></div>
-        <div class="routes">${contracts(from, account)
-          .map(item => card(item, offer.day == null && item.id === offer.id)).join('')}</div>
-        <button class="contractRow daily" data-daily ${offer.day === daily.day ? 'aria-current="true"' : ''}>
-          <span>${tr('Daily contract')} · ${dateLabel(daily.day)} UTC
-          <small>${tr(regions[daily.from].name)} → ${tr(regions[daily.to].name)}</small>
-          <small>${tr(daily.cargo)} · ${tr(daily.condition)} · ${time(daily.par)}</small>
-          ${dailyBest ? '<small>✓ ' + bestLine(dailyBest) + '</small>' : ''}</span>${icon('arrow')}
-        </button>
-        ${dailyBest ? shareButton('daily', daily.day, dailyBest.time, manual) : ''}
-      </article>`
-  return `<div class="campaign mapColumns">
+  const offers = current ? '' : `<article>
+      <h2>${departure}</h2>
+      <div class="offerHeader"><button data-refresh>${icon('reset')} ${tr('New offers')}</button>
+        <strong>${tr('Par')}</strong></div>
+      <div class="routes">${contracts(from, account)
+        .map(item => card(item, offer.day == null && item.id === offer.id)).join('')}</div>
+      <button class="contractRow daily" data-daily ${offer.day === daily.day ? 'aria-current="true"' : ''}>
+        <span>${tr('Daily contract')}
+        <small>${tr(regions[daily.from].name)} → ${tr(regions[daily.to].name)}</small>
+        <small>${cargoLine(daily)}</small>
+        ${dailyBest ? '<small>✓ ' + bestLine(dailyBest) + '</small>' : ''}</span>
+        <span>${time(daily.par)}</span>
+      </button>
+      ${dailyBest ? shareButton('daily', daily.day, dailyBest.time, manual) : ''}
+    </article>`
+  return `<div class="campaign mapColumns${current ? ' underway' : ''}">
     <div>
-      <label>${tr(current ? 'Route' : 'Pick a departure on the map')}</label>
+      <label>${current ? departure : tr('Pick a departure on the map')}</label>
       ${chart}
       <div class="routeProgress">${progress}
         ${!next && promotion ? ' · ' + tr('{tier} opens at {count}', { tier: tr(promotion.name), count: promotion.required }) : ''}
@@ -81,22 +84,26 @@ export function board(selection, account, s, icon, chart, warning) {
     </div>
     ${offers}
     <article class="flightDetail">
-      <div class="fareDetails"><label>${tr(offer.day != null ? 'Daily contract' : offer.tier.name)}</label>
-      <h2>${tr(regions[to].name)}</h2>
-      <div class="scorecard">
-        <div>${tr('Distance')}<strong>${decimal(offer.distance / 1000, 1)} km</strong></div>
-        <div>${tr('Route')}<strong>${coins(offer.base)}</strong></div>
-        ${offer.id ? `<div>${tr('Par')}<strong>${time(offer.par)}</strong></div>` : ''}
-      </div>
-      ${offer.id ? `<p class="fare">
-        <strong>${tr(offer.cargo)} · ${tr(offer.condition)} ${factor(premiums[offer.condition])}</strong>
-        <br>${tr(cargoRules[offer.cargo])}
-        ${!current && (offer.leg || offer.day != null) ? '<br>' + instructions(offer) : ''}
-        </p>
-        <p>${stars(3)} ${time(offer.par)}${offer.cargo === 'Perishable' ? '' : ' · ' + stars(2) + ' ' + time(offer.par * 1.25)}
-        ${best ? '<br>' + bestLine(best) : ''}
-        ${record ? '<br>' + tr('Route record') + ' · ' + raceTime(record.time) + ' · ' + stars(record.stars) : ''}</p>
-        <p class="prize">${tr('Touch down between the green bars for +25.')}</p>` : ''}
+      <div class="fareDetails">
+        <h2>${tr(regions[to].name)}</h2>
+        <div class="routeFare">
+          <span>${tr(offer.tier.name)} · ${decimal(offer.distance / 1000, 1)} km</span>
+          <strong>${coins(offer.base)}</strong>
+        </div>
+        ${offer.day != null ? `<p>${tr('Daily contract')} · ${dateLabel(offer.day)} UTC</p>` : ''}
+        ${current ? `<p>${tr('Cargo aboard')} · ${instructions(current)}</p>` : ''}
+        ${offer.id ? `<p class="fare">
+          <strong>${cargoLine(offer)}</strong>
+          <br>${tr(cargoRules[offer.cargo])}
+          ${!current && (offer.leg || offer.day != null) ? '<br>' + instructions(offer) : ''}
+          </p>
+          <div class="parTimes">
+            <span>${stars(3)} ${tr('Par')} ${time(offer.par)}</span>
+            ${offer.cargo === 'Perishable' ? '' : '<span>' + stars(2) + ' ' + time(offer.par * 1.25) + '</span>'}
+          </div>
+          ${record ? `<p>${showBest ? bestLine(best) + '<br>' : ''}
+            ${tr('Route record')} · ${raceTime(record.time)} · ${stars(record.stars)}</p>` : ''}
+          <p class="prize">${tr('Touch down between the green bars for +25.')}</p>` : ''}
       </div>
       <div class="departure">${current
         ? `<button class="primary" data-panel="">${tr('Resume delivery')}</button>

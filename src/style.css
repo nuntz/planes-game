@@ -1817,27 +1817,6 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
 #hint.above, #clock.late span, #cargo.damaged {
   color: #ff9279;
 }
-.offerHeader {
-  margin: 1em 1em 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #b6d3ea;
-  font-size: 14px;
-}
-.offerHeader button {
-  min-height: 44px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: #ffffff17;
-  font-weight: 800;
-}
-.offerHeader button:hover {
-  background: #ffffff30;
-}
-.deliveries .routes {
-  margin-top: 7px;
-}
 .contractScore strong, .fare strong, .delivered label {
   color: var(--gold);
 }
