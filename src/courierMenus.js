@@ -81,7 +81,7 @@ export function board(selection, account, s, icon, chart, warning) {
     </div>
     ${offers}
     <article class="flightDetail">
-      <label>${tr(offer.day != null ? 'Daily contract' : offer.tier.name)}</label>
+      <div class="fareDetails"><label>${tr(offer.day != null ? 'Daily contract' : offer.tier.name)}</label>
       <h2>${tr(regions[to].name)}</h2>
       <div class="scorecard">
         <div>${tr('Distance')}<strong>${decimal(offer.distance / 1000, 1)} km</strong></div>
@@ -97,12 +97,14 @@ export function board(selection, account, s, icon, chart, warning) {
         ${best ? '<br>' + bestLine(best) : ''}
         ${record ? '<br>' + tr('Route record') + ' · ' + raceTime(record.time) + ' · ' + stars(record.stars) : ''}</p>
         <p class="prize">${tr('Touch down between the green bars for +25.')}</p>` : ''}
-      ${current
+      </div>
+      <div class="departure">${current
         ? `<button class="primary" data-panel="">${tr('Resume delivery')}</button>
           <button class="secondary" data-cancel-delivery>${tr('Cancel delivery · No payout')}</button>`
         : !canCarry(poweredPlane(plane), offer)
         ? `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p><button class="primary" data-panel="hangar">${tr('Hangar')}</button>`
         : `${warning}<button class="primary" data-dispatch>${tr('Deliver to {region}', { region: tr(regions[to].name) })} ${icon('arrow')}</button>`}
+      </div>
       ${!current && offer.day == null && !account.completed ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Try a guided delivery')}</button>` : ''}
     </article>
   </div>`

@@ -482,6 +482,19 @@ function showBindings(mode, gliding) {
     .map(([key, label]) => `<span><kbd>${tr(key)}</kbd> ${tr(label)}</span>`)
     .join('')
 }
+export function ringHint(action, mode) {
+  if (action === 'boost')
+    return tr('Hold {key} through the blue ring', {
+      key: tr({ keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode]),
+    })
+  if (action === 'roll')
+    return {
+      keyboard: tr('Roll through the ring · Q / E'),
+      mouse: tr('Scroll to roll at the pink ring'),
+      gamepad: tr('Roll through the ring · LB / RB'),
+      touch: tr('Tap Roll near the pink ring'),
+    }[mode]
+}
 function flightHint(s, m, g, climb, mode, sky) {
   if (s.phase === 'final' && (!s.parked || s.landing && !s.afloat)) return tr(phaseCall.final)
   if (s.unloading) return tr('Braking · Unloading cargo')
@@ -522,17 +535,7 @@ function flightHint(s, m, g, climb, mode, sky) {
     return tr('Aim into the wind · Pause → Weather')
   }
   if (g?.action === 'parcel') return tr('Level your wings')
-  if (g?.action === 'boost')
-    return tr('Hold {key} through the blue ring', {
-      key: tr({ keyboard: 'Shift', gamepad: 'RT', mouse: 'right button', touch: 'Boost' }[mode]),
-    })
-  if (g?.action === 'roll')
-    return {
-      keyboard: tr('Roll through the ring · Q / E'),
-      mouse: tr('Scroll to roll at the pink ring'),
-      gamepad: tr('Roll through the ring · LB / RB'),
-      touch: tr('Tap Roll near the pink ring'),
-    }[mode]
+  if (g?.action === 'boost' || g?.action === 'roll') return ringHint(g.action, mode)
   if (m?.kind === 3)
     return s.near ? tr('In formation · Match throttle') : tr('Catch the leader · Stay within 180 m')
   if (mode !== 'keyboard' && m?.kind === 2) return tr('Roll at the pink rings')

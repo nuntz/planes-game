@@ -4,12 +4,13 @@ import { fleet } from './planes.js'
 import { conditions, forecast, times, weatherPresets } from './weather.js'
 import { solarHeating, surfaceHeating } from './cloudBanks.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
-import { modeHeader, modeFooter } from './home.js'
+import { modeHeader, modeFooter, replaces } from './home.js'
 import { $, icon } from './hud.js'
 
 // Keep the precise clocks, including an ongoing front, until a preset is chosen.
 export function setupFlight(s, { dayTime, weatherTime, resumeWind }) {
-  return { plane: s.plane, region: regionAt(s.x, s.z).id, here: false, dayTime, weatherTime, resumeWind }
+  const currentRegion = regionAt(s.x, s.z).id
+  return { plane: s.plane, region: currentRegion, currentRegion, here: false, dayTime, weatherTime, resumeWind }
 }
 
 // Sample the island centres, not the sea between them. This describes potential
@@ -63,7 +64,7 @@ export function freePanel(draft, s, save, chart) {
   const plane = fleet[draft.plane]
   const counts = tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length }) +
     ' · ' + save.visited.length + ' / ' + regions.length + ' ' + tr('runways')
-  return `${modeHeader(save, 'Free flight', counts)}
+  return `${modeHeader(save, 'Free flight', counts, draft.fromHangar ? 'hangar' : 'main')}
   <div class="campaign mapColumns">
     <div><label>${tr('Choose where to start')}</label>${chart}</div>
     <article>
@@ -76,12 +77,15 @@ export function freePanel(draft, s, save, chart) {
       <div class="lift">${tr('Thermals')} <b id="thermal" aria-live="polite"></b></div>
     </article>
     <article class="flightDetail">
-      <label>${tr('To discover')}</label><div id="discover" aria-live="polite"></div>
-      <p>${tr(exploring(s) ? 'Follow the turquoise diamonds to collect postcards.' : 'Starting replaces your current flight.')}</p>
-      <button class="primary" data-fly>${tr('Fly')} ${icon('arrow')}</button>
-      <button class="secondary" data-panel="album">${tr('Postcard album')}</button>
+      <div class="discoveries"><label>${tr('To discover')}</label><div id="discover" aria-live="polite"></div>
+        ${exploring(s) ? `<p>${tr('Follow the turquoise diamonds to collect postcards.')}</p>` : ''}
+        <button class="secondary" data-panel="album">${tr('Postcard album')}</button>
+      </div>
+      <div class="departure">${replaces(s)}
+        <button class="primary" data-fly><span id="flyLabel"></span> ${icon('arrow')}</button>
+      </div>
     </article>
-  </div>${modeFooter('free')}`
+  </div>${modeFooter('free', draft.fromHangar)}`
 }
 
 // Leave the canvas, aircraft and focused control mounted between selections.
@@ -97,6 +101,7 @@ export function refreshSetup(draft, save) {
     button.setAttribute('aria-pressed', String(active))
   }
   if (!$('discover')) return
+  $('flyLabel').textContent = tr('Fly') + ' · ' + tr(here ? 'Where I am' : regions[region].name)
   $('thermal').textContent = tr(thermalHint(region, sky))
   $('discover').innerHTML = discoveries(region, save)
 }

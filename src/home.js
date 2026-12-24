@@ -1,5 +1,5 @@
 import { tr, language, languageNames, coins } from './i18n.js'
-import { regions, courseFor, missions, regionAt } from './world.js'
+import { regions, courseFor, missions, regionAt, types } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
 import { nextFlight, starCount } from './tour.js'
@@ -10,7 +10,7 @@ import { schoolProgress } from './schoolUI.js'
 import { lessonName, completed, syllabus } from './drills.js'
 import { launch, flightClock } from './flight.js'
 import { conditions, dayLength, pinnedSky } from './weather.js'
-import { brand, icon, fmt } from './hud.js'
+import { brand, icon, fmt, ringHint } from './hud.js'
 
 // The third column introduces each mode, on screen and to screen readers.
 const entries = [
@@ -36,8 +36,8 @@ function locationLine(s) {
 }
 
 // Free flight has nothing to lose, and a finished flight is already recorded.
-export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.delivery || !!courseFor(s)?.runway)
-export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')}</p>` : ''
+export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.targetTime || !!s.delivery || !!courseFor(s)?.runway)
+export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')} <strong>${detail(s)}</strong></p>` : ''
 export const powerNotice = substitute => substitute
   ? `<p class="minor">${tr('Gliders have no engine. You’ll fly Bluebird.')}</p>` : ''
 export function progress(s) {
@@ -105,7 +105,26 @@ export function titleScreen(s) {
     <span id="offline"></span></footer>`
 }
 
-export function summary(key, s, save) {
+// Keep keyboard-specific course descriptions out of touch and controller menus.
+export function menuHint(s, input, paused = false) {
+  const mission = courseFor(s)
+  const showCall = paused || (s.phase !== 'eruption' && s.phase !== 'farewell')
+  const call = s.phase === 'pass' && mission?.lake ? mission.call : showCall && phaseCall[s.phase]
+  if (call) return tr(call)
+  if (mission) {
+    const action = mission.kind === 2 ? 'roll' : mission.kind === 4 ? 'boost' : ''
+    if (action && mission.description === types[mission.kind][1])
+      return `<span data-ring-hint="${action}">${ringHint(action, input || 'keyboard')}</span>`
+    return tr(mission.description)
+  }
+  if (s.lesson) return tr(lessonName(s))
+  if (s.delivery) return tr(s.delivery.cargo)
+  if (s.thermal) return tr('Circle with the birds to climb.')
+  if (s.run) return tr('Near misses')
+  return tr(paused ? 'Free flight' : 'Follow the turquoise diamonds to collect postcards.')
+}
+
+export function summary(key, s, save, input) {
   const { courier, logbook, records } = save
   const plane = ['Aircraft', fleet[s.plane].name]
   const mode = ['Flight mode', tr(save.manual ? 'Manual' : 'Assisted')]
@@ -119,7 +138,7 @@ export function summary(key, s, save) {
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
-      tr((s.phase === 'pass' && mission?.lake ? mission.call : s.phase !== 'eruption' && s.phase !== 'farewell' ? phaseCall[s.phase] : undefined) ?? mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
+      menuHint(s, input),
       [mission ? [unit(s), progress(s)] : plane,
         ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
@@ -159,7 +178,7 @@ export function profile(save, stars = starCount(save.records)) {
 
 export function modeFooter(mode, shortcut = false) {
   const move = mode === 'tour' ? 'Choose chapter' : mode === 'challenges' ? 'Choose flight' : 'Move focus'
-  const selectAction = mode === 'free' ? 'Fly · Select' : mode === 'tour' || mode === 'challenges' ? 'Start flight' : 'Select'
+  const selectAction = mode === 'free' ? 'Fly · Select' : 'Select'
   const keys = (select, back) =>
     (mode === 'free' || mode === 'challenges' ? `<kbd>← →</kbd>${tr(mode === 'free' ? 'Change option' : 'Region')}` : '') +
     `<kbd>↑ ↓</kbd>${tr(move)}<kbd>${select}</kbd>${tr(selectAction)}
@@ -173,7 +192,7 @@ export function modeFooter(mode, shortcut = false) {
 }
 
 export function backButton(panel) {
-  const label = { main: 'Main menu', free: 'Free flight', tour: 'Tour', challenges: 'Challenges' }[panel]
+  const label = { main: 'Main menu', logbook: 'Pilot', settings: 'Settings', hangar: 'Hangar', free: 'Free flight', tour: 'Tour', challenges: 'Challenges' }[panel]
   return `<button class="backMain" data-panel="${panel}">${icon('arrow')}${tr(label ?? 'Back to my flight')}</button>`
 }
 
@@ -185,7 +204,7 @@ export function modeHeader(save, title, progress = '', back = 'main') {
   </header>`
 }
 
-export function mainMenu(s, save, active) {
+export function mainMenu(s, save, active, input) {
   const { courier, records } = save
   const stars = starCount(records)
   const day = today()
@@ -194,10 +213,12 @@ export function mainMenu(s, save, active) {
   const next = nextFlight(records)
   const owned = ownedPlanes(save)
   const details = [
-    detail(s), next ? tr('Chapter {n} of {total}', { n: next.region.id + 1, total: regions.length }) : tr('Tour complete'),
+    detail(s), !Object.keys(records).length ? tr('Fly the story and earn planes')
+      : next ? tr('Chapter {n} of {total}', { n: next.region.id + 1, total: regions.length }) : tr('Tour complete'),
     tr(s.delivery && !s.lesson ? 'Current delivery' : fresh ? 'Daily contract ready' : 'Deliveries'),
-    '★ ' + stars + ' / ' + missions.length * 3, schoolProgress(save),
-    tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length }), owned,
+    stars ? '★ ' + stars + ' / ' + missions.length * 3 : tr('Race friends or chase scores'), schoolProgress(save),
+    save.cards.length ? tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length })
+      : tr('Explore and collect postcards'), owned,
     ['Logbook', 'Postcards', 'Replays'].map((text) => tr(text)).join(' · '),
     ['Graphics', 'Sound', 'Language'].map((text) => tr(text)).join(' · '),
   ]
@@ -209,7 +230,7 @@ export function mainMenu(s, save, active) {
       ${tr(text)}${id === 'deliveries' && fresh ? '<b>' + tr('New') + '</b>' : ''}<small>${details[i]}</small></button>`).join('')}
     </div>
     <div hidden>${entries.filter((entry) => entry[2]).map(([id, , about]) => `<span id="about-${id}">${tr(about)}</span>`).join('')}</div>
-    <article id="summary">${summary(active, s, save)}</article>
+    <article id="summary">${summary(active, s, save, input)}</article>
     ${saveError}
     ${hints()}`
 }

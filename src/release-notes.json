@@ -1,11 +1,20 @@
 {
   "en": [
-    "Hangar, Pilot and Settings now use the same full-screen layout as Tour."
+    "The Hangar now lets you filter your planes and preview a runway in Free flight before replacing your saved flight.",
+    "On phones, Tour opens on your next flight. Free flight and Courier keep the launch button in reach.",
+    "Challenges shows one event at a time. Changing flight mode now warns you before removing a friend’s target time.",
+    "Open Controls from Settings. Pause and Continue now show hints for the controls you’re using."
   ],
   "fr": [
-    "Les menus Hangar, Pilote et Réglages reprennent la présentation en plein écran de la Tournée."
+    "Dans le Hangar, filtrez vos avions et préparez un Vol libre vers une piste avant de remplacer votre vol sauvegardé.",
+    "Sur téléphone, la Tournée s’ouvre sur votre prochain vol. En Vol libre et en Messagerie, le bouton de départ reste à portée de main.",
+    "Les Défis présentent une épreuve à la fois. Un avertissement précède tout changement de mode de vol qui effacerait le temps à battre d’un ami.",
+    "Ouvrez les Commandes depuis les Réglages. Les conseils de la pause et de Continuer s’adaptent à vos commandes."
   ],
   "es": [
-    "Los menús Hangar, Piloto y Ajustes ahora tienen el mismo diseño a pantalla completa que la Gira."
+    "En el Hangar puedes filtrar tus aviones y preparar un Vuelo libre hacia una pista antes de sustituir tu vuelo guardado.",
+    "En el móvil, la Gira se abre en tu próximo vuelo. En Vuelo libre y Mensajería, el botón de salida queda a mano.",
+    "Desafíos muestra una prueba a la vez. Al cambiar de modo de vuelo, verás un aviso antes de borrar el tiempo a batir de un amigo.",
+    "Abre Controles desde Ajustes. Las pistas de pausa y Continuar se adaptan a los controles que usas."
   ]
 }

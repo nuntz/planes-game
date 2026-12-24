@@ -1,13 +1,11 @@
 import { tr, language, languageNames } from './i18n.js'
-import { lessonName } from './drills.js'
 import { fleet } from './planes.js'
 import { courseFor, regions, regionAt } from './world.js'
 import { times, weatherPresets, conditions, pinnedSky } from './weather.js'
 import { flightClock } from './flight.js'
-import { phaseCall } from './objectives.js'
 import { ringCourse } from './racing.js'
 import { icon, fmt } from './hud.js'
-import { flightName, hints, skyLabel, progress as flightProgress } from './home.js'
+import { flightName, menuHint, hints, skyLabel, progress as flightProgress } from './home.js'
 
 const sections = [
   ['flight', 'Flight', 'plane'],
@@ -52,6 +50,8 @@ function resume(s) {
   return `<button class="primary" data-panel="">${icon('play')}${tr(s.lesson ? 'Resume lesson' : 'Resume flight')}</button>`
 }
 
+export const inputLabel = input => tr(devices.find(([key]) => key === input)?.[1] ?? 'Keyboard')
+
 function flight(s, sky, camera, input) {
   const mission = courseFor(s)
   const job = s.delivery
@@ -64,13 +64,11 @@ function flight(s, sky, camera, input) {
       : `<button data-retry>${tr(s.run || s.thermal ? 'Restart run' : job?.id ? 'Recover · +4 s' : 'Recover')}</button>`
   const row = (key, label, value) => `<button class="item" data-section="${key}">${tr(label)}
     <small>${value}</small>${icon('chevron')}</button>`
-  const device = devices.find(([key]) => key === input) ?? devices[0]
-  const hint = (s.phase === 'pass' && mission?.lake ? mission.call : phaseCall[s.phase]) ?? mission?.description ?? (s.lesson ? lessonName(s) : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
   return `<header><div><label>${tr(region.name)}${mission ? ' · ' + tr(mission.type) : ''}</label>
     <h1>${tr('Paused')}</h1></div><b>${fmt(flightClock(s))}</b></header>
     <div class="currentFlight">
       <div class="flightArt"><div id="aircraft" aria-hidden="true"></div>
-        <div><h2>${tr(flightName(s))}</h2><small>${fleet[s.plane].name} · ${tr(hint)}</small></div><b>${progress}</b>
+        <div><h2>${tr(flightName(s))}</h2><small>${fleet[s.plane].name} · ${menuHint(s, input, true)}</small></div><b>${progress}</b>
       </div>
       ${resume(s)}
       ${s.unloading || (!s.lesson && job && !job.departed) ? '' : `<div class="retryActions">${retry}</div>`}
@@ -80,11 +78,11 @@ function flight(s, sky, camera, input) {
       </div>
       <div class="routes">
         ${row('weather', 'Weather', skyLabel(sky))}
-        ${row('tuning', 'Controls', tr(device[1]))}
+        ${row('tuning', 'Controls', inputLabel(input))}
         ${row('settings', 'Settings', [tr('Graphics'), tr('Sound'), tr('Language')].join(' · '))}
       </div>
-      <button class="secondary" data-panel="main">${icon('arrow')}${tr('Quit to main menu')}</button>
-      <small id="saveHint">${tr('Your flight is saved. Pick it up again with Continue.')}</small>
+      <button class="secondary" data-panel="main" aria-describedby="saveHint">${icon('arrow')}${tr('Quit to main menu')}</button>
+      <small id="saveHint" role="status">${tr('Your flight is saved. Pick it up again with Continue.')}</small>
     </div>${hints(true)}`
 }
 
@@ -139,15 +137,19 @@ export function settings(s, save, hasGhost, home = false) {
     ${row('runway', 'Flight mode', save.manual ? 'manual' : 'assist', [['assist', 'Assisted'], ['manual', 'Manual']])}`
   const sound = `
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
-    ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
-    ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}`
+    <div class="soundOptions">
+      <small role="status">${tr('Muted while Sound is off.')}</small>
+      ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
+      <small>${tr('The variometer beeps as your glider climbs.')}</small>
+      ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
+    </div>`
   const course = courseFor(s)
   const ghost = ringCourse(course) && !course.team
     ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [
       ['gold', course.pacer ? 'Pacer' : 'Gold pace'],
       ...(hasGhost ? [['best', 'My best']] : []),
       ['off', 'Off'],
-    ]) : ''
+    ]) + (course.pacer ? '' : `<small>${tr('Gold pace shows a ghost flying the gold time.')}</small>`) : ''
   const display = `
     <div class="conditions pitch platform" id="displayOptions" hidden>
       <span>${tr('Display')}</span><div>
@@ -177,7 +179,8 @@ export function settings(s, save, hasGhost, home = false) {
   </div>`
   return `<div class="campaign preferences">
     <article><h2>${tr('Game')}</h2>${general}${display}${app}</article>
-    <article><h2>${tr('Flight')}</h2>${flightOptions}${ghost}</article>
+    <article><h2>${tr('Flight')}</h2>${flightOptions}${ghost}
+      <button class="secondary" data-panel="tuning">${tr('Controls')} ${icon('chevron')}</button></article>
     <div>
       <article><h2>${tr('Sound')}</h2>${sound}</article>
       <article>${backup}</article>
@@ -201,7 +204,7 @@ const mouseBindings = [
   ['Alt + drag', 'Look around'],
   ['Release', 'Level out'],
 ]
-function tuning(s, save, device) {
+export function tuning(s, save, device, home = false) {
   const gliding = fleet[s.plane].glider && !s.parked && !s.takeoff
   const bindings = pairs => bindingList(pairs.filter(([, label]) => !gliding || label !== 'Boost'))
   const settings = save.controls
@@ -312,7 +315,7 @@ function tuning(s, save, device) {
       ])}
 `
   }
-  return `<div class="controlsPage">${tabs}${content()}${resume(s)}</div>`
+  return `<div class="controlsPage">${tabs}${content()}${home ? `<button class="primary" data-panel="settings">${tr('Settings')} ${icon('arrow')}</button>` : resume(s)}</div>`
 }
 
 export function pauseMenu(s, save, active, device, hasGhost, camera = 'Chase') {

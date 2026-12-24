@@ -125,6 +125,19 @@ test('Tour resumes the saved flight first and warns before replacing another', (
   assert.doesNotMatch(detail({ ...freeFlight(fresh), time: 90 }), /Starting replaces/)
 })
 
+test('The active input names the roll and boost controls in Pause and Continue', () => {
+  const state = structuredClone(save)
+  migrateCourier(state)
+  state.logbook = { seconds: 0, landings: 0 }
+  const sprint = launch(6, 0, 2)
+  for (const [device, key] of [['keyboard', 'Shift'], ['gamepad', 'RT'], ['touch', 'Boost'], ['mouse', 'right button']]) {
+    for (const html of [pauseMenu(sprint, state, 'flight', device), summary('continue', sprint, state, device)])
+      assert.ok(html.includes('Hold ' + key + ' through the blue ring'))
+  }
+  assert.match(pauseMenu(launch(2), state, 'flight', 'touch'), /Tap Roll/)
+  assert.match(mainMenu(sprint, state, 'continue'), /Race friends or chase scores/)
+})
+
 test('The title fly-by stops moving with reduced motion', () => {
   const draw = titleFlight()
   const poses = []

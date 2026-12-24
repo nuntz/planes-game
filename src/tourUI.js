@@ -178,9 +178,10 @@ export function tourPanel(s, save, draft) {
       const status = reached && complete ? tr('Complete')
         : reached || finished ? finished + ' / ' + flights.length : tr('Locked')
       return `<button class="flightRow ${!reached ? 'locked' : complete ? 'cleared' : ''}" data-chapter="${i}" ${i === draft.region ? 'aria-current="true"' : ''}>
-        <em>${i + 1}</em><span>${reached ? title(i) : tr('Locked')}<small>${tr(regions[i].name)}</small></span><b>${status}</b>
+        <em>${i + 1}</em><span>${reached ? `${title(i)}<small>${tr(regions[i].name)}</small>` : tr(regions[i].name)}</span><b>${!reached && finished ? tr('Locked') + ' · ' : ''}${status}</b>
       </button>`
-    }).join('')}</div>
+    }).join('')}
+    ${next && next.region.id < chapters.length - 1 ? `<button class="secondary" data-chapters aria-expanded="${!!draft.expanded}">${tr('Locked chapters')} ${icon('chevron')}</button>` : ''}</div>
     ${chapterDetails(s, save, draft, next)}
   </div>${modeFooter(draft.mode, draft.shortcut)}`
 }
@@ -196,31 +197,33 @@ export function selectRace(draft, records, region, id) {
 }
 
 const stat = (name, value) => `<div>${tr(name)}<strong>${value}</strong></div>`
-function sideCards(s, save) {
-  return `<div class="sideCards"><article>
-    <label>${tr('Score attack')}</label><h2>${tr('Flyby Run')}</h2>
+function events(draft) {
+  const choice = (id, title) => `<button class="contractRow" data-event="${id}" ${draft.event === id ? 'aria-current="true"' : ''}>
+    ${tr(title)}${icon('chevron')}</button>`
+  return `<div class="events">
+    <label>${tr('Score attack')}</label>
+    ${choice('run', 'Flyby Run')}${choice('thermal', 'Thermal climb')}
+    <label>${tr('With friends')}</label>
+    <button class="contractRow" data-paste>${tr('Paste a challenge link')}${icon('chevron')}</button>
+  </div>`
+}
+
+function scoreDetail(s, save, event) {
+  if (event === 'run') return `<label>${tr('Score attack')}</label><h2>${tr('Flyby Run')}</h2>
     <p>${tr('Fly close to oncoming planes. Chain near misses to multiply your score.')}</p>
     <div class="scorecard">${stat('Best', (save[flybyKey(save)] ?? 0) + ' pts')}
       ${stat('Longest streak', '×' + (save[flybyKey(save) + 'Streak'] ?? 0))}</div>
-    ${powerNotice(fleet[s.plane].glider)}${replaces(s)}<button class="primary" data-run>${tr('Start run')} ${icon('arrow')}</button>
-  </article>
-  <article>
-    <label>${tr('Score attack')}</label><h2>${tr('Thermal climb')}</h2>
+    ${powerNotice(fleet[s.plane].glider)}${replaces(s)}<button class="primary" data-run>${tr('Start run')} ${icon('arrow')}</button>`
+  return `<label>${tr('Score attack')}</label><h2>${tr('Thermal climb')}</h2>
     <p>${tr('Circle in thermals over {region}. How high can you climb in 3 minutes?', { region: tr('Copper Canyon') })}</p>
     <div class="scorecard">${stat('Best', (save[thermalKey(save)] ?? 0) + ' m')}
       ${stat('Glider', fleet[thermalPlane(s.plane, save)].name)}</div>
-    ${replaces(s)}<button class="primary" data-thermal>${tr('Start climb')} ${icon('arrow')}</button>
-  </article>
-  <article>
-    <label>${tr('With friends')}</label><h2>${tr('Challenge link')}</h2>
-    <p>${tr('Open a link from a friend to race their time on the same course.')}</p>
-    <button class="secondary" data-paste>${tr('Paste a challenge link')}</button>
-  </article></div>`
+    ${replaces(s)}<button class="primary" data-thermal>${tr('Start climb')} ${icon('arrow')}</button>`
 }
 
 export function pastePanel() {
   return `<h1>${tr('Challenge link')}</h1><label for="challengeLink">${tr('Paste a challenge link')}</label>
-    <input id="challengeLink" type="text" inputmode="url" autocomplete="off" spellcheck="false">
+    <input id="challengeLink" type="text" inputmode="url" aria-describedby="linkError" autocomplete="off" spellcheck="false">
     <p role="alert" id="linkError"></p>
     <button class="primary" data-check-link>${tr('Open challenge')}</button>
     <button class="secondary" data-panel="challenges">${tr('Back')}</button>`
@@ -258,7 +261,7 @@ export function challengesPanel(s, save, draft) {
   const progress = '★ ' + starCount(save.records) + ' / ' + missions.length * 3 + ' · ' +
     golds + ' ' + tr('gold times') + ' · ' + tr(save.manual ? 'Manual' : 'Assisted')
   return `${modeHeader(save, 'Challenges', progress)}
-    <div class="campaign">${sideCards(s, save)}
+    <div class="campaign">${events(draft)}
     <div class="timeAttack">
       <label>${tr('Time attack')} · ${tr('Flights finished in the Tour')}</label>
       <div class="regionTabs">${available.map(r => `<button data-race-region="${r.id}" aria-pressed="${r.id === draft.region}">${tr(r.name)}</button>`).join('') || tr(regions[0].name)}</div>
@@ -266,12 +269,12 @@ export function challengesPanel(s, save, draft) {
         const done = save.records[m.id], record = records[m.id]
         const perfect = record?.courseVersion === m.courseVersion && record?.longest === m.goal
         const label = done || reached && (m.id < 42 || m === nextFlight(save.records)) ? `${tr(m.name)}<small>${tr(m.type)}${perfect ? ' · ' + tr('Perfect') : ''}</small>` : tr('Locked')
-        return `<button class="flightRow ${done ? '' : 'locked'}" data-race="${m.id}" ${m.id === draft.id ? 'aria-current="true"' : ''}>
+        return `<button class="flightRow ${done ? '' : 'locked'}" data-race="${m.id}" ${!draft.event && m.id === draft.id ? 'aria-current="true"' : ''}>
           <em>${number(j)}</em><span>${label}</span>
           ${done ? `<b>${time(record)}</b>${stars(record?.stars ?? 0)}` : `<b>${icon('lock')}${tr('Finish in the Tour')}</b>`}
         </button>`
       }).join('')}
     </div>
-    <article class="flightDetail">${raceDetail(s, save, draft, records[draft.id])}</article>
+    <article class="flightDetail">${draft.event ? scoreDetail(s, save, draft.event) : raceDetail(s, save, draft, records[draft.id])}</article>
   </div>${modeFooter(draft.mode, draft.shortcut)}`
 }

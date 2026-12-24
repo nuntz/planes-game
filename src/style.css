@@ -740,8 +740,8 @@ header button {
   display: grid;
   place-items: center;
   background: #ffffff17;
-  width: 39px;
-  height: 39px;
+  width: 44px;
+  height: 44px;
 }
 header button:hover,
 .item:hover,
@@ -772,7 +772,8 @@ header button:hover,
   font-size: clamp(10px, 1.1vw, 14px);
   box-shadow: 0 3px 8px #0a244855;
 }
-#chart button:hover,
+#chart button:enabled:hover { outline: 2px solid white; outline-offset: 2px }
+
 #chart .selected,
 .primary {
   background: var(--gold);
@@ -1180,6 +1181,7 @@ body[data-input='gamepad'] #touch {
   padding: 4px;
 }
 .conditions button {
+  min-height: 44px;
   flex: 1 1 auto;
   font-size: clamp(12px, 3.3vw, 14px);
   padding: 10px 3px;

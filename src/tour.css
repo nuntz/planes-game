@@ -6,16 +6,13 @@
 }
 .mapColumns { grid-template-columns: 1.4fr 1.09fr 1fr }
 .campaign > div { display: grid; gap: .42em; min-width: 0 }
-.campaign > div > label, .campaign article > label { text-transform: uppercase; letter-spacing: .1em; margin-bottom: .55em; display: block }
-.campaign .sideCards { gap: .6em }
-.campaign .sideCards label { margin-bottom: .25em; font-size: max(12px, .83em) }
-.sideCards article { padding: .8em 1em }
-.sideCards h2 { font-size: 1.85em }
-.sideCards p { margin: .45em 0; font-size: max(12px, .9em) }
-.campaign .sideCards .scorecard { margin: .6em 0; font-size: max(12px, .82em) }
-.campaign .sideCards .scorecard div { padding: .45em }
-.sideCards button { margin: 0; padding: .55em; min-height: 44px }
-.campaign .scorecard { background: none; padding: 0; gap: .4em; font-size: .82em }
+.campaign > div > label, .campaign article > label, .discoveries > label, .fareDetails > label { text-transform: uppercase; letter-spacing: .1em; margin-bottom: .55em; display: block }
+.events .contractRow { justify-content: space-between }
+.events .contractRow svg { flex: 0 0 16px }
+.events label:not(:first-child) { margin-top: 1.5em }
+.events [aria-current] { color: var(--gold) }
+[data-chapters] { display: none }
+.campaign .scorecard { background: none; padding: 0; gap: .4em; font-size: max(12px, .82em) }
 .campaign .scorecard div { background: #dfedff1a; border-radius: 10px; padding: .85em .65em; flex: 1 }
 .campaign .scorecard strong { font: 850 1.13em 'Figtree Variable' }
 .flightDetail .scorecard div:nth-child(2) strong, .chapters em { color: var(--gold) }
@@ -35,9 +32,9 @@
   font-weight: 800;
 }
 button.flightRow:hover, .fleetRow:hover, .contractRow:hover, .regionTabs button:hover { background: #fff3 }
-.flightRow small, .fleetRow small, .contractRow small { color: #cde3f7; font-weight: 600; font-size: .86em }
+.flightRow small, .fleetRow small, .contractRow small { color: #cde3f7; font-weight: 600; font-size: max(12px, .86em) }
 .flightRow span small, .fleetRow small, .contractRow small { display: block; margin-top: .25em }
-.flightRow b { display: flex; align-items: center; gap: .35em; margin-left: auto; text-align: right; font-size: .88em }
+.flightRow b { display: flex; align-items: center; gap: .35em; margin-left: auto; text-align: right; font-size: max(12px, .88em) }
 .flightRow b svg { flex-shrink: 0; width: 1.1em }
 .flightRow em { font: 600 .9em 'Figtree Variable' }
 .chapters em { font: italic 800 1.65em var(--display) }
@@ -48,9 +45,10 @@ button.flightRow:hover, .fleetRow:hover, .contractRow:hover, .regionTabs button:
 .chapterStory .flightRow { min-height: 3.45em; background-color: #dfedff10 }
 .chapterStory .minor { font-size: .86em; margin-bottom: 0 }
 .regionTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: .42em; margin-bottom: .45em }
-.regionTabs button { min-height: 44px; font-size: .9em; padding: .55em; justify-content: center; text-align: center }
+.regionTabs button { min-height: 44px; font-size: max(12px, .9em); padding: .55em; justify-content: center; text-align: center }
 .regionTabs button[aria-pressed=true] { background: var(--gold); color: var(--ink) }
 .timeAttack .flightRow { min-height: 4.9em }
+.mode .offerHeader button { min-height: 44px }
 .timeAttack .stars { font-size: 1.15em }
 .radio, .flightDetail .prize {
   padding: .9em;
@@ -61,11 +59,13 @@ button.flightRow:hover, .fleetRow:hover, .contractRow:hover, .regionTabs button:
   font-size: .95em;
   background: #dfedff0d;
 }
-.radio b { display: flex; align-items: center; gap: .6em; margin-bottom: .65em; font-size: .88em }
-.flightDetail .prize { color: #70ffe1; font-size: .9em; background: none; font-weight: 750 }
-.flightDetail .item { margin: .75em 0; font-size: .93em; min-height: 3.6em; text-align: left }
+.radio b { display: flex; align-items: center; gap: .6em; margin-bottom: .65em; font-size: max(12px, .88em) }
+.flightDetail .prize { color: #70ffe1; font-size: max(12px, .9em); background: none; font-weight: 750 }
+.flightDetail .item { margin: .75em 0; font-size: .93em; min-height: max(44px, 3.6em); text-align: left }
 .flightDetail .item small { flex: 0 0 22%; font-size: 1em }
 .flightDetail .item svg { margin-left: auto; flex-shrink: 0 }
+.flightDetail .replaces strong { display: block }
+.flightDetail .primary { text-wrap: balance }
 .flightDetail .pair { gap: .5em; align-items: stretch }
 .flightDetail .pair button { font-size: .9em; padding-inline: .55em }
 .school .ticket { margin-bottom: 0 }
@@ -87,14 +87,79 @@ section.flightSky { min-height: 0; padding: 12px }
   .campaign { grid-template-columns: 1fr 1.5fr; gap: 16px }
   .mapColumns { grid-template-columns: 1fr 1fr }
   .campaign .flightDetail { grid-column: 1 / -1 }
+  :is(.tour,.challenges) .flightDetail { grid-row: 1 }
+  .mapColumns .flightDetail { display: contents }
+  .mapColumns :is(.discoveries, .fareDetails) {
+    grid-column: 1 / -1;
+    padding: 14px;
+    border-radius: 20px;
+    background: #092341;
+  }
+  .mapColumns .departure {
+    grid-column: 1 / -1;
+    position: sticky;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    z-index: 1;
+    background: #092341;
+    padding: 10px;
+    border: 1px solid #fff3;
+    border-radius: 15px;
+    order: 1;
+  }
+  .departure .primary, .departure .replaces { margin: 0 }
+  .departure .replaces { text-align: center; margin-bottom: 6px }
+  #overlay:has(.departure) { scroll-padding-bottom: 128px }
+  .mapColumns .learn { grid-column: 1 / -1; margin: 0 }
+  .mapColumns .departure:has([data-cancel-delivery]) { display: flex; gap: 8px }
+  .departure [data-cancel-delivery] { margin-top: 0 }
 }
 @media (max-width: 730px) {
   .campaign { grid-template-columns: 100% }
+  .tour .chapters { grid-row: 2 }
+  .tour [data-chapters] { display: flex; margin: 0 }
+  .tour [data-chapters][aria-expanded=true] svg { transform: rotate(-90deg) }
+  .tour .chapters:has([data-chapters][aria-expanded=false]) .locked:not([aria-current]) { display: none }
+  .campaign .events { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .events label, .events [data-paste] { grid-column: 1 / -1 }
+  .events label:not(:first-child) { margin-top: .6em }
   .flightRow { gap: .5em; padding-inline: .65em }
   .regionTabs { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .flightRows .flightRow { display: grid; grid-template-columns: auto 1fr auto; row-gap: 0 }
   .flightRows small { grid-column: 2 }
   .flightRows b { grid-column: 3; grid-row: 1 / 3 }
+}
+/* Keep the briefing and launch together even on short phones. */
+@media (max-width: 980px) and (max-height: 680px) {
+  :is(.tour, .challenges, .deliveries, .free) .profile { display: none }
+  :is(.tour, .challenges) .flightDetail {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .flightDetail :is(.item, .prize, .secondary, .pair) { order: 1 }
+  .flightDetail .item { margin: 8px 0 0 }
+  .flightDetail .replaces { margin: 6px 0 0 }
+}
+@media (min-width: 560px) and (max-width: 980px) and (max-height: 550px) {
+  .mode header { margin-bottom: 10px }
+  .mode header > span { flex-basis: auto }
+  :is(.tour, .challenges) .flightDetail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    grid-auto-flow: row dense;
+    align-items: start;
+  }
+  .flightDetail > * { grid-column: 1 }
+  .flightDetail > :is(.replaces, .primary, .secondary, .item, .pair) { grid-column: 2 }
+  .flightDetail > .replaces, .flightDetail:not(:has(.replaces)) > .primary { grid-row: 1 / span 2 }
+  .flightDetail > .primary { margin: 0 }
+  .flightDetail > .radio, .flightDetail > .scorecard { grid-row: 3 / span 3 }
+  .flightDetail > .prize { margin: 0 }
+  .mapColumns .departure:has(.replaces) { display: flex; gap: 12px; align-items: center }
+  .departure .replaces { flex: 1; margin: 0 }
+  .departure .replaces + .primary { width: 48% }
+  #overlay:has(.departure) { scroll-padding-bottom: 90px }
 }
 @media (prefers-reduced-motion: reduce) {
   .mode button, .intro button, .ending button, .paste button { transition: none; transform: none }
@@ -106,7 +171,7 @@ section.flightSky { min-height: 0; padding: 12px }
   border-radius: 8px;
   margin: 0 0 .35em .8em;
 }
-.radio small { display: block; margin-top: .55em; color: #cde3f7; font-weight: 700 }
+.radio small { display: block; margin-top: .55em; color: #cde3f7; font-weight: 700; font-size: max(12px, .85em) }
 
 .school .contractRow { min-height: 3.7em; padding-block: .54em }
 .school .contractRow[aria-pressed=true] { background: #ffcc3223; border-color: var(--gold) }
@@ -168,6 +233,9 @@ section.ending {
   #hud.displayFlight #toast { top: max(194px, 22%); bottom: auto }
 }
 
+.mode .fleetFilter { margin: 0 }
+.mode .fleetFilter > div { margin: 0 0 4px }
+.mode .fleetFilter button { min-width: 0; font-size: 12px }
 #fleet {
   position: relative;
   display: grid;
