@@ -67,9 +67,11 @@ section.title {
 section.main {
   background: linear-gradient(90deg,#061c39fa, #071e39ba 36%, transparent 78%),
     linear-gradient(0deg, #061d3be8, transparent 65%);
-  grid-template-columns: min(38vw, 60dvh) 1fr;
-  gap: 4.5dvh 18px;
+  /* Size the column with the row type, including on tall tablets. */
+  grid-template-columns: clamp(260px, 40dvh, 400px) 1fr;
+  gap: 4.5dvh 28px;
 }
+.main footer { min-height: 22px }
 .mast, .profile, .profile span, footer, footer span {
   display: flex;
   align-items: center;
@@ -89,17 +91,20 @@ section.main {
 }
 .profile span { padding-inline: 1.15em; gap: .5em }
 .profile span + span { border-left: 1px solid #fff3 }
-.profile svg, .profile span:last-child, #summary label { color: var(--gold) }
-.choices { align-self: start }
+.profile svg, .profile span:last-child { color: var(--gold) }
+.choices {
+  display: grid;
+  gap: 4px;
+  align-self: start;
+}
 .choices .item {
   position: relative;
   background: none;
-  padding: 0 3%;
+  padding: 0 16px;
   font: italic 900 clamp(23px, 3.9dvh, 43px)/1 var(--display);
   text-transform: uppercase;
   text-align: left;
   min-height: clamp(44px, 6.55dvh, 75px);
-  margin-bottom: .35dvh;
 }
 .choices .item:nth-child(n+7) {
   font-size: clamp(20px, 3dvh, 32px);
@@ -109,7 +114,7 @@ section.main {
 .choices .item:nth-child(7)::before {
   content: '';
   position: absolute;
-  inset: -1.6dvh 3% auto;
+  inset: -1.6dvh 16px auto;
   border-top: 1px solid #e0eeff50;
 }
 .choices b {
@@ -119,13 +124,16 @@ section.main {
   padding: 3px 7px;
   border-radius: 6px;
 }
-.choices .item small {
-  text-transform: none;
-  color: inherit;
-  margin-left: auto;
-  text-align: right;
-  font-size: clamp(12px, 1.02vw, 16px);
-  max-width: 56%;
+@media (width > 730px) {
+  .mast .profile { padding-block: .8em }
+  /* With the preview visible, keep row details only for screen readers. */
+  .choices small {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
 }
 .choices [aria-current] {
   background: var(--gold);
@@ -139,30 +147,25 @@ section.main {
   border-radius: 24px;
   border: 1px solid #fff4;
   padding: clamp(18px, 3dvh, 32px);
-  width: min(100%, max(36vw, 425px));
+  width: min(100%, clamp(425px, 33vw, 520px));
 }
-#summary label, .pause header label {
+.pause header label {
   text-transform: uppercase;
   letter-spacing: .12em;
   font-weight: 900;
   font-size: 13px;
 }
-#summary h2 { font-size: clamp(32px, 4.7dvh, 48px) }
-#summary p { min-height: 3em; margin: 12px 0 }
+#summary h2 { margin: 0; font-size: clamp(32px, 4.7dvh, 48px) }
+#summary p { margin: 8px 0 0 }
 #summary button { min-height: 44px }
 #summary .scorecard {
   padding: 0;
-  margin: 12px 0;
+  margin: 20px 0;
   background: none;
-  gap: 8px;
+  gap: 16px;
+  justify-content: space-between;
 }
-#summary .scorecard div {
-  background: #fff1;
-  padding: 10px;
-  border-radius: 10px;
-  flex: 1;
-}
-#summary strong { font: 850 15px 'Figtree Variable' }
+#summary strong { font: 850 15px 'Figtree Variable'; font-variant-numeric: tabular-nums }
 footer {
   color: #e4f4ff;
   font-size: 13px;
@@ -222,16 +225,14 @@ body[data-input]:not([data-input=keyboard]) .keyboardHint { display: none }
 [data-input=gamepad] .padHint,
 [data-input=touch] .touchHint,
 [data-input=mouse] .mouseHint { display: flex }
-footer .mouseHint.direct { display: none }
 @media (max-width: 950px), (max-height: 650px) {
-  section.main { grid-template-columns: 45% 1fr; gap: 14px }
+  section.main { grid-template-columns: 32% 1fr; gap: 14px }
   .choices .item { font-size: 24px; gap: 6px }
   .choices .item:nth-child(n+7) { font-size: 20px }
-  .choices .item small { font-size: 12px }
   .profile span { padding-inline: .65em }
   .mast .brand { font-size: 38px }
   #summary strong { font-size: 13px }
-  #summary .scorecard div { padding: 8px 6px }
+  #summary .scorecard { margin: 16px 0 }
 }
 @media (max-width: 730px) {
   section.main {
@@ -242,14 +243,25 @@ footer .mouseHint.direct { display: none }
   }
   .mast { flex-direction: column; gap: 10px }
   .profile { padding: 9px 3px; font-size: clamp(12px, 3.1vw, 13px) }
+  /* The Hangar row already shows the plane count. */
+  .mast .profile span:nth-child(3) { display: none }
   .profile svg { width: 14px; height: 14px }
-  .choices .item { font-size: clamp(24px, 3.5dvh, 30px); min-height: clamp(44px, 7.2dvh, 64px); margin-bottom: 1px }
+  .choices { gap: 0 }
+  .choices .item { font-size: clamp(24px, 3.5dvh, 30px); min-height: clamp(44px, 7.2dvh, 64px); padding-inline: 3% }
+  .choices .item small {
+    text-transform: none;
+    margin-left: auto;
+    text-align: right;
+    font-size: 12px;
+    max-width: 56%;
+    color: #dfefff;
+  }
+  .choices [aria-current] small { color: inherit }
   .choices .item:nth-child(n+7) { min-height: clamp(44px, 6dvh, 54px) }
   .choices .item:nth-child(7) { margin-top: 14px }
-  .choices .item:nth-child(7)::before { top: -7px }
+  .choices .item:nth-child(7)::before { inset: -7px 3% auto }
   /* Every row opens on the first tap, so the preview gives them its space. */
-  #summary, footer .mouseHint.preview { display: none }
-  [data-input=mouse] footer .mouseHint.direct { display: flex }
+  #summary { display: none }
   footer { flex-wrap: wrap; font-size: 12px }
   footer span { gap: 4px; flex-wrap: wrap }
   footer kbd:not(:first-child) { margin-left: 4px }
@@ -257,8 +269,6 @@ footer .mouseHint.direct { display: none }
   .title footer #offline:not(:empty) { margin: auto }
 }
 @media (max-width: 360px) {
-  /* The Hangar row below repeats the plane count. */
-  .main .profile span:nth-child(3) { display: none }
   .choices .item { font-size: 22px }
   .choices b { padding-inline: 5px }
 }

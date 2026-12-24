@@ -78,9 +78,7 @@ export function hints(pause = false) {
   return `<footer>
     <span class="keyboardHint">${keys('↑ ↓', tr('Enter'), tr('Esc'), 'P')}</span>
     <span class="padHint">${keys('↕', 'A / ×', 'B / ○', tr('Menu'))}</span>
-    ${pause ? '' : `<span class="mouseHint preview">${tr('Point to preview · Click to select')}</span>
-      <span class="mouseHint direct">${tr('Click to select')}</span>
-      <span class="touchHint">${tr('Tap to select')}</span><span id="offline"></span>`}
+    ${pause ? '' : '<span id="offline"></span>'}
   </footer>`
 }
 
@@ -133,11 +131,12 @@ export function summary(key, s, save, input) {
   const planes = ['Planes', fleetSize(save) + ' / ' + fleet.length]
   const flights = ['Flights', Object.keys(records).length + ' / ' + missions.length]
   const mission = courseFor(s)
+  const modeName = mission && !s.lesson ? tr(s.targetTime || records[s.id] ? 'Challenge' : 'Tour') : ''
   const sky = conditions(save, {}, pinnedSky(s, save))
   const next = nextFlight(records)
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
-    continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
+    continue: [flightName(s), [modeName, locationLine(s), mission && plane[1]].filter(Boolean).join(' · '),
       menuHint(s, input),
       [mission ? [unit(s), progress(s)] : plane,
         ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
@@ -160,9 +159,7 @@ export function summary(key, s, save, input) {
       [['Language', language.toUpperCase()], mode, ['Sound', tr(save.audio ? 'On' : 'Off')]], 'Settings'],
   }
   const [title, first, second, stats, button] = pages[key]
-  const section = key === 'continue' ? 'Continue' : 'Main menu'
-  const modeName = mission && !s.lesson ? (s.targetTime || records[s.id] ? 'Challenge' : 'Tour') : flightName(s)
-  return `<label>${tr(section)}${key === 'continue' ? ' · ' + tr(modeName) : ''}</label><h2>${tr(title)}</h2>
+  return `<h2>${tr(title)}</h2>
     <p>${first} ${second && '<br>' + second}</p><div class="scorecard">${stats.map(([label, value]) =>
       `<div>${tr(label)}<strong>${value}</strong></div>`).join('')}</div>
     <button class="primary" data-open="${key}">${tr(button)} ${icon('arrow')}</button>`

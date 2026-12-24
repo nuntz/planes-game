@@ -239,7 +239,6 @@ export const es = {
   'Enter': 'Intro',
   'Esc': 'Esc',
   'Menu': 'Menú',
-  'Point to preview · Click to select': 'Pasa el cursor para ver detalles · Haz clic para elegir',
   'Free up storage space, or export your save in Settings.': 'Libera espacio de almacenamiento o exporta tu partida en Ajustes.',
   'Performance': 'Rendimiento',
   'Aircraft': 'Avión',
