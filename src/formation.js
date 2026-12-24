@@ -15,6 +15,12 @@ export function formationPath(out, time, side, field) {
   return out.set(111 - 62 * t + side * 7, 352 + 87 * climb + side * 9, 770 + 52 * t + side * 8)
 }
 
+// Frame the middle of the stagger, just behind the lead jet.
+export const jetTeam = {
+  focus: time => formationPath(new T.Vector3(), time - .15, 0),
+  place: ({ formation }, time) => formation.track(time),
+}
+
 const segments = 64
 const lifetime = 6
 function smoke(color) {
@@ -112,7 +118,7 @@ export function flyover(scene) {
   const direction = new T.Vector3()
   const field = fields[8]
   let spectators, sparks, fireworks
-  return (s, sky, hidden, show, reduced, intro) => {
+  function draw(s, sky, hidden, show, reduced, intro) {
     if (show && !spectators) {
       // Build one strip of people on the grass, away from the taxiway.
       const crowd = model(scene, field.x + 46, 18, field.z)
@@ -134,12 +140,14 @@ export function flyover(scene) {
     }
     if (sparks) sparks.visible = !!celebrate
     if (celebrate) fireworks(s.time * .54)
-    const jets = intro?.jets
-    const t = jets ?? intro?.offset ?? (show ? s.time - 5 : s.time)
-    if (intro && jets == null && intro.shot.orbit == null) hidden = true
-    group.visible = !hidden && (show ? s.id === 48 && !reduced : s.id === 0) && t < 26 && (jets != null || sky.rain < 0.5)
-    if (!group.visible) return
-    const opacity = (1 - T.MathUtils.smoothstep(t, 19, 26)) * (jets != null ? 1 : 1 - 2 * sky.rain)
+    const t = intro?.offset ?? (show ? s.time - 5 : s.time)
+    if (intro && intro.shot.orbit == null) hidden = true
+    group.visible = !hidden && (show ? s.id === 48 && !reduced : s.id === 0) && t < 26 && sky.rain < .5
+    if (group.visible) place(t, 1 - 2 * sky.rain, show, reduced)
+  }
+
+  function place(t, visibility, show, reduced) {
+    const opacity = (1 - T.MathUtils.smoothstep(t, 19, 26)) * visibility
     for (const { jet, plume, side, paint } of team) {
       formationPath(jet.position, t, side, show && field)
       formationPath(direction, t + 0.01, side, show && field).sub(jet.position).normalize()
@@ -149,4 +157,10 @@ export function flyover(scene) {
       if (plume.mesh.visible) plume.draw(t, side, opacity * (1 - T.MathUtils.smoothstep(t, 1, lifetime)), show && field)
     }
   }
+
+  draw.track = time => {
+    group.visible = true
+    place(time, 1, false, false)
+  }
+  return draw
 }

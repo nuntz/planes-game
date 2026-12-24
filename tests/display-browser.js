@@ -117,21 +117,26 @@ try {
 
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('.title')
+  async function skipOpening(id) {
+    if (id === 0 || id === 6) {
+      await page.waitForSelector('#opening')
+      await press('Enter')
+      await page.waitForSelector('#welcome')
+    } else if (id % 6 === 0) await click('[data-intro]')
+  }
   const args = process.argv.slice(2)
   if (args[0] === '--season') {
     await page.setViewportSize({ width: 420, height: 256 })
     await page.evaluate(() => { window.season = true })
     await press('Enter')
-    await page.waitForSelector('#opening')
-    await press('Enter')
-    await page.waitForSelector('#welcome')
+    await skipOpening(0)
     for (const m of missions) {
       if (m.id) {
         await click('[data-next]')
         if (m.id % 6 === 0) {
           assert.equal((await state()).panel, 'tour')
           await click('[data-launch="' + m.id + '"]')
-          await click('[data-intro]')
+          await skipOpening(m.id)
         }
       }
       assert.equal((await state()).s.id, m.id)
@@ -190,11 +195,7 @@ try {
       await click('[data-race="53"]')
     }
     await click('[data-launch="' + id + '"]')
-    if (!replay && id > 0 && id % 6 === 0) await click('[data-intro]')
-    if (id === 0) {
-      await press('Enter')
-      await page.waitForSelector('#welcome')
-    }
+    if (!replay) await skipOpening(id)
     await press('Enter')
     await page.waitForFunction(id => window.flight().s.id === id && !window.flight().ready, id)
     await page.evaluate(() => new Promise(requestAnimationFrame))

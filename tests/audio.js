@@ -212,19 +212,22 @@ export default async function audio(page) {
 
   // The cutscene and the welcome share one uninterrupted track. Only the
   // separate input to fly should start the longer fade into engine sound.
-  await page.evaluate(() => sessionStorage.setItem('audioTest', JSON.stringify({ records: {}, quality: 'low' })))
-  await page.reload()
-  await page.waitForSelector('.title [data-continue]')
-  await page.keyboard.press('Enter')
-  await page.waitForSelector('#welcome')
-  await page.waitForFunction(() => window.music.size > 0)
-  await page.waitForTimeout(1200)
-  assert.deepEqual(await page.evaluate(() => window.musicStops), [])
-  assert.ok((await sample('Waiting for first flight')).rms > 0.002)
-  await page.keyboard.press('Enter')
-  await page.waitForSelector('#clock')
-  const stops = await page.evaluate(() => window.musicStops)
-  assert.ok(stops.length && stops.every(delay => delay > 4))
-  await page.waitForFunction(() => window.music.size === 0)
-  assert.ok((await sample('Flying after the opening')).rms > 0.002)
+  for (const id of [0, 6]) {
+    const records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
+    await page.evaluate(records => sessionStorage.setItem('audioTest', JSON.stringify({ records, quality: 'low' })), records)
+    await page.reload()
+    await page.waitForSelector('.title [data-continue]')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#welcome')
+    await page.waitForFunction(() => window.music.size > 0)
+    await page.waitForTimeout(1200)
+    assert.deepEqual(await page.evaluate(() => window.musicStops), [])
+    assert.ok((await sample('Waiting for chapter ' + (id / 6 + 1))).rms > 0.002)
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#clock')
+    const stops = await page.evaluate(() => window.musicStops)
+    assert.ok(stops.length && stops.every(delay => delay > 4))
+    await page.waitForFunction(() => window.music.size === 0)
+    assert.ok((await sample('Flying after the opening')).rms > 0.002)
+  }
 }

@@ -106,6 +106,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   challengers.add(...traffic.course)
   scene.add(challengers)
   const formation = flyover(scene)
+  const actors = { formation, roundup: traffic.roundup }
   const photos = photoPlanes(scene)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
@@ -419,8 +420,10 @@ export function createView(canvas, quality = 'auto', records = {}) {
     bows(camera, sky)
     sunlight.shaftRain.value = s.cell || 0
     rain(sky, dt, replay ? s.at : undefined, snow, s.cell)
+    let cast
     if (!replay) {
       if (!crash && !studio) traffic.place(s, sky)
+      cast = intro?.shot.follow?.place(actors, intro.time, intro.focus)
       teamGear.forEach((move, i) => move?.(show && (m.runway || m.finale && !i) ? gear.travel : 0,
         gear.time, s.speed, s.parked || s.takeoff))
       for (const fade of crossings) fade(photo ? camera.position : s)
@@ -435,7 +438,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       spin(
         dt,
         phase === 'parked' ? 0 : phase === 'taxi' ? 0.4 : 1,
-        showHardware(other, s, photo),
+        showHardware(other, cast ? camera.position : s, photo),
         replay ? s.at : undefined,
       )
     })
@@ -561,7 +564,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const rich = sunlight.rich.value
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
     scene.traverseVisible(updateTransform)
-    photos.update(photo && camera)
+    photos.update(photo && camera, cast)
     if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
     shadows(player.position, exploring(s), sky.dayTime, ground, focus, player.scale.x)
     contacts(camera.position)
@@ -575,7 +578,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const optics = rich && (quality === 'high' || auto.optics)
     grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds, inside })
     grade.render(scene, camera, rich, lens, edge, shutter)
-    if (photo) photos.restore()
+    if (photo || cast) photos.restore()
     if (ready && !studio) warm(s)
     return { active: crash ? undefined : active, path: cinematic ? null : path }
   }

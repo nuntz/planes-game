@@ -106,6 +106,8 @@ export default async function tour(page) {
   await press('ArrowDown')
   assert.ok(await page.isVisible('.tour footer .keyboardHint'))
   assert.match(await text('.chapterStory'), /Finish chapter 1/)
+  assert.ok(await page.isHidden('[data-watch]'))
+  assert.ok(!(await text('.chapterStory')).includes(chapters[1][1]))
   assert.equal(await page.locator('[data-launch]').count(), 0)
   await press('ArrowUp')
   await press('ArrowRight')
@@ -169,22 +171,22 @@ export default async function tour(page) {
   await click('[data-hour="0"]')
   await click('.flightSky .primary')
   await click('[data-launch="6"]')
-  assert.equal(await text('.intro .storyCaption'), chapters[1][1])
-  assert.equal((await read()).flight, null)
+  await visible('#caption')
+  assert.equal(await text('#caption'), openings[1][0].caption)
   await press('Escape')
-  await visible('[data-launch="6"]')
-  assert.deepEqual((await read()).tourIntros, [0])
-  await click('[data-launch="6"]')
-  await capture('intro')
-  await click('[data-intro]')
-  await visible('#launch')
+  await visible('#welcome')
+  assert.ok((await text('#welcome')).includes(chapters[1][2]))
+  assert.equal(await page.textContent('#depart span'), 'Press Enter to start')
+  assert.ok(await page.isHidden('#hud'))
   const launched = await read()
   assert.equal(launched.flight.id, 6)
+  assert.equal(launched.flight.time, 0)
+  assert.equal(launched.flight.trace, undefined)
   assert.equal(launched.flight.plane, 8)
   assert.equal(launched.dayTime, 0)
   assert.deepEqual(launched.tourIntros, [0, 1])
 
-  // An existing save has already seen the card, even if it never launched.
+  // An existing save that saw the old card still goes straight to launch.
   await seed({ records: records(6), tourIntros: [0, 1] })
   await click('[data-choice=tour]')
   await click('[data-launch="6"]')
@@ -430,68 +432,80 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.waitForSelector('.title [data-continue]')
   }
   await checkContinue(page, load, draw, read)
-  await page.setViewportSize(desktop)
-  await load(JSON.stringify({ records: {}, quality: 'high', language: 'fr', audio: false }))
-  await page.evaluate(() => document.fonts.ready)
-  await page.keyboard.press('m')
-  await page.click('[data-choice=tour]')
-  await page.click('[data-watch]')
-  await draw(0)
-  const still = await page.screenshot()
-  await draw(2000)
-  assert.ok(still.equals(await page.screenshot()), 'the reduced-motion frame moved')
-  await draw(9000)
-  await page.waitForSelector('[data-watch]:focus')
-  assert.equal((await read()).tourIntros, undefined)
-
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  let lastCaption
-  for (const size of [desktop, phone]) {
-    await page.setViewportSize(size)
-    await draw(0)
-    if (size === phone) await page.tap('[data-launch="0"]')
-    else await page.click('[data-watch]')
-    await draw(0)
-    const before = await read()
-    assert.equal(before.flight.time, 0)
-    assert.equal(before.flight.trace, undefined)
-    assert.equal(await page.innerText('#skip'), fr[size === phone ? 'Tap to skip' : 'Click to skip'])
-    let step = 0
-    for (const [i, shot] of openings[0].entries()) {
-      await draw(step + shot.seconds * 500)
-      step = shot.seconds * 500
-      assert.ok(await page.isHidden('#hud') && await page.isHidden('#overlay'))
-      assert.equal(await page.innerText('#caption'), fr[shot.caption])
-      const box = await page.locator('#caption').boundingBox()
-      assert.ok(box.x >= 0 && box.x + box.width <= size.width && box.y > size.height * .67)
-      await page.screenshot({ path: folder + '/opening-fr-' + (i + 1) + '-' + size.width + 'x' + size.height + '.png' })
-    }
-    assert.deepEqual(await read(), before)
-    lastCaption = await captionStyle(page, '#caption')
-    await draw(step + 50)
-    if (size === desktop) {
-      await page.waitForSelector('[data-watch]:focus')
-      assert.deepEqual(await read(), before)
-    }
+  for (const chapter of [0, 1]) {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await checkScene(chapter)
   }
-  await page.waitForSelector('#welcome')
-  assert.deepEqual(await captionStyle(page, '#welcome'), lastCaption, 'French dialogue must wrap upward from the same caption position')
-  assert.ok((await page.innerText('#welcome')).includes(fr[chapters[0][2]]))
-  assert.equal(await page.textContent('#depart span'), fr['Tap to start'])
-  const hold = await page.screenshot({ path: folder + '/welcome-fr-390x844.png' })
-  await draw(3000)
-  assert.ok(hold.equals(await page.screenshot()), 'the last frame moved while waiting to start')
-  assert.ok(await page.isHidden('#hud'))
-  await page.tap('#depart')
-  await draw(0)
-  await page.waitForSelector('#clock')
-  await page.keyboard.press('p')
-  const after = await read()
-  assert.equal(after.flight.time, 0)
-  assert.deepEqual(after.flight.trace.frames.map(frame => frame[0]), [0])
-  assert.deepEqual(after.tourIntros, [0])
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize(desktop)
+
+  async function checkScene(chapter) {
+    await page.setViewportSize(desktop)
+    const id = chapter * 6
+    const prefix = chapter ? 'opening-2-fr-' : 'opening-fr-'
+    await load(JSON.stringify({ records: records(id), tourIntros: chapter ? [0] : undefined, quality: 'high', language: 'fr', audio: false }))
+    await page.evaluate(() => document.fonts.ready)
+    await page.keyboard.press('m')
+    await page.click('[data-choice=tour]')
+    const checkpoint = await read()
+    await page.click('[data-watch]')
+    await draw(0)
+    const still = await page.screenshot()
+    await draw(2000)
+    assert.ok(still.equals(await page.screenshot()), 'the reduced-motion frame moved')
+    await draw(13000)
+    await page.waitForSelector('[data-watch]:focus')
+    assert.deepEqual(await read(), checkpoint)
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    let lastCaption
+    for (const size of [desktop, { width: phone.height, height: phone.width }, phone]) {
+      await page.setViewportSize(size)
+      await draw(0)
+      if (size === phone) await page.tap('[data-launch="' + id + '"]')
+      else await page.click('[data-watch]')
+      await draw(0)
+      const before = await read()
+      assert.equal(before.flight.time, 0)
+      assert.equal(before.flight.trace, undefined)
+      assert.equal(await page.innerText('#skip'), fr[size === phone ? 'Tap to skip' : 'Click to skip'])
+      let step = 0
+      for (const [i, shot] of openings[chapter].entries()) {
+        await draw(step + shot.seconds * 500)
+        step = shot.seconds * 500
+        assert.ok(await page.isHidden('#hud') && await page.isHidden('#overlay'))
+        assert.equal(await page.innerText('#caption'), fr[shot.caption])
+        const box = await page.locator('#caption').boundingBox()
+        assert.ok(box.x >= 0 && box.x + box.width <= size.width && box.y > size.height * .67)
+        await page.screenshot({ path: folder + '/' + prefix + (i + 1) + '-' + size.width + 'x' + size.height + '.png' })
+      }
+      assert.deepEqual(await read(), before)
+      lastCaption = await captionStyle(page, '#caption')
+      await draw(step + 50)
+      if (size !== phone) {
+        await page.waitForSelector('[data-watch]:focus')
+        assert.deepEqual(await read(), before)
+      }
+    }
+    await page.waitForSelector('#welcome')
+    assert.deepEqual(await captionStyle(page, '#welcome'), lastCaption, 'French dialogue must wrap upward from the same caption position')
+    assert.ok((await page.innerText('#welcome')).includes(fr[chapters[chapter][2]]))
+    assert.equal(await page.textContent('#depart span'), fr['Tap to start'])
+    const hold = await page.screenshot({ path: folder + '/' + prefix + 'welcome-390x844.png' })
+    await draw(3000)
+    assert.ok(hold.equals(await page.screenshot()), 'the last frame moved while waiting to start')
+    assert.ok(await page.isHidden('#hud'))
+    await page.tap('#depart')
+    await draw(0)
+    await page.waitForSelector('#clock')
+    await page.keyboard.press('p')
+    const after = await read()
+    assert.equal(after.flight.time, 0)
+    // Trade Winds is a low flight. Only ring courses record a race ghost.
+    if (chapter === 0) assert.deepEqual(after.flight.trace.frames.map(frame => frame[0]), [0])
+    else assert.equal(after.flight.trace, undefined)
+    assert.deepEqual(after.tourIntros, chapter ? [0, 1] : [0])
+  }
 }
 
 // Inspect the first activation separately. A second Enter would skip the
@@ -536,28 +550,21 @@ async function checkContinue(page, load, draw, read) {
         assert.equal(before.flight.id, chapter * 6, label)
         assert.equal(before.flight.time, 0, label)
         assert.equal(before.flight.trace, undefined, label)
-        if (chapter) {
-          assert.equal(await page.innerText('.intro p'), chapters[1][1], label)
-          assert.deepEqual(before.tourIntros, [0])
-          await activate('[data-intro]')
-          await draw(0)
-          assert.ok(await page.isVisible('#launch'), label)
-          await activate('#world')
-        } else {
-          assert.equal(await page.innerText('#caption'), openings[0][0].caption, label)
-          if (main) await activate('#opening')
-          else await draw(11000)
-          await draw(0)
-          await draw(7000)
-          assert.ok(await page.isVisible('#welcome'), label)
-          assert.ok(await page.isHidden('#hud'), label)
-          assert.ok(await page.isHidden('#caption'), label)
-          assert.equal(await page.textContent('#depart span'), {
-            mouse: 'Click to start', touch: 'Tap to start', keyboard: 'Press Enter to start', gamepad: 'Press A to start',
-          }[device], label)
-          assert.deepEqual(await read(), before)
-          await activate('#depart')
-        }
+        assert.deepEqual(before.tourIntros, chapter ? [0, 1] : [0], label)
+        assert.equal(await page.innerText('#caption'), openings[chapter][0].caption, label)
+        if (main) await activate('#opening')
+        else await draw(15000)
+        await draw(0)
+        await draw(7000)
+        assert.ok(await page.isVisible('#welcome'), label)
+        assert.ok((await page.innerText('#welcome')).includes(chapters[chapter][2]), label)
+        assert.ok(await page.isHidden('#hud'), label)
+        assert.ok(await page.isHidden('#caption'), label)
+        assert.equal(await page.textContent('#depart span'), {
+          mouse: 'Click to start', touch: 'Tap to start', keyboard: 'Press Enter to start', gamepad: 'Press A to start',
+        }[device], label)
+        assert.deepEqual(await read(), before)
+        await activate('#depart')
         await draw(0)
         assert.ok(await page.isVisible('#clock'), label)
         assert.equal(await page.innerText('#clock b'), '0:00.0', label)

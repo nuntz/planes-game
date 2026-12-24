@@ -104,8 +104,14 @@ try {
       await press('m')
       await page.click('[data-choice=tour]')
       await page.click('[data-launch="' + id + '"]')
-      if (id % 6 === 0) await page.click('[data-intro]')
-      await page.waitForSelector('#launch')
+      if (id === 0 || id === 6) {
+        await page.waitForSelector('#opening')
+        await press('Enter')
+        await page.waitForSelector('#welcome')
+      } else {
+        if (id % 6 === 0) await page.click('[data-intro]')
+        await page.waitForSelector('#launch')
+      }
       await press('Enter')
     }
     const m = missions[n]
@@ -117,7 +123,11 @@ try {
       console.log('Resumed v2 Sprint and passed its boost gate')
       continue
     }
-    if (missionWeather[n]) assert.equal(await page.textContent('#weather'), missionWeather[n])
+    if (missionWeather[n]) {
+      // A scene keeps the HUD hidden until the first frame after hand-over.
+      await page.waitForSelector('#weather:not(:empty)')
+      assert.equal(await page.textContent('#weather'), missionWeather[n])
+    }
     const failed = await step(22, true)
     assert.ok(failed.s.crashes === 1, m.name + ' should recover after a dive')
     await page.waitForFunction(() => !window.flight().crash)

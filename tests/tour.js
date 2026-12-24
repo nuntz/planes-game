@@ -64,14 +64,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 2–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapters 3–9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id === 0 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 2 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id) {
+    if (id >= 2) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -92,10 +92,10 @@ test('checkpoints, completed courses, challenges and other modes never offer an 
 })
 
 test('Tour scenes have translated captions and one fixed midpoint per reduced-motion shot', () => {
-  for (const shots of Object.values(openings)) {
+  for (const [chapter, shots] of Object.entries(openings)) {
     assert.ok([2, 3].includes(shots.length))
     assert.ok(Number.isFinite(shots.at(-1).orbit))
-    const pose = launch(0)
+    const pose = launch(chapterState({}, Number(chapter)).flights[0].id)
     let start = 0
     for (const shot of shots) {
       assert.ok(fr[shot.caption] && es[shot.caption])

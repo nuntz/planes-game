@@ -35,10 +35,12 @@ export function photoPlanes(scene) {
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
 
-  function update(camera) {
-    if (!camera && !copies.size) return
+  function update(camera, cast) {
+    if (!camera && !cast && !copies.size) return
     const visible = new Set()
-    if (camera) {
+    if (cast) {
+      for (const plane of cast) if (plane.visible) visible.add(plane.children[0])
+    } else if (camera) {
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       // Include the edges of the longest shutter exposure.
       for (const plane of frustum.planes) plane.constant += 5

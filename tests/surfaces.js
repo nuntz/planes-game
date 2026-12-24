@@ -63,6 +63,12 @@ test('photo mode shows detailed traffic and parked planes, then restores the ori
   camera.updateMatrixWorld()
   const photos = photoPlanes(scene)
   const skin = airliner.children[0]
+  // A tracking shot should detail only its subjects, even on the first frame.
+  photos.update(null, [leader])
+  assert.ok(leader.getObjectByName('canopy'))
+  assert.ok(parked.visible && skin.visible)
+  photos.restore()
+  assert.equal(leader.getObjectByName('canopy'), undefined)
   photos.update(camera)
   assert.ok(!parked.visible && !skin.visible)
   assert.equal(hidden.children.length, 1)

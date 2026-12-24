@@ -1,16 +1,43 @@
 import { Vector3 } from 'three'
 import { chaseView } from './camera.js'
-import { formationPath } from './formation.js'
+import { jetTeam } from './formation.js'
 import { chapterFlights } from './tour.js'
 import { missions, mix } from './world.js'
 
-// Chapter indices match tourIntros. For a tracking shot, from/to are camera
-// offsets in world metres from the subject. End on the normal chase camera.
+// The same aircraft that fly Golden Flock and Sun Chaser. Sample the
+// turn and its tangent together so a still can jump straight to any pose.
+const dunePilots = {
+  focus: t => new Vector3(4190 + 460 * Math.sin(.14 * t), 210 + 4 * t, -530 - 460 * Math.cos(.14 * t)),
+  place({ roundup }, t, focus) {
+    for (const side of [-1, 1]) {
+      const plane = roundup[side < 0 ? 1 : 2]
+      plane.visible = true
+      plane.position.set(focus.x + side * 6, focus.y - side * 4, focus.z + side * 9)
+      plane.rotation.set(.062, -Math.PI / 2 - .14 * t, -.62, 'YXZ')
+    }
+    return [roundup[1], roundup[2]]
+  },
+}
+
+const champion = {
+  focus: t => new Vector3(4950 - 420 * Math.cos(.18 * t), 134 + 7 * t, 65 - 420 * Math.sin(.18 * t)),
+  place({ roundup }, t, focus) {
+    const plane = roundup[0]
+    plane.visible = true
+    plane.position.copy(focus)
+    plane.rotation.set(.092, -.18 * t, -.91, 'YXZ')
+    return [plane]
+  },
+}
+
+// A tracked subject supplies a focus point and places its models at the
+// same time, optionally returning aircraft to draw in full detail.
+// Camera offsets are world metres. End on the normal chase camera.
 export const openings = {
   0: [
     {
       seconds: 4, caption: 'Three jets cross the bay on your first morning as a cadet.',
-      jets: -4, from: [21, 37, -76], to: [53, 23, -61], fov: 43,
+      follow: jetTeam, start: -4, from: [21, 37, -76], to: [53, 23, -61], fov: 43,
     },
     {
       seconds: 3.2, caption: 'The club is hosting the grand airshow this year.',
@@ -19,6 +46,20 @@ export const openings = {
     {
       seconds: 3.6, caption: 'Your instructor wants to see what you can do.',
       orbit: 1.3,
+    },
+  ],
+  1: [
+    {
+      seconds: 4.6, caption: 'The club has sent you east to fly with the dune pilots.',
+      follow: dunePilots, start: -2.3, from: [-56, 20, 22], to: [-35, 12, 28], fov: 44,
+    },
+    {
+      seconds: 3.2, caption: 'The breeze is picking up…',
+      follow: champion, start: -1.6, from: [29, 7, 8], to: [20, 11, -17], fov: 39,
+    },
+    {
+      seconds: 4, caption: '…just in time for your race against their champion.',
+      orbit: 1.35,
     },
   ],
 }
@@ -48,23 +89,22 @@ export function shotPose(shot, progress, pose) {
     pose.x = start.x + offset * pose.speed * Math.sin(pose.heading)
     pose.z = start.z - offset * pose.speed * Math.cos(pose.heading)
   }
-  const jets = shot.jets == null ? null : shot.jets + progress * shot.seconds
-  return { shot, progress, jets, offset }
+  const time = (shot.start ?? 0) + progress * shot.seconds
+  return { shot, progress, time, offset, focus: shot.follow?.focus(time) }
 }
 
-const subject = new Vector3()
-export function openingCamera(camera, player, gear, s, { shot, progress, jets }) {
+const fixed = new Vector3()
+export function openingCamera(camera, player, gear, s, { shot, progress, focus }) {
   if (shot.orbit != null) {
     const left = (1 - progress) ** 2
     chaseView(camera, player, gear, s, 'Chase', shot.orbit * left, .18 * left, 0)
     camera.rotateX(-.23 * (1 - progress ** 3))
     return
   }
-  if (jets != null) formationPath(subject, jets - .15, 0)
-  else subject.fromArray(shot.aim)
+  const subject = focus ?? fixed.fromArray(shot.aim)
   const { from, to } = shot
   camera.fov = shot.fov
-  const distance = Math.max(1, (jets == null ? .7 : 1.05) / camera.aspect)
+  const distance = Math.max(1, (shot.follow ? 1.05 : .7) / camera.aspect)
   camera.position.set(
     mix(from[0], to[0], progress),
     mix(from[1], to[1], progress),
