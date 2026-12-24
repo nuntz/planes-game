@@ -418,9 +418,9 @@ export function createView(canvas, quality = 'auto') {
     stream(studio || crash || inside || ready ? 0 : angle / 7)
     const m = courseFor(s)
     const job = s.delivery
-    markings.visible = !studio && !!job?.id && (!job.leg || job.gate === 2)
+    markings.visible = !studio && (s.lesson?.drill === 'final' || (!!job?.id && (!job.leg || job.gate === 2)))
     if (markings.visible) {
-      const field = fields[job.to]
+      const field = fields[job?.to ?? s.field]
       markings.position.set(field.x, 18.92, field.z)
       markings.rotation.y = Math.cos(s.heading) > 0 ? 0 : Math.PI
     }

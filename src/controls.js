@@ -150,6 +150,17 @@ export function focusMenu(host, direction) {
       host.querySelector('.settings [data-language][aria-pressed=true]') ||
       host.querySelector('.primary') ||
       buttons[0]
+  } else if (current.closest('.school') && current.matches('[data-lesson], [data-study]') &&
+    (direction === 'up' || direction === 'down' || direction === 'left')) {
+    const rows = [...host.querySelectorAll('[data-study]')]
+    const i = rows.findIndex(row => row.matches('[aria-pressed=true]'))
+    const next = direction === 'left' ? i : i + (direction === 'up' ? -1 : 1)
+    if (next < 0) target = host.querySelector('.backMain')
+    else if (next >= rows.length) target = host.querySelector('.secondary') ?? host.querySelector('.primary')
+    else {
+      if (next !== i) rows[next].click()
+      target = host.querySelector('[data-study][aria-pressed=true]')
+    }
   } else if (current.matches('button.flightRow')) {
     const selected = host.querySelector('.regionTabs [aria-pressed=true]')
     if (direction === 'up') target = current.previousElementSibling

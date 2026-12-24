@@ -1,11 +1,14 @@
+import { completed, figures, lessons, syllabus } from './drills.js'
+import { sweetSpot } from './racing.js'
+import { ringGlyph } from './ringSymbols.js'
 import { tr, coins, language, decimal } from './i18n.js'
 import { crossing, crossingSpeed, lessonCue, lessonOffer } from './school.js'
 import { fleet } from './planes.js'
-import { regions } from './world.js'
+import { regions, training } from './world.js'
 import { livery, rank } from './deliveries.js'
 
 // The postcard doubles as the route ticket and the stamped receipt.
-function ticket(arrived) {
+function ticket(arrived, id = 'delivery') {
   const { from, to } = lessonOffer
   return `<div class="ticket">
     <svg viewBox="0 0 440 130" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
@@ -23,41 +26,142 @@ function ticket(arrived) {
       <path fill="#ffd17e" d="M0 68l85 17 37 13-5 6H0z"/>
       <path fill="#249889" d="M0 52l46 13 62 30H0z"/>
       <path fill="#075567" d="M24 89l8-32-12 7q1-7 10-10H16q9-8 16-4l-7-10q10 2 11 9l11-6-6 8q11 0 14 9l-16-4 7 11-10-9-5 31z"/>
+      ${id === 'delivery' ? `
       <path d="M85 84Q173 -30 355 78" stroke="#074769" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="4 8"/>
       <g stroke="#fff" stroke-width="3" fill="#093457"><circle cx="85" cy="84" r="6"/><circle cx="355" cy="78" r="6"/></g>
-      <path transform="translate(208 28) rotate(91)" fill="#fff" stroke="#133e66" stroke-linejoin="round" stroke-width="2.4" d="M-4 -7Q0 -29 4 -7L5 -2 22 7V12L4 7 2 17 7 21V24L0 22-7 24V21L-2 17-4 7-22 12V7L-5 -2Z"/>
+      <path transform="translate(208 28) rotate(91)" fill="#fff" stroke="#133e66" stroke-linejoin="round" stroke-width="2.4" d="M-4 -7Q0 -29 4 -7L5 -2 22 7V12L4 7 2 17 7 21V24L0 22-7 24V21L-2 17-4 7-22 12V7L-5 -2Z"/>` : diagram(id)}
     </svg>
-    <div><strong>${tr(regions[from].name)}</strong><span>${arrived ? '✓' : lessonOffer.distance / 1000 + ' km'}</span><strong>${tr(regions[to].name)}</strong></div>
+    ${id === 'delivery' ? `<div><strong>${tr(regions[from].name)}</strong><span>${arrived ? '✓' : lessonOffer.distance / 1000 + ' km'}</span><strong>${tr(regions[to].name)}</strong></div>` : ''}
   </div>`
 }
 
-export function briefing(save, icon, fromMain) {
+// The same four symbols appear in the air, on the card and at debrief.
+function diagram(id) {
+  const gates = training[id]?.route
+  const path = {
+    show: 'M34 71H207a29 29 0 1 0 -29 -29Q178 71 230 71H400',
+    final: 'M36 23Q170 29 292 77H407',
+    stall: 'M35 76L130 24Q150 14 163 29Q264 117 398 33',
+  }
+  const points = gates?.map((g, i) => [99 + 90 * i, 60 - (id === 'turns' ? g.x : g.y - gates[0].y) * 0.27])
+  const line = path[id] ?? 'M30 60L' + points.join(' ')
+  return `<path d="${line}" fill="none" stroke="#083257" stroke-width="3" stroke-dasharray="5 5"/>
+    ${points?.map(([x, y], i) => {
+      const action = gates[i].action
+      const color = action === 'boost' ? '#4aefff' : action === 'roll' ? '#ff5a9c' : '#ffcf32'
+      return `<g transform="translate(${x} ${y})" stroke="#092341">
+        <circle r="20" fill="${color}" stroke-width="3"/>
+        <g transform="translate(-12 -12)" color="#092341">${ringGlyph(action || 'ring')}</g></g>`
+    }).join('') ?? ''}`
+}
+
+const plans = {
+  delivery: ['takeoff', 'marker', 'descend', 'brake'],
+  turns: ['right', 'straight', 'left', 'aim'],
+  pitch: ['up', 'straight', 'down', 'aim'],
+  timing: ['charge', 'blue', 'pink', 'roll'],
+  show: figures,
+  stall: ['break', 'unload', 'power', 'recover'],
+  final: ['glide', 'slow', 'flare', 'landed'],
+  solo: ['solo', 'blue', 'aim', 'roll'],
+}
+const brief = {
+  turns: 'I’ll hold altitude. Bank through four rings. I’ll pause for the first two releases.',
+  pitch: 'I’ll hold the heading. Climb and dive through four rings.',
+  timing: 'I’ll line us up. Watch the first pair, then time the next two yourself.',
+  show: 'Roll, loop, reverse course and roll again above Emerald Reach.',
+  stall: 'I’ll cut power. Feel the stall, then recover above Copper Canyon.',
+  final: 'I’ll hold the centerline. You fly the glide and brake for Lavender Cape.',
+  solo: 'You have the controls. Fly four rings at sunset with no pauses.',
+}
+
+export function graduateBadge(save, icon) {
+  return completed(save) === syllabus.length
+    ? `<div class="wings">${icon('school')} ${tr('Flight school graduate')}</div>` : ''
+}
+
+export function schoolProgress(save) {
+  return tr('{count} / {total} lessons', { count: completed(save), total: syllabus.length })
+}
+
+export function briefing(save, icon, fromMain, id = 'delivery') {
   const wallet = save.courier
-  const steps = ['takeoff', 'marker', 'descend', 'brake'].map(id => {
-    const [step, title, tip, action] = cues[id]
+  const delivery = id === 'delivery'
+  const best = save.school?.[id]
+  const rows = syllabus.map((key, i) =>
+    `<button class="contractRow" data-study="${key}" aria-pressed="${id === key}">
+      <em>${i + 1}</em>${tr(lessons[key])}${save.school?.[key] != null ? icon('check') : ''}
+    </button>`).join('')
+  const steps = plans[id].map((key, i) => {
+    const [, title, tip, action] = cues[key]
     const keys = action ? ['keyboard', 'gamepad', 'mouse', 'touch'].map(mode =>
       `<kbd class="${mode === 'gamepad' ? 'pad' : mode}Hint">${lessonKey(action, mode, save)}</kbd>`).join('') : ''
-    return `<div class="flightRow"><em>${step}</em><span>${tr(title)}<small>${tr(tip)}</small></span>${keys}</div>`
+    return `<div class="flightRow"><em>${i + 1}</em><span>${tr(title)}<small>${tr(tip)}</small></span>${keys}</div>`
   })
+  const name = delivery ? wallet.completed ? 'Landing practice' : 'Your first delivery' : lessons[id]
+  const button = delivery ? wallet.completed ? 'Practise without pay' : 'Accept guided contract' : 'Start lesson'
   return `<div class="campaign">
-    <div class="chapters"><label>${tr('Takeoff and landing')}</label>${steps.join('')}</div>
+    <div class="chapters"><label>${tr('Lessons')}</label>${rows}</div>
     <article>
-      <label>${tr('Route')}</label><h2>${tr(wallet.completed ? 'Landing practice' : 'Your first delivery')}</h2>
-      <p>${tr(wallet.completed ? 'Practice keeps your coins, records and streak intact.'
-        : 'Fly fresh peaches to Lavender Cape. Beat the 1:48 par time to earn full pay for perishable cargo.')}</p>
-      ${ticket(false)}
+      <label>${tr(delivery ? 'Route' : training[id]?.region.name ?? 'Flight school')}</label><h2>${tr(name)}</h2>
+      <p>${tr(delivery ? wallet.completed ? 'Practice keeps your coins, records and streak intact.'
+        : 'Fly fresh peaches to Lavender Cape. Beat the 1:48 par time to earn full pay for perishable cargo.' : brief[id])}</p>
+      ${ticket(false, id)}${graduateBadge(save, icon)}
+      ${best != null && training[id] ? `<p>${tr('Best')} · ${tr('Perfect')} ${best} / 4</p>` : ''}
+      ${save.lesson ? `<p>${tr('Starting replaces your current lesson.')}</p>` : ''}
+      <button class="primary" data-lesson="${id}">${tr(button)} ${icon('arrow')}</button>
+      ${fromMain ? `<button class="secondary" data-panel="">${tr(save.lesson ? 'Resume lesson' : 'Back to my flight')}</button>` : ''}
     </article>
-    <article class="flightDetail">
-      <label>${tr('Aircraft')}</label><h2>${fleet[0].name}</h2>
+    <div class="lessonSteps">
+      <label>${tr('Controls')} · ${fleet[0].name}</label>${steps.join('')}
       <div id="aircraft"></div>
-      <p>${tr('You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.')}</p>
-      <button class="primary" data-lesson>${tr(wallet.completed ? 'Practise without pay' : 'Accept guided contract')} ${icon('arrow')}</button>
-      ${fromMain ? `<button class="secondary" data-panel="">${tr('Back to my flight')}</button>` : ''}
-    </article>
+    </div>
   </div>`
 }
 
-export function graduation(bill, wallet, icon) {
+// Show exactly where the plane crossed each ring, viewed from behind.
+function accuracy(hits, radius) {
+  const scale = 32 / radius
+  return `<div class="accuracy"><label>${tr('Distance from center')}</label>
+    <div>${hits.map(({ dx, dy }, i) => {
+      const d = Math.hypot(dx, dy)
+      const perfect = d <= sweetSpot * radius
+      return `<div class="${perfect ? 'bullseye' : ''}">
+        <svg viewBox="-40 -40 80 80" aria-hidden="true" fill="none" stroke="currentColor">
+          <circle r="32" fill="#041b37" stroke-width="3"/>
+          <path d="M-37 0H37M0 -37V37" opacity=".4"/>
+          <circle r="${32 * sweetSpot}" stroke-dasharray="3 2"/>
+          <circle cx="${dx * scale}" cy="${-dy * scale}" r="4.5" stroke="#041b37" fill="white"/>
+        </svg>
+        <span class="unseen">${tr('Rings')} ${i + 1}</span>${perfect ? '★ ' : ''}${decimal(d, 1)} m</div>`
+    }).join('')}</div></div>`
+}
+
+export function debrief(save, result, icon) {
+  const { id, perfect, retries, hits, bill, time, speed } = result
+  const at = syllabus.indexOf(id) + 1
+  const next = [...syllabus.slice(at), ...syllabus.slice(0, at)].find(key => save.school[key] == null)
+  const buttons = `${next ? `<button class="primary" data-study="${next}">${tr('Next lesson')} · ${tr(lessons[next])} ${icon('arrow')}</button>` : ''}
+    <div class="pair"><button class="secondary" data-lesson="${id}">${tr('Retry')}</button>
+    <button class="secondary" data-study="${id}">${tr('Flight school')}</button></div>`
+  const award = graduateBadge(save, icon)
+  if (bill) return award + graduation(bill, save.courier, icon, buttons)
+  return `${training[id] ? accuracy(hits, training[id].radius) : ticket(true, id)}${award}<h2>${tr(lessons[id])} ✓</h2>
+    <div class="scorecard">
+      ${training[id] ? `<div>${tr('Perfect')}<strong>${perfect} / 4</strong></div>` : ''}
+      ${speed ? `<div>${tr('Landing')}<strong>${Math.round(speed * 3.6)} km/h</strong></div>` : ''}
+      <div>${tr('Time')}<strong>${decimal(time, 1)} s</strong></div>
+      <div>${tr('Retries')}<strong>${retries}</strong></div>
+    </div>
+    <p>${tr(training[id] ? perfect === 4 ? retries ? 'All four centered. Now try one clean run.' : 'Perfect flight' : 'Aim for the center. Perfect rings refill boost.'
+      : id === 'final' ? 'On a solo approach, line up north or south, descend and hold the brake. Aim between the green bars.'
+      : id === 'stall' ? 'Regain speed before pulling up.' : 'An Immelmann turns you around.')}</p>
+    ${buttons}
+    ${result.replay ? `<button class="secondary" data-replay="recent">${icon('film')}${tr('Instant replay')}</button>` : ''}
+    <button class="${next ? 'secondary' : 'primary'}" data-panel="">${tr('Back to my flight')}</button>`
+}
+
+export function graduation(bill, wallet, icon, buttons = '') {
   const paint = livery('lagoon')
   return `${ticket(true)}
     <h2>${tr('Peaches delivered!')}</h2>
@@ -72,12 +176,35 @@ export function graduation(bill, wallet, icon) {
     </div>`
     }
     <p><b>${tr(rank(wallet).name)}</b> · ${tr('{count} delivered', { count: wallet.completed })}. ${!bill.practice ? tr('One more delivery earns Island courier and opens regional routes.') : tr('Practice keeps your coins, records and streak intact.')}</p>
-    <button class="primary" data-panel="">${tr('Back to my flight')} ${icon('arrow')}</button>
+    ${buttons}<button class="${buttons ? 'secondary' : 'primary'}" data-panel="">${tr('Back to my flight')} ${icon('arrow')}</button>
     ${!wallet.owned.includes(paint.id) && wallet.coins >= paint.price ? `<button class="secondary" data-preview="lagoon"><i class="paintDot"></i>${tr('Preview livery · {paint} · {coins}', { paint: tr(paint.name), coins: coins(paint.price) })}</button>` : ''}
     <button class="secondary" data-panel="deliveries">${tr('Browse contracts')}</button>`
 }
 
 const cues = {
+  right: [0, 'Bank right', 'Release just before you line up.', 'right'],
+  left: [0, 'Bank left', 'Release just before you line up.', 'left'],
+  straight: [0, 'Release to level out', 'Center the stick and coast through.'],
+  aim: [0, 'Aim for the center', 'Perfect rings refill boost.'],
+  up: [0, 'Climb', 'Level out just below the ring.', 'up'],
+  down: [0, 'Dive', 'Level out just above the ring.', 'down'],
+  blue: [0, 'Boost', 'Hold boost through the blue ring.', 'boost'],
+  charge: [0, 'Blue ahead', 'Save boost until the last 100 m.'],
+  pink: [0, 'Pink ahead', 'Release boost. Roll at 60 m.'],
+  through: [0, 'Rolled', 'Release the controls.'],
+  roll: [0, 'Roll', 'One tap spins you all the way around.', 'roll'],
+  loop: [0, 'Loop', 'Watch the horizon come back around.', 'loop'],
+  immelmann: [0, 'Immelmann', 'An Immelmann turns you around.', 'immelmann'],
+  watch: [0, 'Release', 'Watch the horizon come back around.'],
+  break: [0, 'Hold a steep climb', 'Watch the speed drop and feel the shudder.', 'up'],
+  unload: [0, 'Stall · Release', 'Let the nose drop. Release the brake.'],
+  power: [0, 'Boost', 'Regain speed before pulling up.', 'boost'],
+  recover: [0, 'Ease up', 'Release boost and climb gently.', 'up'],
+  glide: [0, 'Hold to descend', 'Aim for the green bars.', 'down'],
+  slow: [0, 'Hold the brake', 'Keep descending as you slow down.', 'brake'],
+  flare: [0, 'Level out', 'Let go of the dive control. Brake until touchdown.', 'brake'],
+  solo: [0, 'Your turn', 'Steer to start. Watch the ring symbols.'],
+
   takeoff: [1, 'Hold to take off', 'I’ll keep us on the centerline.', 'up'],
   climb: [1, 'Keep climbing', 'Hold until you reach 245 m.', 'up'],
   level: [2, 'Release to level out', 'Center the stick or release the climb key.'],
@@ -94,6 +221,19 @@ const cues = {
 }
 
 function lessonKey(action, mode, save) {
+  if (action === 'left' || action === 'right') {
+    const left = action === 'left'
+    if (mode === 'keyboard') return left ? language === 'fr' ? 'Q / ←' : 'A / ←' : 'D / →'
+    if (mode === 'mouse') return save.controls.mouseMode === 'toggle'
+      ? tr(left ? 'Move left' : 'Move right') : tr(left ? 'Drag left' : 'Drag right')
+    return tr(left ? 'Stick left' : 'Stick right')
+  }
+  if (action === 'roll') return { keyboard: language === 'fr' ? 'A / E' : 'Q / E', touch: tr('Roll'), gamepad: 'LB / RB', mouse: tr('Scroll') }[mode]
+  if (action === 'loop' || action === 'immelmann') {
+    const loop = action === 'loop'
+    return { keyboard: loop ? 'K' : 'U', touch: tr(loop ? 'Boost' : 'Brake') + ' + ' + tr('Roll'),
+      gamepad: loop ? 'L3' : 'R3', mouse: 'Alt + ' + tr('Scroll') + (loop ? ' ↑' : ' ↓') }[mode]
+  }
   const inverted =
     mode === 'gamepad'
       ? save.controls.padInvert
@@ -117,12 +257,17 @@ function lessonKey(action, mode, save) {
 
 export function lessonPrompt(s, mode, save) {
   const id = lessonCue(s)
-  const [step, title, tip, action] = cues[id]
+  const { drill, leg, reason } = s.lesson
+  const [stage, title, hint, action] = cues[drill && id === 'boost' ? 'blue' : id]
+  const step = drill ? leg + 1 : stage
+  const retryTip = reason && !s.lesson.started && !['boost', 'roll', 'through'].includes(id) && ({
+    high: 'Too high. Descend sooner.', low: 'Too low. Climb sooner.',
+    early: 'Level out sooner and hold the brake.', fast: 'Too fast. Brake sooner.',
+    wideRight: 'Too far right. Aim farther left.', wideLeft: 'Too far left. Aim farther right.',
+    'Roll required': 'Release boost. Roll at 60 m.', 'Boost required': 'Hold boost through the blue ring.',
+  })[reason]
+  const tip = retryTip || hint
   const key = lessonKey(action, mode, save)
-  const pace = crossing(s)
-    ? ' · ×' + decimal(crossingSpeed, 1)
-    : s.lesson.waiting
-      ? ' · ' + tr('Your turn')
-      : ''
+  const pace = crossing(s) ? ' · ×' + decimal(crossingSpeed, 1) : ''
   return { id, step, title: tr(title), tip: tr(tip), key, pace }
 }

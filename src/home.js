@@ -1,11 +1,12 @@
-import { tr, language, languageNames, decimal, coins } from './i18n.js'
+import { tr, language, languageNames, coins } from './i18n.js'
 import { regions, courseFor, missions, regionAt } from './world.js'
 import { rank, today, liveries } from './deliveries.js'
 import { fleet, fleetSize } from './planes.js'
 import { nextFlight, starCount } from './tour.js'
 import { flybyKey } from './racing.js'
 import { exploring, postcards } from './explore.js'
-import { lessonOffer } from './school.js'
+import { schoolProgress } from './schoolUI.js'
+import { lessonName, completed, syllabus } from './drills.js'
 import { launch, flightClock } from './flight.js'
 import { conditions, dayLength, pinnedSky } from './weather.js'
 import { brand, icon, fmt } from './hud.js'
@@ -16,7 +17,7 @@ const entries = [
   ['tour', 'Tour', 'Follow the club’s story through nine chapters. Earn a plane on each flight.'],
   ['deliveries', 'Courier', 'Carry cargo between islands for coins and promotions.'],
   ['challenges', 'Challenges', 'Race a friend or try Flyby Run and Thermal climb.'],
-  ['school', 'Flight school', 'You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.'],
+  ['school', 'Flight school', 'Master turns, landings and aerobatics. Try the solo circuit.'],
   ['free', 'Free flight', 'Choose your starting point, plane and sky.'],
   ['hangar', 'Hangar', 'Compare aircraft and choose your paint and wing trails.'],
   ['logbook', 'Pilot', 'Check your logbook, browse postcards and watch replays.'],
@@ -110,7 +111,7 @@ export function summary(key, s, save) {
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
-      tr(mission?.description ?? (s.lesson ? 'Takeoff & landing' : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
+      tr(mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
       [mission ? [mission.unit, progress(s)] : plane,
         ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
@@ -121,7 +122,7 @@ export function summary(key, s, save) {
     challenges: ['Challenges', about, '',
       [flights, ['Stars', starCount(records)], ['Flyby Run', save[flybyKey(save)] ?? 0]], 'Challenges'],
     school: ['Flight school', about, '',
-      [['Aircraft', fleet[0].name], ['Distance', decimal(lessonOffer.distance / 1000, 1) + ' km'], ['Par', fmt(lessonOffer.par)]], 'Flight school'],
+      [['Aircraft', fleet[0].name], ['Lessons', completed(save) + ' / ' + syllabus.length], ['Flight mode', tr('Assisted')]], 'Flight school'],
     free: ['Free flight', about, tr('Follow the turquoise diamonds to collect postcards.'),
       [runways, cards, ['Weather', tr(s.thermal ? conditions(save).name : sky.name)]], 'Set up flight'],
     hangar: ['Hangar', about, '',
@@ -133,7 +134,7 @@ export function summary(key, s, save) {
   }
   const [title, first, second, stats, button] = pages[key]
   const section = key === 'continue' ? 'Continue' : 'Main menu'
-  const modeName = mission ? (s.targetTime || records[s.id] ? 'Challenge' : 'Tour') : flightName(s)
+  const modeName = mission && !s.lesson ? (s.targetTime || records[s.id] ? 'Challenge' : 'Tour') : flightName(s)
   return `<label>${tr(section)}${key === 'continue' ? ' · ' + tr(modeName) : ''}</label><h2>${tr(title)}</h2>
     <p>${first} ${second && '<br>' + second}</p><div class="scorecard">${stats.map(([label, value]) =>
       `<div>${tr(label)}<strong>${value}</strong></div>`).join('')}</div>
@@ -182,7 +183,7 @@ export function mainMenu(s, save, active) {
   const details = [
     detail(s), next ? tr('Chapter {n} of {total}', { n: next.region.id + 1, total: regions.length }) : tr('Tour complete'),
     tr(s.delivery && !s.lesson ? 'Current delivery' : fresh ? 'Daily contract ready' : 'Deliveries'),
-    '★ ' + stars + ' / ' + missions.length * 3, tr('1 lesson') + ' · ' + tr('1 min'),
+    '★ ' + stars + ' / ' + missions.length * 3, schoolProgress(save),
     tr('{count} / {total} postcards', { count: save.cards.length, total: postcards.length }), owned,
     ['Logbook', 'Postcards', 'Replays'].map((text) => tr(text)).join(' · '),
     ['Graphics', 'Sound', 'Language'].map((text) => tr(text)).join(' · '),

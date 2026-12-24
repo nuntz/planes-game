@@ -1,3 +1,4 @@
+import { syllabus } from './drills.js'
 import { languages } from './i18n.js'
 import { courseFor, missions, fields } from './world.js'
 import { fleet } from './planes.js'
@@ -135,7 +136,18 @@ function checkFlight(s, lesson) {
     check(Array.isArray(s.splits) && s.splits.every((n) => n === null || Number.isFinite(n)))
   if (s.trace) check(validFrames(s.trace.frames) && count(s.trace.step) && s.trace.step > 0)
   if (s.delivery) checkJob(s.delivery)
-  if (lesson) {
+  if (lesson && s.lesson?.drill != null) {
+    const { drill, leg, retries } = s.lesson
+    check(syllabus.indexOf(drill) > 0 && count(leg) && leg < 4 && count(retries))
+    check(s.id === -1 && s.plane === 0 && !s.run && !s.unloading && !s.delivery)
+    check(m ? s.progress === leg : !s.progress)
+    const hits = s.lesson.hits
+    check(Array.isArray(hits) && hits.length === s.progress &&
+      hits.every(p => object(p) && numbers(p, ['dx', 'dy']) && Math.hypot(p.dx, p.dy) <= m.radius))
+    if (s.perfect != null) check(s.perfect === s.centers?.length && s.perfect <= s.progress)
+    check(!s.parked || (drill === 'final' && s.landing))
+    if (drill === 'final') check(s.field === 8)
+  } else if (lesson) {
     check(['climb', 'level', 'cruise', 'descend', 'brake'].includes(s.lesson.leg))
     if (s.unloading) checkJob(s.lesson.bill, true)
     else check(s.delivery?.id)
@@ -227,6 +239,11 @@ export function parseBackup(text) {
   checkRecords(save.manualRecords ?? {}, data.manualGhosts ?? {}, true, save)
   checkFlight(save.flight, false)
   checkFlight(save.lesson, true)
+  if (save.school != null) {
+    check(object(save.school))
+    for (const [id, score] of Object.entries(save.school))
+      check(syllabus.includes(id) && count(score) && score <= 4)
+  }
   return data
 }
 

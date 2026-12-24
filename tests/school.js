@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { lessonCue, lessonInput, startLesson, crossing } from '../src/school.js'
-import { briefing, graduation, lessonPrompt } from '../src/schoolUI.js'
+import { lessonCue, lessonInput, startLesson, lessonProgress, crossing } from '../src/school.js'
+import { briefing, graduation, graduateBadge, lessonPrompt } from '../src/schoolUI.js'
 import { deliver, migrateCourier } from '../src/deliveries.js'
-import { advance } from '../src/flight.js'
-import { conditions, tickWeather } from '../src/weather.js'
-import { setLanguage } from '../src/i18n.js'
+import { advance, target } from '../src/flight.js'
+import { conditions, tickWeather, pinnedSky } from '../src/weather.js'
+import { drillStep, syllabus, lessons } from '../src/drills.js'
+import { flightKeys } from '../src/keyboard.js'
+import { bearing, turn, courseFor } from '../src/world.js'
+import { setLanguage, tr } from '../src/i18n.js'
 
 function fly(account, boost) {
   const clock = { dayTime: 0, weatherTime: 360 }
@@ -114,6 +117,139 @@ test('the instructor follows the current device, pitch inversion and language', 
     assert.equal(key('gamepad'), 'LT')
     assert.equal(key('keyboard'), 'Espace')
     assert.equal(key('touch'), 'Frein')
+  } finally {
+    setLanguage('en')
+  }
+})
+
+// Sample prompts every 1/6 second, including keyboard ramp-up, the
+// instructor's pauses and the real forecast for each training area.
+function practice(id, pilot) {
+  let s = startLesson(id)
+  const clock = { dayTime: 80, weatherTime: 120 }
+  const sky = conditions(clock, {}, pinnedSky(s, {}))
+  const keys = flightKeys()
+  const seen = new Set()
+  let held = []
+  for (let i = 0; i < 2600; i++) {
+    const cue = lessonCue(s)
+    const stage = s.lesson.leg
+    if (!seen.has(stage)) {
+      assert.equal(stage, seen.size)
+      seen.add(stage)
+      s = JSON.parse(JSON.stringify(s))
+    }
+    assert.ok(Number.isFinite(lessonProgress(s)))
+    if (!(i % 10)) {
+      const next = pilot(s, cue)
+      for (const key of held) if (!next.includes(key)) keys.release(key)
+      for (const key of next) keys.press(key)
+      held = next
+    }
+    const dt = 1 / 60
+    const command = lessonInput(s, {
+      ...keys.step(dt), boost: +keys.active('ShiftLeft'), brake: +keys.active('Space'),
+      roll: +keys.active('KeyE'), loop: keys.active('KeyK'), immelmann: keys.active('KeyU'),
+    })
+    if (!command) continue
+    tickWeather(clock, dt, sky, pinnedSky(s, {}))
+    const event = advance(s, command, dt, null, sky)
+    const outcome = drillStep(s, event)
+    if (outcome === 'finish') {
+      assert.equal(seen.size, 4)
+      assert.deepEqual(clock, { dayTime: 80, weatherTime: 120 })
+      assert.equal(s.crashes, 0)
+      return s
+    }
+    if (outcome) {
+      s = outcome
+      keys.clear()
+    }
+  }
+  assert.fail(id + ' stuck on ' + lessonCue(s))
+}
+
+function follow(s, cue) {
+  return {
+    right: ['KeyD'], left: ['KeyA'], up: ['KeyW'], down: ['KeyS'],
+    roll: ['KeyE'], loop: ['KeyK'], immelmann: ['KeyU'], boost: ['ShiftLeft'],
+    break: ['KeyW'], power: ['ShiftLeft'], recover: ['KeyW'],
+    glide: ['KeyS'], slow: ['KeyS', 'Space'], flare: ['Space'],
+  }[cue] ?? []
+}
+
+test('the coaching cues fly every exercise through real physics and all four steps', () => {
+  for (const id of ['turns', 'pitch', 'timing', 'show', 'stall', 'final']) {
+    const s = practice(id, follow)
+    assert.equal(s.lesson.retries, 0, id)
+    if (courseFor(s)) {
+      assert.equal(s.progress, 4)
+      assert.equal(s.lesson.hits.length, 4)
+      assert.ok(s.perfect >= 2)
+    } else if (id === 'final') {
+      assert.ok(s.parked && s.landing.x === 7000 && !s.speed)
+    } else if (id === 'show') {
+      assert.ok(Math.cos(s.heading) < -0.99 && !s.arc && !s.spin)
+    } else assert.ok(s.speed > 50 && s.verticalSpeed > 0 && !s.stalled)
+  }
+})
+
+test('missing a required action keeps earlier rings and waits on the retry', () => {
+  let waited = false
+  const s = practice('timing', (s, cue) => {
+    if (s.progress === 2 && !s.lesson.retries) return []
+    if (s.lesson.retries && cue === 'boost' && !waited) {
+      assert.equal(s.lesson.reason, 'Boost required')
+      assert.equal(s.lesson.hits.length, 2)
+      assert.equal(lessonInput(s, {}), null)
+      waited = true
+    }
+    return follow(s, cue)
+  })
+  assert.ok(waited)
+  assert.equal(s.lesson.retries, 1)
+  assert.equal(s.perfect, 4)
+  assert.equal(s.lesson.hits.length, 4)
+})
+
+test('the solo circuit needs both axes and real actions, with no pauses once underway', () => {
+  const s = practice('solo', (s, cue) => {
+    if (s.time) assert.ok(lessonInput(s, {}))
+    const g = target(s)
+    const horizontal = turn(bearing(s, g) - s.heading - 0.1 * s.bank)
+    const vertical = g.y - s.y - 12 * Math.sin(s.pitch)
+    const next = follow(s, cue)
+    if (Math.abs(horizontal) > 0.06) next.push(horizontal > 0 ? 'KeyD' : 'KeyA')
+    if (Math.abs(vertical) > 6) next.push(vertical > 0 ? 'KeyW' : 'KeyS')
+    return next
+  })
+  assert.equal(s.lesson.retries, 0)
+  assert.equal(s.perfect, 4)
+  assert.equal(s.id, -1)
+  assert.equal(s.lesson.hits.length, 4)
+})
+
+test('all lessons have localized plans, completion marks and a lasting graduate badge', () => {
+  const save = { controls: {}, school: {} }
+  migrateCourier(save)
+  assert.equal(graduateBadge(save, () => ''), '')
+  for (const id of syllabus) save.school[id] = 0
+  try {
+    for (const language of ['en', 'fr', 'es']) {
+      setLanguage(language)
+      assert.ok(graduateBadge(save, () => '').includes(tr('Flight school graduate')))
+      for (const id of syllabus) {
+        const html = briefing(save, () => '', true, id)
+        assert.equal(html.match(/data-study=/g).length, 8)
+        assert.doesNotMatch(html, /undefined|NaN/)
+        if (language !== 'en') assert.notEqual(tr(lessons[id]), lessons[id])
+      }
+    }
+    const s = startLesson('show')
+    s.lesson.leg = 1
+    assert.equal(lessonPrompt(s, 'gamepad', save).key, 'L3')
+    assert.equal(lessonPrompt(s, 'touch', save).key, 'Impulso + Tonel')
+    assert.equal(lessonPrompt(s, 'mouse', save).key, 'Alt + Rueda ↑')
   } finally {
     setLanguage('en')
   }

@@ -1,3 +1,4 @@
+import { startLesson } from '../src/school.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -188,4 +189,27 @@ test('the Immelmann exit stays level through a simultaneous heading, pitch and b
     const up = new T.Vector3(0, 1, 0).applyEuler(rotation)
     assert.ok(forward.z > 0.99 && up.y > 0.99)
   }
+})
+
+test('a school retry preserves earlier footage and cuts directly to the new approach', () => {
+  const recorder = flightRecorder()
+  const sky = conditions({ dayTime: 200, weatherTime: 0 })
+  const s = startLesson('turns')
+  for (const time of [0, 1]) {
+    s.time = time
+    s.x = 30 * time
+    playerGear(s)
+    recorder.record(s, sky, time, 'factory')
+  }
+  const next = startLesson('turns')
+  recorder.retry(next)
+  next.time = 1.5
+  playerGear(next)
+  recorder.record(next, sky, next.time, 'factory')
+  const clip = recorder.recent()
+  assert.ok(clip.rings)
+  assert.equal(clip.duration, 1.5)
+  assert.equal(clip.sample(1.3).x, 30)
+  assert.equal(clip.sample(1.5).x, 0)
+  assert.equal(clip.sample(1.5).lesson.drill, 'turns')
 })

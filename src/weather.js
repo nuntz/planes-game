@@ -136,6 +136,10 @@ export function daylight(dayTime, out = {}) {
 // A fresh, calm sky puts the same clouds over the canyon on every start.
 // The thermal cycle follows the saved flight clock, including after a pause.
 export function pinnedSky(s, save) {
+  if (s.lesson?.drill) return {
+    id: 'school', condition: 'Clear', wind: {}, elapsed: s.time,
+    hour: ({ turns: 10, pitch: 13, timing: 16, show: 17, stall: 12, final: 10, solo: 17.5 })[s.lesson.drill],
+  }
   if (s.thermal) return { id: 'thermal', condition: 'Clear', hour: 13, wind: {}, elapsed: s.time }
   // Keep the approach sky through rollout, even on a saved touchdown.
   return s.unloading ? (s.lesson?.bill ?? save.courier.last) : s.delivery

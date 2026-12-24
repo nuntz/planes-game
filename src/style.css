@@ -9,14 +9,6 @@
 
 @font-face {
   font-family: 'Barlow Condensed';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Barlow Condensed';
   font-style: italic;
   font-weight: 800;
   font-display: swap;
@@ -1693,7 +1685,7 @@ button.postcard:hover {
 .scorecard strong {
   display: block;
   margin-top: 5px;
-  font: 800 clamp(17px, 4vw, 21px)/1 var(--display);
+  font: italic 800 clamp(17px, 4vw, 21px)/1 var(--display);
   color: white;
 }
 .stars span {
@@ -2017,13 +2009,15 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
   line-height: 1.3;
   color: #dfedff;
 }
-#hud:has(#coach:not([hidden])) :is(#controls, #album, nav [data-panel='tour'], nav [data-panel='hangar'], [data-key='KeyE']) {
+#hud:has(#coach:not([hidden])) :is(#controls, #album, nav [data-panel='tour'], nav [data-panel='hangar']) {
   display: none;
 }
+#hud:has(#coach[data-drill='']:not([hidden])) [data-key='KeyE'] { display: none; }
 #hud:has(#coach:not([hidden])) #radar { pointer-events: none; }
-#hud:has(#coach[data-phase='boost']:not([hidden])) [data-key='ShiftLeft'],
-#hud:has(#coach[data-phase='brake']:not([hidden])) [data-key='Space'],
-#hud:has(#coach:is([data-phase='climb'],[data-phase='takeoff'],[data-phase='descend']):not([hidden])) #stick {
+#hud:has(#coach:is([data-phase='roll'],[data-phase='loop'],[data-phase='immelmann']):not([hidden])) [data-key='KeyE'],
+#hud:has(#coach:is([data-phase='boost'],[data-phase='power'],[data-phase='loop']):not([hidden])) [data-key='ShiftLeft'],
+#hud:has(#coach:is([data-phase='brake'],[data-phase='slow'],[data-phase='flare'],[data-phase='immelmann']):not([hidden])) [data-key='Space'],
+#hud:has(#coach:is([data-phase='climb'],[data-phase='takeoff'],[data-phase='descend'],[data-phase='right'],[data-phase='left'],[data-phase='up'],[data-phase='down'],[data-phase='glide'],[data-phase='break'],[data-phase='recover']):not([hidden])) #stick {
   box-shadow: 0 0 0 4px var(--gold), 0 0 15px #ffcc32aa;
 }
 @media (max-width: 970px), (pointer: coarse) {

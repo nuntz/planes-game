@@ -20,7 +20,7 @@ On later visits, **Continue** is focused first on the title screen. Press **Ente
 
 Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to open it. **Esc**, **B / ○** or the browser’s **Back** button returns to the main menu from a mode screen and to the title from the main menu. From the title, **Back** leaves the game.
 
-**Tour** opens the current chapter of the club’s story, with **Resume flight** first if you’re partway through its next flight. Starting a different flight replaces the saved one, and each mode warns you first. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run, Thermal climb and challenge links. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
+**Tour** opens the current chapter of the club’s story, with **Resume flight** first if you’re partway through its next flight. Starting a different flight replaces the saved one, and each mode warns you first. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run, Thermal climb and challenge links. Choose **Flight school** for eight optional lessons or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
 
 ### Install, offline play and fullscreen
 
@@ -32,11 +32,22 @@ Choose **Install app** when offered, or use your browser’s install menu. On iP
 
 ### Flight school
 
-New to flying? Choose **Flight school** under First Flight, or press **L** on that starting screen. You can also choose **Flight school** on the main menu. The optional lesson takes about a minute. To skip it, fly straight through the gold rings as usual.
+Choose **Flight school** on the main menu or press **L** under First Flight. Pick any lesson, then choose the gold button to fly. The main menu opens the first unfinished lesson. All eight use Firefly in Assisted mode, with prompts for your keyboard, mouse, controller or touch stick.
 
-Take a load of fresh peaches from Sunset Keys to Lavender Cape. The instructor holds your heading and steadies the glide. You control takeoff, leveling out, descent and braking. Follow the gold prompts for your keyboard, mouse, controller or touch stick. The lesson waits for your input at each critical step, including stopping the contract clock. The straight crossing runs at 2.5× speed. Both runway sequences run at normal speed.
+| Lesson | What you fly |
+| --- | --- |
+| Takeoff & landing | Deliver peaches from Sunset Keys to Lavender Cape. Hold to climb, release to level out, descend and brake. The instructor keeps you lined up and pauses the clock while waiting for you. The crossing runs at 2.5× speed. |
+| Bank & turn | Weave through four rings over Azure Bay. Release just before you line up. Your wings keep turning as they level out. |
+| Climb & dive | Follow the rings up and down over Palm Atoll. Try to level out early enough to hit the center. |
+| Boost & roll | Boost through blue rings and roll through pink ones. The instructor waits for your inputs on the first pair. Time the second pair yourself. |
+| Air show | Roll, loop, reverse course with an Immelmann and roll again above Emerald Reach. |
+| Stall recovery | Feel the wings shudder above Copper Canyon. Release the climb control, build speed and ease the nose back up. |
+| Short final | Start just over a kilometre from Lavender Cape. Fly the descent, brake and level out to land. |
+| Solo circuit | Combine turns, altitude changes, boost and a roll in one sunset run. Once you steer, the instructor lets you fly without pausing. |
 
-The lesson saves separately. Choose **Continue** to resume, or choose **Pause → Leave lesson** to return to your previous flight. If this is your first delivery, it earns coins and counts toward Island courier. Preview a new fleet livery on the finish screen or browse solo contracts. Once you have a delivery on record, the lesson is unpaid practice. Guided flights leave solo times, stars and streaks untouched.
+Miss a ring and you get another approach with the earlier rings intact. After the flight, each white dot marks where you crossed a ring. Mint circles show Perfect passes. Try **Instant replay** to watch your inputs take effect. Your best Perfect count stays on each lesson. Finish all eight to earn your wings in **Pilot → Logbook**.
+
+Choose **Continue** to resume a lesson or **Pause → Leave lesson** to return to your previous flight. Starting another lesson replaces the school checkpoint. Your regular flight, solo records, stars and streaks stay intact. If the guided delivery is your first delivery, it earns coins and counts toward Island courier. Further attempts are unpaid practice.
 
 ### Pause menu
 
@@ -449,7 +460,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 
 - `npm test` runs deterministic flight simulations using the game's physics and checkpoint logic, including digital and analog control runs, course timing, fleet rewards, landings, recovery and traffic trajectories over mountains.
 - After `npm run build`, run `node check.mjs platform` to check the loading screen with delayed downloads and reduced motion, Auto on a simulated slow display, mobile ring symbols, fullscreen, a simulated install prompt, file export, invalid and cancelled imports, offline restoration, localized update prompts and offline update activation in Chromium.
-- After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, open the livery preview and restore First Flight.
+- After `npm run build`, run `node check.mjs school` for the guided delivery in Chromium. Add `touch` to fly it in French with the touchscreen controls. Both checks reload mid-flight, verify the landing reward, restore First Flight and test the slalom, air show, stall recovery, missed rings and replay.
 - After `npm run build`, run `node check.mjs audio` to render the fleet at idle, cruise and full boost in an `OfflineAudioContext`. It checks engine levels, spectra and peaks across plane changes and compares pitch in climbs, level flight and dives in both flight modes. It then tests the horn, radio, waterfall, music, mute and pause in offline Chromium.
 - After `npm run build`, run `node check.mjs french` to check browser language detection, language and graphics preferences across reloads, and French layouts in Chromium.
 - After `npm run build`, run `node check.mjs delivery` to fly from Sunset Keys to Lavender Cape in Chromium, buy and apply Lagoon Express, and verify the stars, payout and paint after reload. It also checks a fragile crosswind contract through the caldera, including mid-flight reload and cancellation. The test uses keyboard controls with a fixed frame clock and stores screenshots in `node_modules/.cache/planes-check`.

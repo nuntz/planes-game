@@ -47,7 +47,7 @@ Four claims, all confirmed by the owner:
 | Courier | Messagerie | Mensajería | Cargo deliveries for coins and promotions, with a daily contract |
 | Challenges | Défis | Desafíos | Finished flights, time attack, Flyby Run and friends' links |
 | Flyby Run | Défi de précision | Pasadas | Close passes by oncoming aircraft |
-| Flight school | École de pilotage | Escuela de vuelo | An optional guided delivery of about a minute |
+| Flight school | École de pilotage | Escuela de vuelo | Eight optional lessons, from a guided delivery to a solo circuit |
 | Free flight | Vol libre | Vuelo libre | Choose the plane, start, time and weather |
 | Hangar | Hangar | Hangar | Aircraft, comparisons and paint |
 | Pilot | Pilote | Piloto | Logbook, achievements, postcards and replays |

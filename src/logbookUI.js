@@ -1,3 +1,4 @@
+import { graduateBadge } from './schoolUI.js'
 import { tr, decimal } from './i18n.js'
 import { regions } from './world.js'
 import { fleet } from './planes.js'
@@ -15,6 +16,7 @@ export function logbook(save, icon) {
     <div>${tr('Landings')}<strong>${log.landings}</strong></div>
     <div>${tr('Regions')}<strong>${log.regions.length} / ${regions.length}</strong></div>
   </div>
+  ${graduateBadge(save, icon)}
   ${collected(save) ? `<button class="primary" data-panel="credits">${icon('film')}${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
   <div class="columns">
     <div class="info">

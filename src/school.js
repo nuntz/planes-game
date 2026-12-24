@@ -1,3 +1,4 @@
+import { startDrill, drillInput, drillProgress, drillCue } from './drills.js'
 import { clamp, fields } from './world.js'
 import { contracts } from './deliveries.js'
 import { launch, startDelivery } from './flight.js'
@@ -6,7 +7,8 @@ import { launch, startDelivery } from './flight.js'
 // refresh. The pupil flies Firefly so the same cues work for every fleet.
 const starter = { completed: 0 }
 export const lessonOffer = contracts(1, starter)[0]
-export function startLesson() {
+export function startLesson(id = 'delivery') {
+  if (id !== 'delivery') return startDrill(id)
   const { from, to } = lessonOffer
   const flight = startDelivery(launch(0), starter, from, to, lessonOffer)
   flight.lesson = { leg: 'climb' }
@@ -23,7 +25,9 @@ const distance = (s) => s.z - fields[lessonOffer.to].z
 // Coach through the regular controls, never by moving the aircraft.
 // The instructor holds the runway heading and trims the glide slope.
 // Returning null holds the simulation (including par) for the pupil.
-export function lessonInput(s, { lift: pitch = 0, boost = 0, brake = 0 }) {
+export function lessonInput(s, input) {
+  if (s.lesson.drill) return drillInput(s, input)
+  const { lift: pitch = 0, boost = 0, brake = 0 } = input
   const lesson = s.lesson
   const d = distance(s)
   if (s.unloading || s.landing) return {}
@@ -67,6 +71,7 @@ export function crossing(s) {
 // Each bar measures what the pupil is doing, including the last few
 // metres of the flare. A waiting prompt never advances its own bar.
 export function lessonProgress(s) {
+  if (s.lesson.drill) return drillProgress(s)
   if (s.landing || s.unloading) return 1
   if (s.lesson.leg === 'climb') return clamp((s.y - 20.6) / (245 - 20.6))
   if (s.lesson.leg === 'level') return 0
@@ -78,6 +83,7 @@ export function lessonProgress(s) {
 }
 
 export function lessonCue(s) {
+  if (s.lesson.drill) return drillCue(s)
   if (s.unloading || s.landing) return 'landed'
   const { leg, boosted } = s.lesson
   if (leg === 'climb') return s.parked || s.takeoff ? 'takeoff' : 'climb'

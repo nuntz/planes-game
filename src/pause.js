@@ -1,4 +1,5 @@
 import { tr, language, languageNames } from './i18n.js'
+import { lessonName } from './drills.js'
 import { fleet } from './planes.js'
 import { courseFor, regions, regionAt } from './world.js'
 import { times, weatherPresets, conditions, pinnedSky } from './weather.js'
@@ -63,7 +64,7 @@ function flight(s, sky, camera, input) {
   const row = (key, label, value) => `<button class="item" data-section="${key}">${tr(label)}
     <small>${value}</small>${icon('chevron')}</button>`
   const device = devices.find(([key]) => key === input) ?? devices[0]
-  const hint = mission?.description ?? (s.lesson ? 'Takeoff & landing' : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
+  const hint = mission?.description ?? (s.lesson ? lessonName(s) : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
   return `<header><div><label>${tr(region.name)}${mission ? ' · ' + tr(mission.type) : ''}</label>
     <h1>${tr('Paused')}</h1></div><b>${fmt(flightClock(s))}</b></header>
     <div class="currentFlight">
@@ -90,7 +91,7 @@ const symbols = { Clear: 'sun', Breeze: 'breeze', Showers: 'rain', Mist: 'mist',
 function weather(s, sky, contract) {
   const locked = contract?.id ? 'disabled' : ''
   return `<div class="skyChoices">
-    ${locked ? `<p class="lockNote">${icon('lock')}${tr(s.thermal ? 'Thermal climb' : 'Contract weather')} · ${tr(contract.condition)}</p>` : ''}
+    ${locked ? `<p class="lockNote">${icon('lock')}${tr(s.lesson ? 'Flight school' : s.thermal ? 'Thermal climb' : 'Contract weather')} · ${tr(contract.condition)}</p>` : ''}
     <h2>${tr('Time of day')}</h2>
     <div class="conditions"><div role="group" aria-label="${tr('Time of day')}">
       ${Object.entries(times)

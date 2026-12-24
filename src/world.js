@@ -1,3 +1,4 @@
+import { trainingCourses } from './training.js'
 import { chart } from './courses.js'
 import { carve, caldera, volcano, reach } from './watersheds.js'
 import { cascadeLevel } from './cascades.js'
@@ -289,7 +290,9 @@ export const missions = regions.flatMap(r => titles[r.id].map((_, slot) => missi
 // Old checkpoints, replays and shared times still refer to the original
 // course. Only build its terrain envelope when someone actually flies it.
 const original = []
-export function courseFor({ id, courseVersion }) {
+export const training = trainingCourses(regions)
+export function courseFor({ id, courseVersion, lesson }) {
+  if (lesson?.drill && Object.hasOwn(training, lesson.drill)) return training[lesson.drill]
   const current = missions[id]
   if (!current?.courseVersion || courseVersion === current.courseVersion) return current
   return original[id] ??= mission(current.region, id % 6, false)

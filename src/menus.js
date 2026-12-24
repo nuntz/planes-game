@@ -8,7 +8,7 @@ import * as T from 'three'
 import { fleet, unlocked, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
 import { board, courierProgress, receipt, paintShop, smokeShop } from './courierMenus.js'
-import { briefing, graduation } from './schoolUI.js'
+import { briefing, debrief, schoolProgress } from './schoolUI.js'
 import { livery } from './deliveries.js'
 import { regions, courseFor, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
@@ -237,10 +237,10 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
           : ''
       }`
   } else if (panel === 'school') {
-    html = modeHeader(save, 'Flight school', tr('1 lesson') + ' · ' + tr('1 min'), fromMain) +
-      briefing(save, icon, fromMain) + modeFooter(panel, !fromMain)
+    html = modeHeader(save, 'Flight school', schoolProgress(save), fromMain) +
+      briefing(save, icon, fromMain, selection) + modeFooter(panel, !fromMain)
   } else if (panel === 'graduate') {
-    html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
+    html = head(selection.bill ? 'First landing' : 'Lesson complete', schoolProgress(save)) + debrief(save, selection, icon)
   } else if (panel === 'deliveries') {
     html = modeHeader(save, 'Courier', courierProgress(wallet), fromMain) +
       board(selection, wallet, s, icon, regionChart(selection, s.delivery), powerNotice(fleet[s.plane].glider) + replaces(s)) + modeFooter(panel, !fromMain)

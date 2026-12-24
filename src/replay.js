@@ -96,11 +96,17 @@ export function ghostClip(frames, id, splits = [], courseVersion) {
 // A rolling minute of rendered poses also covers takeoffs, free flight,
 // lessons and deliveries. Keep this entirely out of the serialized save.
 export function flightRecorder() {
-  let flight,
-    frames = []
+  let flight, cut = false, frames = []
+  // A school retry starts a fresh approach on the same clock. Keep
+  // the miss in the clip but never interpolate through the reset.
+  function retry(next) {
+    flight = next
+    cut = true
+  }
   function record(s, sky, clock, finish, passes) {
     if (flight !== s) {
       flight = s
+      cut = false
       frames = []
     }
     const last = frames.at(-1)
@@ -109,6 +115,8 @@ export function flightRecorder() {
     const { altitude, heading, pitch, bank, travel } = s.gear
     const frame = {
       id: s.id,
+      lesson: s.lesson?.drill ? { drill: s.lesson.drill } : undefined,
+      field: s.lesson?.drill === 'final' ? s.field : undefined,
       courseVersion: s.courseVersion,
       run: s.run,
       progress: s.progress,
@@ -140,12 +148,13 @@ export function flightRecorder() {
     }
     frame.cut =
       last &&
-      (last.crashes !== s.crashes ||
+      (cut || last.crashes !== s.crashes ||
         last.penalty !== s.penalty ||
         last.plane !== s.plane ||
         dist(frame, last) > 130 * (at - last.at) + 3)
+    cut = false
     frames.push(frame)
     while (at - frames[0].at > 60) frames.shift()
   }
-  return { record, recent: () => (frames.length > 1 ? clip(frames.slice()) : undefined) }
+  return { record, retry, recent: () => (frames.length > 1 ? clip(frames.slice()) : undefined) }
 }

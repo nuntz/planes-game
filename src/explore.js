@@ -67,7 +67,7 @@ export const visitors = [
 ].map(([id, name, hint, when]) => ({ id, name, hint, when }))
 const villageEvents = new Set(['balloons', 'kites', 'blimp', 'lanterns', 'fireworks'])
 export const postcards = [...landmarks, ...visitors]
-export const exploring = (s) => s.id === -1 && !s.run && !s.thermal && !s.delivery
+export const exploring = (s) => s.id === -1 && !s.lesson && !s.run && !s.thermal && !s.delivery
 
 // The seed and active sightings travel with the flight. Opening a menu,
 // reloading or resuming from a save cannot reroll a sighting.

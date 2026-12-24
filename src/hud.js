@@ -1,4 +1,5 @@
 import { missionWeather, windExposure } from './weather.js'
+import { lessonName } from './drills.js'
 import { lessonProgress } from './school.js'
 import { lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
@@ -105,7 +106,7 @@ export function setupHUD() {
  <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
  </button>
  <button id="school" class="glass" data-panel="school" aria-keyshortcuts="L" title="Flight school (L)" hidden>
-   <i>${icon('school')}</i><span><b data-i18n>Flight school</b><small data-i18n>Takeoff & landing</small></span>${icon('arrow')}
+   <i>${icon('school')}</i><span><b data-i18n>Flight school</b><small data-i18n>8 lessons</small></span>${icon('arrow')}
  </button>
  <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
  <svg id="correction" aria-hidden="true" hidden><path/></svg>
@@ -518,11 +519,12 @@ function schoolHUD(s, mode, save, ready) {
   if (!s.lesson) return
   const { id, step, title, tip, key, pace } = lessonPrompt(s, mode, save)
   coach.style.setProperty('--progress', Math.round(100 * lessonProgress(s)) + '%')
-  const tag = [language, id, key, pace].join('/')
+  const tag = [language, s.lesson.drill, s.lesson.waiting, id, step, key, pace, tip].join('/')
   if (coach.dataset.cue === tag) return
   coach.dataset.cue = tag
   coach.dataset.phase = id
-  setText(coach.querySelector('b'), tr('Flight school') + ' · ' + step + '/4' + pace)
+  coach.dataset.drill = s.lesson.drill || ''
+  setText(coach.querySelector('b'), tr(s.lesson.waiting ? 'Your turn' : 'Flight school') + ' · ' + step + '/4' + pace)
   coach.querySelectorAll('i').forEach((bar, i) => {
     bar.classList.toggle('lit', i + 1 < step)
     bar.classList.toggle('active', i + 1 === step)
@@ -623,7 +625,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     s.run,
     !!s.thermal,
     s.flybys?.length,
-    !!s.lesson,
+    s.lesson?.drill ?? !!s.lesson,
     s.delivery?.to,
     s.delivery?.gate,
     s.unloading,
@@ -654,9 +656,9 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     if (flaring) title = 'Landing'
     if (s.unloading) title = 'Delivered'
     const run = s.run && flybyScore(s.flybys)
-    $('title').textContent = tr(title)
+    $('title').textContent = tr(s.lesson?.drill ? lessonName(s) : title)
     $('count').textContent =
-      s.delivery || s.unloading
+      (s.lesson && !m) || s.delivery || s.unloading
         ? '✈'
         : s.run
           ? save.nearMisses >= flybyGoal
@@ -666,7 +668,8 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
             ? Math.floor(s.progress) + ' / ' + m.goal
             : s.thermal ? '' : save.visited.length + ' / 9'
     $('hint').textContent = s.lesson
-      ? tr('Sunset Keys') + ' → ' + tr('Lavender Cape')
+      ? s.lesson?.hits?.length ? tr('Perfect') + ' · ' + (s.perfect || 0) + ' / ' + s.progress
+        : s.lesson.drill ? tr('Flight school') : tr('Sunset Keys') + ' → ' + tr('Lavender Cape')
       : flaring
         ? tr('Flare')
         : flightHint(s, m, g, climb, mode, sky)
@@ -704,7 +707,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
   const job = s.delivery
   $('smoothness').hidden = job?.cargo !== 'Fragile'
-  $('clock').hidden = !s.run && !s.thermal && (ready || (!m && !job?.id))
+  $('clock').hidden = !!s.lesson?.drill || !s.run && !s.thermal && (ready || (!m && !job?.id))
   $('clock').classList.toggle('late', !!job?.id && job.elapsed > job.par)
   if (job?.id) {
     const clock = $('clock')
@@ -734,7 +737,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     setText(clock.lastChild, tr('Height gained') + ' · ' + s.thermal.gain + ' m')
     clock.classList.remove('personal')
   }
-  if (m) {
+  if (m && !s.lesson) {
     const clock = $('clock')
     setText(clock.firstChild, raceTime(s.time + s.penalty).slice(0, -1))
     setText(clock.lastChild, s.targetTime
@@ -835,7 +838,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     if (m) alert += ' · +4 s'
   }
   if (alert) launch.hidden = true
-  $('recover').hidden = (mode !== 'mouse' && !touch) || !retry || !!alert || ready
+  $('recover').hidden = !!s.lesson || (mode !== 'mouse' && !touch) || !retry || !!alert || ready
   if (!$('recover').hidden) setText($('recover').firstChild, retry)
   if (s.time >= splitUntil || retry || ready || alert || $('toast').textContent) $('split').hidden = true
   setText($('notice'), s.lesson ? '' : alert)

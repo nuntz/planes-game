@@ -620,12 +620,14 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
       to = side(s.x, s.z)
     if (m.kind !== 1 && (from * to > 0 || from === to)) return
     const t = m.kind === 1 ? 1 : from / (from - to)
-    const offset = Math.hypot(mix(x0, s.x, t) - g.x, mix(y0, s.y, t) - g.y, mix(z0, s.z, t) - g.z)
+    const dx = mix(x0, s.x, t) - g.x, dy = mix(y0, s.y, t) - g.y
+    const offset = Math.hypot(dx, dy, mix(z0, s.z, t) - g.z)
     if (offset >= m.radius) return
     if (g.action === 'parcel' && !levelWings(s)) s.miss = 'Level your wings'
     else if (g.action === 'roll' && !s.rollReady) s.miss = 'Roll required'
     else if (g.action === 'boost' && !s.boost) s.miss = 'Boost required'
     else {
+      if (s.lesson?.drill) s.lesson.hits.push({ dx, dy })
       checkpoint(s, offset)
       passed = true
       s.progress++
@@ -704,7 +706,7 @@ export function flyby(s, visited) {
   }
 }
 export function runway(s, visited) {
-  if (s.thermal) return
+  if (s.thermal || (s.lesson?.drill && s.field == null)) return
   if (s.delivery?.leg && s.delivery.gate < 2) return s.delivery.leg.markers[s.delivery.gate]
   let id = s.delivery?.to ?? s.field ?? -1
   if (id < 0) {

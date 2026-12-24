@@ -5,7 +5,8 @@ import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/bac
 import { dayLength, forecast, weatherLength } from '../src/weather.js'
 import { defaults } from '../src/controls.js'
 import { advance, launch, flybyRun, freeFlight, startDelivery, thermalClimb, migrateGliders } from '../src/flight.js'
-import { startLesson } from '../src/school.js'
+import { drillStep } from '../src/drills.js'
+import { startLesson, lessonInput, lessonCue } from '../src/school.js'
 import { contracts, dailyContract, applySmoke } from '../src/deliveries.js'
 import { pilotLog } from '../src/logbook.js'
 import { finishMission, thermalKey, timingRecord, modelFor, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
@@ -347,4 +348,36 @@ test('backups keep an original ring replay when the new course is a Pursuit', ()
   assert.equal(parseBackup(exportBackup(save, storage)).save.flight.courseVersion, 2)
   save.flight.courseVersion = 3
   assert.throws(() => parseBackup(exportBackup(save, storage)), /Invalid Azure Air Club backup/)
+})
+
+test('training checkpoints and best precision survive backup without replacing the solo flight', () => {
+  const save = pilot()
+  const storage = memory()
+  save.school = { delivery: 0, turns: 3, solo: 4 }
+  const original = JSON.stringify(save.flight)
+  for (const id of ['turns', 'pitch', 'timing', 'show', 'stall', 'final', 'solo']) {
+    save.lesson = startLesson(id)
+    if (id === 'turns') {
+      const s = save.lesson
+      for (let i = 0; i < 600 && !s.progress; i++) {
+        const command = lessonInput(s, { steer: +(lessonCue(s) === 'right') })
+        if (command) drillStep(s, advance(s, command, 1 / 60))
+      }
+      assert.equal(s.progress, 1)
+    }
+    const restored = parseBackup(exportBackup(save, storage)).save
+    assert.deepEqual(restored.lesson, JSON.parse(JSON.stringify(save.lesson)))
+    assert.deepEqual(restored.school, save.school)
+    assert.equal(JSON.stringify(restored.flight), original)
+  }
+  for (const corrupt of [
+    b => b.lesson.lesson.drill = 'invalid',
+    b => b.lesson.lesson.leg = 4,
+    b => b.lesson.lesson.hits.push({ dx: 0, dy: 0 }),
+    b => b.school.turns = 5,
+  ]) {
+    const copy = structuredClone(save)
+    corrupt(copy)
+    assert.throws(() => parseBackup(exportBackup(copy, storage)))
+  }
 })

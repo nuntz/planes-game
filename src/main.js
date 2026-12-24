@@ -15,6 +15,7 @@ import { flightViews } from './camera.js'
 import { flightRecorder, ghostClip } from './replay.js'
 import { studioControls, studioSky, savePhoto } from './studio.js'
 import { setLanguage, tr } from './i18n.js'
+import { drillStep, syllabus } from './drills.js'
 import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
 import { migrateCourier, smoke, applySmoke, buyLivery, equipLivery, deliver, contracts, dailyContract, today } from './deliveries.js'
 import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby } from './hud.js'
@@ -285,6 +286,7 @@ function open(name, index) {
     // A pre-Tour checkpoint may be on a route the pilot hasn't reached yet.
     name = mainOrigin ? 'main' : 'tour'
   }
+  if (s.lesson && name && !mainOrigin && !['main', 'title', 'challenge', 'tuning'].includes(name)) name = 'pause'
   if (['free', 'tour', 'challenges'].includes(name)) {
     if (draft?.mode !== name) {
       draft = flightSetup(name, index)
@@ -297,7 +299,6 @@ function open(name, index) {
     }
   } else if (!['hangar', 'album', 'flightSky', 'paste'].includes(name)) draft = null
   if (name === 'hangar' && draft) index ??= draft.plane
-  if (s.lesson && name && !mainOrigin && !['main', 'title', 'challenge', 'tuning'].includes(name)) name = 'pause'
   if (name === 'main') {
     if (mainOrigin && save.lesson) s = save.lesson
     index = mainOrigin || 'continue'
@@ -323,6 +324,10 @@ function open(name, index) {
   panel = name
   syncAudio()
   selection = index ?? (name === 'album' ? 0 : s.plane)
+  if (name === 'school') {
+    const next = mainOrigin && syllabus.find(id => save.school?.[id] == null)
+    selection = index ?? (next || 'delivery')
+  }
   if (name === 'pause') selection = index ?? 'flight'
   if (name === 'tuning') selection = index ?? (device || 'keyboard')
   if (name === 'deliveries') {
@@ -333,11 +338,13 @@ function open(name, index) {
   if (name === 'replays') selection = recorder.recent()?.duration
   menu(panel, s, save, selection, earned, !!ghost, !!mainOrigin, flightViews[mode], device, draft)
   if (home || panel === 'settings' || (panel === 'pause' && selection === 'settings')) bindSettings(view.autoHigh)
-  if (home || panel === 'settings' || panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
+  if (home || panel === 'graduate' || panel === 'settings' || panel === 'pause' || panel === 'tuning') $('overlay').scrollTop = 0
   if (panel === 'school' || panel === 'deliveries') {
     if (previous !== panel) $('overlay').scrollTop = 0
     const target = $('overlay').querySelector('[aria-current]') ?? $('overlay').querySelector('.primary')
     target.focus({ preventScroll: true })
+    if (panel === 'school' && previous === panel && device !== 'keyboard' && device !== 'gamepad')
+      target.scrollIntoView({ block: 'nearest' })
   } else if (panel === 'free') {
     const child = previous === 'hangar' || previous === 'album'
     if (!child) $('overlay').scrollTop = 0
@@ -352,7 +359,7 @@ function open(name, index) {
       : '.flightRow[aria-current]'
     $('overlay').querySelector(selector)?.focus({ preventScroll: !back })
   } else if (panel) {
-    const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult'].includes(panel)
+    const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'graduate'].includes(panel)
     if (home || panel === 'intro' || panel === 'ending' || (panel === 'pause' && selection === 'flight') ||
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
   } else focusFlight()
@@ -436,25 +443,38 @@ function finishRun() {
 }
 
 function raceAgain() {
-  if (panel === 'runResult') startRun(selection.thermal)
+  if (panel === 'graduate') beginLesson(selection.id)
+  else if (panel === 'runResult') startRun(selection.thermal)
   else if (panel === 'complete') start(s.id, s.plane, s.targetTime)
 }
-function beginLesson() {
+function beginLesson(id = s.lesson?.drill) {
   if (!s.lesson) persist()
-  s = startLesson()
+  s = startLesson(id)
   ready = false
   orbit = 0
   $('toast').textContent = ''
   open('')
 }
 
-function endLesson() {
-  const bill = s.lesson.bill
+function endLesson(finished = false) {
+  const { drill, bill, retries, hits } = s.lesson
+  const id = drill ?? 'delivery'
+  let result
+  if (finished) {
+    const marks = save.school ??= {}
+    const perfect = s.perfect || 0
+    marks[id] = Math.max(marks[id] ?? 0, perfect)
+    result = {
+      id, bill, perfect, retries, hits, time: s.time, speed: s.landing?.speed,
+      replay: drill && recorder.recent()?.duration,
+    }
+    buzz(100, 0.22)
+  }
   s = save.flight || launch(firstUnfinished(), save.plane)
   ghost = paceGhost(s.id, s.courseVersion)
   ready = !s.unloading
   orbit = 0
-  open(bill ? 'graduate' : '', bill)
+  open(result ? 'graduate' : '', result)
 }
 
 function retry() {
@@ -680,9 +700,14 @@ document.addEventListener('click', (e) => {
     b.lastChild.textContent = tr(flightViews[mode])
     return
   }
+  if ('study' in data) {
+    if (panel === 'school' && selection === data.study && !e.detail)
+      return $('overlay').querySelector('[data-lesson]').click()
+    return open('school', data.study)
+  }
   if ('lesson' in data) {
     if (e.pointerType === 'mouse' && settings.mouseMode !== 'look') useDevice('mouse')
-    return beginLesson()
+    return beginLesson(data.lesson || undefined)
   }
   if ('leave' in data && !s.unloading) return endLesson()
   if ('language' in data) {
@@ -1259,6 +1284,26 @@ function frame(t) {
           const vibration = weatherVibration(s, view.reducedMotion.matches)
           if (vibration) buzz(45, vibration)
         }
+        if (s.lesson?.drill) {
+          const outcome = drillStep(s, event)
+          if (event === 'pass' || event === 'complete') {
+            view.pass(s)
+            if (save.audio) gateSound(s)
+            buzz(45, 0.12)
+          }
+          if (outcome === 'finish') {
+            endLesson(true)
+            break
+          }
+          if (outcome) {
+            s = outcome
+            recorder.retry(s)
+            clear()
+            persist()
+            break
+          }
+          if (leg !== s.lesson.leg) persist()
+        }
         if (event === 'bounce') {
           buzz(80, 0.3)
           toast(tr('Bounce · Ease back or go around'))
@@ -1271,7 +1316,7 @@ function frame(t) {
           }
         }
         view.deflect(command, s, step)
-        recordPose(s)
+        if (!s.lesson) recordPose(s)
         const passedPlane = s.flybys?.length > resolved
         const scored = passedPlane && s.flybys.at(-1)
         if (passedPlane && event !== 'collision') {
@@ -1317,11 +1362,11 @@ function frame(t) {
           persist()
         }
         if (event === 'delivered') {
-          if (s.lesson) endLesson()
+          if (s.lesson) endLesson(true)
           else open('delivered')
           break
         }
-        if (event === 'pass') {
+        if (event === 'pass' && !s.lesson) {
           view.pass(s)
           buzz(45, s.streak ? 0.18 : 0.11)
           if (save.audio) gateSound(s)
@@ -1391,7 +1436,7 @@ function frame(t) {
     const pose = crash?.pose || s
     const record = timingRecord(s.id, save, ghost, courseFor(s))
     const pace =
-      save.pace === 'off' || ready || crash || s.done
+      save.pace === 'off' || s.lesson || ready || crash || s.done
         ? null
         : record && ghost
           ? replayPose(ghost, s.time + s.penalty)

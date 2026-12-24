@@ -107,3 +107,38 @@ section.flightSky { min-height: 0; padding: 12px }
   margin: 0 0 .35em .8em;
 }
 .radio small { display: block; margin-top: .55em; color: #cde3f7; font-weight: 700 }
+
+.school .contractRow { min-height: 3.7em; padding-block: .54em }
+.school .contractRow[aria-pressed=true] { background: #ffcc3223; border-color: var(--gold) }
+.school .contractRow svg { margin-left: auto; color: #70ffe1; flex-shrink: 0 }
+.school .flightRow { background: #061b3780 }
+.school .flightRow em { color: #70ffe1 }
+.school .primary { margin-top: 1em }
+.wings { display: flex; align-items: center; justify-content: center; gap: .6em; margin: 1em 0; color: var(--gold) }
+@media (max-width: 980px) {
+  .school .lessonSteps { grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .lessonSteps label { grid-column: 1 / -1 }
+  .school #aircraft { display: none }
+}
+@media (max-width: 730px) {
+  .school .chapters { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .school .chapters label, .school .profile { display: none }
+  .school .contractRow { gap: .45em; padding-inline: .65em }
+  .school .lessonSteps { grid-template-columns: 100% }
+}
+.wings::before, .wings::after {
+  content: '';
+  width: 2.3em;
+  height: .3em;
+  border-block: 3px solid;
+  transform: skew(30deg);
+}
+.wings::after { transform: skew(-30deg) }
+.accuracy { margin: 0 0 1em; text-align: center }
+.accuracy > div { display: flex; justify-content: space-evenly; gap: 4px }
+.accuracy > div > div { flex: 1; color: var(--gold); font-size: clamp(11px, 3vw, 15px) }
+.accuracy .bullseye { color: #70ffe1 }
+.accuracy svg { display: block; width: 100%; height: auto; margin: 6px 0 }
+@media (max-height: 840px) {
+  .graduate .ticket:has(strong) svg { display: none }
+}
