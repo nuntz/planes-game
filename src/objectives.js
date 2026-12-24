@@ -116,6 +116,7 @@ export function guideFinal(s, input, sky) {
 
 export const signal = distance => clamp(1 - (distance - 78) / 900)
 export const phaseCall = {
+  lead: 'Your lead · Fly smoothly',
   cargo: 'Parcel away',
   eruption: 'Caldera eruption! All aircraft, return to base. Continue to Copper Narrows.',
   farewell: 'A wing wave! They’re off to the Caldera.',
@@ -135,6 +136,7 @@ export const figureFinished = s => !s.spin && !s.arc
 // window. Once the player starts a figure, always let them finish it.
 export function demonstration(s, m) {
   const figure = m.figures[s.progress]
+  if (m.judged) return { figure, waiting: s.time - s.cueStart }
   const duration = figure === 'loop' ? 4.6 : 2.2
   const elapsed = s.time - s.cueStart - 1.4
   return { figure, duration, angle: 2 * Math.PI * clamp(elapsed / duration), waiting: elapsed - duration }
@@ -145,11 +147,21 @@ export function mirrorStep(s, m) {
   if (waiting < 0) return
   if (!figureFinished(s)) {
     const started = s.arc ? s.arc.angle < 0.2 : s.rollStart >= s.time - 0.03
-    if (started) s.copy = s.arc ? s.arc.half ? 'immelmann' : 'loop' : 'roll'
+    if (started && (!m.judged || !s.copy)) {
+      s.copy = s.arc ? s.arc.half ? 'immelmann' : 'loop' : 'roll'
+      if (m.judged) s.entry = Math.abs(s.bank) + Math.abs(s.arc?.pitch ?? s.pitch)
+    }
     return
   }
   if (!s.copy && waiting < 10) return
   s.matches.push(s.copy === figure)
+  if (m.judged) {
+    // Award a clean entry and recovery. A late response or a banked
+    // exit still earns partial credit for the right figure.
+    const error = s.entry + Math.abs(s.bank) + Math.abs(s.pitch) + .05 * Math.max(0, waiting - 6)
+    s.marks.push(s.copy === figure ? clamp(1 - .7 * error, .25, 1) : 0)
+    delete s.entry
+  }
   delete s.copy
   s.cueStart = s.time
   s.progress++

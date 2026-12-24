@@ -299,7 +299,8 @@ export function trail(scene, width, opacity) {
     tangent = new T.Vector3()
   const drift = new T.Vector2()
   let started = false
-  return (obj, x, len, swell = 0, sky, tint) => {
+  return (obj, x, len, swell = 0, sky, tint, size = 1) => {
+    uniforms.width.value = width * size
     m.visible = obj.visible && len > 0
     if (!m.visible) {
       started = false

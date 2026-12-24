@@ -65,6 +65,18 @@ export function goldTime(m) {
   if (m.kind === 3) return m.goal * 1.12 + 6
   return schedule(m).at(-1) + (m.event === 'final' ? 27 : 0)
 }
+// The field responds to the player like the dune champion, but each pilot
+// also keeps an individual pace. Compare the very same clocks at each gate.
+export const fieldClock = (s, i) => mix(s.time, s.rivalTime ?? 0, .25) * (1 - i * .032)
+
+export function racePlace(s, m) {
+  const split = goldSplit(m, s.progress - 1)
+  const count = missions[43].goal
+  let place = 1
+  while (place <= count && fieldClock(s, place - 1) > split) place++
+  return place + ' / ' + (count + 1)
+}
+
 export const silverTime = (m) => (m.kind === 3 ? m.goal * 1.45 + 10 : goldTime(m) * 1.4)
 
 // Hold current controls. Advance a private weather clock and the same
@@ -175,11 +187,11 @@ export function raceTime(seconds) {
 export function finishRace(s, records, result) {
   const previous = records[s.id]
   const comparable = previous && previous.model === result.model && previous.courseVersion === result.courseVersion
-  const faster = !comparable || (result.matched != null
+  const faster = !comparable || (result.grade != null ? result.grade > previous.grade : result.matched != null
     ? result.matched > previous.matched : result.time < previous.time)
   if (faster) {
     if (!comparable && previous) s.firstModelFinish = true
-    if (comparable && result.matched == null) s.improvement = previous.time - result.time
+    if (comparable && result.matched == null && result.grade == null) s.improvement = previous.time - result.time
     if (previous?.stars) result.stars = Math.max(result.stars, previous.stars)
     records[s.id] = result
   }

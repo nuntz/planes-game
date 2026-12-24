@@ -65,7 +65,7 @@ function flight(s, sky, camera, input) {
   const row = (key, label, value) => `<button class="item" data-section="${key}">${tr(label)}
     <small>${value}</small>${icon('chevron')}</button>`
   const device = devices.find(([key]) => key === input) ?? devices[0]
-  const hint = phaseCall[s.phase] ?? mission?.description ?? (s.lesson ? lessonName(s) : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
+  const hint = (s.phase === 'pass' && mission?.lake ? mission.call : phaseCall[s.phase]) ?? mission?.description ?? (s.lesson ? lessonName(s) : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
   return `<header><div><label>${tr(region.name)}${mission ? ' · ' + tr(mission.type) : ''}</label>
     <h1>${tr('Paused')}</h1></div><b>${fmt(flightClock(s))}</b></header>
     <div class="currentFlight">
@@ -139,7 +139,7 @@ export function settings(s, save, hasGhost, home = false) {
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
-    ${ringCourse(courseFor(s)) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', courseFor(s)?.pacer ? 'Pacer' : 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
+    ${ringCourse(courseFor(s)) && !courseFor(s).team ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', courseFor(s)?.pacer ? 'Pacer' : 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
     <div class="conditions pitch platform" id="displayOptions" hidden>
       <span>${tr('Display')}</span><div>
         <button id="fullscreen" hidden></button>

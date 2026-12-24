@@ -80,7 +80,7 @@ function checkJob(job, receipt = false) {
 
 function checkFlight(s, lesson) {
   if (s == null) return
-  check(object(s) && !s.done && index(s.plane, fleet) && (s.id === -1 || index(s.id, missions)))
+  check(object(s) && (!s.done || s.ending === true) && index(s.plane, fleet) && (s.id === -1 || index(s.id, missions)))
   check(
     numbers(s, [
       'x',
@@ -105,15 +105,29 @@ function checkFlight(s, lesson) {
   if (s.attack !== undefined) check(typeof s.attack === 'boolean')
   check(version(s.id, s.courseVersion))
   const m = courseFor(s)
-  check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
+  check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1) + Number(!!s.ending))
   check(m?.kind === 3 ? index(s.leg, m.route) : m?.corridor || count(s.progress))
+  if (s.ending != null) check(s.ending === true && m?.finale && s.done && s.parked && !s.speed && s.progress === m.goal)
+  if (m?.style && m.escorts && !m.runway || s.phase === 'lead') {
+    const f = s.formation
+    check(object(f) && numbers(f, ['elapsed', 'held', 'drift']) && f.held >= 0 && f.held <= f.elapsed + .001 &&
+      f.elapsed <= s.time + .001 && f.drift >= 0 && f.drift <= 1)
+  }
+  if (m?.climb) check(Number.isFinite(s.liftGain) && s.liftGain >= 0)
+  if (m?.relief && s.progress >= 3) check(Number.isFinite(s.swapTime) && s.swapTime >= 0 && s.swapTime <= s.time)
+  if (s.phase === 'lead') check(object(s.swap) && numbers(s.swap, ['side','ahead','rise','yaw','pitch','bank']))
+  if (m?.judged) {
+    check(Array.isArray(s.marks) && s.marks.length === s.progress && s.marks.every(v => Number.isFinite(v) && v >= 0 && v <= 1))
+    if (s.copy) check(Number.isFinite(s.entry))
+  }
+  if (m?.finale) check(count(s.beats) && s.beats <= s.progress)
   if (m?.survey) check(validPath(s.path))
   if (s.supplyPath != null) check(m?.convoy && validPath(s.supplyPath))
   if (s.courseWind != null) check(object(s.courseWind) && ['driftX', 'driftZ', 'windTravel'].every(k =>
     s.courseWind[k] === undefined || Number.isFinite(s.courseWind[k])))
   if (m?.wing) check(s.held === s.progress)
-  if (m?.drops) {
-    check(Array.isArray(s.drops) && s.drops.length === s.progress && s.drops.every(object))
+  if (m?.drops || m?.finale) {
+    check(Array.isArray(s.drops) && (m.finale ? s.drops.length <= 1 : s.drops.length === s.progress) && s.drops.every(object))
     check(unique(s.drops.map(p => p.i), i => index(i, m.route)))
     for (const p of s.drops) check(numbers(p, ['time', 'duration', 'error']) && p.duration > 0 && p.error >= 0 &&
       object(p.start) && numbers(p.start, ['x', 'y', 'z']) && object(p.end) && numbers(p.end, ['x', 'y', 'z']))
@@ -294,6 +308,7 @@ function checkRecords(records, ghosts, manual, save, current = {}) {
     check(missions[id]?.id === Number(id) && (rating(record) ||
       (!manual && object(record) && record.time === undefined && record.model === undefined && [1, 2, 3].includes(record.stars))))
     check(version(id, record.courseVersion))
+    if (record.grade != null) check(record.courseVersion === 3 && missions[id].style && count(record.grade) && record.grade <= 100)
     if (record.matched != null)
       check(record.courseVersion === 3 && count(record.matched) && record.matched <= missions[id].figures?.length)
     if (record.previous != null) {

@@ -77,7 +77,7 @@ export default async function tour(page) {
     await visible('.title')
     await press(key)
     // Continue holds a plane in the air until the player takes over.
-    if (key === 'Enter' && await page.isHidden('#overlay')) await press(key)
+    if (key === 'Enter' && !state.flight?.parked && await page.isHidden('#overlay')) await press(key)
   }
 
   await press('m')

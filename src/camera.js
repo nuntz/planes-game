@@ -29,10 +29,12 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   const sweep = (s.bank < 0 ? -1 : 1) * 0.59 * pull * t
   const kick = t * Math.exp(-11 * t)
   const m = courseFor(s)
-  const display = m?.escorts || m?.wing || m?.pacer || m?.peel
+  const display = m?.exchange || m?.escorts || m?.wing || m?.pacer || m?.peel
   const distance = mode === 'Wide' ? (display ? 85 : 27) : mode === 'Overhead' ? 15 : display ? 40 : 17.6
+  const team = m?.style && m.escorts || m?.exchange
+  const fan = m?.finale && s.phase === 'final' ? clamp((s.time - s.phaseStart) / 9) : 0
   const back =
-    distance *
+    (team && mode === 'Chase' ? mix(Math.max(38, 16 * (m.escorts || 1) + 14), 46, fan) : distance) *
       Math.max(1, 1.33 / camera.aspect) *
       Math.max(1, plane.userData.span / 6.5) * plane.scale.x +
     (pull * 10 + t * 3 - kick * 55) * plane.scale.x

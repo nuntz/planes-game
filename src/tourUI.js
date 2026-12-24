@@ -1,19 +1,20 @@
+import { grade } from './display.js'
 import { flybyScore } from './flyby.js'
 import { stars } from './stars.js'
 import { tr, decimal } from './i18n.js'
-import { missions, regions, fields } from './world.js'
+import { courseFor, missions, regions, fields } from './world.js'
 import { fleet, thermalPlane } from './planes.js'
 import { atlas, icon } from './hud.js'
 import { conditions, courseSky } from './weather.js'
 import { modeHeader, modeFooter, skyLabel, inProgress, replaces, powerNotice, progress as rings } from './home.js'
 import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
-import { thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost, replayRecord } from './racing.js'
+import { racePlace, thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost, replayRecord } from './racing.js'
 import { chapters, chapterState, chapterFlights, ending, nextFlight, starCount, tourPosition } from './tour.js'
 
 const number = i => String(i + 1).padStart(2, '0')
 const chapterLabel = i => tr('Chapter {n}', { n: i + 1 }) + ' · ' + tr(regions[i].name)
-const time = record => record?.matched != null ? String(record.matched) + ' ✓' : record?.time == null ? '—' : raceTime(record.time)
+const time = record => record?.grade != null ? record.grade + '%' : record?.matched != null ? String(record.matched) + ' ✓' : record?.time == null ? '—' : raceTime(record.time)
 const call = m => tr(chapters[m.region.id][2 + m.id % 6])
 const title = i => tr(chapters[i][0])
 const start = id => `<button class="primary" data-launch="${id}">${tr('Start flight')} ${icon('arrow')}</button>`
@@ -29,12 +30,21 @@ function tourStart(id, s, draft) {
 }
 
 export function storyPage(index, final) {
+  if (final) return `<p>${tr(ending)}</p><button class="primary" data-ending>${tr('Continue')} ${icon('arrow')}</button>`
   return `<label>${chapterLabel(index)}</label>
-    <h1>${title(index)}</h1><p>${tr(final ? ending : chapters[index][1])}</p>
-    <button class="primary" ${final ? 'data-ending' : 'data-intro'}>${tr('Continue')} ${icon('arrow')}</button>`
+    <h1>${title(index)}</h1><p>${tr(chapters[index][1])}</p>
+    <button class="primary" data-intro>${tr('Continue')} ${icon('arrow')}</button>`
 }
 
 export function objectiveResult(s) {
+  const m = courseFor(s)
+  if (m?.team && m.rival) return '<p>' + tr('Race position') + ' · ' + racePlace(s, m) + '</p>'
+  if (m?.style) {
+    const marks = s.marks ? '<p>' + s.marks.map((v, i) => tr(['Roll','Loop','Immelmann'][i]) + ' ' + Math.round(100 * v) + '%').join(' · ') + '</p>' : ''
+    const f = s.formation
+    const held = f ? ' · ' + tr('In formation') + ' ' + Math.round(100 * f.held / (f.elapsed || 1)) + '%' : ''
+    return tr('Style') + ' · ' + grade(s, m) + '%' + held + marks
+  }
   if (s.drops) return tr('Landing error') + ' · ' + s.drops.map(d => Math.round(d.error) + ' m').join(' / ')
   if (s.held != null) return tr('In formation') + ' · ' + Math.floor(s.held) + ' s'
   if (s.matches) return tr('Figures matched') + ' · ' + s.matches.filter(Boolean).length + ' / ' + s.matches.length
@@ -51,7 +61,7 @@ export function tourResult(s, save, result) {
     <label>${chapterLabel(i)} · ${finished} / ${chapterFlights[i].length} ${tr('flights')}</label>
     <h1>${tr(complete ? 'Chapter complete' : 'Flight complete')}</h1>
     <div id="showroom"></div><h2>${tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name })}</h2>
-    <p>${tr(m.name)} · ${stars(result.stars)}${m.figures ? '' : ' · ' + raceTime(result.time)}${s.unranked ? ' · ' + tr('Unranked') : ''}</p>
+    <p>${tr(m.name)} · ${stars(result.stars)}${m.figures || m.style ? '' : ' · ' + raceTime(result.time)}${s.unranked ? ' · ' + tr('Unranked') : ''}</p>
     ${objectiveResult(s)}
     ${next.region === m.region ? `<p>${tr(next.type)} · “${call(next)}”</p>` : ''}
     ${powerNotice(fleet[s.id + 3].glider)}
@@ -135,7 +145,7 @@ function chapterDetails(s, save, draft, next) {
     <p>${story}</p>
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]
-      if (!reached && !done) return `<div class="flightRow locked"><em>${number(j)}</em><strong>${tr('Locked')}</strong></div>`
+      if ((!reached || i >= 7 && next && m.id > next.id) && !done) return `<div class="flightRow locked"><em>${number(j)}</em><strong>${tr('Locked')}</strong></div>`
       return `<div class="flightRow ${m === next ? 'chosen' : done ? 'cleared' : 'locked'}">
         <em>${number(j)}</em><strong>${tr(m.name)}</strong><small>${tr(m.type)}</small>
         <b>${tr(done ? 'Done' : m === next ? 'Next' : 'Locked')}</b></div>`
@@ -218,7 +228,7 @@ export function pastePanel() {
 
 function raceDetail(s, save, draft, record) {
   const m = missions[draft.id]
-  const visible = save.records[m.id] || chapterState(save.records, m.region.id).reached
+  const visible = save.records[m.id] || chapterState(save.records, m.region.id).reached && (m.id < 42 || m === nextFlight(save.records))
   const header = visible ? `<label>${tr(m.type)} · ${tr(m.region.name)}</label><h2>${tr(m.name)}</h2>`
     : `<h2>${tr('Locked')}</h2>`
   if (!save.records[m.id]) return header + `<p>${tr('Finish this flight in the Tour to unlock time attack.')}</p>
@@ -230,21 +240,21 @@ function raceDetail(s, save, draft, record) {
   const current = record?.previous && loadGhost(m.id, record)
   const previous = record?.time != null && record.model !== modelFor(save.manual)
   const pace = draft.pace === 'best' && (oldCourse || !(record?.previous ? current : ghost)) ? 'gold' : draft.pace
-  return header + `<div class="scorecard">${stat(oldCourse ? 'Previous course' : previous ? 'Previous model' : 'Your best', time(record))}${m.figures ? stat('Figures matched', '★ ' + m.goal) : stat('Gold time', '★ ' + raceTime(gold)) + stat('To gold', gap)}</div>
+  return header + `<div class="scorecard">${stat(oldCourse ? 'Previous course' : previous ? 'Previous model' : 'Your best', time(record))}${m.style ? stat('Style', '★ 85%') : m.figures ? stat('Figures matched', '★ ' + m.goal) : stat('Gold time', '★ ' + raceTime(gold)) + stat('To gold', gap)}</div>
     ${flightChoices(draft, m)}
-    ${ringCourse(m) ? option('Ghost', tr({ gold: m.pacer ? 'Pacer' : 'Gold pace', best: 'My best', off: 'Off' }[pace]), 'data-ghost') : ''}
+    ${ringCourse(m) && !m.team ? option('Ghost', tr({ gold: m.pacer ? 'Pacer' : 'Gold pace', best: 'My best', off: 'Off' }[pace]), 'data-ghost') : ''}
     ${replaces(s)}${start(m.id)}
     <div class="pair">
       ${current ? `<button class="secondary" data-replay="${m.id}" data-current>${tr('Watch best run')}</button>` : ''}
       ${ghost ? `<button class="secondary" data-replay="${m.id}">${tr('Watch best run')}${record.previous ? ' · ' + tr('Previous course') : ''}</button>` : ''}
-      ${m.figures || previous || oldCourse || record?.time == null ? '' : shareButton('flight', m.id, record.time, save.manual)}
+      ${m.figures || m.style || previous || oldCourse || record?.time == null ? '' : shareButton('flight', m.id, record.time, save.manual)}
     </div>`
 }
 
 export function challengesPanel(s, save, draft) {
   const records = recordsFor(save), available = raceRegions(save.records)
   const { reached } = chapterState(save.records, draft.region)
-  const golds = missions.filter(m => !m.figures && records[m.id]?.courseVersion === m.courseVersion && records[m.id]?.time < goldTime(m)).length
+  const golds = missions.filter(m => !m.figures && !m.style && records[m.id]?.courseVersion === m.courseVersion && records[m.id]?.time < goldTime(m)).length
   const progress = '★ ' + starCount(save.records) + ' / ' + missions.length * 3 + ' · ' +
     golds + ' ' + tr('gold times') + ' · ' + tr(save.manual ? 'Manual' : 'Assisted')
   return `${modeHeader(save, 'Challenges', progress)}
@@ -255,7 +265,7 @@ export function challengesPanel(s, save, draft) {
       ${chapterFlights[draft.region].map((m, j) => {
         const done = save.records[m.id], record = records[m.id]
         const perfect = record?.courseVersion === m.courseVersion && record?.longest === m.goal
-        const label = done || reached ? `${tr(m.name)}<small>${tr(m.type)}${perfect ? ' · ' + tr('Perfect') : ''}</small>` : tr('Locked')
+        const label = done || reached && (m.id < 42 || m === nextFlight(save.records)) ? `${tr(m.name)}<small>${tr(m.type)}${perfect ? ' · ' + tr('Perfect') : ''}</small>` : tr('Locked')
         return `<button class="flightRow ${done ? '' : 'locked'}" data-race="${m.id}" ${m.id === draft.id ? 'aria-current="true"' : ''}>
           <em>${number(j)}</em><span>${label}</span>
           ${done ? `<b>${time(record)}</b>${stars(record?.stars ?? 0)}` : `<b>${icon('lock')}${tr('Finish in the Tour')}</b>`}

@@ -3,6 +3,7 @@ import { wingStation } from './navigation.js'
 import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
 import { demonstration, revealDuration } from './objectives.js'
+import { smoke } from './deliveries.js'
 import { flyover } from './formation.js'
 import { photoPlanes } from './photoPlanes.js'
 import { ringBadges } from './ringSymbols.js'
@@ -162,6 +163,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   const ribbons = [rainbowRibbon(wingTrails, -1), rainbowRibbon(wingTrails, 1)]
   const trails = [trail(wingTrails, 0.134, 0.68), trail(wingTrails, 0.134, 0.68)]
   const propellers = traffic.all.map(attachPropellers)
+  const teamGear = traffic.roundup.slice(0, 2).map(p => attachGear(p, fleet[p.userData.id]))
   const playerWash = floatWake(effects)
   const cone = condensation()
   const wash = propWash(scene)
@@ -305,11 +307,13 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const reveal = s.phase === 'eruption' && s.reveal < revealDuration
     // Move in for the example only in level flight. Give the pilot the
     // regular view back for every response and any evasive manoeuvre.
-    const example = m?.figures && !ready && !s.done && !s.spin && !s.arc &&
+    const show = !!(m?.style && m.region.id === 8 && !replay)
+    const curtain = m?.finale && s.done && !studio
+    const example = m?.figures && !m.judged && !ready && !s.done && !s.spin && !s.arc &&
       Math.abs(s.bank) < .3 && Math.abs(s.pitch) < .2 && s.y > 450 &&
       s.time - s.cueStart >= 1.4 && demonstration(s, m).waiting < 0
     const cinematic = !studio && !crash && (example || reveal || s.phase === 'farewell' || s.phase === 'cargo')
-    const inside = view === 'Cockpit' && !crash && !cinematic
+    const inside = view === 'Cockpit' && !crash && !cinematic && !curtain
     player.canopy.visible = !inside
     const flip = crash?.pose.flipLevel !== undefined
     player.visible = (!crash || flip) && !lens?.hidePlane
@@ -366,15 +370,25 @@ export function createView(canvas, quality = 'auto', records = {}) {
       const speed = T.MathUtils.smoothstep(s.speed, frame.speed + 10, frame.topSpeed)
       const power = s.boost ? 1 : speed * 0.58
       const load = Math.max(Math.abs(s.bank) * 0.55, Math.abs(Math.sin(s.roll / 2)))
-      const wake = Math.max(power, load * 0.76)
-      const length = crash || s.parked || rainbow ? 0 : (12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
-      trails.forEach((fn, i) => fn(player, i ? span : -span, length, wake, undefined, trailColor))
+      const ink = show && !reducedMotion.matches
+      const wake = ink ? .8 : Math.max(power, load * 0.76)
+      const length = crash || s.parked || rainbow ? 0 : (ink ? 88 : 12 + 35 * wake) * T.MathUtils.smoothstep(s.speed, 31, 48)
+      trails.forEach((fn, i) => fn(player, i ? span : -span, show && !ink ? 0 : length, wake, undefined,
+        ink ? trailColor ?? smoke[i ? 3 : 1].color : trailColor, ink ? 5 : 1))
       bank = reducedMotion.matches ? 0 : mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
       angle = reducedMotion.matches ? 0 : mix(angle, power * 7, 1 - Math.exp(-4 * dt))
     }
     camera.near = inside ? 0.16 : 0.32
     camera.fov = inside ? 72 : 56 + angle
     if (lens) lens.place(camera, player, gear, s, studio.time)
+    else if (curtain) {
+      // A static two-shot leaves the lower third for the last radio call.
+      const sign = Math.cos(s.heading), x = s.x - 9.5 * sign
+      const distance = Math.max(29, 45 / camera.aspect)
+      camera.fov = 43
+      camera.position.set(x + .39 * distance * sign, 21 + .19 * distance, s.z - distance * sign)
+      camera.lookAt(x, 21 - distance * .12, s.z + 3 * sign)
+    }
     else if (cinematic) cutaway(camera, s)
     else if (inside) pilotView(camera, player, orbit, lookHeight)
     else chaseView(camera, player, gear, s, view, orbit, lookHeight, bank, crash, reducedMotion.matches)
@@ -397,13 +411,15 @@ export function createView(canvas, quality = 'auto', records = {}) {
       if (part.name === 'navigation') part.material.opacity = 0.16 + 0.84 * sunlight.lamps.value
     }
     sights(lens?.mode === 'Free' ? { ...s, ...camera.position } : s, sky)
-    formation(s, sky, lens?.hidePlane)
+    formation(s, sky, lens?.hidePlane, show, reducedMotion.matches)
     const snow = regions(camera, sky, !reducedMotion.matches)
     bows(camera, sky)
     sunlight.shaftRain.value = s.cell || 0
     rain(sky, dt, replay ? s.at : undefined, snow, s.cell)
     if (!replay) {
       if (!crash && !studio) traffic.place(s, sky)
+      teamGear.forEach((move, i) => move?.(show && (m.runway || m.finale && !i) ? gear.travel : 0,
+        gear.time, s.speed, s.parked || s.takeoff))
       for (const fade of crossings) fade(photo ? camera.position : s)
       for (const update of arrivals) update(trafficTime, s, photo)
       if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime, s.waterLevel)
@@ -438,14 +454,15 @@ export function createView(canvas, quality = 'auto', records = {}) {
     }
     stream(studio || crash || inside || ready || cinematic ? 0 : angle / 7)
     const job = s.delivery
-    markings.visible = !studio && (s.phase === 'final' || s.lesson?.drill === 'final' || (!!job?.id && (!job.leg || job.gate === 2)))
+    markings.visible = !curtain && !studio && (s.phase === 'final' || s.lesson?.drill === 'final' || (!!job?.id && (!job.leg || job.gate === 2)))
     if (markings.visible) {
       const field = fields[job?.to ?? s.field]
       markings.position.set(field.x, 18.92, field.z)
       markings.rotation.y = Math.cos(s.heading) > 0 ? 0 : Math.PI
     }
     lowGates.forEach((r, i) => {
-      const point = job?.leg?.markers[job.gate + i]
+      const point = m?.style && m.lowPass && (m.runway || s.phase === 'pass')
+        ? m.lowPass.markers[s.progress - (m.runway ? 0 : m.route.length) + i] : job?.leg?.markers[job.gate + i]
       r.visible = !studio && !!point
       if (point) {
         r.position.copy(point)
@@ -464,7 +481,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
         if (inbound && !crash && !ready) active.approach = traffic.predict(s, sky, inbound)
       }
     }
-    const guidance = m?.sites || m?.wing || m?.figures || s.phase === 'pass' || m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
+    const opening = m?.finale && !s.progress
+    const guidance = !opening && m?.sites || m?.wing || m?.figures || s.phase === 'pass' || m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
     if (guidance && !m.figures && s.phase !== 'regroup' && !cinematic && !studio && !s.done) {
       const g = m.wing ? wingStation(s, target(s)).aim : target(s)
       active = { pos: project(g), radius: 26, g, d: dist(s, g) }
@@ -483,11 +501,12 @@ export function createView(canvas, quality = 'auto', records = {}) {
           r.visible = true
           r.position.copy(gate)
           r.rotation.set(0, -gate.heading, 0)
-          r.scale.setScalar(m.radius)
+          r.scale.setScalar(opening ? 66 : m.radius)
           r.children[0].material.opacity = (0.79 - j * 0.16) * fade
         }
         return
       }
+      if (opening && j) return
       if (j) row[0].children[0].material.opacity = 0.79 - j * 0.16
       const chase = m.kind === 3,
         tag = m.kind === 1
@@ -503,7 +522,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       // circling aircraft is flying across the pilot's view.
       if (tag) r.lookAt(camera.position)
       else r.rotation.set(0, -g.heading, 0)
-      r.scale.setScalar(m.radius)
+      r.scale.setScalar(opening ? 66 : m.radius)
       if (!j && !studio) {
         r.userData.pointers.rotation.z = g.action === 'roll' ? s.time * 1.2 : Math.PI / 4
         let pos = project(g)

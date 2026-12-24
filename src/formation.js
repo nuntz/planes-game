@@ -1,13 +1,17 @@
 import * as T from 'three'
+import { model, pedestrian, coral, teal, blue, gold, cream } from './models.js'
+import { visitorArt } from './visitors.js'
+import { fields } from './world.js'
 import { airplane } from './planes.js'
 import { sunlight, sunlit } from './lighting.js'
 
 // The display team pulls out of a dive over the east ridge and climbs
 // across the bay. Sampling the same path behind the jets keeps their smoke
 // intact on the starting screen and when scrubbing backwards in replay.
-function path(out, time, side) {
+function path(out, time, side, field) {
   const t = time - Math.abs(side) * 0.26
   const climb = t < 0 ? Math.sin(t * 0.51) : t * 0.51
+  if (field) return out.set(field.x - 83 * t + side * 7, 179 + 38 * climb + side * 9, field.z - 202 + side * 13)
   return out.set(111 - 62 * t + side * 7, 352 + 87 * climb + side * 9, 770 + 52 * t + side * 8)
 }
 
@@ -74,13 +78,13 @@ function smoke(color) {
   const tangent = new T.Vector3()
   return {
     mesh,
-    draw(time, side, opacity) {
+    draw(time, side, opacity, field) {
       material.uniforms.opacity.value = opacity
       material.uniforms.clock.value = time
       for (let i = 0; i <= segments; i++) {
         const t = time - 0.04 - (i * lifetime) / segments
-        path(point, t, side)
-        path(tangent, t - 0.01, side).sub(point)
+        path(point, t, side, field)
+        path(tangent, t - 0.01, side, field).sub(point)
         for (let j = i * 2; j < i * 2 + 2; j++) {
           positions.setXYZ(j, point.x, point.y, point.z)
           tangents.setXYZ(j, tangent.x, tangent.y, tangent.z)
@@ -106,18 +110,41 @@ export function flyover(scene) {
     return { jet, plume, side: i - 1, paint: hull.material }
   })
   const direction = new T.Vector3()
-  return (s, sky, hidden) => {
-    const t = s.time
-    group.visible = !hidden && s.id === 0 && t < 26 && sky.rain < 0.5
+  const field = fields[8]
+  let spectators, sparks, fireworks
+  return (s, sky, hidden, show, reduced) => {
+    if (show && !spectators) {
+      // Build one strip of people on the grass, away from the taxiway.
+      const crowd = model(scene, field.x + 46, 18, field.z)
+      for (let i = 0; i < 72; i++) {
+        const z = (i % 12 - 5.5) * 35 + Math.sign(i % 12 - 5.5) * 80 + Math.floor(i / 12) * 1.5
+        pedestrian(crowd, Math.sin(i * 17), 0, z, [coral, teal, gold, cream, blue][i % 5],
+          [0xf9bb82, 0xae6c4c, 0x864936][i % 3], i % 4 ? 1 : .73)
+      }
+      spectators = crowd.finish()
+      spectators.rotation.y = Math.PI
+    }
+    if (spectators) spectators.visible = show && Math.abs(s.z - field.z) < 1800
+    const celebrate = show && !reduced && (s.phase === 'final' || s.id === 52 && s.progress >= 5)
+    if (celebrate && !sparks) {
+      sparks = new T.Group()
+      sparks.position.set(field.x - 295, 286, field.z - 720)
+      scene.add(sparks)
+      fireworks = visitorArt.fireworks(sparks)
+    }
+    if (sparks) sparks.visible = !!celebrate
+    if (celebrate) fireworks(s.time * .54)
+    const t = show ? s.time - 5 : s.time
+    group.visible = !hidden && (show ? s.id === 48 && !reduced : s.id === 0) && t < 26 && sky.rain < 0.5
     if (!group.visible) return
     const opacity = (1 - T.MathUtils.smoothstep(t, 19, 26)) * (1 - 2 * sky.rain)
     for (const { jet, plume, side, paint } of team) {
-      path(jet.position, t, side)
-      path(direction, t + 0.01, side).sub(jet.position).normalize()
+      path(jet.position, t, side, show && field)
+      path(direction, t + 0.01, side, show && field).sub(jet.position).normalize()
       jet.rotation.set(Math.asin(direction.y), Math.atan2(-direction.x, -direction.z), -0.73, 'YXZ')
       paint.opacity = opacity
-      plume.mesh.visible = t < lifetime
-      if (plume.mesh.visible) plume.draw(t, side, opacity * (1 - T.MathUtils.smoothstep(t, 1, lifetime)))
+      plume.mesh.visible = t < lifetime && (!show || !reduced)
+      if (plume.mesh.visible) plume.draw(t, side, opacity * (1 - T.MathUtils.smoothstep(t, 1, lifetime)), show && field)
     }
   }
 }

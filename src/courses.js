@@ -1,6 +1,16 @@
 import { valleys } from './watersheds.js'
 import { mix } from './math.js'
 
+// The clear midday core southwest of Highwind Castle. Two climbing
+// turns leave on a tangent towards the keep.
+const spiral = Array.from({ length: 17 }, (_, i) => {
+  const angle = i * Math.PI / 4
+  return [-1653 + 230 * Math.sin(angle), -5421 + 230 * Math.cos(angle), 410 + i * 55]
+})
+const figures = ['roll', 'loop', 'immelmann']
+const judged = { figures, judged: true, style: true, unit: 'Figures', description: 'Enter level and follow the instructor’s calls' }
+const display = { style: true, type: 'Formation', unit: 'Markers', description: 'Lead through the markers with gentle turns' }
+
 // Only these flights supersede the second edition charts below.
 // An event fires once at the specified progress (the last gate by default).
 export const stories = {
@@ -63,6 +73,33 @@ export const stories = {
   40: { rival: true, pacer: true, hour: 1, description: 'Race the pacer · Boost through blue rings' },
   41: { event: 'final', peel: true, hour: 2, description: 'Gather the night crew, then land',
     chart: [1, 1130, '', -22,-24, 20,-22, 26,14, 20,28, 10,28, 10,21] },
+  42: { climb: true, style: true, type: 'Thermal climb', unit: 'Markers', hour: 13,
+    description: 'Circle in lift, then climb to Highwind Castle',
+    sites: [[-2170,-5191,250], ...spiral, [0,-5900,1540]] },
+  43: { team: true, chart: [1, 1590, '', -26,-16, -3,-26, 25,-11, 24,22] },
+  44: { ...judged, chart: [2, 550, '', -22,23, 21,23], hour: 14 },
+  45: { event: 'pass', lake: true, style: true, type: 'Low flight',
+    call: 'Pull out low over the lake.', description: 'Dive from Highwind Castle and skim the lake',
+    chart: [0, 440, '', 0,1, -4,16, -18,23, -12,14, -12.7,6] },
+  46: { team: true, rival: true, hour: 15, description: 'Race the field · Boost through blue rings' },
+  47: { ...display, relief: true, escorts: 2, hour: 16,
+    sites: [[-2500,-7360,840], [-1640,-7710,940], [-420,-7820,1070], [730,-7620,1190],
+      [1390,-6940,1310], [1310,-6210,1430], [700,-5870,1530], [0,-5900,1540]] },
+  48: { runway: true, escorts: 2, hour: 15, style: true, type: 'Low flight', unit: 'Markers',
+    description: 'Take off and fly low along the crowd line',
+    sites: [[7000,-4746,20.6], [7000,-5030,56], [7024,-5430,56]] },
+  50: { ...judged, escorts: 4, hour: 16, chart: [2, 550, '', 10,19, 10,-23] },
+  51: { exchange: true, event: 'lead', at: 32, hour: 17,
+    chart: [3, 64, '', 1,-22, 26,1, 2,25, -24,1] },
+  52: { ...display, escorts: 6, hour: 17.5,
+    sites: [[9180,-6070,310], [9080,-4760,280], [8570,-3750,240], [7850,-3390,204],
+      [7240,-3540,184], [7000,-4000,158], [7000,-4640,98], [7000,-5390,70]] },
+  // One beat from each chapter. The last two straighten the formation
+  // onto the south approach before handing control to the runway guide.
+  53: { ...display, finale: true, event: 'final', escorts: 8, hour: 17.9,
+    description: 'Follow the calls and bring the team home',
+    sites: [[9400,-930,225], [9000,-1230,180], [8530,-1580,88], [8050,-1940,105],
+      [7620,-2270,134], [7310,-2560,78], [7100,-2910,86], [7000,-3360,182], [7000,-3910,164]] },
 }
 
 // Line points describe a continuous track. The river surveys run from

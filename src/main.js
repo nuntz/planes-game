@@ -6,7 +6,7 @@ import './home.css'
 import './freeFlight.css'
 import './tour.css'
 import { phaseCall, signal } from './objectives.js'
-import { nextFlight, openFlight, tourPosition } from './tour.js'
+import { runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
 import { setupFlight, refreshSetup } from './freeFlightUI.js'
 import { summary, titleFlight } from './home.js'
@@ -186,7 +186,7 @@ function persist() {
   else {
     // While browsing from a paused lesson, keep both checkpoints intact.
     if (!mainOrigin) delete save.lesson
-    save.flight = s.done ? null : s
+    save.flight = s.done && !s.ending ? null : s
     save.plane = ownedPlane()
   }
   try {
@@ -592,6 +592,12 @@ function resumeFlight() {
 }
 // Coming from a menu, hold an airborne plane until the player takes the controls.
 function continueFlight() {
+  if (s.ending && runwayEnding(s, save.records)) {
+    painted = false
+    mainOrigin = ''
+    ready = false
+    return open('ending', regions.length - 1)
+  }
   open('')
   if (panel) return
   if (s.parked || s.lesson || s.unloading) go()
@@ -641,7 +647,10 @@ document.addEventListener('click', (e) => {
     save.tourIntros.push(selection)
     return open('tour')
   }
-  if ('ending' in data) return open('complete')
+  if ('ending' in data) {
+    delete s.ending
+    return open('complete')
+  }
   if ('attack' in data) return open('challenges', data.attack === '' ? undefined : +data.attack)
   if ('chapter' in data) {
     draft.region = +data.chapter
@@ -1324,7 +1333,7 @@ function frame(t) {
           toast(tr('Landing error') + ' · ' + Math.round(lastDrop.error) + ' m')
         }
         if (event === 'figure') {
-          toast(tr(s.matches.at(-1) ? 'Matched!' : 'Missed'))
+          toast(s.marks ? tr('Style') + ' · ' + Math.round(s.marks.at(-1) * 100) + '%' : tr(s.matches.at(-1) ? 'Matched!' : 'Missed'))
           persist()
         }
         if (event === 'phase') {
@@ -1422,7 +1431,13 @@ function frame(t) {
           earned = !save.records[s.id]
           const faster = finishMission(s, save, record)
           if (!save.music) beep([523, 659, 784, 1047, 1319])
-          if (earned && !nextFlight(save.records)) open('ending', regions.length - 1)
+          if (runwayEnding(s, save.records)) {
+            // The final braking tick precedes the draw. Catch the traffic
+            // clock up before saving a parked checkpoint.
+            view.traffic.place(s, sky)
+            s.ending = true
+            open('ending', regions.length - 1)
+          }
           else open('complete')
           if (faster) saveGhost(s)
         }
@@ -1465,7 +1480,7 @@ function frame(t) {
     const pose = crash?.pose || s
     const record = timingRecord(s.id, save, ghost, courseFor(s))
     const pace =
-      save.pace === 'off' || s.lesson || ready || crash || s.done
+      save.pace === 'off' || courseFor(s)?.team || s.lesson || ready || crash || s.done
         ? null
         : record && ghost
           ? replayPose(ghost, s.time + s.penalty)
@@ -1489,7 +1504,7 @@ function frame(t) {
     if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped, passes)
     if (live && !s.lesson && notifications.length && !$('toast').textContent)
       toast('★ ' + tr(notifications.shift()) + ' · ' + tr('Logbook'), 3500)
-    if (live && !s.done && courseFor(s)?.radio && !s.phase && t >= pingAt) {
+    if (live && !s.done && (courseFor(s)?.radio || courseFor(s)?.finale && s.progress === 2) && !s.phase && t >= pingAt) {
       const strength = signal(dist(s, target(s)))
       beep([880])
       pingAt = t + 1200 - 950 * strength

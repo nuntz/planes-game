@@ -97,8 +97,8 @@ export function dropAim(s, m) {
 
 // A small drag chute arrests forward motion. Predict touchdown against
 // the same boat clock as the renderer, including wind under the canopy.
-export function release(s, m, level, sky) {
-  const targets = remaining(s, m)
+export function release(s, m, level, sky, site) {
+  const targets = site == null ? remaining(s, m) : [dropSite(m, site, s.time)]
   const p = m.anyOrder ? targets.sort((a, b) => range(s, a) - range(s, b))[0] : targets[0]
   const d = range(s, p)
   s.miss = ''
@@ -128,9 +128,9 @@ export function approachFix(s) {
 
 // A lead point a little beyond the desired position gives the pilot
 // something steady to steer towards even when exactly on station.
-export function wingStation(s, leader) {
+export function wingStation(s, leader, wing = 1) {
   const sin = Math.sin(leader.heading), cos = Math.cos(leader.heading)
-  const x = leader.x + 21 * cos - 12 * sin, z = leader.z + 21 * sin + 12 * cos
+  const x = leader.x + wing * 21 * cos - 12 * sin, z = leader.z + wing * 21 * sin + 12 * cos
   const behind = (x - s.x) * sin - (z - s.z) * cos
   const side = (s.x - x) * cos + (s.z - z) * sin
   const aligned = Math.abs(turn(leader.heading - s.heading)) < .55

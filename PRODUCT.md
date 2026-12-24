@@ -56,7 +56,7 @@ Four claims, all confirmed by the owner:
 
 The catalogues in `src/fr.js` and `src/es.js` are the authority for terms.
 
-**Story.** The Tour follows a cadet through a season at the club. Its later chapters and ending are spoilers. Keep them out of menus, previews and promotion until the player has reached them.
+**Story.** The Tour follows a cadet through a season at the club. Its 54 flights mix timed courses with navigation, searches, low passes, deliveries, takeoffs, landings and flying with other pilots. Tower and instructor calls appear on screen and can change the objective in flight. Style flights reward precision and smooth flying. Missed figures and loose formations cost marks and never block progress. The later chapters and ending are spoilers. Keep them out of menus, previews and promotion until the player has reached them.
 
 **Technical limits**
 

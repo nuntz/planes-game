@@ -352,27 +352,31 @@ Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned
 
 ## Tour and Challenges
 
-The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane and sky, then press **Start flight**. Each first finish earns a different aircraft. **Next flight** uses the new aircraft if it has an engine. The hangar lets you preview locked planes, return to the Tour or switch to an eligible plane midair.
+The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane, set the sky when available and press **Start flight**. Each first finish earns a different aircraft. **Next flight** uses the new aircraft if it has an engine. The hangar lets you preview locked planes, return to the Tour or switch to an eligible plane midair.
 
 Tour flights, time attack, deliveries, Flyby Run and challenge links need an engine. If your current or newly earned aircraft is a glider, Bluebird, the starting twin prop, flies in its place. Flight school always uses Firefly. Older glider attempts in powered events resume in Free flight. Your stars, times and ghosts stay intact.
 
-The story picks up at the first unfinished flight. Older saves keep every plane, star, record and ghost. Flights finished out of order count toward chapter progress and can be replayed in **Challenges**. A chapter’s title and story stay hidden until you finish all earlier chapters. In **Challenges**, choose a region with a finished flight and select a course to race again. Use **← / →** to change regions, **↑ / ↓** to choose a flight and **Enter** or **A / ×** to start. Both modes record times and stars. Starting another flight replaces your current attempt.
+The story picks up at the first unfinished flight. Older saves keep every plane, star, record and ghost. Flights finished out of order count toward chapter progress and can be replayed in **Challenges**. A chapter’s title and story stay hidden until you finish all earlier chapters. In **Challenges**, choose a region with a finished flight and select a course to race again. Use **← / →** to change regions, **↑ / ↓** to choose a flight and **Enter** or **A / ×** to start. Both modes record stars. Flights award stars for precision, style or time including penalties. Starting another flight replaces your current attempt.
 
 - **Circuit** — Cross gold rings in order.
 - **Roundup** — Approach the circling planes in order. Each one breaks out of its orbit and joins your V formation.
-- **Airshow** — Roll as you approach each pink ring.
+- **Airshow** — Roll as you approach each pink ring. When an instructor calls figures, use the displayed controls and enter and recover with level wings. A missed figure costs marks. The next call still comes.
 - **Pursuit** — Boost to catch the lead plane. Stay within 180 m to accumulate formation time. Cruise speed matches the leader while close.
 - **Sprint** — Hold boost as you cross each blue ring.
 - **Grand tour** — Chain gold, pink and blue rings together.
-- **Airdrop** — Level your wings as you cross each green ring with a parcel badge. The check mark tells you when the plane is steady enough. Supplies drop automatically.
+- **Airdrop** — Approach the marker below 125 m with level wings. Supplies release automatically. On older routes, level your wings through the green parcel rings.
+- **Navigation** — Follow the lights, steer by compass heading or plot a path past obstacles.
+- **Formation** — Hold the indicated position. When leading, turn and pitch gently. Watch your wingmen drift wide in a sharp turn and catch up when you straighten out.
 - **Low flight** — Follow the line on the radar. Stay below the height shown to earn low metres. Flying too high or wide costs time. If you lose the line, **Retry leg** returns you to it.
 - **Flyby Run** — Pass within 10 m of the oncoming pilots. Close passes and streaks improve your time.
 
+On flights scored for **Style**, 55% earns two stars and 85% earns three. Each crash costs eight percentage points. **In formation** shows the share of time your team held position, averaged across the wingmen. The result includes any marks for figures. A low score still earns the plane.
+
 Watch for calls from the tower during a flight. The objective can change while you fly. In a radio search, turn toward the bearing and watch the signal bars or listen for faster pings. For a runway finish, line up with the strip and let the plane roll to a stop. **Retry leg** on final gives you another approach.
 
-The tower gives each flight its own briefing. The map shows the route, with a white dot at the start and colored dots for special gates. Short runs alternate with longer crossings, chases and climbs. You can change the suggested sky before takeoff.
+The tower gives each flight its own briefing. The map shows the route, with a white dot at the start and colored dots for special gates. Short runs alternate with longer crossings, chases and climbs. Some flights fix the light and weather so you can always see the right cues or find lift.
 
-Starting with **Sunset Keys**, revised routes have separate targets. A saved attempt or challenge link still flies its original course. **Challenges** shows the previous time until your first ranked finish on the new route sets a new best. Earned stars and planes carry over. On the eight new story flights, you can still watch a saved replay of the earlier course after setting a new time.
+Starting with **Sunset Keys**, revised routes have separate targets. A saved attempt or challenge link still flies its original course. **Challenges** shows the previous time until your first ranked finish on the new route sets a new best. Earned stars and planes carry over. If you recorded a ghost on an earlier course, you can still watch it after setting a new best.
 
 Look for a white symbol beside the distance to the active ring. A **bullseye** means fly through, a **curved arrow** means roll and a **lightning bolt** means boost. Roll and boost gates also carry a badge you can see ahead of time. Look for a chequered rim at the finish.
 
@@ -450,7 +454,7 @@ Run `node check.mjs fps` after building to benchmark hardware WebGL in Chromium 
 
 Run `node check.mjs tour` to check chapter progress, out-of-order saves, time attack, linked flights, Flyby Run and phone layouts. Screenshots go in `node_modules/.cache/planes-check/tour/`.
 
-Run `node tests/story-browser.js` to fly the eight revised Tour flights in Chromium with an automated pilot. It checks crashes, retries, checkpoint reloads, finishes and a previous-course save.
+Run `node tests/story-browser.js` and `node tests/display-browser.js` for automated Tour flights in Chromium. They exercise crashes, retries, checkpoint reloads, finishes and previous-course saves. Use `node tests/display-browser.js --season` for all 54 flights from a fresh save and `node tests/display-browser.js --devices` for mouse and simulated controller input.
 
 Run `node check.mjs free` to check Free flight setup, starts, sky changes, cancellation, and phone layouts in all three languages. Screenshots go in `node_modules/.cache/planes-check/free/`.
 

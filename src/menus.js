@@ -1,3 +1,4 @@
+import { openFlight } from './tour.js'
 import { stars } from './stars.js'
 import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult, objectiveResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
@@ -211,7 +212,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   else if (panel === 'main') html = mainMenu(s, save, selection)
   else if (panel === 'settings') html = head('Settings', '') + settings(s, save, hasGhost, true)
   else if (panel === 'challenge') {
-    html = head('Challenge', 'Azure Air Club') + powerNotice(fleet[s.plane].glider) + challengeBriefing(selection)
+    html = head('Challenge', 'Azure Air Club') + powerNotice(fleet[s.plane].glider) + challengeBriefing(selection, save.records)
   } else if (panel === 'logbook') {
     const goals = achievements(save)
     html = head('Logbook', '★ ' + goals.filter((a) => a.earned).length + ' / ' + goals.length) +
@@ -309,6 +310,8 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       action = `<button class="primary" data-plane="${a.id}">${draft ? tr('Select') : tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>`
     else if (a.id === flybyPrize)
       action = `<button class="primary" data-panel="challenges">${tr('Flyby Run')} · ${progress}</button>`
+    else if (!secret && path.id >= 42 && !openFlight(save.records, path.id))
+      action = `<button class="primary" data-panel="tour">${tr('Finish in the Tour')}</button>`
     else
       action = `<button class="primary" ${secret ? `data-free="${path.id}"` : 'data-panel="tour"'}>${secret ? tr('Track runway at {region} to unlock', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`
     const planes = draft ? fleet.filter(p => unlocked(p.id, save)) : fleet
@@ -405,7 +408,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
    <h2>${earned ? tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name }) : tr(m.name)}</h2>
    ${objectiveResult(s)}
    ${verdict(s.targetTime, result.time)}
-   ${m.figures ? '' : `<div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
+   ${m.figures || m.style ? '' : `<div class="resultTime">${raceTime(result.time)} <b class="${s.improvement ? 'perfectRun' : ''}">${timeNote}</b></div>
    <div class="scorecard">
    <div>${tr('Best time')}<strong>${best?.time == null ? '—' : raceTime(best.time)}</strong></div>
    <div>${tr('Gold time')}<strong>${raceTime(goldTime(m))}</strong></div>
@@ -413,7 +416,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
    </div>`}
    ${collected(save) ? `<button class="secondary" data-panel="credits">★ ${tr('Full collection')} · ${tr('Credits')}</button>` : ''}
    <button class="primary" ${finale ? 'data-finish' : `data-launch="${m.id}"`}>${finale ? tr('Free flight with {plane}', { plane: fleet[s.id + 3].name }) : tr('Retry')} ${icon('arrow')}</button>
-   ${s.unranked || m.figures ? '' : shareButton('flight', m.id, result.time, s.manual, s.courseVersion ?? 1)}
+   ${s.unranked || m.figures || m.style ? '' : shareButton('flight', m.id, result.time, s.manual, s.courseVersion ?? 1)}
    ${s.trace?.frames.length > 1 ? `<button class="secondary" data-replay="finish">${icon('film')}${tr('Watch replay')}</button>` : ''}
    <div class="pair"><button class="secondary" data-panel="tour">${tr('Tour')}</button><button class="secondary" data-attack="${m.id}">${tr('Challenges')}</button></div></div>`
   } else {

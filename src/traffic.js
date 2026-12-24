@@ -1,3 +1,4 @@
+import { displayPose, joinPose } from './display.js'
 import { guidePose } from './objectives.js'
 import { windProfile } from './weather.js'
 import * as T from 'three'
@@ -7,7 +8,7 @@ import { advanceSchedule, flightPose, timetable, yieldToPilot } from './itinerar
 import { escortPath, flybyApproach } from './trajectory.js'
 import { target, racePose } from './flight.js'
 import { inboundSpeed, lanes, resolveFlyby } from './flyby.js'
-import { predictFlight } from './racing.js'
+import { fieldClock, predictFlight } from './racing.js'
 import { runwayOffset } from './gear.js'
 
 export const closePass = 10
@@ -127,6 +128,9 @@ export const services = [
   speed: fleet[id].speed,
 }))
 
+// The champion, four jungle pilots and the scout retain their colours
+// when they return to race and when the team moves over to make room.
+const team = ['crown', 'lagoon', 'factory', 'midnight', 'aurora', 'copper', 'mango']
 export function createTraffic(seed) {
   const planes = services.map(({ id, water }) => {
     const p = airplane(id, true)
@@ -138,6 +142,7 @@ export function createTraffic(seed) {
   )
   const leader = airplane(3, true)
   const finishes = { factory: leader.children[0].geometry, silver: airplane(3, true, 'silver').children[0].geometry }
+  const original = roundup.map(p => p.children[0].geometry)
   const course = lanes.map((_, i) => airplane([0, 2, 3, 7, 1, 5, 8, 9, 11][i], true))
   const all = [...planes, ...roundup, leader, ...course]
   const encounters = new Encounters()
@@ -204,7 +209,9 @@ export function createTraffic(seed) {
     const formation = m?.escorts
     let lead
     if (!s.done && (m?.kind === 3 || s.phase === 'chase')) lead = target(s)
-    if (!s.done && m?.rival && !s.phase) {
+    if (s.phase === 'lead') lead = joinPose(s, m)
+    if (!s.done && m?.relief && s.swapTime != null && t - s.swapTime < 6) lead = joinPose(s, m, true)
+    if (!s.done && m?.rival && !m.team && !s.phase) {
       lead = racePose(m, s.rivalTime || 0)
       if (lead) {
         const offset = m.pacer ? 16 : 32
@@ -227,25 +234,43 @@ export function createTraffic(seed) {
         z: s.z - ahead * Math.cos(s.heading) - side * Math.sin(s.heading), y: s.y + 4 + rise,
         heading: s.heading - Math.atan(age * .35), bank: s.bank + clamp(age) * .59, pitch: s.pitch + clamp(age / 4) * .13 }
     }
-    if (!s.done && s.phase !== 'final' && m?.guide !== 'lights' && (m?.guide || m?.figures)) lead = guidePose(s, m)
+    if (!s.done && s.phase !== 'final' && m?.guide !== 'lights' && (m?.guide || m?.figures && !m.judged)) lead = guidePose(s, m)
     leader.visible = !!lead
-    leader.userData.ghost = !!(m?.wing || m?.peel || m?.pacer || m?.observer || m?.guide || m?.figures)
+    leader.userData.ghost = !!(m?.exchange || m?.relief || m?.wing || m?.peel || m?.pacer || m?.observer || m?.guide || m?.figures)
     if (leader.visible) {
-      leader.userData.livery = m.region.id >= 2 && m.guide !== 'scout' ? 'silver' : 'factory'
-      leader.children[0].geometry = finishes[leader.userData.livery]
+      leader.userData.livery = m.relief ? team[0] : m.region.id >= 2 && m.guide !== 'scout' ? 'silver' : 'factory'
+      leader.children[0].geometry = finishes[leader.userData.livery] ??= airplane(3, true, leader.userData.livery).children[0].geometry
       pose(leader, lead)
     }
     roundup.forEach((p, i) => {
       p.visible = !s.done && (formation ? i < formation : m?.kind === 1 && i < m.route.length)
-      if (i === 0) {
-        p.userData.livery = formation && m.id === 53 ? 'silver' : 'factory'
-        p.children[0].geometry = finishes[p.userData.livery]
+      const racing = m?.team && m.rival
+      const joining = m?.relief && s.swapTime != null && !i
+      const show = m?.style && formation
+      if (show && s.phase === 'final') p.visible = !i || p.visible && t - s.phaseStart < 9
+      if (racing) p.visible = !s.done && i < missions[43].goal
+      const paint = (!i && formation && m.id === 53) || joining ? 'silver'
+        : (show || m?.team) && p.visible ? team[i - Number(!!m.finale)] ?? 'factory' : 'factory'
+      if (p.userData.livery !== paint) {
+        p.userData.livery = paint
+        p.children[0].geometry = paint === 'factory' ? original[i] : airplane(p.userData.id, true, paint).children[0].geometry
       }
       // Wingmen in a display mirror the pilot and can neither cause
       // collisions nor supply an endless stream of near misses.
-      p.userData.ghost = !!formation || m?.event === 'regroup'
+      p.userData.ghost = !!formation || !!racing || m?.event === 'regroup'
       if (!p.visible) return
-      if (formation || i < s.progress) {
+      if (racing) {
+        const rank = i >> 1
+        const g = racePose(m, fieldClock(s, i))
+        if (!g) return void (p.visible = false)
+        const side = (i % 2 ? 1 : -1) * (21 + 18 * rank)
+        g.x += side * Math.cos(g.heading)
+        g.z += side * Math.sin(g.heading)
+        g.y += 5 * rank
+        pose(p, g)
+      } else if (show) {
+        pose(p, joining ? joinPose(s, m) : displayPose(s, m, i))
+      } else if (formation || i < s.progress) {
         const follow = (escorts[i] ??= escortPath(p, s, i, !!formation || i < initialProgress, formation))
         follow(s)
       } else {

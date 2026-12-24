@@ -1,4 +1,4 @@
-import { missions, regions } from './world.js'
+import { courseFor, missions, regions } from './world.js'
 
 export const chapters = [
   [
@@ -75,27 +75,29 @@ export const chapters = [
     "Rebuilding the show",
     "The ash has settled and the club wants its airshow back. You are asked to fly in it.",
     "The show is back on, and your name is on the programme. Don't be late.",
-    "Gather the patrol above the peaks.",
-    "Practise your rolls above the ridge.",
+    "Gather the champion in gold, the jungle squadron and the scout in copper.",
+    "Roll, loop, Immelmann. Keep the wings level between figures.",
     "Start at the castle and dive toward the lake.",
     "Race around the foot of the peaks.",
-    "Finish the rehearsal above the castle.",
+    "Two on your wings. Give them room to turn.",
   ],
   [
     "Plane Perfection",
     "Six flights to put the show together. By the last pass, every pilot you met will be on your wing.",
     "Formation is waiting over the cape. Take the lead.",
     "Gather the next act over the cape.",
-    "Four on your wings. Lead the rolls.",
-    "One last chase. Then you lead.",
+    "Four on your wings. Lead the figures.",
+    "One last chase. Stay close.",
     "Six on your wings. Bring them past the crowd.",
-    "Eight on your wings. Silver on the left.",
+    "Eight on your wings. Finish on the runway.",
   ],
 ]
 export const ending = "The silver plane lands beside you. Its pilot founded the club years ago and has spent the season choosing who should lead the airshow. The club has its answer."
 
 export const chapterFlights = regions.map(r => missions.filter(m => m.region === r))
 export const nextFlight = records => missions.find(m => !records[m.id])
+export const runwayEnding = (s, records) =>
+  !!(s.done && s.parked && !s.speed && courseFor(s)?.finale && !nextFlight(records))
 export const openFlight = (records, id) =>
   !!missions[id] && (!!records[id] || nextFlight(records)?.id === id)
 

@@ -473,3 +473,30 @@ test('legacy night checkpoints and both Sprint editions survive a backup round t
   for (const bad of [[], [{}], [{x:0,y:0,z:99000}], Array(513).fill(path[0])])
     assert.throws(() => parseBackup(exportBackup({...save,supplyPath:bad},storage)))
 })
+
+test('a legacy final checkpoint, three stars and ghost survive the first new style result', () => {
+  const save = pilot(), storage = memory()
+  const old = save.flight = launch(53, 0, 2)
+  recordPose(old)
+  old.time = 225
+  recordPose(old)
+  saveGhost(old, storage)
+  const best = save.records[53] = { model: old.model, courseVersion: 2, time: 225, stars: 3 }
+  const backup = () => parseBackup(exportBackup(save, storage))
+  assert.equal(backup().save.flight.courseVersion, 2)
+  const s = save.flight = launch(53)
+  const result = { model: s.model, courseVersion: 3, grade: 64, stars: 2, time: 90 }
+  assert.ok(finishMission(s, save, result))
+  assert.ok(!finishMission(s, save, { ...result, grade: 60, time: 80 }))
+  assert.equal(save.records[53].stars, 3)
+  assert.equal(save.records[53].grade, 64)
+  const target = memory()
+  restoreBackup(backup(), target)
+  assert.deepEqual(save.records[53].previous, best)
+  assert.deepEqual(loadGhost(53, best, target), old.trace.frames)
+  s.formation.held = 1
+  assert.throws(backup)
+  s.formation.held = 0
+  s.ending = true
+  assert.throws(backup)
+})

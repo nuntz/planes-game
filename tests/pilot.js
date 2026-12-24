@@ -46,6 +46,6 @@ export function control(s, destination) {
     steer: clamp((2.25 * course) / Math.max(0.65, rate), -1, 1),
     lift: clamp(1.65 * incline + (s.manual && m.corridor ? Math.abs(s.bank) * 0.09 : 0), -1, 1),
     boost: (g.action === 'boost' && d < 175) || (chase && d > 150 && s.charge > 0.1),
-    roll: g.action === 'roll' && d < 120 ? 1 : 0,
+    roll: (g.action === 'roll' && d < 120 || m.finale && s.progress === 3 && d < 185) ? 1 : 0,
   }
 }

@@ -186,7 +186,9 @@ function mission(region, slot, courseVersion) {
   if (story?.sites) {
     const [start, ...route] = story.sites.map(([x, z, y = 76]) => ({ x, y, z }))
     const length = route.reduce((sum, p, j) => sum + dist(route[j - 1] ?? start, p), 0)
-    return { id, region, name: titles[i][slot], courseVersion, kind: 9, type: 'Airdrop', unit: 'Parcels',
+    if (story.finale) route[0].heading = bearing(start, route[0])
+    const lowPass = id === 48 ? { markers: route, ceiling: 90 } : undefined
+    return { id, region, name: titles[i][slot], courseVersion, lowPass, kind: 9, type: 'Airdrop', unit: 'Parcels',
       start, hd: bearing(start, route[0]) + (story.offset || 0), route, length, radius: 125,
       goal: story.arch || story.survey ? 100 : route.length + Number(!!story.event), ...story }
   }
@@ -267,14 +269,18 @@ function mission(region, slot, courseVersion) {
       if (i === 1 && Math.hypot(p.x - 8020, p.z + 1320) < 580) p.y = Math.max(225, p.y)
     }
   }
-  if (story?.event === 'pass') {
+  if (story?.lake) {
+    const markers = [-5780, -5900].map(z => ({ x: -1270, y: lakeLevel + 48, z }))
+    plan.lowPass = { markers, ceiling: lakeLevel + 88 }
+    route.at(-1).y = lakeLevel + 150
+  } else if (story?.event === 'pass') {
     const pad = hillSites.rocket, ceiling = Math.ceil(pad.base + 260)
     const markers = [-145, 95].map(dx => ({ x: pad.x + dx, y: ceiling - 65, z: pad.z }))
     plan.lowPass = { markers, ceiling }
     route.at(-1).y = markers[0].y
   }
   if (story?.wing) for (const p of route) p.y = 475
-  if (story?.figures) for (const p of route) p.y = 680
+  if (story?.figures) for (const p of route) p.y = story.judged && i === 7 ? 1050 : 680
   if (story?.event === 'dive') for (const p of route) p.y = 95
   if (story?.event === 'chase') for (const p of route) p.y = 570
   const first = route[0],

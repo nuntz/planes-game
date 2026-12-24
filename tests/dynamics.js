@@ -9,7 +9,7 @@ import { airMotion, flyStep, glideSink, minSink, turnRate } from '../src/dynamic
 import { fields, missions, turn } from '../src/world.js'
 import { createTraffic } from '../src/traffic.js'
 import { fleet } from '../src/planes.js'
-import { conditions, dayLength, forecast, windProfile, weatherLength, weatherStart, tickWeather, weatherVibration } from '../src/weather.js'
+import { pinnedSky, conditions, dayLength, forecast, windProfile, weatherLength, weatherStart, tickWeather, weatherVibration } from '../src/weather.js'
 import { aimAtGate, goldTime, silverTime, timingRecord, finishRace, loadGhost } from '../src/racing.js'
 import { control } from './pilot.js'
 
@@ -124,10 +124,10 @@ test('manual Firefly can still take gold on every course', () => {
   for (const m of missions) {
     const s = { ...launch(m.id), manual: true }
     const traffic = m.flyby ? createTraffic(139) : undefined
-    while (!s.done && s.time < goldTime(m)) {
+    while (!s.done && s.time < (m.style ? 240 : goldTime(m))) {
       const input = control(s)
-      if (!(s.manual && m.corridor && m.length < 1000) && !s.phase && m.kind !== 3 && s.charge > 0.64) input.boost = true
-      for (let j = 0; j < 6; j++) advance(s, input, dt, traffic)
+      if (!m.style && !(s.manual && m.corridor && m.length < 1000) && !s.phase && m.kind !== 3 && s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt, traffic, m.climb ? conditions({}, {}, pinnedSky(s, {})) : undefined)
     }
     assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
   }
@@ -504,13 +504,13 @@ test('three-star pace is achievable with the starter on all 54 routes', () => {
   for (const m of missions) {
     const s = launch(m.id)
     const traffic = m.flyby ? createTraffic(139) : undefined
-    while (!s.done && s.time < goldTime(m)) {
+    while (!s.done && s.time < (m.style ? 240 : goldTime(m))) {
       const input = control(s)
-      if (!(s.manual && m.corridor && m.length < 1000) && !s.phase && m.kind !== 3 && s.charge > 0.64) input.boost = true
-      for (let j = 0; j < 6; j++) advance(s, input, dt, traffic)
+      if (!m.style && !(s.manual && m.corridor && m.length < 1000) && !s.phase && m.kind !== 3 && s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt, traffic, m.climb ? conditions({}, {}, pinnedSky(s, {})) : undefined)
     }
     assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
-    if (m.figures) {
+    if (m.figures || m.style) {
       assert.equal(score({ ...s, time: 999 }).stars, 3)
       continue
     }

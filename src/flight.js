@@ -13,6 +13,7 @@ import {
   mix,
   turn,
 } from './world.js'
+import { displayStep, grade, gradeStars, handover, joinPose, pullOut, trackFormation } from './display.js'
 import { approachFix, destinationStep, dropAim, release, wingSpeed, wingStation } from './navigation.js'
 import { guidePose, mirrorStep, inAsh, revealDuration, linePoint, skim, beginPhase, crossingPlane, finalAim, guideFinal, guideHeight } from './objectives.js'
 import { inbound, flybyScore, cleared } from './flyby.js'
@@ -36,6 +37,11 @@ export function launch(id, plane = 0, courseVersion = missions[id]?.courseVersio
   const mission = courseFor({ id, courseVersion }) || missions[0]
   return {
     ...mission.start,
+    ...(mission.style && mission.escorts && !mission.runway && { formation: { elapsed: 0, held: 0, drift: 0 } }),
+    ...(mission.finale && { drops: [], beats: 0 }),
+    ...(mission.judged && { marks: [] }),
+    ...(mission.climb && { liftGain: 0 }),
+    ...(mission.lowPass && mission.style && { pullout: 0 }),
     ...(mission.survey && { path: [mission.start] }),
     ...(mission.drops && { drops: [] }),
     ...(mission.wing && { held: 0 }),
@@ -118,7 +124,7 @@ export function target(s, index = s.progress) {
   const m = courseFor(s)
   if (!m || s.done) return
   if (s.phase === 'final') return s.joining ? approachFix(s) : finalAim(s)
-  if (m.runway && !s.departed) return { x: m.start.x, z: m.start.z + 1400, y: 188 }
+  if (m.runway && m.drops && !s.departed) return { x: m.start.x, z: m.start.z + 1400, y: 188 }
   if (s.phase === 'regroup' || s.phase === 'cargo') return m.route.at(-1)
   if (m.drops) return dropAim(s, m)
   if (m.survey) return m.route[0]
@@ -127,6 +133,7 @@ export function target(s, index = s.progress) {
     return s.z > g.z + 3150 ? { ...g, y: 650 } : g
   }
   if (s.phase === 'pass') return m.lowPass.markers[s.progress - m.route.length]
+  if (m.judged) return
   if (m.figures || s.phase === 'farewell') return guidePose(s, m)
   if (s.phase === 'chase') return crossingPlane(s, m)
   if (m.corridor) return linePoint(m, m.length * s.progress / 100 + m.corridor * 1.65)
@@ -218,7 +225,7 @@ export function resetLeg(s) {
   if (m.drops && s.progress) p = { ...s.drops.at(-1).start, y: 110 }
   if (m.corridor) p = linePoint(m, m.length * s.progress / 100)
   if (m.figures) {
-    p = { ...m.start, x: m.start.x + s.progress * 680 }
+    p = m.judged ? m.start : { ...m.start, x: m.start.x + s.progress * 680 }
     s.cueStart = s.time
     delete s.copy
   }
@@ -256,14 +263,15 @@ export function resetLeg(s) {
 export function score(s) {
   const m = courseFor(s),
     time = s.time + s.penalty,
+    style = m.style && grade(s, m),
     matched = s.matches?.filter(Boolean).length
   return {
     time,
     model: s.model,
     courseVersion: s.courseVersion,
     splits: s.splits,
-    ...(m.figures && { matched }),
-    stars: m.figures ? 1 + Math.floor(2 * matched / m.goal)
+    ...(m.style ? { grade: style } : m.figures && { matched }),
+    stars: m.style ? gradeStars(style) : m.figures ? 1 + Math.floor(2 * matched / m.goal)
       : time < goldTime(m) ? 3 : time < silverTime(m) ? 2 : 1,
   }
 }
@@ -519,8 +527,10 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
   const manual = s.manual && !s.afloat
   const arrived = s.phase === 'final' && s.parked && !s.afloat && runwayIndex(s) === s.field
   if (!manual && !s.parked && !s.takeoff) {
+    if (m?.judged && (input.loop || input.immelmann) && !s.arc)
+      s.speed = Math.max(s.speed, 44, p.stall + 13)
     if (s.phase === 'final' && !s.joining) input = guideFinal(s, input, sky)
-    if ((m?.sites && s.phase !== 'final') || s.joining) {
+    if (((m?.sites || m?.lake) && s.phase !== 'final') || s.joining) {
       const g = target(s)
       const distance = dist(s, g)
       if (!s.arc && !s.spin && Math.abs(input.lift || 0) < .16 &&
@@ -651,14 +661,17 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     z0 = s.z
   const floats = p.frame === 6
   const approach = floats && (!boost || brake) && initial < 31 && landingStatus(s, sky) === 'water'
-  const leader = m?.kind === 3 || s.phase === 'chase' ? target(s) : undefined
+  const leader = m?.kind === 3 && s.phase !== 'lead' || s.phase === 'chase' ? target(s) : undefined
   s.stick = { steer, lift, boost: p.glider ? false : boost, brake }
   // Ease off before overtaking a low leader in its slipstream.
   if (leader && m.event && !manual && !boost && !brake && s.speed > 41) {
     const margin = dist(s, leader)
     if (margin < 110) input = { ...input, brake: clamp((110 - margin) / 75) }
   }
+  const before = s.formation && { pitch: s.pitch, heading: s.heading, arc: !!s.arc }
   const air = flyStep(s, input, dt, sky, leader, approach, initial)
+  if (before) trackFormation(s, m, before, dt)
+  if (m?.climb) s.liftGain += Math.max(0, air.y) * dt
   if (m?.rival && !s.phase) {
     // The champion races at club pace and eases up for a straggler.
     const end = goldSplit(m, s.progress), start = s.progress ? goldSplit(m, s.progress - 1) : 0
@@ -727,10 +740,11 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     return
   }
   if (m.sites) {
-    if (m.runway && !s.departed && (s.z > m.start.z + 1290 || s.y > 185)) s.departed = true
-    const event = m.drops ? release(s, m, levelWings(s), sky) : destinationStep(s, m, dt, z0)
+    if (m.runway && m.drops && !s.departed && (s.z > m.start.z + 1290 || s.y > 185)) s.departed = true
+    const event = m.style ? displayStep(s, m, sky, levelWings(s))
+      : m.drops ? release(s, m, levelWings(s), sky) : destinationStep(s, m, dt, z0)
     if (beginPhase(s, m)) {
-      if (s.phase === 'final') s.joining = true
+      if (s.phase === 'final' && !m.finale) s.joining = true
       return 'phase'
     }
     return s.progress === m.goal ? complete(s, m) : event
@@ -744,6 +758,7 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     const gate = lowPassGate(s, m.lowPass, before)
     s.miss = s.y > m.lowPass.ceiling ? 'Too high' : ''
     s.progress = m.route.length + gate
+    if (m.lake && s.progress === m.goal) pullOut(s, m.lowPass)
     if (s.progress === m.goal) return complete(s, m)
     return
   }
@@ -790,7 +805,9 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
   if (m.kind === 3) {
     let a = m.route[s.leg],
       b = m.route[(s.leg + 1) % m.route.length]
-    s.fraction += (dt * (m.wing ? wingSpeed(s, leader) : 51)) / dist(a, b)
+    const pace = s.phase === 'lead' ? clamp(s.speed + .45 * (160 - dist(s, target(s))), 0, 110)
+      : m.wing ? wingSpeed(s, leader) : 51
+    s.fraction += (dt * pace) / dist(a, b)
     if (s.fraction >= 1) {
       s.leg = (s.leg + 1) % m.route.length
       const next = m.route[(s.leg + 1) % m.route.length]
@@ -812,7 +829,12 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
   let passed = false
   if (m.kind === 3) {
     s.near = d < 180 && (s.phase !== 'dive' || s.y < g.y + 60)
-    if (s.near) s.progress += dt
+    if (s.phase === 'lead' && s.time - s.phaseStart >= 6) {
+      s.near = wingStation(joinPose(s, m), s, -1).held
+      if (!s.near || s.formation.drift >= .33 || d > 290) s.penalty += dt
+    }
+    if (s.near || s.phase === 'lead') s.progress += dt
+    if (m.exchange && !s.phase && s.progress >= m.at) handover(s, g)
   } else if (m.kind === 1 ? d < m.radius : d < m.radius + s.speed * dt + 1) {
     // Measure precision exactly at the ring plane, even during a fast dive.
     const side = (x, z) => (x - g.x) * Math.sin(g.heading) - (z - g.z) * Math.cos(g.heading)

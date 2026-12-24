@@ -161,14 +161,15 @@ export function navigationLights(scene) {
   scene.add(fix)
   const approach = lamp(fix)
   return (s, m, camera, studio) => {
-    fix.visible = !studio && !!s.joining && !s.done
-    if (fix.visible) approach(camera, approachFix(s), 6)
+    const light = m?.finale && s.progress === 6
+    fix.visible = !studio && (!!s.joining || light) && !s.done
+    if (fix.visible) approach(camera, light ? m.route[6] : approachFix(s), 6)
     for (const { root } of groups.values()) root.visible = false
-    if (studio || s.done || !(m?.drops || m?.lights || m?.beams || m?.guide === 'lights')) return
+    if (studio || s.done || !(m?.finale || m?.drops || m?.lights || m?.beams || m?.guide === 'lights')) return
     if (!groups.has(m)) {
       const root = new T.Group()
       scene.add(root)
-      groups.set(m, { root, depots: m.drops && m.route.map((_, i) => depot(root, i)),
+      groups.set(m, { root, depots: m.finale ? [depot(root, 5)] : m.drops && m.route.map((_, i) => depot(root, i)),
         convoy: m.convoy && fleet(root), lights: (m.lights || m.beams) && stations(root, m),
         tips: m.guide === 'lights' ? wingLights(root) : undefined })
     }

@@ -43,13 +43,14 @@ export async function copyChallenge(button) {
   }
 }
 
-export function briefing({ type, id, target, manual, courseVersion }) {
+export function briefing({ type, id, target, manual, courseVersion }, records = {}) {
   const m = type === 'flight' && courseFor({ id, courseVersion })
+  const hidden = m && id >= 42 && !records[id]
   const job = !m && dailyContract(id)
   return `<div class="reward">
     <label>${m ? tr(m.region.name) : tr('Daily contract') + ' · ' + dateLabel(id) + ' UTC'}</label>
-    <h2>${m ? tr(m.name) : tr(regions[job.from].name) + ' → ' + tr(regions[job.to].name)}</h2>
-    <p>${m ? tr(m.description) : tr(job.cargo) + ' · ' + tr(job.condition) + (job.leg ? ' · ' + tr(job.leg.name) : '')}</p>
+    <h2>${hidden ? tr('Challenge') : m ? tr(m.name) : tr(regions[job.from].name) + ' → ' + tr(regions[job.to].name)}</h2>
+    <p>${hidden ? '' : m ? tr(m.description) : tr(job.cargo) + ' · ' + tr(job.condition) + (job.leg ? ' · ' + tr(job.leg.name) : '')}</p>
     <h2>${tr('Beat {time}', { time: raceTime(target / 100) })}</h2>
     <p>${tr('Starting replaces your current flight.')}</p>
     <button class="primary" data-accept>${tr('Start challenge')} · ${tr(manual ? 'Manual' : 'Assisted')}</button>

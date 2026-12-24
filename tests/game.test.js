@@ -7,6 +7,7 @@ import './domain.js'
 import './tour.js'
 import './story.js'
 import './navigation.js'
+import './display.js'
 import './i18n.js'
 import './deliveries.js'
 import './contracts.js'
@@ -68,7 +69,7 @@ import {
   score,
   runway,
 } from '../src/flight.js'
-import { missions, fields, flightSurface, dist, regions, TAU, bearing, turn, clamp, regionAt, height, settlements } from '../src/world.js'
+import { courseFor, missions, fields, flightSurface, dist, regions, TAU, bearing, turn, clamp, regionAt, height, settlements } from '../src/world.js'
 import { createTraffic, Encounters } from '../src/traffic.js'
 import { fleet, airplane, fleetSize, flybyGoal, flybyPrize } from '../src/planes.js'
 import { unlocked } from '../src/menus.js'
@@ -174,14 +175,14 @@ function fly(s, digital = false, clock) {
   return s.time
 }
 
-test('campaign duration, including a conservative lower bound for a perfect run', () => {
+function minimumFlightTime(courses) {
   // Project each leg onto its intended direction. At a shared gate the
   // same offset shortens one leg and lengthens the next, so subtract only
   // the change in direction times the permitted offset. Use horizontal
   // distances alone on open courses where altitude is the pilot’s choice.
   const horizontal = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
   let min = 0
-  for (const m of missions) {
+  for (const m of courses) {
     if (m.kind === 3) {
       min += m.goal
       continue
@@ -208,6 +209,8 @@ test('campaign duration, including a conservative lower bound for a perfect run'
       continue
     }
     if (m.figures) {
+      // Only the mirror routine has a mandatory demonstration.
+      if (m.judged) continue
       min += m.figures.reduce((sum, f) => sum + 1.4 + (f === 'loop' ? 4.6 : 2.2), 0)
       continue
     }
@@ -229,8 +232,17 @@ test('campaign duration, including a conservative lower bound for a perfect run'
     }
     min -= slack / topSpeed
   }
+  return min
+}
+
+test('campaign duration at boost speed on both editions of the last two chapters', () => {
+  const previous = missions.map(m => m.id < 42 ? m : courseFor({id:m.id, courseVersion:2}))
+  assert.ok(minimumFlightTime(previous) > 3600)
+  // The display routines can now be completed in place. The full
+  // keyboard run below still checks an hour of actual flying.
+  const min = minimumFlightTime(missions)
   console.log('Conservative flight time at boost speed:', Math.floor(min), 'seconds')
-  assert.ok(min > 3600)
+  assert.ok(min > 48 * 60)
 })
 test('complete all 54 flights on digital controls, requesting each earned aircraft', () => {
   const save = { records: {}, visited: [] }
@@ -768,7 +780,7 @@ test('pursuit leaders bank and pitch smoothly through every waypoint above terra
 
 test('a Roundup escort clears the ridge beside the player without moving twice on render', () => {
   const traffic = createTraffic(139)
-  const s = { ...launch(43), progress: 9, heading: 0, x: 420, y: 601, z: -4800 }
+  const s = { ...launch(43, 0, 2), progress: 9, heading: 0, x: 420, y: 601, z: -4800 }
   const escort = traffic.roundup[8]
   traffic.place(s)
   let peak = 0,

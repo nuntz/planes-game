@@ -142,3 +142,28 @@ section.flightSky { min-height: 0; padding: 12px }
 @media (max-height: 840px) {
   .graduate .ticket:has(strong) svg { display: none }
 }
+
+#overlay:has(.ending) {
+  background: linear-gradient(transparent 50%, #031b3666);
+  backdrop-filter: none;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+section.ending {
+  align-self: end;
+  width: min(100%, 590px);
+  background: linear-gradient(120deg, #163958f5, #071b38f5);
+}
+.ending p { margin: 0 0 1em; line-height: 1.5 }
+.ending button { margin: 0; min-height: 44px }
+@media (max-width: 600px), (max-height: 540px) {
+  section.ending { padding: 16px }
+  .ending p { font-size: 15px }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  section.ending { display: flex; gap: 16px; width: min(100%, 880px); align-items: center }
+  .ending p { margin: 0; font-size: 13px }
+  .ending button { width: auto; flex: none }
+}
+@media (max-width: 720px) and (min-height: 521px) {
+  #hud.displayFlight #toast { top: max(194px, 22%); bottom: auto }
+}

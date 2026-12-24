@@ -119,7 +119,7 @@ export function summary(key, s, save) {
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
-      tr((s.phase !== 'eruption' && s.phase !== 'farewell' ? phaseCall[s.phase] : undefined) ?? mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
+      tr((s.phase === 'pass' && mission?.lake ? mission.call : s.phase !== 'eruption' && s.phase !== 'farewell' ? phaseCall[s.phase] : undefined) ?? mission?.description ?? (s.lesson ? lessonName(s) : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
       [mission ? [unit(s), progress(s)] : plane,
         ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
