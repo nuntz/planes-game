@@ -165,7 +165,7 @@ export function summary(key, s, save, input) {
     <button class="primary" data-open="${key}">${tr(button)} ${icon('arrow')}</button>`
 }
 
-const ownedPlanes = save => tr('{count} / {total} planes', { count: fleetSize(save), total: fleet.length })
+export const ownedPlanes = save => tr('{count} / {total} planes', { count: fleetSize(save), total: fleet.length })
 
 export function profile(save, stars = starCount(save.records)) {
   const { courier } = save
@@ -183,8 +183,8 @@ export function modeFooter(mode, shortcut = false, canChangeRegion = false) {
   return `<footer>
     <span class="keyboardHint">${keys(tr('Enter'), tr('Esc'))}</span>
     <span class="padHint">${keys('A / ×', 'B / ○')}</span>
-    ${['tour', 'deliveries', 'challenges', 'school', 'free'].includes(mode) ? '' : `<span class="mouseHint">${tr('Click to select')}</span>
-    <span class="touchHint">${tr('Tap to select')}</span>`}
+    ${['logbook', 'settings'].includes(mode) ? `<span class="mouseHint">${tr('Click to select')}</span>
+    <span class="touchHint">${tr('Tap to select')}</span>` : ''}
   </footer>`
 }
 
@@ -197,7 +197,7 @@ export function modeHeader(save, title, progress = '', back = 'main') {
   return `<header>
     ${backButton(back)}
     <h1>${tr(title)}</h1>${progress && `<span>${progress}</span>`}
-    ${['Tour', 'Courier', 'Challenges', 'Flight school', 'Free flight'].includes(title) ? '' : profile(save)}
+    ${['Pilot', 'Settings'].includes(title) ? profile(save) : ''}
   </header>`
 }
 

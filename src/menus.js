@@ -6,7 +6,7 @@ import { credits, logbook } from './logbookUI.js'
 import { achievements, collected } from './logbook.js'
 import { tr, decimal, coins } from './i18n.js'
 import * as T from 'three'
-import { fleet, unlocked, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
+import { fleet, unlocked, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
 import { board, courierProgress, receipt, paintShop, smokeShop } from './courierMenus.js'
 import { briefing, debrief, schoolProgress } from './schoolUI.js'
@@ -15,7 +15,7 @@ import { regions, courseFor, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { freePanel, refreshSetup } from './freeFlightUI.js'
-import { titleScreen, mainMenu, backButton, modeHeader, modeFooter, replaces, powerNotice } from './home.js'
+import { titleScreen, mainMenu, ownedPlanes, backButton, modeHeader, modeFooter, replaces, powerNotice } from './home.js'
 import { pauseMenu, settings, tuning } from './pause.js'
 import { flightClock, planeRestriction, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
@@ -189,7 +189,6 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
     host.innerHTML = ''
     return
   }
-  const total = fleetSize(save)
   const progress = tr('{count} near misses', {
     count: Math.min(save.nearMisses, flybyGoal) + '/' + flybyGoal,
   })
@@ -319,37 +318,36 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
     else
       action = `<button class="primary" ${secret ? `data-free="${path.id}"` : 'data-panel="tour"'}>${secret ? tr('Set up Free flight to {region}', { region: tr(path.name) }) : tr('Fly {flight} to unlock', { flight: tr(path.name) })}</button>`
     const planes = draft || hangar.owned ? fleet.filter(p => unlocked(p.id, save)) : fleet
-    const filter = draft ? '' : `<div class="conditions fleetFilter"><div role="group" aria-label="${tr('Aircraft')}">
+    const filter = draft ? '' : `<div class="fleetFilter" role="group" aria-label="${tr('Aircraft')}">
       <button data-fleet="all" aria-pressed="${!hangar.owned}">${tr('All planes')}</button>
       <button data-fleet="owned" aria-pressed="${hangar.owned}">${tr('My planes')}</button>
-      <button data-fleet="current">${tr('Equipped plane')}</button>
-    </div></div>`
-    html = modeHeader(save, 'Hangar', '', back) + `
+      <button data-fleet="current">${icon('check')}${tr('Equipped plane')}</button>
+    </div>`
+    html = modeHeader(save, 'Hangar', ownedPlanes(save), back) + `
    <div class="campaign">
     <div class="aircraftList">
-      <label>${tr('Aircraft')}</label>${filter}
-      <div id="fleet">${planes.map((p) => `<button data-select="${p.id}" class="fleetRow" ${a === p ? 'aria-current="true"' : ''}>
+      ${filter}
+      <div id="fleet" role="group" aria-label="${tr('Aircraft')}">${planes.map((p) => `<button data-select="${p.id}" class="fleetRow" ${a === p ? 'aria-current="true"' : ''}>
         <i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>
         ${p.id === (draft?.plane ?? s.plane) ? icon('check') : !unlocked(p.id, save) || planeRestriction(p.id, s, draft) ? icon('lock') : ''}
       </button>`).join('')}</div>
     </div>
     <article class="preview">
-      <label>${tr(a.type)} · ${tr('No.')} ${a.number}</label><h2>${a.name}</h2>
+      <div class="planeName"><h2>${a.name}</h2><span>${tr(a.type)} · ${tr('No.')} ${a.number}</span></div>
       <div id="showroom"></div>
-      ${restriction && (own || a.glider) ? `<p>${tr(restriction)}</p>` : ''}
-      ${action}
-      ${own && !draft ? `<div class="pair"><button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>
-        <button class="secondary" data-panel="trails">${tr('Wing trails')}</button></div>` : ''}
-    </article>
-    <article class="performance">
-      <label>${tr('Performance')}</label>
-      <div class="stats">
+      <div class="stats" role="group" aria-label="${tr('Performance')}">
         <div>${tr('Cruise')}<b>${Math.round(a.speed * 3.6)} km/h</b></div>
         <div>${tr('Top speed')}<b>${Math.round(a.topSpeed * 3.6)} km/h</b></div>
         <div>${tr('Stall')}<b>${Math.round(a.stall * 3.6)} km/h</b></div>
         <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(minSink, 1)} m/s</b></div>
         <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
         ${a.glider ? '' : `<div>${tr('Boost')}<b>${a.boost} s</b></div>`}
+      </div>
+      ${restriction && (own || a.glider) ? `<p>${tr(restriction)}</p>` : ''}
+      <div class="planeActions">
+        ${action}
+        ${own && !draft ? `<button class="secondary" data-paint="${a.id}">${tr('Liveries')}<span> · ${tr(livery(wallet.equipped).name)}</span></button>
+        <button class="secondary" data-panel="trails">${tr('Wing trails')}</button>` : ''}
       </div>
     </article>
    </div>` + modeFooter(panel, back !== 'main')
@@ -416,7 +414,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
           : s.longest === m.goal
             ? 'Perfect flight'
             : 'Flight complete',
-        tr('{count} / {total} planes', { count: total, total: fleet.length }),
+        ownedPlanes(save),
       ) +
       `
    <div class="reward">

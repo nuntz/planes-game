@@ -50,7 +50,7 @@ export default async function menus(page, url) {
     const box = await screen.boundingBox()
     assert.ok(box.width >= Math.min(width, 1600) - 1 && box.height >= height - 1, mode + ' should fill the screen')
     assert.ok(await screen.locator('header .backMain').isVisible())
-    if (['tour', 'deliveries', 'challenges', 'school', 'free'].includes(mode)) {
+    if (['tour', 'deliveries', 'challenges', 'school', 'free', 'hangar'].includes(mode)) {
       assert.ok(await screen.locator('header .profile').isHidden())
       assert.ok(await screen.locator('footer').isHidden())
     } else {
@@ -284,12 +284,17 @@ export default async function menus(page, url) {
     assert.equal(await page.textContent('#overlay h1'), title)
     await fullScreen(mode)
     if (mode === 'hangar') {
+      assert.match(await page.innerText('.hangar header'), /11 \/ 67 planes/)
+      assert.equal(await page.locator('footer :is(.mouseHint, .touchHint)').count(), 0)
       await page.focus('.hangar .primary')
       await press('ArrowLeft')
       assert.ok(await page.isVisible('#fleet [aria-current]:focus'))
+      assert.ok(await page.isVisible('footer .keyboardHint'))
       await press('ArrowDown')
       await press('Enter')
       assert.ok(await page.isVisible('.hangar [data-plane="1"]:focus'))
+      await controller()
+      assert.ok(await page.isVisible('footer .padHint'))
     }
     await capture(mode)
     await click('.backMain[data-panel=main]')
@@ -324,6 +329,13 @@ export default async function menus(page, url) {
   await fullScreen('hangar')
   await page.tap('[data-select="1"]')
   await capture('hangar')
+  await page.setViewportSize({ width: 640, height: 360 })
+  await capture('hangar')
+  const fleet = await page.locator('#fleet').boundingBox()
+  const planePreview = await page.locator('.hangar .preview').boundingBox()
+  assert.ok(fleet.x + fleet.width <= planePreview.x, 'landscape keeps the fleet to the left of the preview')
+  assert.ok(planePreview.y + planePreview.height <= 360, 'plane controls fit on a landscape phone')
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.tap('[data-fleet=owned]')
   assert.equal(await page.locator('#fleet button').count(), 11)
   await page.tap('[data-fleet=current]')
