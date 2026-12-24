@@ -11,7 +11,7 @@ import { random, settlements, TAU } from './world.js'
 
 // Share the rig and deck gear between the working fleet and the quays.
 const trawlers = new Map()
-function trawler(root, paint) {
+export function trawler(root, paint) {
   if (!trawlers.has(paint)) trawlers.set(paint, fishingBoat(paint))
   const boat = trawlers.get(paint).clone()
   root.add(boat)

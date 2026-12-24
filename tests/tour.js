@@ -123,8 +123,10 @@ test('new courses follow island features and vary the work between gates', () =>
   assert.ok(courseFor({ id: 12, courseVersion: 2 }).route.some(p => Math.hypot(p.x - 6300, p.z - 5290) < 225))
   assert.ok(missions[23].route.some(p => p.y < 100))
   assert.ok(missions[24].start.x > 2000 && missions[24].route.at(-1).x < -7000)
-  for (const id of [30, 32, 35, 37])
-    assert.ok(missions[id].route.filter(g => g.action === 'parcel').length >= 2)
+  for (const id of [30, 32, 35, 37]) {
+    assert.ok(courseFor({ id, courseVersion: 2 }).route.filter(g => g.action === 'parcel').length >= 2)
+    assert.ok(missions[id].drops && missions[id].route.length >= 2)
+  }
   assert.ok(missions[42].route.at(-1).y > missions[42].start.y + 1000)
   assert.ok(missions[45].start.y > missions[45].route.at(-1).y + 1000)
 })

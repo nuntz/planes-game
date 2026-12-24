@@ -182,6 +182,14 @@ const titles = [
 function mission(region, slot, courseVersion) {
   const i = region.id, id = i * 6 + slot
   const story = courseVersion === 3 && stories[id]
+  // Open destinations have no intermediate gates or prescribed turns.
+  if (story?.sites) {
+    const [start, ...route] = story.sites.map(([x, z, y = 76]) => ({ x, y, z }))
+    const length = route.reduce((sum, p, j) => sum + dist(route[j - 1] ?? start, p), 0)
+    return { id, region, name: titles[i][slot], courseVersion, kind: 9, type: 'Airdrop', unit: 'Parcels',
+      start, hd: bearing(start, route[0]) + (story.offset || 0), route, length, radius: 125,
+      goal: story.arch || story.survey ? 100 : route.length + Number(!!story.event), ...story }
+  }
   if (story?.corridor || story?.flyby) {
     const route = lowRoute(id, region, story)
     if (story.guide) {
@@ -265,6 +273,7 @@ function mission(region, slot, courseVersion) {
     plan.lowPass = { markers, ceiling }
     route.at(-1).y = markers[0].y
   }
+  if (story?.wing) for (const p of route) p.y = 475
   if (story?.figures) for (const p of route) p.y = 680
   if (story?.event === 'dive') for (const p of route) p.y = 95
   if (story?.event === 'chase') for (const p of route) p.y = 570

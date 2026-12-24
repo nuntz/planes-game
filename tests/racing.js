@@ -17,7 +17,7 @@ import {
 import { control } from './pilot.js'
 
 function cross(s, offset = 0, input = {}) {
-  const gate = missions[s.id].route[s.progress]
+  const gate = courseFor(s).route[s.progress]
   const { x, y, z, heading } = gate
   Object.assign(s, { x: x - Math.sin(heading) * 0.5, y: y + offset, z: z + Math.cos(heading) * 0.5, heading })
   return advance(s, input, 1 / 60)
@@ -190,9 +190,9 @@ test('unusually long flights have bounded recordings', () => {
   assert.ok(replayPose(s.trace.frames, 2800))
 })
 
-test('an airdrop only advances through a green gate with the wings level', () => {
-  const s = launch(30)
-  const drop = missions[30].route.findIndex(p => p.action === 'parcel')
+test('a legacy airdrop only advances through a green gate with the wings level', () => {
+  const s = launch(30, 0, 2)
+  const drop = courseFor(s).route.findIndex(p => p.action === 'parcel')
   s.progress = drop
   s.bank = 1
   assert.equal(cross(s), undefined)

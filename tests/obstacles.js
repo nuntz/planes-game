@@ -11,7 +11,8 @@ import { createSights } from '../src/sights.js'
 import { landmarks } from '../src/explore.js'
 import { launch, advance, freeFlight } from '../src/flight.js'
 import { height, waterLevel, fields, missions, dist, bearing } from '../src/world.js'
-import { conditions } from '../src/weather.js'
+import { conditions, pinnedSky, tickWeather } from '../src/weather.js'
+import { control } from './pilot.js'
 import { sailApproach, treeApproach } from './approaches.js'
 
 const scene = new T.Scene()
@@ -291,4 +292,20 @@ test('low passes follow the visible hillside between terrain vertices', () => {
   assert.equal(advance(pilot, {}, 1 / 60, undefined, undefined, obstacles), undefined)
   pilot.y = floor
   assert.equal(advance(pilot, {}, 1 / 60, undefined, undefined, obstacles), 'crash')
+})
+
+test('every order of the three relief drops leaves a clear approach to the runway', () => {
+  for (const order of ['012', '021', '102', '120', '201', '210']) {
+    const s = launch(35)
+    const clock = {}, wind = {}
+    const traffic = { check() {}, reset() {} }
+    for (let i = 0; i < 300 * 60 && !s.done && !s.crashes; i++) {
+      const destination = missions[35].route[order[s.progress]]
+      tickWeather(clock, 1 / 60, wind, pinnedSky(s, clock))
+      advance(s, control(s, destination), 1 / 60, traffic, wind, obstacles)
+    }
+    assert.equal(s.crashes, 0, order + ' · ' + traffic.impact?.obstacle)
+    assert.equal(s.drops.map(d => d.i).join(''), order)
+    assert.ok(s.done && s.parked, order)
+  }
 })

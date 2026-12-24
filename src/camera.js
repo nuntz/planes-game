@@ -28,7 +28,8 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   const pull = 1 - Math.exp(-t * 3)
   const sweep = (s.bank < 0 ? -1 : 1) * 0.59 * pull * t
   const kick = t * Math.exp(-11 * t)
-  const display = courseFor(s)?.escorts
+  const m = courseFor(s)
+  const display = m?.escorts || m?.wing || m?.pacer || m?.peel
   const distance = mode === 'Wide' ? (display ? 85 : 27) : mode === 'Overhead' ? 15 : display ? 40 : 17.6
   const back =
     distance *
@@ -59,6 +60,7 @@ export function chaseView(camera, plane, gear, s, mode, orbit, lookHeight, bank,
   aboveGround(camera.position, 3)
   const look = Math.atan2(camera.position.y - altitude, back * Math.cos(theta))
   camera.rotation.set(-look + 0.166 - 0.085 * pull, -heading, bank * (1 - pull), 'YXZ')
+  if (m?.wing && mode !== 'Overhead') camera.rotateY(.085 * clamp(1 - Math.abs(orbit)))
   if (t) {
     // Follow the wreck's forward momentum as the camera swings out.
     const travel = (s.flipLevel !== undefined ? 5 : clamp(s.speed * 0.065, 2, 7)) * plane.scale.x * pull

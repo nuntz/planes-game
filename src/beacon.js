@@ -57,7 +57,7 @@ function shaft() {
 
 // A depth-tested halo sits just in front of the glass. It blooms briefly
 // when the rotating optic points at the observer, even from across the bay.
-function halo() {
+export function halo() {
   return new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
@@ -135,7 +135,7 @@ export function lighthouseBeam(scene, towers) {
   scene.add(beam)
   const local = new T.Vector3()
   function update(camera, t, weather) {
-    const angle = (TAU * t) / 15 + 0.18
+    const angle = (TAU * (weather.steady ? 0 : t)) / 15 + 0.18
     const dx = -Math.cos(angle),
       dz = -Math.sin(angle)
     // Keep every distant lantern flashing, but share the depth pass and
@@ -153,6 +153,11 @@ export function lighthouseBeam(scene, towers) {
     }
     sunlight.beaconPower.value = lampPower(first) * T.MathUtils.smoothstep(second - first, 0, 300)
     sunlight.beaconRange.value = far - 690 * weather.mist
+    if (weather.station) {
+      closest = weather.station
+      sunlight.beaconPower.value = 2.8
+      sunlight.beaconRange.value = 1150
+    }
     beam.visible = sunlight.beaconPower.value > 0
     if (!beam.visible) return
     const { origin, direction } = closest

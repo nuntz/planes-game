@@ -1,4 +1,4 @@
-import { clamp, mix, TAU } from './world.js'
+import { courseFor, clamp, mix, TAU } from './world.js'
 
 // Fraction of the forecast wind at wing height. Surface friction leaves
 // 40% at ground level, 55% at 10 m and full strength around 140 m.
@@ -133,9 +133,16 @@ export function daylight(dayTime, out = {}) {
   return out
 }
 
-// A fresh, calm sky puts the same clouds over the canyon on every start.
-// The thermal cycle follows the saved flight clock, including after a pause.
+// Keep a separate wind clock for routes with a fixed sky.
+export function courseSky(m, s) {
+  if (m?.hour == null) return
+  return { id: 'tour', hour: m.hour, condition: m.weather ?? missionWeather[m.id] ?? 'Clear',
+    elapsed: s?.time ?? 0, wind: s ? (s.courseWind ??= {}) : {} }
+}
+
 export function pinnedSky(s, save) {
+  const fixed = courseSky(courseFor(s), s)
+  if (fixed) return fixed
   // Hold the story front while it is selected. Keep the sun moving and
   // respect a different forecast chosen in the sky picker or Pause.
   if (s.courseVersion === 3 && missionWeather[s.id] && save.weatherTime === weatherStart(missionWeather[s.id]))
@@ -157,7 +164,7 @@ export function conditions(save, out = {}, job) {
   const crosswind = job?.condition === 'Crosswind'
   if (job?.wind) {
     dayTime = (dayLength * (job.hour ?? (job.condition === 'Night mail' ? times.Night : times.Day))) / 24
-    weatherTime = weatherStart(crosswind ? 'Breeze' : job.condition === 'Squall' ? 'Squall' : 'Clear')
+    weatherTime = weatherStart(job.id === 'tour' ? job.condition : crosswind ? 'Breeze' : job.condition === 'Squall' ? 'Squall' : 'Clear')
   }
   daylight(dayTime, out)
   const slot = Math.floor(weatherTime / weatherLength)

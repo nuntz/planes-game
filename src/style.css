@@ -615,6 +615,10 @@ kbd:last-of-type {
     min-width: 200px;
     max-width: min(300px, 72vw);
   }
+  #objective.navigation #hint {
+    font-size: 18px;
+    font-weight: 750;
+  }
   #radar {
     display: none;
   }

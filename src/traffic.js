@@ -207,8 +207,9 @@ export function createTraffic(seed) {
     if (!s.done && m?.rival && !s.phase) {
       lead = racePose(m, s.rivalTime || 0)
       if (lead) {
-        lead.x += 32 * Math.cos(lead.heading)
-        lead.z += 32 * Math.sin(lead.heading)
+        const offset = m.pacer ? 16 : 32
+        lead.x += offset * Math.cos(lead.heading)
+        lead.z += offset * Math.sin(lead.heading)
       }
     }
     if (m?.observer) {
@@ -216,9 +217,19 @@ export function createTraffic(seed) {
       lead = { x: f.x + 710 * Math.cos(angle), y: 610, z: f.z + 710 * Math.sin(angle),
         heading: angle + Math.PI, pitch: 0, bank: -0.48 }
     }
-    if (!s.done && s.phase !== 'final' && (m?.guide || m?.figures)) lead = guidePose(s, m)
+    if (!s.done && m?.peel) {
+      const age = s.phase ? s.time - s.phaseStart : 0
+      // Bank away first, then climb clear of the approach. Keep the
+      // initial turn low enough to see beneath the instruments.
+      const side = 17 + 3 * age ** 2, ahead = 19 + age * 9
+      const rise = age < 4 ? age ** 2 : 8 * (age - 2)
+      if (age < 10) lead = { x: s.x + ahead * Math.sin(s.heading) - side * Math.cos(s.heading),
+        z: s.z - ahead * Math.cos(s.heading) - side * Math.sin(s.heading), y: s.y + 4 + rise,
+        heading: s.heading - Math.atan(age * .35), bank: s.bank + clamp(age) * .59, pitch: s.pitch + clamp(age / 4) * .13 }
+    }
+    if (!s.done && s.phase !== 'final' && m?.guide !== 'lights' && (m?.guide || m?.figures)) lead = guidePose(s, m)
     leader.visible = !!lead
-    leader.userData.ghost = !!(m?.observer || m?.guide || m?.figures)
+    leader.userData.ghost = !!(m?.wing || m?.peel || m?.pacer || m?.observer || m?.guide || m?.figures)
     if (leader.visible) {
       leader.userData.livery = m.region.id >= 2 && m.guide !== 'scout' ? 'silver' : 'factory'
       leader.children[0].geometry = finishes[leader.userData.livery]

@@ -1,3 +1,4 @@
+import { validPath } from './navigation.js'
 import { syllabus } from './drills.js'
 import { languages } from './i18n.js'
 import { courseFor, missions, fields } from './world.js'
@@ -15,10 +16,12 @@ import { lanes } from './flyby.js'
 export const storageKey = 'planes.airclub.v1'
 export const maxBackupSize = 12 * 1024 * 1024
 
-function recordings(records, storage) {
+function recordings(records, storage, current = false) {
   const ghosts = {}
   for (const { id } of missions) {
-    const frames = loadGhost(id, replayRecord(records[id]), storage)
+    const record = records[id]
+    if (current && !record?.previous) continue
+    const frames = loadGhost(id, current ? record : replayRecord(record), storage)
     if (frames) ghosts[id] = frames
   }
   return ghosts
@@ -27,7 +30,11 @@ function recordings(records, storage) {
 export function exportBackup(save, storage) {
   const ghosts = recordings(save.records, storage)
   const manualGhosts = save.manualRecords && recordings(save.manualRecords, storage)
-  return JSON.stringify({ format: 'planes.airclub', version: 1, save, ghosts, manualGhosts })
+  // The original fields still hold the legacy replays. On a revised
+  // Sprint both the previous and the current chart can have recordings.
+  const current = recordings(save.records, storage, true)
+  const manualCurrent = save.manualRecords && recordings(save.manualRecords, storage, true)
+  return JSON.stringify({ format: 'planes.airclub', version: 1, save, ghosts, manualGhosts, current, manualCurrent })
 }
 
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -100,6 +107,17 @@ function checkFlight(s, lesson) {
   const m = courseFor(s)
   check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1))
   check(m?.kind === 3 ? index(s.leg, m.route) : m?.corridor || count(s.progress))
+  if (m?.survey) check(validPath(s.path))
+  if (s.supplyPath != null) check(m?.convoy && validPath(s.supplyPath))
+  if (s.courseWind != null) check(object(s.courseWind) && ['driftX', 'driftZ', 'windTravel'].every(k =>
+    s.courseWind[k] === undefined || Number.isFinite(s.courseWind[k])))
+  if (m?.wing) check(s.held === s.progress)
+  if (m?.drops) {
+    check(Array.isArray(s.drops) && s.drops.length === s.progress && s.drops.every(object))
+    check(unique(s.drops.map(p => p.i), i => index(i, m.route)))
+    for (const p of s.drops) check(numbers(p, ['time', 'duration', 'error']) && p.duration > 0 && p.error >= 0 &&
+      object(p.start) && numbers(p.start, ['x', 'y', 'z']) && object(p.end) && numbers(p.end, ['x', 'y', 'z']))
+  }
   if (s.phase != null || (m?.event && s.progress >= (m.at ?? m.route.length))) {
     check(m?.event === s.phase && s.progress >= (m.at ?? m.route.length))
     check(Number.isFinite(s.phaseStart) && s.phaseStart >= 0 && s.phaseStart <= s.time)
@@ -206,6 +224,7 @@ export function parseBackup(text) {
   const { format, version, save, ghosts } = data
   check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
   check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
+  if (save.supplyPath != null) check(validPath(save.supplyPath))
   if (save.tourIntros !== undefined) check(unique(save.tourIntros, id => index(id, fields)))
   if (save.thermalBest !== undefined) check(count(save.thermalBest))
   if (save.manualThermalBest !== undefined) check(count(save.manualThermalBest))
@@ -254,8 +273,8 @@ export function parseBackup(text) {
     if (scores.bests) check(object(scores.bests) && Object.values(scores.bests).every(rating))
   }
   if (wallet.last) checkJob(wallet.last, true)
-  checkRecords(save.records, ghosts, false, save)
-  checkRecords(save.manualRecords ?? {}, data.manualGhosts ?? {}, true, save)
+  checkRecords(save.records, ghosts, false, save, data.current)
+  checkRecords(save.manualRecords ?? {}, data.manualGhosts ?? {}, true, save, data.manualCurrent)
   checkFlight(save.flight, false)
   checkFlight(save.lesson, true)
   if (save.school != null) {
@@ -266,7 +285,10 @@ export function parseBackup(text) {
   return data
 }
 
-function checkRecords(records, ghosts, manual, save) {
+function checkRecords(records, ghosts, manual, save, current = {}) {
+  check(object(current))
+  for (const [id, frames] of Object.entries(current))
+    check(records[id]?.previous && ringCourse(missions[id]) && validFrames(frames) && frames.length >= 2)
   check(object(records) && object(ghosts))
   for (const [id, record] of Object.entries(records)) {
     check(missions[id]?.id === Number(id) && (rating(record) ||
@@ -296,20 +318,24 @@ function checkRecords(records, ghosts, manual, save) {
 
 // Replace only this game's keys. Free space occupied by old recordings first,
 // then commit the checkpoint last so a failed write leaves it untouched.
-export function restoreBackup({ save, ghosts, manualGhosts = {} }, storage) {
+export function restoreBackup({ save, ghosts, manualGhosts = {}, current = {}, manualCurrent = {} }, storage) {
   const previous = new Map()
   const pending = new Map()
   for (const manual of [false, true]) {
     const model = modelFor(manual)
     const records = manual ? save.manualRecords : save.records
     for (const { id } of missions) {
-      const key = ghostKey(id, model)
-      const old = storage.getItem(key)
-      const frames = (manual ? manualGhosts : ghosts)[id]
-      if (old !== null || frames) previous.set(key, old)
-      const record = replayRecord(records?.[id])
-      if (frames && record.model === model)
-        pending.set(key, JSON.stringify({ time: record.time, frames }))
+      const best = records?.[id]
+      for (const version of [2, 3]) {
+        const key = ghostKey(id, model, version)
+        const old = storage.getItem(key)
+        const extra = version === 3 && best?.previous
+        const record = extra ? best : replayRecord(best)
+        const frames = extra ? (manual ? manualCurrent : current)[id] : (manual ? manualGhosts : ghosts)[id]
+        const selected = frames && record?.model === model && (record.courseVersion === 3) === (version === 3)
+        if (old !== null || selected) previous.set(key, old)
+        if (selected) pending.set(key, JSON.stringify({ time: record.time, frames }))
+      }
     }
   }
   try {

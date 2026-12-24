@@ -6,7 +6,7 @@ import { fleet } from './planes.js'
 
 // Mixed flights can show gold gates without scheduling a ghost past the
 // change of objective. School drills also have gates but no numbered kind.
-export const hasRings = m => m && !m.figures && !m.corridor && !m.flyby && m.kind !== 1 && m.kind !== 3
+export const hasRings = m => m && !m.sites && !m.figures && !m.corridor && !m.flyby && m.kind !== 1 && m.kind !== 3
 export const ringCourse = m => hasRings(m) && !m.event
 // Weather changes both paths. Keep separate ghost namespaces, including legacy v5/v6.
 export const flightModel = 8
@@ -52,6 +52,8 @@ function schedule(m) {
 }
 export const goldSplit = (m, index) => schedule(m)[index]
 export function goldTime(m) {
+  if (m.par) return m.par
+  if (m.lights) return m.length / 61
   if (m.figures) return 85
   if (m.event === 'eruption') return schedule(m).at(-1) * 1.14
   if (m.event === 'pass') return schedule(m).at(-1) + 16
@@ -190,6 +192,7 @@ export function finishRace(s, records, result) {
 // save.records also holds shared campaign progress for older saves and unlocks.
 // A first manual or mixed finish adds stars without inventing an assisted time.
 export function finishMission(s, save, result) {
+  if (courseFor(s)?.survey && !s.attack) save.supplyPath = s.path
   const records = s.manual ? (save.manualRecords ??= {}) : save.records
   if (!s.unranked && !records[s.id]) s.firstModelFinish = true
   // An old link can still unlock a plane, but cannot displace a new best.
@@ -278,12 +281,13 @@ export function replayPose(frames, seconds) {
 
 // Keep optional recordings separate so saving progress never rewrites the
 // whole fleet of ghosts. A missing or out-of-date replay falls back to gold.
-export const ghostKey = (id, model = modelFor(false)) => 'planes.ghost.v' + model + '.' + id
+export const ghostKey = (id, model = modelFor(false), version) =>
+  'planes.ghost.v' + model + '.' + id + (version === 3 ? '.course3' : '')
 export function saveGhost(s, storage) {
   if (s.unranked || s.model !== modelFor(s.manual) || !s.trace?.frames.length) return
   try {
     ;(storage ?? localStorage).setItem(
-      ghostKey(s.id, s.model),
+      ghostKey(s.id, s.model, s.courseVersion),
       JSON.stringify({ time: s.time + s.penalty, frames: s.trace.frames }),
     )
   } catch {
@@ -295,7 +299,7 @@ export const replayRecord = record => record?.previous ?? record
 export function loadGhost(id, record, storage) {
   if (![modelFor(false), flightModel].includes(record?.model) || !ringCourse(courseFor({ id, courseVersion: record.courseVersion }))) return
   try {
-    const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id, record.model)))
+    const ghost = JSON.parse((storage ?? localStorage).getItem(ghostKey(id, record.model, record.courseVersion)))
     if (ghost?.time === record.time && validFrames(ghost.frames) && ghost.frames.length >= 2)
       return ghost.frames
   } catch {

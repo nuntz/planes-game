@@ -109,13 +109,14 @@ export function guideFinal(s, input, sky) {
   return {
     ...input,
     steer: clamp((input.steer || 0) * 0.45 + 2 * (angle - cross), -1, 1),
-    lift: clamp((g.y - s.y) * 1.7 / d + (input.lift || 0) * 0.15, -0.65, 0.25),
+    lift: clamp((g.y - s.y) * (s.drops && d > 460 ? 1.32 : 1.7) / d + (input.lift || 0) * 0.15, -0.65, 0.25),
     brake: d < 480 ? true : input.brake,
   }
 }
 
 export const signal = distance => clamp(1 - (distance - 78) / 900)
 export const phaseCall = {
+  cargo: 'Parcel away',
   eruption: 'Caldera eruption! All aircraft, return to base. Continue to Copper Narrows.',
   farewell: 'A wing wave! They’re off to the Caldera.',
   regroup: 'All three are with you. Welcome home!',

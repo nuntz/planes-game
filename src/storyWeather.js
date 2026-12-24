@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fogBanks } from './navigation.js'
 import { brushMap } from './brushes.js'
 import { mainVent, volcano } from './caldera.js'
 import { ashBanks, demonstration, loopRadius, guidePose, lineCeiling, linePoint } from './objectives.js'
@@ -8,7 +9,13 @@ import { random, clamp, courseFor } from './world.js'
 // Keep the same vertical framing on portrait phones and widescreens.
 export function cutaway(camera, s) {
   const m = courseFor(s)
-  if (m.figures) {
+  if (s.phase === 'cargo') {
+    const { start, end } = s.drops.at(-1)
+    const d = 105 / Math.min(1, camera.aspect)
+    camera.position.set(end.x + d * .72, start.y + 42, end.z + d * .72)
+    camera.fov = 55
+    camera.lookAt(end.x, start.y * .33, end.z)
+  } else if (m.figures) {
     const g = guidePose(s, m)
     const { angle, figure } = demonstration(s, m)
     const sin = Math.sin(g.heading), cos = Math.cos(g.heading)
@@ -79,7 +86,7 @@ function billows(scene) {
   return (m, s, along, reduced) => {
     batch.count = 0
     const white = m?.guide === 'trail'
-    material.uniforms.shade.value.set(white ? 0xe8faff : 0x514957)
+    material.uniforms.shade.value.set(m?.survey ? 0x778ea6 : white ? 0xe8faff : 0x514957)
     if (white) {
       const p = linePoint(m, 690)
       for (let j = 0; j < 16; j++) puff({
@@ -97,9 +104,9 @@ function billows(scene) {
           x: p.x, y: lineCeiling(m, j * 90) + 38 + Math.sin(j * 13 + i) * 7, z: p.z + i * 170,
         }, 180, 67, .54)
       }
-    } else if (m?.guide === 'scout') {
-      for (const p of ashBanks(m, reduced ? 0 : s.time)) {
-        puff(p, p.radius * 1.27, p.radius * 1.27, .8)
+    } else if (m?.survey || m?.guide === 'scout') {
+      for (const p of m.survey ? fogBanks(s, m) : ashBanks(m, reduced ? 0 : s.time)) {
+        puff(p, p.radius * 1.27, p.radius * (m.survey ? 2.2 : 1.27), .8)
         for (let j = 0; j < 12; j++) puff({
           x: p.x + 75 * Math.cos(j * 4), y: p.y + 58 * Math.sin(j * 7), z: p.z + 75 * Math.sin(j * 4),
         }, 111, 91, .67)

@@ -1,3 +1,4 @@
+import { pinnedSky } from '../src/weather.js'
 import './career.js'
 import './effects.js'
 import './platform.js'
@@ -5,6 +6,7 @@ import './release.js'
 import './domain.js'
 import './tour.js'
 import './story.js'
+import './navigation.js'
 import './i18n.js'
 import './deliveries.js'
 import './contracts.js'
@@ -154,7 +156,7 @@ function fly(s, digital = false, clock) {
     }
     for (let j = 0; j < 6; j++) {
       if (keys) Object.assign(input, keys.step(1 / 60))
-      const event = advance(s, input, 1 / 60, undefined, clock && tickWeather(clock, 1 / 60, sky))
+      const event = advance(s, input, 1 / 60, undefined, clock && tickWeather(clock, 1 / 60, sky, pinnedSky(s, clock)))
       if (event === 'pass') passed++
       if (event === 'complete') complete = true
       assert.ok(s.speed <= fleet[s.plane].topSpeed)
@@ -166,7 +168,7 @@ function fly(s, digital = false, clock) {
   assert.equal(s.crashes, 0, label)
   assert.equal(s.progress, m.goal, label)
   if (m.kind !== 3) {
-    const passes = m.corridor || m.flyby || m.figures ? 0 : m.event === 'eruption' ? m.goal - 2 : m.event ? (m.at ?? m.route.length) - 1 : m.goal - 1
+    const passes = m.sites || m.corridor || m.flyby || m.figures ? 0 : m.event === 'eruption' ? m.goal - 2 : m.event ? (m.at ?? m.route.length) - 1 : m.goal - 1
     assert.equal(passed, passes, label)
   }
   return s.time
@@ -175,15 +177,46 @@ function fly(s, digital = false, clock) {
 test('campaign duration, including a conservative lower bound for a perfect run', () => {
   // Project each leg onto its intended direction. At a shared gate the
   // same offset shortens one leg and lengthens the next, so subtract only
-  // the change in direction times the permitted offset. Omit continuous
-  // tracks, figures and scripted endings from this lower bound.
+  // the change in direction times the permitted offset. Use horizontal
+  // distances alone on open courses where altitude is the pilot’s choice.
+  const horizontal = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
   let min = 0
   for (const m of missions) {
     if (m.kind === 3) {
       min += m.goal
       continue
     }
-    if (m.figures || m.corridor || m.flyby) continue
+    if (m.corridor) {
+      // A clean pass comes within two widths of each vertex (a progress
+      // step spans at most two widths, and lateral error at most one).
+      // Use the strongest triangle-inequality bound over all subsequences.
+      const points = [m.start, ...m.route], lower = [0]
+      for (const [i, p] of m.route.entries())
+        lower.push(Math.max(...lower.map((d, j) => d + horizontal(points[j], p) -
+          m.corridor * ((j ? 2 : 0) + (i === m.route.length - 1 ? 1 : 2)))))
+      min += lower.at(-1) / topSpeed
+      continue
+    }
+    if (m.sites) {
+      const slack = m.boats ? 188 + 88 : m.radius
+      const legs = (a, sites) => {
+        if (!sites.length) return m.event === 'final' ? Math.max(0, horizontal(a, fields[m.region.id]) - slack - 442) : 0
+        return Math.min(...(m.anyOrder ? sites : sites.slice(0, 1)).map(b =>
+          horizontal(a, b) - slack * (a === m.start ? 1 : 2) + legs(b, sites.filter(p => p !== b))))
+      }
+      min += legs(m.start, m.route) / topSpeed
+      continue
+    }
+    if (m.figures) {
+      min += m.figures.reduce((sum, f) => sum + 1.4 + (f === 'loop' ? 4.6 : 2.2), 0)
+      continue
+    }
+    if (m.flyby) {
+      min += (500 + (m.goal - 1) * 740 - 70) / (topSpeed + 49)
+      continue
+    }
+    if (m.event === 'chase') min += 13
+    if (m.event === 'regroup') min += 5
     const slack = m.radius + (m.kind === 1 ? Math.hypot(54, 10) : 0)
     let a = m.start, direction
     for (const b of m.route.slice(0, m.event === 'eruption' ? undefined : m.at)) {
@@ -510,6 +543,8 @@ test('the paved runway accepts late, edge and cruise approaches in both directio
         [-1, 0, 0, -379, 24, true],
       ]) {
         const s = launch(mode, plane)
+        // Set up an airborne approach even on runway-start courses.
+        if (s.parked) Object.assign(s, { parked: false, speed: fleet[plane].speed })
         Object.assign(s, { x: p.x + x * sign, z: p.z + sign * z, y, heading: sign === 1 ? 0 : Math.PI })
         if (y === 24) s.speed = 31
         const label = regions[id].name + ' z=' + z + ' x=' + x + ' heading=' + s.heading

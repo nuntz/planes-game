@@ -1,3 +1,4 @@
+import { fogBanks, remaining, wingStation } from './navigation.js'
 import { demonstration, lineCeiling, phaseCall, revealDuration, signal } from './objectives.js'
 import { missionWeather, windExposure } from './weather.js'
 import { lessonName } from './drills.js'
@@ -5,7 +6,7 @@ import { lessonProgress } from './school.js'
 import { lessonKey, lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { levelWings, flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
+import { target, levelWings, flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
 import {
   courseFor,
   regions,
@@ -260,7 +261,19 @@ function radar(s, g, traffic, cards) {
       circle(c, x(p), y(p), 7, '#ff6950', navy, 2)
   }
   const m = courseFor(s)
-  if (g) {
+  if (m?.survey) {
+    for (const p of fogBanks(s, m)) circle(c, x(p), y(p), p.radius * .132, '#cde3f7bb', navy, 3)
+    c.beginPath()
+    for (const p of s.path) c.lineTo(x(p), y(p))
+    c.strokeStyle = '#70ffe1'
+    c.lineWidth = 5
+    c.stroke()
+  }
+  if (m?.anyOrder && !s.phase) for (const p of remaining(s, m)) {
+    const k = Math.min(1, 162 / Math.hypot(x(p), y(p)))
+    circle(c, x(p) * k, y(p) * k, 11, '#ffffff', navy, 4)
+  }
+  if (g && !m?.arch && m?.guide !== 'lights') {
     c.beginPath()
     c.moveTo(0, 0)
     // A distant radio contact supplies a bearing, never a map position.
@@ -271,13 +284,13 @@ function radar(s, g, traffic, cards) {
       const next = s.delivery.leg.markers[1]
       c.lineTo(x(next), y(next))
     }
-    const upcoming = m && !s.phase && !m.radio && !m.corridor && !m.flyby && m.kind !== 3
+    const upcoming = m && !s.phase && !m.sites && !m.radio && !m.corridor && !m.flyby && m.kind !== 3
       ? m.route.slice(s.progress + 1, s.progress + 6) : []
     for (const p of upcoming) c.lineTo(x(p), y(p))
     if (m?.corridor) for (const p of m.route)
       if (p.along > s.progress * m.length / 100 + m.corridor * 1.65) c.lineTo(x(p), y(p))
     c.setLineDash([9, 9])
-    c.strokeStyle = '#ffffffee'
+    c.strokeStyle = m?.sites && !s.phase ? 'transparent' : '#ffffffee'
     c.lineWidth = 4
     c.stroke()
     c.setLineDash([])
@@ -317,6 +330,7 @@ const directions = {
   fr: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
 }
 let compassHeading, compassLanguage
+const degrees = angle => String((Math.round(angle * 360 / TAU) % 360 + 360) % 360).padStart(3, '0')
 function compass(s) {
   if (touchControls.matches || innerHeight <= 520) return
   if (s.heading === compassHeading && language === compassLanguage) return
@@ -494,6 +508,7 @@ function flightHint(s, m, g, climb, mode, sky) {
   if (s.phase === 'dive' && !s.near) return tr(phaseCall.dive)
   if (s.phase === 'farewell' || s.phase === 'regroup') return tr(phaseCall[s.phase])
   if (s.phase === 'pass') return tr(phaseCall.pass)
+  if (m?.wing || m?.sites) return tr(m.description)
   if (m?.corridor || m?.radio) return tr(m.description)
   if (s.run) return tr('Skim past within 10 m · Boost for more')
   if (!s.progress && missionWeather[s.id] === sky.name && sky.speed && sky.name !== 'Mist') {
@@ -660,6 +675,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     const thrust = $('thrust')
     thrust.dataset.key = gliding ? 'KeyK' : 'ShiftLeft'
     thrust.innerHTML = gliding ? icon('loop') + tr('Loop') : icon('boost') + tr('Boost')
+    $('objective').classList.toggle('navigation', m?.hour != null)
     $('objective').dataset.panel = s.lesson ? 'pause' : s.thermal ? 'challenges' : s.delivery ? 'deliveries' : 'tour'
     let title = m?.name || 'Free flight'
     if (s.run) title = 'Flyby Run'
@@ -678,9 +694,9 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
             ? run.count + ' / ' + lanes.length
             : save.nearMisses + ' / ' + flybyGoal
           : m
-            ? m.corridor && !s.phase ? Math.floor(s.progress) + '%'
+            ? (m.corridor || m.survey || m.arch) && !s.phase ? Math.floor(s.progress) + '%'
               : s.phase === 'final' ? tr('Landing') : s.phase === 'farewell' ? '100%' : s.phase === 'chase' ? '' :
-                Math.floor(s.progress) + ' / ' + (m.event === 'final' || m.event === 'regroup' ? (m.at ?? m.route.length) : m.goal)
+                Math.floor(s.progress) + ' / ' + (m.event === 'final' || m.event === 'cargo' || m.event === 'regroup' ? (m.at ?? m.route.length) : m.goal)
             : s.thermal ? '' : save.visited.length + ' / 9'
     $('hint').textContent = s.lesson
       ? s.lesson?.hits?.length ? tr('Perfect') + ' · ' + (s.perfect || 0) + ' / ' + s.progress
@@ -783,6 +799,28 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     setText($('hint'), (s.miss ? tr(s.miss) + ' · ' : '') + tr('Below {height} m', { height: Math.floor(limit) }))
     $('hint').classList.toggle('above', !!s.miss)
   }
+  if (s.phase === 'cargo') setText($('hint'), tr(phaseCall.cargo))
+  else if (m?.sites && !s.parked && !s.takeoff && !s.done && g) {
+    let hint = tr(s.miss || m.description)
+    if (m.drops) {
+      const climbing = m.runway && !s.departed
+      hint = tr(s.miss || (climbing ? 'Climb over the ridge' : 'Auto-drop · Level below 125 m'))
+      if (m.anyOrder && s.time < 7 && !s.progress) hint = tr(m.description)
+      if (s.phase) hint = tr(s.joining ? 'Turn over the approach light' : phaseCall[s.phase])
+    }
+    if (m.arch && !s.miss) hint = tr('Tower · Heading {course}° · You {heading}°', {
+      course: degrees(bearing(s, g)), heading: degrees(s.heading),
+    })
+    if (m.survey && s.miss) hint += ' · +' + Math.floor(s.penalty) + ' s'
+    setText($('hint'), hint)
+    $('hint').classList.toggle('above', !!s.miss)
+  }
+  if (m?.wing && !s.done) {
+    const station = wingStation(s, target(s))
+    setText($('hint'), tr(station.held ? 'In formation · Match throttle' :
+      station.behind < -30 ? 'Ease back · Let the leader catch up' : m.description))
+    setText($('count'), Math.floor(s.held) + ' / ' + m.goal + ' s')
+  }
   if (m?.flyby && !ready) setText($('count'), flybyScore(s.flybys).points + ' pts')
   if (s.phase === 'chase') setText($('count'), Math.min(10, Math.floor(s.follow)) + ' / 10 s')
   compass(s)
@@ -813,7 +851,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     if (!outside) correction = active.correction
     let x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
     // Leave the objective panel clear on narrow portrait screens.
-    const guidance = m?.radio || m?.corridor || s.phase
+    const guidance = m?.sites || m?.wing || m?.radio || m?.corridor || s.phase
     const top = innerHeight <= 520 ? 54 : (symbol || guidance) && innerWidth < 620 ? 165 : 109
     const y = outside
       ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
@@ -828,12 +866,18 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     }
     marker.hidden = !outside && d < (s.run || m?.flyby ? 45 : 130) && !m?.corridor && !m?.radio && !s.phase && m?.kind !== 3 && !action
     if (m?.guide && m.guide !== 'opposite' && !s.phase && !outside && !s.miss) marker.hidden = true
+    if (m?.arch && d > 720 && Math.abs(angle) < .6) marker.hidden = true
+    if (m?.lights && !outside && Math.abs(angle) < .32) marker.hidden = true
+    if (m?.wing && !outside) marker.hidden = wingStation(s, target(s)).held
     const cue = (action === 'parcel' && levelWings(s)) || (action === 'roll' && s.rollReady > d / s.speed) || (action === 'boost' && s.boost)
     if (marker.dataset.approach !== (active.approach || '')) marker.dataset.approach = active.approach || ''
     marker.classList.toggle('armed', !!cue)
     marker.classList.toggle('now', !!action && !cue && d / s.speed < (action === 'roll' ? 1.05 : 1.8))
     setText(
       $('markerText'),
+      m?.arch && d > 720 ? degrees(bearing(s, g)) + '°' :
+      m?.lights ? tr('Lights') :
+      m?.wing ? tr('Formation') :
       m?.radio ? '▮'.repeat(1 + Math.round(4 * signal(d))) + ' · ' +
         Math.round((bearing(s, g) / TAU + 1) * 360) % 360 + '°' :
       m?.corridor && !s.phase ? tr(s.miss || 'On course') :
@@ -875,7 +919,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     $('aim').style.top = active.aim.y + 'px'
     $('aim').style.left = active.aim.x + 'px'
   }
-  if (m?.corridor ? s.y - flightSurface(s.x, s.z) < 12 : s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
+  if (m?.corridor || m?.arch || m?.drops ? s.y - flightSurface(s.x, s.z) < 12 : s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
   const landing = landingHints[status]
   wheels.classList.toggle('warning', status === 'wheelsDown' || status === 'wheelsUp')
   if (landing !== undefined) alert = tr(landing)

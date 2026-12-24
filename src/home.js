@@ -36,16 +36,16 @@ function locationLine(s) {
 }
 
 // Free flight has nothing to lose, and a finished flight is already recorded.
-export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.delivery)
+export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.delivery || !!courseFor(s)?.runway)
 export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')}</p>` : ''
 export const powerNotice = substitute => substitute
   ? `<p class="minor">${tr('Gliders have no engine. You’ll fly Bluebird.')}</p>` : ''
 export function progress(s) {
   const m = courseFor(s)
   if (s.phase === 'final') return tr('Landing')
-  if (m.corridor) return Math.floor(s.progress) + '%'
+  if (m.corridor || m.survey || m.arch) return Math.floor(s.progress) + '%'
   if (s.phase === 'chase') return Math.min(10, Math.floor(s.follow)) + ' / 10 s'
-  return Math.floor(s.progress) + ' / ' + (m.event === 'final' || m.event === 'regroup' ? (m.at ?? m.route.length) : m.goal)
+  return Math.floor(s.progress) + ' / ' + (m.event === 'final' || m.event === 'cargo' || m.event === 'regroup' ? (m.at ?? m.route.length) : m.goal)
 }
 const unit = s => s.phase === 'chase' ? 'Seconds' : s.phase === 'final' ? 'Runway' : courseFor(s).unit
 const detail = (s) => tr(flightName(s)) + ' · ' +

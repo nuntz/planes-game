@@ -92,7 +92,7 @@ const symbols = { Clear: 'sun', Breeze: 'breeze', Showers: 'rain', Mist: 'mist',
 function weather(s, sky, contract) {
   const locked = contract?.id ? 'disabled' : ''
   return `<div class="skyChoices">
-    ${locked ? `<p class="lockNote">${icon('lock')}${tr(s.lesson ? 'Flight school' : s.thermal ? 'Thermal climb' : 'Contract weather')} · ${tr(contract.condition)}</p>` : ''}
+    ${locked ? `<p class="lockNote">${icon('lock')}${tr(contract.id === 'tour' ? 'Tour' : s.lesson ? 'Flight school' : s.thermal ? 'Thermal climb' : 'Contract weather')} · ${tr(contract.condition)}</p>` : ''}
     <h2>${tr('Time of day')}</h2>
     <div class="conditions"><div role="group" aria-label="${tr('Time of day')}">
       ${Object.entries(times)
@@ -139,7 +139,7 @@ export function settings(s, save, hasGhost, home = false) {
     ${row('audio', 'Sound', save.audio ? 'on' : 'off', toggle)}
     ${row('vario', 'Audio variometer', save.vario === false ? 'off' : 'on', toggle)}
     ${row('music', 'Music', save.music ? 'on' : 'off', toggle)}
-    ${ringCourse(courseFor(s)) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
+    ${ringCourse(courseFor(s)) ? row('pace', 'Ghost plane', save.pace === 'best' && !hasGhost ? 'gold' : save.pace, [['gold', courseFor(s)?.pacer ? 'Pacer' : 'Gold pace'], ...(hasGhost ? [['best', 'My best']] : []), ['off', 'Off']]) : ''}
     <div class="conditions pitch platform" id="displayOptions" hidden>
       <span>${tr('Display')}</span><div>
         <button id="fullscreen" hidden></button>

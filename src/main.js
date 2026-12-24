@@ -120,7 +120,8 @@ function ownedPlane() {
   if (!s.thermal || unlocked(s.plane, save)) return s.plane
   return unlocked(save.plane, save) ? save.plane : poweredPlane(s.plane)
 }
-if (!save.flight && !save.lesson && s.id >= 6) tourSky(save, s.id)
+if (!save.flight && !save.lesson && s.id >= 6 && courseFor(s)?.hour == null) tourSky(save, s.id)
+if (courseFor(s)?.convoy && !s.attack && save.supplyPath) s.supplyPath = save.supplyPath
 const sky = conditions(save, {}, pinnedSky(s, save))
 let ghost = paceGhost(s.id, s.courseVersion)
 let crash = null,
@@ -250,7 +251,7 @@ function clear() {
 // shortcut returns to the cockpit, while main menu trips return to their row.
 function flightSetup(mode, index) {
   const shortcut = draft?.shortcut ?? (!mainOrigin && !s.done && panel !== 'title')
-  const setup = { ...setupFlight(s, s.thermal ? save : sky), mode, shortcut, pace: save.pace }
+  const setup = { ...setupFlight(s, s.thermal || courseFor(s)?.hour != null ? save : sky), mode, shortcut, pace: save.pace }
   if (mode === 'tour') {
     const next = nextFlight(save.records)
     setup.region = tourPosition(save.records)
@@ -386,18 +387,19 @@ function tourSky(setup, id) {
 }
 function start(id, plane = s.plane, target) {
   if (!target && !openFlight(save.records, id)) return open('tour')
-  if (draft) applySky()
+  if (draft && missions[id].hour == null) applySky()
   if (panel === 'challenges') save.pace = draft.pace
   $('toast').textContent = ''
   // Introduce each weather system on a new route. A restart, challenge
   // or return to a completed route keeps the pilot's chosen forecast.
-  if (!draft && !save.records[id] && id !== s.id && !target) tourSky(save, id)
+  if (missions[id].hour == null && !draft && !save.records[id] && id !== s.id && !target) tourSky(save, id)
   // Unversioned links and retries of old checkpoints keep their original route.
   const courseVersion = panel === 'challenge' ? selection.courseVersion ?? 1
     : !draft && id === s.id ? s.courseVersion ?? 1 : missions[id].courseVersion
   s = launch(id, plane, courseVersion)
   if (target || save.records[id]) s.attack = true
   if (target) s.targetTime = target
+  if (courseFor(s).convoy && !s.attack && save.supplyPath) s.supplyPath = save.supplyPath
   ghost = paceGhost(id, s.courseVersion)
   ready = true
   orbit = 0
@@ -507,12 +509,12 @@ function go() {
 }
 // Keep the source panel mounted, including its scroll position and selection.
 // Closing a replay from the results screen must never start another flight.
-function enterStudio(source) {
+function enterStudio(source, current = false) {
   const recent = source === 'recent'
   const finish = source === 'finish'
   const id = finish ? s.id : Number(source)
   const best = recordsFor(save)[id]
-  const record = finish ? s : replayRecord(best)
+  const record = finish ? s : current ? best : replayRecord(best)
   const clip = recent
     ? recorder.recent()
     : source && ghostClip(finish ? s.trace.frames : loadGhost(id, record), id, record?.splits, record?.courseVersion)
@@ -699,7 +701,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'wheels' && !crash && !panel) return changeWheels()
   if ('photo' in data) return enterStudio()
-  if ('replay' in data) return enterStudio(data.replay)
+  if ('replay' in data) return enterStudio(data.replay, 'current' in data)
   if ('camera' in data) {
     changeCamera()
     b.lastChild.textContent = tr(flightViews[mode])
@@ -1311,13 +1313,24 @@ function frame(t) {
           }
           if (leg !== s.lesson.leg) persist()
         }
+        if (event === 'light' || event === 'drop') {
+          if (event === 'drop') toast(tr('Parcel away'))
+          buzz(45, .12)
+          persist()
+        }
+        const lastDrop = s.drops?.at(-1)
+        if (lastDrop && !s.phase && s.time >= lastDrop.time + lastDrop.duration && !lastDrop.reported) {
+          lastDrop.reported = true
+          toast(tr('Landing error') + ' · ' + Math.round(lastDrop.error) + ' m')
+        }
         if (event === 'figure') {
           toast(tr(s.matches.at(-1) ? 'Matched!' : 'Missed'))
           persist()
         }
         if (event === 'phase') {
           const m = courseFor(s)
-          toast(tr('{region} tower', { region: tr(m.region.name) }) + ' · ' + tr(m.call ?? phaseCall[s.phase]), 5000)
+          const call = s.joining ? 'Turn over the approach light' : m.call ?? phaseCall[s.phase]
+          if (s.phase !== 'cargo') toast(tr('{region} tower', { region: tr(m.region.name) }) + ' · ' + tr(call), 5000)
           persist()
         }
         if (event === 'bounce') {
@@ -1456,7 +1469,7 @@ function frame(t) {
         ? null
         : record && ghost
           ? replayPose(ghost, s.time + s.penalty)
-          : pacePlane(s)
+          : courseFor(s)?.pacer ? null : pacePlane(s)
     const live = !ready && !panel && !crash
     const passes = observe(s, sky, live)
     const guidance = view.render(pose, elapsed, dt, sky, courier.equipped, {

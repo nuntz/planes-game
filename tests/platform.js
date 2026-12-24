@@ -439,3 +439,37 @@ test('a mirror score preserves the old Palm Twist ghost, even after another impr
   save.flight.matches = []
   assert.throws(() => parseBackup(exportBackup(save, storage)))
 })
+
+test('legacy night checkpoints and both Sprint editions survive a backup round trip', () => {
+  const save = pilot(), storage = memory()
+  for (let id = 30; id <= 41; id++) {
+    save.flight = launch(id, 3, 2)
+    save.flight.progress = 1
+    const old = parseBackup(exportBackup(save, storage))
+    assert.deepEqual(old.save.flight, save.flight)
+    assert.equal(old.save.supplyPath, undefined)
+  }
+  for (const id of [31, 40]) for (const courseVersion of [2,3]) {
+    const s = launch(id, 0, courseVersion)
+    recordPose(s)
+    s.time = courseVersion * 60
+    recordPose(s)
+    finishMission(s, save, {time:s.time,model:s.model,courseVersion,stars:2})
+    saveGhost(s, storage)
+  }
+  save.flight = launch(34)
+  const path = save.flight.path
+  path.push(...missions[34].route)
+  save.supplyPath = path
+  const backup = parseBackup(exportBackup(save,storage))
+  const restored = memory()
+  restoreBackup(backup,restored)
+  assert.deepEqual(backup.save.supplyPath,path)
+  for (const id of [31,40]) {
+    const best = backup.save.records[id]
+    assert.equal(loadGhost(id,best,restored).at(-1)[0],18000)
+    assert.equal(loadGhost(id,best.previous,restored).at(-1)[0],12000)
+  }
+  for (const bad of [[], [{}], [{x:0,y:0,z:99000}], Array(513).fill(path[0])])
+    assert.throws(() => parseBackup(exportBackup({...save,supplyPath:bad},storage)))
+})

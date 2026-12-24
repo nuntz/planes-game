@@ -1,3 +1,5 @@
+import { navigationLights } from './navigationLights.js'
+import { wingStation } from './navigation.js'
 import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
 import { demonstration, revealDuration } from './objectives.js'
@@ -90,6 +92,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     traffic = createTraffic(),
     burst = createBurst(scene)
   const weatherEffects = storyWeather(scene)
+  const signals = navigationLights(scene)
   const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
   for (const plane of traffic.all) plane.children[0].material = trafficPaint
   const airTraffic = new T.Group()
@@ -305,7 +308,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const example = m?.figures && !ready && !s.done && !s.spin && !s.arc &&
       Math.abs(s.bank) < .3 && Math.abs(s.pitch) < .2 && s.y > 450 &&
       s.time - s.cueStart >= 1.4 && demonstration(s, m).waiting < 0
-    const cinematic = !studio && !crash && (example || reveal || s.phase === 'farewell')
+    const cinematic = !studio && !crash && (example || reveal || s.phase === 'farewell' || s.phase === 'cargo')
     const inside = view === 'Cockpit' && !crash && !cinematic
     player.canopy.visible = !inside
     const flip = crash?.pose.flipLevel !== undefined
@@ -384,6 +387,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
     scene.userData.volcano(pressure, reducedMotion.matches, t)
     if (s.phase === 'eruption') sky = { ...sky, ash: pressure, mist: reveal ? 0 : sky.mist }
     weatherEffects(s, m, reducedMotion.matches, pressure)
+    const station = signals(s, m, camera, studio)
+    if (m?.hour != null) sky = { ...sky, station, steady: reducedMotion.matches }
     land(camera, t, sky, s.time, trafficTime, passes, s.run)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)
@@ -459,9 +464,9 @@ export function createView(canvas, quality = 'auto', records = {}) {
         if (inbound && !crash && !ready) active.approach = traffic.predict(s, sky, inbound)
       }
     }
-    const guidance = m?.figures || s.phase === 'pass' || m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
+    const guidance = m?.sites || m?.wing || m?.figures || s.phase === 'pass' || m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
     if (guidance && !m.figures && s.phase !== 'regroup' && !cinematic && !studio && !s.done) {
-      const g = target(s)
+      const g = m.wing ? wingStation(s, target(s)).aim : target(s)
       active = { pos: project(g), radius: 26, g, d: dist(s, g) }
     }
     rings.forEach((row, j) => {
