@@ -7,7 +7,14 @@
 .mapColumns { grid-template-columns: 1.4fr 1.09fr 1fr }
 .campaign > div { display: grid; gap: .42em; min-width: 0 }
 .campaign > div > label, .campaign article > label { text-transform: uppercase; letter-spacing: .1em; margin-bottom: .55em; display: block }
-.campaign .sideCards { gap: 1em }
+.campaign .sideCards { gap: .6em }
+.campaign .sideCards label { margin-bottom: .25em; font-size: max(12px, .83em) }
+.sideCards article { padding: .8em 1em }
+.sideCards h2 { font-size: 1.85em }
+.sideCards p { margin: .45em 0; font-size: max(12px, .9em) }
+.campaign .sideCards .scorecard { margin: .6em 0; font-size: max(12px, .82em) }
+.campaign .sideCards .scorecard div { padding: .45em }
+.sideCards button { margin: 0; padding: .55em; min-height: 44px }
 .campaign .scorecard { background: none; padding: 0; gap: .4em; font-size: .82em }
 .campaign .scorecard div { background: #dfedff1a; border-radius: 10px; padding: .85em .65em; flex: 1 }
 .campaign .scorecard strong { font: 850 1.13em 'Figtree Variable' }

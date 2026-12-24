@@ -1,13 +1,13 @@
 import { stars } from './stars.js'
 import { tr, decimal } from './i18n.js'
 import { missions, regions } from './world.js'
-import { fleet } from './planes.js'
+import { fleet, thermalPlane } from './planes.js'
 import { icon } from './hud.js'
 import { conditions } from './weather.js'
-import { modeHeader, modeFooter, skyLabel, inProgress, replaces, progress as rings } from './home.js'
+import { modeHeader, modeFooter, skyLabel, inProgress, replaces, powerNotice, progress as rings } from './home.js'
 import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
-import { flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost } from './racing.js'
+import { thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost } from './racing.js'
 import { chapters, chapterState, chapterFlights, ending, nextFlight, starCount, tourPosition } from './tour.js'
 
 const number = i => String(i + 1).padStart(2, '0')
@@ -40,6 +40,7 @@ export function tourResult(s, save, result) {
     <h1>${tr(complete ? 'Chapter complete' : 'Flight complete')}</h1>
     <div id="showroom"></div><h2>${tr('Unlocked · {plane}', { plane: fleet[s.id + 3].name })}</h2>
     <p>${tr(m.name)} · ${stars(result.stars)} · ${raceTime(result.time)}${s.unranked ? ' · ' + tr('Unranked') : ''}</p>
+    ${powerNotice(fleet[s.id + 3].glider)}
     <button class="primary" data-next>${tr('Next flight')} · ${tr(next.name)} ${icon('arrow')}</button>
     <div class="pair"><button class="secondary" data-panel="tour">${tr('Tour')}</button>
     <button class="secondary" data-attack="${m.id}">${tr('Challenges')}</button></div>
@@ -53,7 +54,7 @@ function option(name, value, action) {
 
 function flightChoices(draft) {
   const plane = fleet[draft.plane]
-  return option('Aircraft', plane.name + ' · ' + tr(plane.type), 'data-panel="hangar"') +
+  return powerNotice(draft.substitute) + option('Aircraft', plane.name + ' · ' + tr(plane.type), 'data-panel="hangar"') +
     option('Sky', skyLabel(conditions(draft)), 'data-panel="flightSky"')
 }
 
@@ -128,7 +129,14 @@ function sideCards(s, save) {
     <p>${tr('Fly close to oncoming planes. Chain near misses to multiply your score.')}</p>
     <div class="scorecard">${stat('Best', (save[flybyKey(save)] ?? 0) + ' pts')}
       ${stat('Longest streak', '×' + (save[flybyKey(save) + 'Streak'] ?? 0))}</div>
-    ${replaces(s)}<button class="primary" data-run>${tr('Start run')} ${icon('arrow')}</button>
+    ${powerNotice(fleet[s.plane].glider)}${replaces(s)}<button class="primary" data-run>${tr('Start run')} ${icon('arrow')}</button>
+  </article>
+  <article>
+    <label>${tr('Score attack')}</label><h2>${tr('Thermal climb')}</h2>
+    <p>${tr('Circle in thermals over {region}. How high can you climb in 3 minutes?', { region: tr('Copper Canyon') })}</p>
+    <div class="scorecard">${stat('Best', (save[thermalKey(save)] ?? 0) + ' m')}
+      ${stat('Glider', fleet[thermalPlane(s.plane, save)].name)}</div>
+    ${replaces(s)}<button class="primary" data-thermal>${tr('Start climb')} ${icon('arrow')}</button>
   </article>
   <article>
     <label>${tr('With friends')}</label><h2>${tr('Challenge link')}</h2>

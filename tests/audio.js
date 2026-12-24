@@ -141,7 +141,7 @@ export default async function audio(page) {
     await reloadFlight(page)
   }
   const { x, y, z } = plungePools[0]
-  await resume({ ...freeFlight(launch(0, 4)), x, y: y + 95, z, heading: Math.PI / 2 })
+  await resume({ ...freeFlight(launch(-1, 4)), x, y: y + 95, z, heading: Math.PI / 2 })
   await page.waitForFunction(() => window.ambient)
   assert.ok((await sample('Glider over falls')).rms > wind.rms * 1.5)
   await page.keyboard.press('Escape')
@@ -149,7 +149,7 @@ export default async function audio(page) {
 
   // A new postcard is one of the few things worth a phrase in the air.
   const pier = landmarks[0]
-  await resume({ ...freeFlight(launch(0, 4)), x: pier.x, y: pier.y, z: pier.z })
+  await resume({ ...freeFlight(launch(-1, 4)), x: pier.x, y: pier.y, z: pier.z })
   await page.waitForFunction(() => /New postcard/.test(document.getElementById('toast').textContent))
   await page.waitForFunction(() => window.music.size === 1)
   assert.ok((await sample('New postcard')).rms > 0.005)

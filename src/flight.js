@@ -16,7 +16,7 @@ import { windExposure, turbulence } from './weather.js'
 import { updateCargo } from './contracts.js'
 import { dispatch } from './deliveries.js'
 import { floatGear, floatHeight, openWater, runwayFinal, waterDrag } from './floats.js'
-import { fleet } from './planes.js'
+import { fleet, poweredPlane, thermalPlane } from './planes.js'
 import { playerGear } from './gear.js'
 import { surfaceContact } from './clearance.js'
 import { checkpoint, modelFor, trackModel, goldSplit, goldTime, silverTime, ringCourse } from './racing.js'
@@ -28,6 +28,7 @@ export { goldTime }
 export const topSpeed = Math.max(...fleet.map((p) => p.topSpeed))
 
 export function launch(id, plane = 0) {
+  if (id >= 0) plane = poweredPlane(plane)
   const mission = missions[id] || missions[0]
   return {
     ...mission.start,
@@ -212,14 +213,24 @@ export function park(s, field) {
     parked: true,
   }
 }
+export function planeRestriction(plane, s, draft) {
+  const glider = fleet[plane].glider
+  if (draft?.mode === 'free') return
+  if (draft || (!s.done && s.id >= 0) || s.run || s.delivery || s.unloading) {
+    if (glider) return 'An engine is required. Fly gliders in Free flight or Thermal climb.'
+    if (!draft && s.delivery && !canCarry(plane, s.delivery)) return 'Heavy cargo exceeds the floatplane payload limit.'
+  } else if (s.thermal && !glider) return 'Thermal climb is for gliders.'
+}
+
 export function canCarry(plane, delivery) {
-  return fleet[plane].frame !== 6 || delivery?.cargo !== 'Heavy'
+  return !fleet[plane].glider && (fleet[plane].frame !== 6 || delivery?.cargo !== 'Heavy')
 }
 
 export function startDelivery(s, account, from, to, selection) {
+  const plane = poweredPlane(s.plane)
   const delivery = dispatch(account, from, to, selection)
-  if (!delivery || !canCarry(s.plane, delivery)) return
-  return { ...park(s, from), delivery, deliveryField: from, field: to }
+  if (!delivery || !canCarry(plane, delivery)) return
+  return { ...park({ ...s, plane }, from), delivery, deliveryField: from, field: to }
 }
 
 // Runways lie along Z. Resolve the wind at wheel contact (wing height
@@ -282,8 +293,10 @@ function checkContact(s, traffic, sky, obstacles, ground, splashLevel) {
   if (ground || obstacle || encounter === 'collision') {
     s.crashes++
     if (traffic) traffic.impact = { ...s, obstacle, splashLevel: ground ? splashLevel : undefined }
-    resetLeg(s)
-    traffic?.reset(s)
+    if (!s.thermal) {
+      resetLeg(s)
+      traffic?.reset(s)
+    }
     return encounter === 'collision' ? 'collision' : 'crash'
   }
   if (encounter === 'nearMiss') {
@@ -398,12 +411,20 @@ function groundRoll(s, input, dt, sky) {
 
 export function advance(s, input, dt, traffic, sky, obstacles) {
   if (s.done) return
+  if (!s.thermal) return stepFlight(s, input, dt, traffic, sky, obstacles)
+  const event = stepFlight(s, input, Math.min(dt, thermalDuration - s.time), traffic, sky, obstacles)
+  s.thermal.gain = Math.max(s.thermal.gain, Math.round(s.y - thermalStart.y))
+  s.done = !!(s.crashes || s.parked || s.time >= thermalDuration - 1e-8)
+  return event
+}
+
+function stepFlight(s, input, dt, traffic, sky, obstacles) {
   const m = missions[s.id],
     p = fleet[s.plane]
   const { steer = 0, lift = 0, boost = false, brake = false } = input
   const heavy = s.delivery?.cargo === 'Heavy'
   if (input.manual !== undefined) s.manual = input.manual
-  if (m || s.run || s.delivery) trackModel(s)
+  if (m || s.run || s.thermal || s.delivery) trackModel(s)
   if (p.frame === 6) floatGear(s, dt)
   const manual = s.manual && !s.afloat
   const departing = manual ? boost && !brake : lift > 0 || boost
@@ -513,7 +534,7 @@ export function advance(s, input, dt, traffic, sky, obstacles) {
   const floats = p.frame === 6
   const approach = floats && (!boost || brake) && initial < 31 && landingStatus(s, sky) === 'water'
   const leader = m?.kind === 3 ? target(s) : undefined
-  s.stick = { steer, lift, boost, brake }
+  s.stick = { steer, lift, boost: p.glider ? false : boost, brake }
   const air = flyStep(s, input, dt, sky, leader, approach, initial)
   // Show only the correction left for the assist if the pilot already
   // points into wind. The captured pose continues smoothly into the flare.
@@ -635,8 +656,31 @@ export function freeFlight(s, field = -1) {
   return next
 }
 export function flybyRun(s) {
-  return { ...launch(-1, s.plane), x: 0, y: 1440, z: 1100, heading: 0, run: true, flybys: [] }
+  return { ...launch(-1, poweredPlane(s.plane)), x: 0, y: 1440, z: 1100, heading: 0, run: true, flybys: [] }
 }
+// Start just south of the circling birds, with room for a right turn.
+export const thermalDuration = 180
+export const flightClock = s => s.thermal
+  ? Math.ceil(thermalDuration - s.time - 1e-8)
+  : s.delivery?.elapsed ?? s.time + s.penalty
+export const thermalStart = { x: -6250, z: 5520, y: 410, heading: 0, speed: 45 }
+export function thermalClimb(s, save) {
+  return { ...launch(-1, thermalPlane(s.plane, save)), ...thermalStart, thermal: { gain: 0 } }
+}
+
+// Old towed attempts cannot finish under glider power. Keep the aircraft
+// and location, but discard the course and any partially completed job.
+export function migrateGliders(save) {
+  const s = save.flight
+  if (save.lesson && fleet[save.lesson.plane].glider) save.lesson.plane = 0
+  if (!s || !fleet[s.plane].glider) return
+  s.boost = false
+  if (s.id >= 0 || s.run || s.delivery || s.unloading) {
+    save.flight = freeFlight(s)
+    if (s.parked || s.takeoff) resetLeg(save.flight)
+  }
+}
+
 export function flyby(s, visited) {
   // A delivery can place a pilot on an unvisited runway. Require a
   // subsequent free-flight pass before awarding its aircraft.
@@ -644,7 +688,7 @@ export function flyby(s, visited) {
     if (runwayIndex(s) === s.deliveryField) return
     delete s.deliveryField
   }
-  if (s.id !== -1 || s.run || s.delivery) return
+  if (s.id !== -1 || s.run || s.thermal || s.delivery) return
   for (const [id, p] of fields.entries()) {
     if (!visited.includes(id) && Math.abs(s.x - p.x) < 74 && Math.abs(s.z - p.z) < 402 && s.y < 110) {
       visited.push(id)
@@ -654,6 +698,7 @@ export function flyby(s, visited) {
   }
 }
 export function runway(s, visited) {
+  if (s.thermal) return
   if (s.delivery?.leg && s.delivery.gate < 2) return s.delivery.leg.markers[s.delivery.gate]
   let id = s.delivery?.to ?? s.field ?? -1
   if (id < 0) {

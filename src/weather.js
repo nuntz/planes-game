@@ -132,6 +132,14 @@ export function daylight(dayTime, out = {}) {
   return out
 }
 
+// A fresh, calm sky puts the same clouds over the canyon on every start.
+// The thermal cycle follows the saved flight clock, including after a pause.
+export function pinnedSky(s, save) {
+  if (s.thermal) return { id: 'thermal', condition: 'Clear', hour: 13, wind: {}, elapsed: s.time }
+  // Keep the approach sky through rollout, even on a saved touchdown.
+  return s.unloading ? (s.lesson?.bill ?? save.courier.last) : s.delivery
+}
+
 // Contracts hold the sun and forecast in place while gusts and clouds
 // keep moving. Free flight resumes with its own untouched weather clocks.
 export function conditions(save, out = {}, job) {
@@ -139,7 +147,7 @@ export function conditions(save, out = {}, job) {
   let { dayTime, weatherTime } = save
   const crosswind = job?.condition === 'Crosswind'
   if (job?.wind) {
-    dayTime = (dayLength * (job.condition === 'Night mail' ? times.Night : times.Day)) / 24
+    dayTime = (dayLength * (job.hour ?? (job.condition === 'Night mail' ? times.Night : times.Day))) / 24
     weatherTime = weatherStart(crosswind ? 'Breeze' : job.condition === 'Squall' ? 'Squall' : 'Clear')
   }
   daylight(dayTime, out)

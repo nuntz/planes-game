@@ -927,6 +927,14 @@ p {
   color: var(--gold);
   font-size: 23px;
 }
+.runResult:has([data-thermal]) .reward button { min-height: 44px }
+@media (max-height: 550px) {
+  .runResult:has([data-thermal]) { padding: 16px }
+  .runResult:has([data-thermal]) header { margin-bottom: 8px }
+  .runResult:has([data-thermal]) h1 { font-size: 30px }
+  .runResult:has([data-thermal]) .runPoints { font-size: 50px }
+  .runResult:has([data-thermal]) :is(h2, p) { margin: 4px 0 }
+}
 .runPasses {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -20,7 +20,7 @@ On later visits, **Continue** is focused first on the title screen. Press **Ente
 
 Use **↑ / ↓**, the D-pad or the left stick to preview a row. Press **Enter** or **A / ×** to choose it. With a mouse, point to preview and click to choose. On touchscreens, tap a row to open it. **Esc**, **B / ○** or the browser’s **Back** button returns to the main menu from a mode screen and to the title from the main menu. From the title, **Back** leaves the game.
 
-**Tour** opens the current chapter of the club’s story, with **Resume flight** first if you’re partway through its next flight. Starting a different flight replaces the saved one, and each mode warns you first. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run and challenge links. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
+**Tour** opens the current chapter of the club’s story, with **Resume flight** first if you’re partway through its next flight. Starting a different flight replaces the saved one, and each mode warns you first. **Courier** opens deliveries and marks a new daily contract. **Challenges** offers time attack, Flyby Run, Thermal climb and challenge links. Choose **Flight school** for a guided delivery or **Free flight** to choose a region, plane and sky. Below the divider, choose **Hangar** to browse planes and liveries, **Pilot** for the logbook, postcards and replays, or **Settings** for preferences and backups. Settings also remains available during a flight.
 
 ### Install, offline play and fullscreen
 
@@ -48,7 +48,7 @@ Use the arrow keys or D-pad to move and **Enter** or **A** to select. **Esc** or
 
 ### Pilot logbook
 
-**Main menu → Pilot** shows solo air time, distance over the ground, touchdowns and regions flown over. It counts missions, free flight, Flyby Run and solo deliveries. Taxiing, guided practice, replays and jumps back to a checkpoint add no distance. Existing saves start with the regions proven by runway unlocks. Earlier flight hours and distances are unknown.
+**Main menu → Pilot** shows solo air time, distance over the ground, touchdowns and regions flown over. It counts missions, free flight, both score attacks and solo deliveries. Taxiing, guided practice, replays and jumps back to a checkpoint add no distance. Existing saves start with the regions proven by runway unlocks. Earlier flight hours and distances are unknown.
 
 Seven achievements track long-term progress. For **Night shift**, land on all nine runways at night. Look for a moon beside each completed runway. For **Steady hands**, deliver fragile cargo in a squall without crashing or damaging it. Collect all 67 planes and 18 postcards to unlock the closing credits. Replay them from your logbook as often as you like.
 
@@ -103,13 +103,13 @@ Start turns earlier than in Assisted. The nose drops as you bank. Pull back gent
 
 In either mode you can stall above the speed shown in the Hangar. That figure assumes level flight with no cargo. A steep bank, a sharp pull-up or a heavy load asks more of the wings. Watch for **Stall risk**, a shudder in the wings and a light vibration on supported controllers. Ease off the climb and roll out of the turn. If the plane stalls, let the nose drop and release the brakes. Give it room to regain speed before pulling up gently.
 
-**Gliders** launch from the runway and fly unpowered in free flight. In Manual, raise the nose slightly to hold 32 m/s (115 km/h) in still air. At that speed, sink rises from 0.9 m/s with wings level to about 2.4 m/s at full bank. In Assisted, the stick returns you to a steady glide. Slow down to climb and speed up to cover ground. On missions, Flyby Run and deliveries, use the boost control for a short rechargeable tow. It also counts at blue rings.
+**Gliders** fly in **Free flight** and **Challenges → Thermal climb**. Use **Boost** to start the runway launch in either flight mode. In Manual, pull up at the rotation cue. Once airborne, the glider has no thrust. In Manual, raise the nose slightly to hold 32 m/s (115 km/h) in still air. At that speed, sink rises from 0.9 m/s with wings level to about 2.4 m/s at full bank. In Assisted, the stick returns you to a steady glide. Slow down to climb and speed up to cover ground.
 
 **Finding lift** is easiest in Clear over sunlit land. Try Copper Canyon or the dunes of Sunset Keys in the early afternoon. Look for dark birds wheeling above the terrain and pale wisps curling up towards a cumulus cloud. Steer into the wisps at your altitude. They trace the strongest lift and keep rising above the birds. Both clues fade when the lift weakens, even if the cloud still looks the same. Expect little lift over water or snow, under heavy cloud cover or in Mist. Thermals fade towards dusk and stop at night. Slopes facing into the wind still give lift. Expect rough air on the far side of a ridge.
 
-**Centring a thermal** gets easier if you listen to the glider’s audio variometer. In free flight, the beeps get higher and faster as the mint vertical speed readout rises. The sound falls quiet near zero. A steady low tone warns of strong sink, which can mean you’re just outside the core. Try a wide circle first and shift it towards the fastest beeps. In wind, look upwind of the birds when you’re below them and move closer to the cloud as you climb. Stronger winds narrow the core and roughen its edges. The sound is on by default. Turn it off under **Settings → Audio variometer**.
+**Centring a thermal** gets easier if you listen to the glider’s audio variometer. In Free flight and Thermal climb, the beeps get higher and faster as the mint vertical speed readout rises. The sound falls quiet near zero. A steady low tone warns of strong sink, which can mean you’re just outside the core. Try a wide circle first and shift it towards the fastest beeps. In wind, look upwind of the birds when you’re below them and move closer to the cloud as you climb. Stronger winds narrow the core and roughen its edges. The sound is on by default. Turn it off under **Settings → Audio variometer**.
 
-**Aerobatics** work in any aircraft. Enter near cruise speed with room overhead. A loop returns you to your original heading. An Immelmann climbs through half a loop and rolls upright on the opposite heading. Both count at pink rings. On touchscreens, hold Boost and tap Roll for a loop, or hold Brake and tap Roll for an Immelmann.
+**Aerobatics** work in any aircraft. Enter near cruise speed with room overhead. A loop returns you to your original heading. An Immelmann climbs through half a loop and rolls upright on the opposite heading. Both count at pink rings. On touchscreens, hold Boost and tap Roll for a loop. In an airborne glider, tap Loop instead. Hold Brake and tap Roll for an Immelmann.
 
 Watch the trailing edges as you fly. Bank right and the right aileron rises, the left drops and the rudder swings right. Pull up to raise the elevators, or brake to lower both flaps. On the Delta and Flying Wing, the outer wing panels combine pitch and roll as elevons.
 
@@ -130,7 +130,7 @@ On an iPad with a hardware keyboard, tap the sky to focus the game and use WASD 
 | V | Freeze the flight and open photo mode |
 | I | Watch the last minute of flight |
 | Alt + mouse drag or swipe the sky on touchscreens | Look around |
-| R | Retry the current leg with a four-second penalty, restart Flyby Run or race again from results |
+| R | Retry the current leg with a four-second penalty, restart either score attack or race again from results |
 | Shift + R | Restart a mission from the first checkpoint with a fresh clock |
 | M / H | Tour / hangar |
 | J | Open or close Postcards during missions and free flight |
@@ -299,7 +299,7 @@ The clock starts when you power up for takeoff and stops on wheel contact at the
 
 Choose **Daily contract** on the deliveries board for the same departure, destination, cargo, path and weather as everyone else. It changes at midnight UTC, independently of progress and **New offers**. The draw uses local routes so every pilot can join. Finish an accepted job after midnight to receive the original fare. Try again to improve your daily time and stars.
 
-Use **Copy challenge link** on a time attack result, a recorded flight in **Challenges**, a daily receipt or the completed daily card. The link carries the course number or UTC day and a time in hundredths of a second. Open the link directly or choose **Challenges → Paste a challenge link**. Friends can fly an older daily route or a flight they haven’t reached yet. Finishing a linked flight earns its plane and counts towards the Tour. The briefing lets them decline before replacing their flight. Beat the displayed time including penalties to win. Matching it is a tie. Everyone can choose their own plane.
+Use **Copy challenge link** on a time attack result, a recorded flight in **Challenges**, a daily receipt or the completed daily card. The link carries the course number or UTC day and a time in hundredths of a second. Open the link directly or choose **Challenges → Paste a challenge link**. Friends can fly an older daily route or a flight they haven’t reached yet. Finishing a linked flight earns its plane and counts towards the Tour. The briefing lets them decline before replacing their flight. Beat the displayed time including penalties to win. Matching it is a tie. Each pilot can choose a powered plane. Daily flights also respect the cargo limits.
 
 No account or score server is involved. Challenges use the local clock and rely on friendly competition. The offline file creates links to the hosted game. If clipboard access is blocked, copy the address from the prompt.
 
@@ -341,7 +341,9 @@ Choose **Browse liveries** on the receipt or **Hangar → Liveries** on an owned
 
 ## Tour and Challenges
 
-The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a plane and sky, then press **Start flight**. Each first finish earns a different aircraft. Choose **Next flight** to fly it on the next leg. The hangar lets you preview locked planes, return to the Tour or switch to an owned plane midair.
+The **Tour** follows nine chapters of six flights each. Press **M**, D-pad left or the HUD **Map** button to open it in flight. Use **↑ / ↓** to browse chapters. Choose a powered plane and sky, then press **Start flight**. Each first finish earns a different aircraft. **Next flight** uses the new aircraft if it has an engine. The hangar lets you preview locked planes, return to the Tour or switch to an eligible plane midair.
+
+Tour flights, time attack, deliveries, Flyby Run and challenge links need an engine. If your current or newly earned aircraft is a glider, Bluebird, the starting twin prop, flies in its place. Flight school always uses Firefly. Older glider attempts in powered events resume in Free flight. Your stars, times and ghosts stay intact.
 
 The story picks up at the first unfinished flight. Older saves keep every plane, star, record and ghost. Flights finished out of order count toward chapter progress and can be replayed in **Challenges**. A chapter’s title and story stay hidden until you finish all earlier chapters. In **Challenges**, choose a region with a finished flight and select a course to race again. Use **← / →** to change regions, **↑ / ↓** to choose a flight and **Enter** or **A / ×** to start. Both modes record times and stars. Starting another flight replaces your current attempt.
 
@@ -360,7 +362,7 @@ Perfect passes refill **10%, 15%, then 20%** of the boost meter on each successi
 
 Each split shows how far ahead (−) or behind (+) you are at that checkpoint. The gold plane flies at three-star pace. Once you set a personal best, a mint ghost flies your recorded route. Use **Ghost** on a ring course in **Challenges** or **Pause → Settings → Ghost plane** to race gold, chase your best or hide the ghost. Recordings stay on this device. Gold splits allow extra time for climbs and turns. Previous-model times appear in Challenges until you finish a fresh run. Your existing stars, streaks and unlocks carry over. Only runs flown entirely on the current model set the new pace or supply a ghost.
 
-**Assisted** and **Manual** have separate best times, streaks and ghosts. The selected mode also determines which delivery, daily and Flyby Run records you see. With the new weather, both modes start a fresh set of race times and ghosts. Challenge links show the mode on the start button and select it when you accept. Changing mode during an attempt makes it unranked. You still earn stars, aircraft and delivery rewards.
+**Assisted** and **Manual** have separate best times, streaks and ghosts. The selected mode also determines which delivery, daily, Flyby Run and Thermal climb records you see. With the new weather, both modes start a fresh set of race times and ghosts. Challenge links show the mode on the start button and select it when you accept. Changing mode during an attempt makes it unranked. You still earn stars, aircraft and delivery rewards.
 
 Chain every ring in a single streak for a **Perfect flight** result in **Challenges**. Your longest streak is saved separately from your fastest time, so you can practice precision without losing your best replay.
 
@@ -399,6 +401,14 @@ Choose **Main menu → Challenges → Start run** to face nine oncoming planes. 
 Each safe pass within 10 m earns 100–200 points based on the closest gap between the two airframes. Hold boost at the closest point for 50 extra points. Consecutive passes multiply the whole award up to **×5**. A miss or collision with a challenger breaks the chain.
 
 The scorecard shows your closest gap, longest streak and each pass. A lightning bolt marks a boost bonus. Your best score stays on this device and travels with exported saves. Choose **Instant replay**, continue into **Free flight** or press **R** or controller **X / □** to try again.
+
+## Thermal climb
+
+Choose **Main menu → Challenges → Thermal climb → Start climb**. You start about 300 m above Copper Canyon at 13:00 in Clear skies. The club uses your selected glider or the first glider you own. If you own none, you can borrow Comet for the event.
+
+Look ahead and a little to the right for circling birds. Slow down and follow them in a gentle turn. Watch the variometer and shift your circle towards the strongest lift. The clock shows the time left and your greatest height gain above the starting altitude, rounded to the nearest metre. Losing height won’t lower your score.
+
+The attempt ends after three minutes, on landing or on a crash. The result shows your score and previous best. Choose **Instant replay** to review your turns or **Fly again** to start a fresh attempt. Assisted and Manual have separate bests, included in exported saves. Switching flight modes mid-attempt makes it unranked.
 
 ## Back up and restore progress
 
@@ -462,6 +472,7 @@ Run `npm run deploy` while signed in to the hosting account to rebuild and publi
 - `node check.mjs landing` tests a mid-mission landing, stop, reload and takeoff. Add `peregrine` to check a 3 m sea pass and a manual runway landing in Peregrine. Add `motion` for side views of the flare, touchdown, rotation and liftoff. Add `inverted` to reverse pitch and check that the setting survives a reload. Add `arrows` to fly with the arrow keys.
 - `node check.mjs obstacles` checks tree and sailboat strikes, crash notices and respawns.
 - `node check.mjs collision` checks Flyby Run, crash recovery and the permanent Sundog unlock in the offline build.
+- `node check.mjs thermal` flies Thermal climb on desktop and phone layouts and checks the loan, lift, saved flight, results and restart.
 - `node check.mjs flyby` checks the approach cue, boost bonus, scorecard, instant replay, restart and saved best score.
 - `node check.mjs keyboard` tests quick taps, held keys, keyboard events without physical key codes and focus after closing menus. Use `node check.mjs ipad keyboard` with Playwright WebKit installed for the iPad profile.
 - After `npm run build` and `npx playwright install chromium`, run `node check.mjs all reward` for offline browser checks. These exercise the HUD, Tour, hangar, flight controls, reload, mobile layout, unlocks and runway launches. The reward check resumes a simulated flight just before the final gate.

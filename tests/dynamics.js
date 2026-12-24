@@ -119,19 +119,15 @@ test('a trimmed glider sinks faster in a tighter circle at the same airspeed', (
   }
 })
 
-test('manual Firefly can still take gold on every course and Comet can tow through Pursuit', () => {
+test('manual Firefly can still take gold on every course', () => {
   for (const m of missions) {
-    for (const plane of m.kind === 3 ? [0, 4] : [0]) {
-      const s = { ...launch(m.id, plane), manual: true }
-      while (!s.done && s.time < goldTime(m)) {
-        const input = control(s)
-        if (m.kind !== 3 && s.charge > 0.64) input.boost = true
-        // In formation, tap the tow only when falling below leader speed.
-        if (plane === 4 && s.near) input.boost = s.speed < 51
-        for (let j = 0; j < 6; j++) advance(s, input, dt)
-      }
-      assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name + ' ' + fleet[plane].name)
+    const s = { ...launch(m.id), manual: true }
+    while (!s.done && s.time < goldTime(m)) {
+      const input = control(s)
+      if (m.kind !== 3 && s.charge > 0.64) input.boost = true
+      for (let j = 0; j < 6; j++) advance(s, input, dt)
     }
+    assert.ok(s.done && score(s).stars === 3 && !s.crashes, m.name)
   }
 })
 
@@ -388,7 +384,26 @@ test('free gliding sinks without thrust and the same drifting, wrapping cloud li
   assert.ok(glideSink(fleet[4].speed) > 2.4 && glideSink(fleet[4].topSpeed) > 3 * glideSink(fleet[4].speed))
   const glide = fly(high(4), 10)
   assert.ok(glide.speed === fleet[4].speed && glide.y < 1300 - 24 && glide.y > 1300 - 28)
-  assert.ok(fly(launch(0, 4), 1, { boost: 1 }).speed > fleet[4].speed)
+})
+
+test('boost launches gliders from the runway but never changes airborne speed or sink', () => {
+  for (const manual of [false, true]) {
+    for (const p of fleet.filter(p => p.glider)) {
+      const ground = park(launch(-1, p.id), 0)
+      fly(ground, 0.5, { manual, boost: 1 })
+      assert.ok(ground.takeoff && ground.speed > 0)
+      while (ground.takeoff && ground.time < 8) advance(ground, { boost: 1, lift: 0.6 }, dt)
+      assert.ok(!ground.takeoff && !ground.parked && !ground.crashes && ground.y > 21)
+      for (const mode of [{}, { id: 0 }, { delivery: { flown: 0 } }, { run: true }, { thermal: { gain: 0 } }]) {
+        const start = { ...high(p.id), manual, ...mode }
+        const glide = fly(structuredClone(start), 3)
+        const held = fly(start, 3, { boost: 1 })
+        assert.ok(!held.boost && held.charge === 1 && held.y < 1300)
+        assert.equal(held.speed, glide.speed)
+        assert.equal(held.y, glide.y)
+      }
+    }
+  }
 })
 
 test('reversing the wind swaps slope lift for rough lee air and a low flare reduces sink', () => {

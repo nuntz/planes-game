@@ -3,7 +3,7 @@ import { canCarry } from './flight.js'
 import { shareButton, verdict } from './challenge.js'
 import { tr, decimal, coins } from './i18n.js'
 import { regions } from './world.js'
-import { fleet } from './planes.js'
+import { fleet, poweredPlane } from './planes.js'
 import { dailyContract, dateLabel, smoke, liveries, livery, nextTier, rank, ranks, contracts, route, tiers } from './deliveries.js'
 import { cargoRules, premiums, routeBest, streakFactor } from './contracts.js'
 import { raceTime } from './racing.js'
@@ -100,7 +100,7 @@ export function board(selection, account, s, icon, chart, warning) {
       ${current
         ? `<button class="primary" data-panel="">${tr('Resume delivery')}</button>
           <button class="secondary" data-cancel-delivery>${tr('Cancel delivery · No payout')}</button>`
-        : !canCarry(plane, offer)
+        : !canCarry(poweredPlane(plane), offer)
         ? `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p><button class="primary" data-panel="hangar">${tr('Hangar')}</button>`
         : `${warning}<button class="primary" data-dispatch>${tr('Deliver to {region}', { region: tr(regions[to].name) })} ${icon('arrow')}</button>`}
       ${!current && offer.day == null && !account.completed ? `<button class="secondary learn" data-panel="school">${icon('plane')} ${tr('Try a guided delivery')}</button>` : ''}

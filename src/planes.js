@@ -91,6 +91,18 @@ fleet.push({
   boost: 9,
 })
 
+export function unlocked(id, save) {
+  if (id === flybyPrize) return save.nearMisses >= flybyGoal
+  return id < 3 || (id >= 57 ? save.visited.includes(id - 57) : !!save.records[id - 3])
+}
+
+// Bluebird and Comet are the starter twin and the first Tour glider.
+export const poweredPlane = id => fleet[id].glider ? 2 : id
+export function thermalPlane(id, save) {
+  if (fleet[id].glider && unlocked(id, save)) return id
+  return fleet.find(p => p.glider && unlocked(p.id, save))?.id ?? 4
+}
+
 export function fleetSize(save) {
   return 3 + Object.keys(save.records).length + save.visited.length + Number(save.nearMisses >= flybyGoal)
 }

@@ -63,7 +63,7 @@ export default async function weather(page, shot) {
   await choose('Sunset', 'Clear')
   await check('evening')
   // Watch a front pass while flying toward a runway at night.
-  const flight = { ...freeFlight(launch(0, 4)), ...fields[0], z: fields[0].z + 565, y: 83, heading: 0 }
+  const flight = { ...freeFlight(launch(-1, 4)), ...fields[0], z: fields[0].z + 565, y: 83, heading: 0 }
   await page.addInitScript(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), {
     key,
     state: { flight, skyVersion: 2, dayTime: dayLength - 0.55, weatherTime: weatherLength - 8.5, audio: false },

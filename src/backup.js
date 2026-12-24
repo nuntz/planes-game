@@ -8,6 +8,7 @@ import { defaults } from './controls.js'
 import { dayLength, forecast, weatherLength, skyVersion } from './weather.js'
 import { modelFor, ghostKey, loadGhost, ringCourse, validFrames } from './racing.js'
 import { services, closePass } from './traffic.js'
+import { thermalDuration, thermalStart } from './flight.js'
 import { lanes } from './flyby.js'
 
 export const storageKey = 'planes.airclub.v1'
@@ -116,6 +117,11 @@ function checkFlight(s, lesson) {
     if (value != null) check(Number.isFinite(value) && value >= 0 && value <= 1)
   if (s.rollStart != null) check(Number.isFinite(s.rollStart) && s.rollStart <= s.time)
   if (s.centers != null) check(ringCourse(m) && unique(s.centers, (i) => count(i) && i < s.progress))
+  if (s.thermal != null) {
+    check(object(s.thermal) && count(s.thermal.gain) && s.thermal.gain <= 2450 - thermalStart.y)
+    check(s.id === -1 && fleet[s.plane].glider && s.time < thermalDuration)
+    check(!lesson && !s.run && !s.delivery && !s.unloading && !s.parked && !s.takeoff && !s.crashes)
+  }
   if (s.flybys != null) {
     check(s.run && Array.isArray(s.flybys) && s.flybys.length <= lanes.length)
     for (const p of s.flybys) {
@@ -169,6 +175,8 @@ export function parseBackup(text) {
   check(format === 'planes.airclub' && version === 1 && object(save) && object(ghosts))
   check(index(save.plane, fleet) && object(save.records) && count(save.nearMisses))
   if (save.tourIntros !== undefined) check(unique(save.tourIntros, id => index(id, fields)))
+  if (save.thermalBest !== undefined) check(count(save.thermalBest))
+  if (save.manualThermalBest !== undefined) check(count(save.manualThermalBest))
   if (save.flybyBestStreak !== undefined) check(count(save.flybyBestStreak))
   if (save.manualFlybyBestStreak !== undefined) check(count(save.manualFlybyBestStreak))
   if (save.manualFlybyBest != null) check(count(save.manualFlybyBest))

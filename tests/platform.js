@@ -4,11 +4,11 @@ import { adaptiveQuality } from '../src/quality.js'
 import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/backup.js'
 import { dayLength, forecast, weatherLength } from '../src/weather.js'
 import { defaults } from '../src/controls.js'
-import { advance, launch, flybyRun, freeFlight, startDelivery } from '../src/flight.js'
+import { advance, launch, flybyRun, freeFlight, startDelivery, thermalClimb, migrateGliders } from '../src/flight.js'
 import { startLesson } from '../src/school.js'
 import { contracts, dailyContract, applySmoke } from '../src/deliveries.js'
 import { pilotLog } from '../src/logbook.js'
-import { finishMission, timingRecord, modelFor, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
+import { finishMission, thermalKey, timingRecord, modelFor, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
 import { services } from '../src/traffic.js'
 import { timetable } from '../src/itinerary.js'
 import { missions } from '../src/world.js'
@@ -270,5 +270,59 @@ test('previous weather models import with their stars but cannot set the pace', 
     const records = manual ? restored.manualRecords : restored.records
     assert.equal(loadGhost(0, records[0], { getItem: () => assert.fail() }), undefined)
     assert.equal(records[0].stars, 2)
+  }
+})
+
+test('Thermal climb checkpoints and separate bests survive backup, restore and reload', () => {
+  const save = pilot()
+  save.flight = thermalClimb(save.flight, save)
+  save.flight.y += 42
+  advance(save.flight, {}, 1 / 60)
+  save[thermalKey({ manual: true })] = 155
+  save[thermalKey({ manual: false })] = 245
+  const storage = memory()
+  const read = () => parseBackup(exportBackup(save, storage))
+  restoreBackup(read(), storage)
+  const restored = JSON.parse(storage.getItem(storageKey))
+  migrateGliders(restored)
+  assert.equal(restored.manualThermalBest, 155)
+  assert.equal(restored.thermalBest, 245)
+  assert.deepEqual(restored.flight, JSON.parse(JSON.stringify(save.flight)))
+  assert.equal(restored.flight.thermal.gain, 42)
+  for (const key of ['manualThermalBest', 'thermalBest']) {
+    save[key] = -1
+    assert.throws(read)
+    delete save[key]
+  }
+  save.flight.thermal.gain = 0.5
+  assert.throws(read)
+  save.flight.thermal.gain = 1
+  save.flight.plane = 0
+  assert.throws(read)
+})
+
+test('old glider checkpoints become free flights without losing records, ghosts or the lesson', () => {
+  const save = pilot(), storage = memory()
+  const race = { ...launch(0), plane: 4, boost: true }
+  recordPose(race)
+  race.time = 60
+  recordPose(race)
+  saveGhost(race, storage)
+  save.records[1] = { stars: 2 }
+  const job = dailyContract(20000)
+  const delivery = startDelivery(launch(0), save.courier, job.from, job.to, job)
+  for (const flight of [race, { ...race, attack: true, targetTime: 6000 }, flybyRun(race), delivery]) {
+    save.flight = { ...flight, plane: 4 }
+    const data = parseBackup(exportBackup(save, storage))
+    const target = memory()
+    restoreBackup(data, target)
+    const restored = JSON.parse(target.getItem(storageKey))
+    migrateGliders(restored)
+    assert.equal(restored.flight.id, -1)
+    assert.equal(restored.flight.plane, 4)
+    assert.ok(!restored.flight.run && !restored.flight.delivery && !restored.flight.boost)
+    assert.deepEqual(restored.records, save.records)
+    assert.deepEqual(restored.lesson, JSON.parse(JSON.stringify(save.lesson)))
+    assert.deepEqual(loadGhost(0, restored.records[0], target), race.trace.frames)
   }
 })

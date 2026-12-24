@@ -1,7 +1,8 @@
 import { tr, language, languageNames } from './i18n.js'
 import { fleet } from './planes.js'
 import { missions, regions, regionAt } from './world.js'
-import { times, weatherPresets, conditions } from './weather.js'
+import { times, weatherPresets, conditions, pinnedSky } from './weather.js'
+import { flightClock } from './flight.js'
 import { ringCourse } from './racing.js'
 import { icon, fmt } from './hud.js'
 import { flightName, hints, skyLabel } from './home.js'
@@ -53,18 +54,18 @@ function flight(s, sky, camera, input) {
   const mission = missions[s.id]
   const job = s.delivery
   const region = job ? regions[job.to] : regionAt(s.x, s.z)
-  const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : ''
+  const progress = mission ? Math.floor(s.progress) + ' / ' + mission.goal : s.thermal ? s.thermal.gain + ' m' : ''
   const retry = s.lesson
     ? `<button data-lesson>${tr('Restart lesson')}</button><button data-leave>${tr('Leave lesson')}</button>`
     : mission
       ? `<button data-retry>${tr('Retry leg · +4 s')}</button><button data-launch="${s.id}">${tr('Restart flight')}</button>`
-      : `<button data-retry>${tr(s.run ? 'Restart run' : job?.id ? 'Recover · +4 s' : 'Recover')}</button>`
+      : `<button data-retry>${tr(s.run || s.thermal ? 'Restart run' : job?.id ? 'Recover · +4 s' : 'Recover')}</button>`
   const row = (key, label, value) => `<button class="item" data-section="${key}">${tr(label)}
     <small>${value}</small>${icon('chevron')}</button>`
   const device = devices.find(([key]) => key === input) ?? devices[0]
-  const hint = mission?.description ?? (s.lesson ? 'Takeoff & landing' : job?.cargo ?? (s.run ? 'Near misses' : 'Free flight'))
+  const hint = mission?.description ?? (s.lesson ? 'Takeoff & landing' : job?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Free flight'))
   return `<header><div><label>${tr(region.name)}${mission ? ' · ' + tr(mission.type) : ''}</label>
-    <h1>${tr('Paused')}</h1></div><b>${fmt(job?.elapsed ?? s.time + s.penalty)}</b></header>
+    <h1>${tr('Paused')}</h1></div><b>${fmt(flightClock(s))}</b></header>
     <div class="currentFlight">
       <div class="flightArt"><div id="aircraft" aria-hidden="true"></div>
         <div><h2>${tr(flightName(s))}</h2><small>${fleet[s.plane].name} · ${tr(hint)}</small></div><b>${progress}</b>
@@ -89,7 +90,7 @@ const symbols = { Clear: 'sun', Breeze: 'breeze', Showers: 'rain', Mist: 'mist',
 function weather(s, sky, contract) {
   const locked = contract?.id ? 'disabled' : ''
   return `<div class="skyChoices">
-    ${locked ? `<p class="lockNote">${icon('lock')}${tr('Contract weather')} · ${tr(contract.condition)}</p>` : ''}
+    ${locked ? `<p class="lockNote">${icon('lock')}${tr(s.thermal ? 'Thermal climb' : 'Contract weather')} · ${tr(contract.condition)}</p>` : ''}
     <h2>${tr('Time of day')}</h2>
     <div class="conditions"><div role="group" aria-label="${tr('Time of day')}">
       ${Object.entries(times)
@@ -161,7 +162,7 @@ export function settings(s, save, hasGhost, home = false) {
   </div>`
 }
 
-function bindings(pairs) {
+function bindingList(pairs) {
   return (
     '<div class="keys">' +
     pairs.map(([key, name]) => `<span><kbd>${tr(key)}</kbd>${tr(name)}</span>`).join('') +
@@ -178,6 +179,8 @@ const mouseBindings = [
   ['Release', 'Level out'],
 ]
 function tuning(s, save, device) {
+  const gliding = fleet[s.plane].glider && !s.parked && !s.takeoff
+  const bindings = pairs => bindingList(pairs.filter(([, label]) => !gliding || label !== 'Boost'))
   const settings = save.controls
   const option = (key, title, choices) => `<div class="conditions pitch">
     <span>${tr(title)}</span><div role="group" aria-label="${tr(title)}">
@@ -210,19 +213,21 @@ function tuning(s, save, device) {
         ['I', 'Instant replay'],
         [
           'R',
-          s.lesson ? 'Restart lesson' : s.run ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s',
+          s.lesson ? 'Restart lesson' : s.run || s.thermal ? 'Restart run' : s.id === -1 ? 'Recover' : 'Retry leg +4s',
         ],
         ...(s.lesson
           ? []
           : [
               ...(missions[s.id] ? [['Shift + R', 'Restart flight']] : []),
               ['M / H', 'Tour · Hangar'],
-              ...(s.run ? [] : [['J', 'Postcards']]),
+              ...(s.run || s.thermal ? [] : [['J', 'Postcards']]),
             ]),
         ['F', 'Sound'],
         ['P / Esc', 'Pause · Resume'],
       ])}
       ${language === 'fr' ? '<p>Sur clavier AZERTY, utilisez ZQSD pour piloter, A et E pour les tonneaux et la virgule pour la carte.</p>' : ''}`
+    if (device === 'touch' && gliding)
+      return `<p>${tr('Drag the stick to steer. Tap Loop or hold Brake and tap Roll for an Immelmann.')}</p>`
     if (device === 'touch')
       return `<p>${tr('Drag the stick to steer and climb. Use the buttons on the right to brake, boost and roll.')}</p>
       <p>${tr('Hold Boost and tap Roll for a loop. Hold Brake and tap Roll for an Immelmann.')}</p>
@@ -274,10 +279,10 @@ function tuning(s, save, device) {
         ['R3', 'Immelmann'],
         ['A / ×', 'Fly · Select'],
         ['B / ○', 'Back'],
-        ['X / □', 'Retry leg'],
+        ['X / □', s.thermal || s.run ? 'Restart run' : 'Retry leg'],
         ['Y / △', 'Camera'],
         ['← / →', 'Tour · Hangar'],
-        ['↑', 'Postcards'],
+        ...(s.run || s.thermal ? [] : [['↑', 'Postcards']]),
         ['↓', 'Floatplane wheels (Manual)'],
         ['Menu', 'Pause · Resume'],
         ['D-pad', 'Move focus'],
@@ -288,7 +293,7 @@ function tuning(s, save, device) {
 }
 
 export function pauseMenu(s, save, active, device, hasGhost, camera = 'Chase') {
-  const contract = s.delivery ?? (s.unloading ? (s.lesson?.bill ?? save.courier.last) : null)
+  const contract = pinnedSky(s, save)
   const sky = conditions(save, {}, contract)
   const lost = `<p id="padLost" role="status" hidden>${tr('Controller disconnected. Reconnect it or resume with another input.')}</p>`
   if (active === 'flight') return lost + flight(s, sky, camera, device)

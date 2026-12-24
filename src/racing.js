@@ -9,6 +9,7 @@ export const ringCourse = (m) => m && m.kind !== 1 && m.kind !== 3
 export const flightModel = 8
 export const modelFor = (manual) => manual ? flightModel : 7
 export const recordsFor = (save) => save.manual ? save.manualRecords ?? {} : save.records
+export const thermalKey = save => save.manual ? 'manualThermalBest' : 'thermalBest'
 export const flybyKey = (save) => save.manual ? 'manualFlybyBest' : 'flybyBest'
 
 // Use the mode actually flown on each tick, including after a reload. A

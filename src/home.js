@@ -6,8 +6,8 @@ import { nextFlight, starCount } from './tour.js'
 import { flybyKey } from './racing.js'
 import { exploring, postcards } from './explore.js'
 import { lessonOffer } from './school.js'
-import { launch } from './flight.js'
-import { conditions, dayLength } from './weather.js'
+import { launch, flightClock } from './flight.js'
+import { conditions, dayLength, pinnedSky } from './weather.js'
 import { brand, icon, fmt } from './hud.js'
 
 // The third column introduces each mode, on screen and to screen readers.
@@ -15,7 +15,7 @@ const entries = [
   ['continue', 'Continue'],
   ['tour', 'Tour', 'Follow the club’s story through nine chapters. Earn a plane on each flight.'],
   ['deliveries', 'Courier', 'Carry cargo between islands for coins and promotions.'],
-  ['challenges', 'Challenges', 'Race your finished flights, beat a friend’s time or start a Flyby Run.'],
+  ['challenges', 'Challenges', 'Race a friend or try Flyby Run and Thermal climb.'],
   ['school', 'Flight school', 'You fly takeoff and landing. Your instructor keeps you lined up and waits for your inputs.'],
   ['free', 'Free flight', 'Choose your starting point, plane and sky.'],
   ['hangar', 'Hangar', 'Compare aircraft and choose your paint and wing trails.'],
@@ -25,7 +25,7 @@ const entries = [
 
 export function flightName(s) {
   return s.lesson ? 'Flight school' : s.unloading ? 'Delivered' : s.delivery ? 'Delivery'
-    : s.run ? 'Flyby Run' : missions[s.id]?.name ?? 'Free flight'
+    : s.thermal ? 'Thermal climb' : s.run ? 'Flyby Run' : missions[s.id]?.name ?? 'Free flight'
 }
 
 function locationLine(s) {
@@ -36,6 +36,8 @@ function locationLine(s) {
 // Free flight has nothing to lose, and a finished flight is already recorded.
 export const inProgress = (s) => !s.done && !exploring(s) && (s.time > 0 || !!s.delivery)
 export const replaces = (s) => inProgress(s) ? `<p class="replaces">${tr('Starting replaces your current flight.')}</p>` : ''
+export const powerNotice = substitute => substitute
+  ? `<p class="minor">${tr('Gliders have no engine. You’ll fly Bluebird.')}</p>` : ''
 export const progress = (s) => Math.floor(s.progress) + ' / ' + missions[s.id].goal
 const detail = (s) => tr(flightName(s)) + ' · ' +
   (missions[s.id] ? tr(missions[s.id].unit) + ' ' + progress(s) : locationLine(s))
@@ -103,14 +105,14 @@ export function summary(key, s, save) {
   const planes = ['Planes', fleetSize(save) + ' / ' + fleet.length]
   const flights = ['Flights', Object.keys(records).length + ' / ' + missions.length]
   const mission = missions[s.id]
-  const sky = conditions(save, {}, s.delivery ?? (s.unloading && (s.lesson?.bill ?? courier.last)))
+  const sky = conditions(save, {}, pinnedSky(s, save))
   const next = nextFlight(records)
   const about = tr(entries.find(([id]) => id === key)[2] ?? '')
   const pages = {
     continue: [flightName(s), locationLine(s) + ' · ' + plane[1],
-      tr(mission?.description ?? (s.lesson ? 'Takeoff & landing' : s.delivery?.cargo ?? (s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
+      tr(mission?.description ?? (s.lesson ? 'Takeoff & landing' : s.delivery?.cargo ?? (s.thermal ? 'Circle with the birds to climb.' : s.run ? 'Near misses' : 'Follow the turquoise diamonds to collect postcards.'))),
       [mission ? [mission.unit, progress(s)] : plane,
-        ['Time', fmt(s.delivery?.elapsed ?? s.time + s.penalty)], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
+        ['Time', fmt(flightClock(s))], ['Sky', skyLabel(sky)]], s.lesson ? 'Resume lesson' : 'Resume flight'],
     tour: ['Tour', about,
       next ? tr(next.region.name) + ' · ' + tr(next.name) : tr('Tour complete'),
       [flights, ['Regions', regions.length], planes], 'Tour'],
@@ -121,7 +123,7 @@ export function summary(key, s, save) {
     school: ['Flight school', about, '',
       [['Aircraft', fleet[0].name], ['Distance', decimal(lessonOffer.distance / 1000, 1) + ' km'], ['Par', fmt(lessonOffer.par)]], 'Flight school'],
     free: ['Free flight', about, tr('Follow the turquoise diamonds to collect postcards.'),
-      [runways, cards, ['Weather', tr(sky.name)]], 'Set up flight'],
+      [runways, cards, ['Weather', tr(s.thermal ? conditions(save).name : sky.name)]], 'Set up flight'],
     hangar: ['Hangar', about, '',
       [plane, planes, ['Liveries', courier.owned.length + ' / ' + liveries.length]], 'Hangar'],
     logbook: ['Pilot', about, '',

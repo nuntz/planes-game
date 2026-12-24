@@ -21,6 +21,9 @@ import { setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby 
 import { cleared, flybyScore } from './flyby.js'
 import {
   launch,
+  thermalClimb,
+  migrateGliders,
+  planeRestriction,
   park,
   canCarry,
   toggleWheels,
@@ -33,19 +36,19 @@ import {
   score,
   pacePlane,
 } from './flight.js'
-import { fleet, fleetSize, flybyGoal } from './planes.js'
+import { fleet, poweredPlane, unlocked, fleetSize, flybyGoal } from './planes.js'
 import { clamp, missions, regions, regionAt } from './world.js'
 import { createView } from './view.js'
-import { menu, unlocked } from './menus.js'
+import { menu } from './menus.js'
 import { audioMode, motor, wake, sound, tyreSound, impactSound, gateSound, unlockSound } from './audio.js'
-import { recordPose, replayPose, saveGhost, loadGhost, finishMission, recordsFor, flybyKey, timingRecord } from './racing.js'
+import { recordPose, replayPose, saveGhost, loadGhost, finishMission, recordsFor, flybyKey, thermalKey, timingRecord } from './racing.js'
 import { buttons, controllers, defaults, focusMenu, vibrate } from './controls.js'
 import { flightMouse } from './mouse.js'
 import { keyName, flightKeys } from './keyboard.js'
 import { explore, exploring, postcards } from './explore.js'
 import {
   dayLength, weatherLength, weatherStart, missionWeather, skyVersion, times,
-  tickWeather, conditions, migrateSky, selectWeather, weatherVibration,
+  tickWeather, conditions, pinnedSky, migrateSky, selectWeather, weatherVibration,
 } from './weather.js'
 import { storageKey } from './backup.js'
 import { platform } from './platform.js'
@@ -105,12 +108,16 @@ const notifications = []
 const settings = (save.controls = { ...defaults, ...save.controls })
 const view = createView($('world'), save.quality)
 $('loading').stage('rendering')
+migrateGliders(save)
 const firstUnfinished = () => nextFlight(save.records)?.id ?? 0
 let s = save.lesson || save.flight || launch(firstUnfinished(), save.plane)
 s.manual = !s.lesson && save.manual
-// Keep the approach sky through rollout, even on a saved touchdown.
-const contractSky = () => (s.unloading ? (s.lesson?.bill ?? courier.last) : s.delivery)
-const sky = conditions(save, {}, contractSky())
+// A loan ends whenever the pilot leaves Thermal climb.
+function ownedPlane() {
+  if (!s.thermal || unlocked(s.plane, save)) return s.plane
+  return unlocked(save.plane, save) ? save.plane : poweredPlane(s.plane)
+}
+const sky = conditions(save, {}, pinnedSky(s, save))
 let ghost = loadGhost(s.id, recordsFor(save)[s.id])
 let crash = null,
   ready = !s.unloading && !s.lesson,
@@ -174,7 +181,7 @@ function persist() {
     // While browsing from a paused lesson, keep both checkpoints intact.
     if (!mainOrigin) delete save.lesson
     save.flight = s.done ? null : s
-    save.plane = s.plane
+    save.plane = ownedPlane()
   }
   try {
     localStorage.setItem(storageKey, JSON.stringify(save))
@@ -215,7 +222,7 @@ function setSound(toggle = false) {
   }
 }
 setSound()
-if (!s.lesson && !s.run && !s.time && !s.explore) {
+if (!s.lesson && !s.run && !s.thermal && !s.time && !s.explore) {
   explore(s, save, sky)
   persist()
 }
@@ -237,7 +244,7 @@ function clear() {
 // shortcut returns to the cockpit, while main menu trips return to their row.
 function flightSetup(mode, index) {
   const shortcut = draft?.shortcut ?? (!mainOrigin && !s.done && panel !== 'title')
-  const setup = { ...setupFlight(s, sky), mode, shortcut, pace: save.pace }
+  const setup = { ...setupFlight(s, s.thermal ? save : sky), mode, shortcut, pace: save.pace }
   if (mode === 'tour') {
     const next = nextFlight(save.records)
     setup.region = tourPosition(save.records)
@@ -247,6 +254,11 @@ function flightSetup(mode, index) {
   } else if (mode === 'challenges') {
     const id = index ?? (save.records[s.id] ? s.id : undefined)
     selectRace(setup, save.records, missions[id]?.region.id ?? raceRegions(save.records)[0]?.id ?? 0, id)
+  }
+  if (mode === 'free') setup.plane = ownedPlane()
+  else {
+    setup.substitute = !!fleet[setup.plane].glider
+    setup.plane = poweredPlane(setup.plane)
   }
   return setup
 }
@@ -305,7 +317,7 @@ function open(name, index) {
     ready = true
   }
   s.manual = !s.lesson && save.manual
-  conditions(save, sky, contractSky())
+  conditions(save, sky, pinnedSky(s, save))
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
   panel = name
@@ -370,7 +382,7 @@ function start(id, plane = s.plane, target) {
   open('')
 }
 function dispatchJob(offer, target) {
-  if (!canCarry(s.plane, offer)) return open('deliveries', offer)
+  if (!canCarry(poweredPlane(s.plane), offer)) return open('deliveries', offer)
   const flight = startDelivery(s, courier, offer.from, offer.to, offer)
   if (!flight) return
   if (flight.delivery.day === today()) courier.playedDay = flight.delivery.day
@@ -382,8 +394,9 @@ function dispatchJob(offer, target) {
   $('toast').textContent = ''
   open('')
 }
-function startRun() {
-  s = flybyRun(s)
+function startRun(thermal = false) {
+  s = thermal ? thermalClimb(s, save) : flybyRun(s)
+  ghost = null
   ready = true
   orbit = 0
   open('')
@@ -391,17 +404,20 @@ function startRun() {
 }
 
 function finishRun() {
-  const result = flybyScore(s.flybys)
-  result.flybys = s.flybys
-  result.previous = save[flybyKey(save)] ?? 0
+  const key = s.thermal ? thermalKey(save) : flybyKey(save)
+  const result = s.thermal
+    ? { thermal: true, plane: s.plane, points: s.thermal.gain, end: s.crashes ? 'Crash' : s.parked ? 'Landing' : 'Time up' }
+    : { ...flybyScore(s.flybys), flybys: s.flybys }
+  result.previous = save[key] ?? 0
   result.replay = recorder.recent()?.duration
   result.unranked = s.unranked
   if (!s.unranked) {
-    const key = flybyKey(save)
     save[key] = Math.max(result.previous, result.points)
-    save[key + 'Streak'] = Math.max(save[key + 'Streak'] ?? 0, result.longest)
+    if (s.run) save[key + 'Streak'] = Math.max(save[key + 'Streak'] ?? 0, result.longest)
   }
-  s = freeFlight(s)
+  const recover = s.thermal && (s.crashes || s.parked)
+  s = freeFlight({ ...s, plane: ownedPlane() })
+  if (recover) resetLeg(s)
   ready = true
   if (!save.music) beep([523, 659, 784, 1047])
   buzz(100, 0.22)
@@ -409,7 +425,7 @@ function finishRun() {
 }
 
 function raceAgain() {
-  if (panel === 'runResult') startRun()
+  if (panel === 'runResult') startRun(selection.thermal)
   else if (panel === 'complete') start(s.id, s.plane, s.targetTime)
 }
 function beginLesson() {
@@ -433,7 +449,7 @@ function endLesson() {
 function retry() {
   if (s.unloading) return
   if (s.lesson) return beginLesson()
-  if (s.run) return startRun()
+  if (s.run || s.thermal) return startRun(!!s.thermal)
   $('toast').textContent = ''
   crash = null
   resetLeg(s)
@@ -549,7 +565,7 @@ function chooseSky(target, data) {
   if ('weather' in data) selectWeather(target, Number(data.weather) * weatherLength)
 }
 
-function startFree(field, runway, plane = s.plane) {
+function startFree(field, runway, plane = ownedPlane()) {
   const source = plane === s.plane ? s : { ...s, plane, gear: undefined }
   s = runway ? park(source, field) : freeFlight(source, field)
   open('')
@@ -717,7 +733,7 @@ document.addEventListener('click', (e) => {
     } else if ('pace' in data) save.pace = data.pace
     else if ('climb' in data) save.climbKey = data.climb
     else {
-      if (contractSky()?.id) return
+      if (pinnedSky(s, save)?.id) return
       chooseSky(save, data)
       conditions(save, sky)
     }
@@ -778,11 +794,11 @@ document.addEventListener('click', (e) => {
   if ('select' in data) open('hangar', +data.select)
   if ('launch' in data) return start(+data.launch, draft?.plane ?? s.plane, draft ? undefined : s.targetTime)
   if ('retry' in data || b.id === 'recover') retry()
-  if ('run' in data) startRun()
+  if ('run' in data || 'thermal' in data) return startRun('thermal' in data)
   if ('free' in data) return startFree(+data.free, false)
   if ('plane' in data && unlocked(+data.plane, save)) {
+    if (planeRestriction(+data.plane, s, draft)) return
     if (!draft || draft.mode === 'free') {
-      if (!canCarry(+data.plane, s.delivery)) return
       if (s.afloat && fleet[+data.plane].frame !== 6) {
         toast(tr('Take off before switching to a land plane'))
         return
@@ -791,13 +807,15 @@ document.addEventListener('click', (e) => {
     if (draft) {
       if (draft.plane !== +data.plane) draft.changed = true
       draft.plane = +data.plane
+      draft.substitute = false
       return open(draft.mode)
     }
     if (s.plane !== +data.plane) {
       delete s.gear
       s.plane = +data.plane
       const p = fleet[s.plane]
-      s.speed = !s.time && !s.parked ? p.speed : Math.min(s.speed, p.topSpeed)
+      if (p.glider) s.boost = s.failed = false
+      s.speed = !s.time && !s.parked && !s.thermal ? p.speed : Math.min(s.speed, p.topSpeed)
     }
     open('')
     toast(tr('Now flying · {plane}', { plane: fleet[s.plane].name }))
@@ -929,7 +947,7 @@ addEventListener(
     }
     if (k === 'KeyM' && panel === 'tour' && draft.shortcut) return open('')
     if (panel === 'main' || mainOrigin || panel === 'ending') return
-    if (k === 'KeyJ' && !s.run && !s.done) {
+    if (k === 'KeyJ' && !s.run && !s.thermal && !s.done) {
       open(panel === 'album' ? '' : 'album')
       return
     }
@@ -1110,7 +1128,7 @@ function pollController(t) {
   if (crash) return
   if (pressed & buttons.left) return open('tour')
   if (pressed & buttons.right) return open('hangar')
-  if (pressed & buttons.up && !s.run) return open('album')
+  if (pressed & buttons.up && !s.run && !s.thermal) return open('album')
   if (pressed & buttons.retry && (!ready || s.time)) return retry()
   if (pressed & buttons.camera) changeCamera()
   if (pressed & buttons.down) changeWheels()
@@ -1140,7 +1158,7 @@ function input(dt) {
   const brake = held('Space') || +mouse.output.brake || gamepad?.brake || 0
   const roll = held('KeyE') - held('KeyQ') || gamepad?.roll || 0
   const combo = device === 'touch' && roll
-  const loop = held('KeyK') || (combo && boost)
+  const loop = held('KeyK') || (combo && boost && !fleet[s.plane].glider)
   const immelmann = held('KeyU') || (combo && brake)
   taps.clear()
   const { steer, lift } = keys.step(dt, save.climbKey)
@@ -1209,7 +1227,7 @@ function frame(t) {
           persist()
         }
         if (!command) break
-        tickWeather(save, step, sky, contractSky())
+        tickWeather(save, step, sky, pinnedSky(s, save))
         // Reserve the training corridor. Other pilots remain visible.
         const { x, y, z } = s
         const event = advance(s, command, step, s.lesson ? null : view.traffic, sky, view.obstacles)
@@ -1261,11 +1279,15 @@ function frame(t) {
           } else if (!scored) {
             beep([784, 1047])
             toast(
-              tr('Near miss · +50% boost') +
+              tr(fleet[s.plane].glider ? 'Near miss' : 'Near miss · +50% boost') +
                 (n < flybyGoal ? ' · ' + tr('{progress} for Sundog', { progress: n + '/' + flybyGoal }) : ''),
             )
           }
           persist()
+        }
+        if (s.thermal && s.done) {
+          finishRun()
+          break
         }
         if (event === 'landed') persist()
         if (event === 'touchdown') {
@@ -1333,7 +1355,7 @@ function frame(t) {
               ? 'Album complete'
               : found.fresh
                 ? 'New postcard'
-                : 'Boost full'
+                : fleet[s.plane].glider ? 'Postcards' : 'Boost full'
           toast(tr(title) + ' · ' + tr(found.card.name))
           if (exploring(s))
             $('album').animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 500 })

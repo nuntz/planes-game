@@ -219,10 +219,6 @@ function attitude(s, p, steer, lift, dt, sky, air, clearance) {
   return load
 }
 
-export function canTow(s) {
-  return s.id >= 0 || !!s.delivery || !!s.run
-}
-
 // Manual drag per unit mass is k(q + b n²/q), with q = (V/Vcruise)².
 // Set normal thrust to clean 1 g drag at cruise. Peak excess power
 // occurs at 3q² - (1+b)q - b = 0. Scale that peak to the Hangar climb.
@@ -237,18 +233,15 @@ function manualAcceleration(s, p, boost, brake, load, draft) {
   // wing cannot keep pulling g, even with the stick held fully back.
   const n = Math.min(load, (s.speed / p.stall) ** 2)
   const wake = 1 - 0.6 * draft
-  // Preserve formation matching only alongside the leader. A glider
-  // can shed excess speed, but still needs a tow to catch up.
   const matching = s.near && !s.stalled && !s.boost && !brake
   const match = Math.max(51, 1.15 * p.stall / Math.sqrt(verticalLift(s.bank)))
   const correction = 0.65 * (match - s.speed)
   if (!p.climb) {
     // Steady gliding drag is already paid for by the sink polar.
-    const tow = s.boost ? boost * p.acceleration : 0
     const braking = brake * clamp(1.8 * (p.stall + 7 - s.speed), -32, 0)
     const pullDrag = 0.18 * Math.max(0, n ** 2 - 1 / verticalLift(s.bank) ** 2) / q
     const trim = matching ? Math.min(0, correction) : 0
-    return tow + braking + trim - wake * pullDrag - 1.6 * s.separation
+    return braking + trim - wake * pullDrag - 1.6 * s.separation
   }
   const k = gravity * p.climb / (p.speed * peak)
   const normal = k * polar(1)
@@ -279,7 +272,7 @@ export function assistedTrim(s, p) {
 }
 
 function power(s, p, boost, brake, dt) {
-  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed && (p.climb > 0 || canTow(s))
+  s.boost = !!boost && !brake && s.charge > 0.002 && !s.failed && p.climb > 0
   if (!boost) s.failed = false
   s.charge = clamp(s.charge + dt * (s.boost ? -boost / p.boost : 0.102))
   if (s.charge < 0.003) s.failed = true
@@ -307,7 +300,7 @@ export function flyStep(s, input, dt, sky, lead, alighting = false, clearance = 
   else load = attitude(s, p, steer, lift, dt, sky, air, clearance)
   if (alighting && !arc) s.pitch = Math.max(s.pitch, -0.12 - 0.046 * Math.max(0, clearance - 2))
   const cushion = clamp((16 - clearance) / 14)
-  const gliding = !p.climb && !s.boost
+  const gliding = !p.climb
   const sink = gliding ? glideSink(s.speed, s.manual ? s.bank : 0) * (1 - 0.45 * cushion) : 0
   const draft = slipstream(s, lead)
   s.drafting = draft > 0.15

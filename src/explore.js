@@ -67,7 +67,7 @@ export const visitors = [
 ].map(([id, name, hint, when]) => ({ id, name, hint, when }))
 const villageEvents = new Set(['balloons', 'kites', 'blimp', 'lanterns', 'fireworks'])
 export const postcards = [...landmarks, ...visitors]
-export const exploring = (s) => s.id === -1 && !s.run && !s.delivery
+export const exploring = (s) => s.id === -1 && !s.run && !s.thermal && !s.delivery
 
 // The seed and active sightings travel with the flight. Opening a menu,
 // reloading or resuming from a save cannot reroll a sighting.
@@ -260,7 +260,7 @@ function place(s, mission, outbound, id, sky, rng) {
 }
 
 export function explore(s, save, sky) {
-  if (s.run) return
+  if (s.run || s.thermal) return
   const log = (s.explore ??= {
     seed: Math.floor(Math.random() * 4294967296),
     next: 0,

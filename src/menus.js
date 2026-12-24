@@ -5,7 +5,7 @@ import { credits, logbook } from './logbookUI.js'
 import { achievements, collected } from './logbook.js'
 import { tr, decimal, coins } from './i18n.js'
 import * as T from 'three'
-import { fleet, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
+import { fleet, unlocked, fleetSize, flybyPrize, flybyGoal, airplane, stationaryPropellers } from './planes.js'
 import { valleys, volcano } from './watersheds.js'
 import { board, courierProgress, receipt, paintShop, smokeShop } from './courierMenus.js'
 import { briefing, graduation } from './schoolUI.js'
@@ -14,17 +14,14 @@ import { regions, missions, fields } from './world.js'
 import { exploring, landmarks, visitors, postcards } from './explore.js'
 import { postcard } from './sights.js'
 import { freePanel, refreshSetup } from './freeFlightUI.js'
-import { titleScreen, mainMenu, modeHeader, modeFooter, replaces } from './home.js'
+import { titleScreen, mainMenu, modeHeader, modeFooter, replaces, powerNotice } from './home.js'
 import { pauseMenu, settings } from './pause.js'
-import { canCarry, score, goldTime } from './flight.js'
+import { flightClock, planeRestriction, score, goldTime } from './flight.js'
 import { minSink } from './dynamics.js'
 import { raceTime, ringCourse, loadGhost, recordsFor } from './racing.js'
 import { $, atlas, icon, fmt } from './hud.js'
 
-export function unlocked(id, save) {
-  if (id === flybyPrize) return save.nearMisses >= flybyGoal
-  return id < 3 || (id >= 57 ? save.visited.includes(id - 57) : !!save.records[id - 3])
-}
+export { unlocked } from './planes.js'
 let preview
 function showPlane(id, finish, still = false) {
   if (!preview) {
@@ -214,7 +211,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   else if (panel === 'main') html = mainMenu(s, save, selection)
   else if (panel === 'settings') html = head('Settings', '') + settings(s, save, hasGhost, true)
   else if (panel === 'challenge') {
-    html = head('Challenge', 'Azure Air Club') + challengeBriefing(selection)
+    html = head('Challenge', 'Azure Air Club') + powerNotice(fleet[s.plane].glider) + challengeBriefing(selection)
   } else if (panel === 'logbook') {
     const goals = achievements(save)
     html = head('Logbook', '★ ' + goals.filter((a) => a.earned).length + ' / ' + goals.length) +
@@ -246,7 +243,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
     html = head('First landing', coins(wallet.coins)) + graduation(selection, wallet, icon)
   } else if (panel === 'deliveries') {
     html = modeHeader(save, 'Courier', courierProgress(wallet), fromMain) +
-      board(selection, wallet, s, icon, regionChart(selection, s.delivery), replaces(s)) + modeFooter(panel, !fromMain)
+      board(selection, wallet, s, icon, regionChart(selection, s.delivery), powerNotice(fleet[s.plane].glider) + replaces(s)) + modeFooter(panel, !fromMain)
   } else if (panel === 'delivered') {
     html = head('Delivered', coins(wallet.coins)) + receipt(wallet)
   } else if (panel === 'trails') {
@@ -303,11 +300,11 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       own = unlocked(a.id, save),
       secret = a.id >= 57
     const path = secret ? regions[a.id - 57] : missions[a.id - 3]
+    const restriction = planeRestriction(a.id, s, draft)
     let action
-    if (draft?.mode === 'free' && s.afloat && a.frame !== 6)
+    if (own && restriction) action = ''
+    else if (draft?.mode === 'free' && s.afloat && a.frame !== 6)
       action = `<p>${tr('Take off before switching to a land plane')}</p>`
-    else if (own && (!draft || draft.mode === 'free') && !canCarry(a.id, s.delivery))
-      action = `<p>${tr('Heavy cargo exceeds the floatplane payload limit.')}</p>`
     else if (own)
       action = `<button class="primary" data-plane="${a.id}">${draft ? tr('Select') : tr('Fly {plane}', { plane: a.name })} ${icon('plane')}</button>`
     else if (a.id === flybyPrize)
@@ -328,14 +325,30 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       <div>${tr('Stall')}<b>${Math.round(a.stall * 3.6)} km/h</b></div>
       <div>${tr(a.climb ? 'Climb' : 'Min. sink')}<b>${a.climb || decimal(minSink, 1)} m/s</b></div>
       <div>${tr('Roll')}<b>${decimal(a.rollTime, 2)} s</b></div>
-      <div>${tr(a.climb ? 'Boost' : 'Race tow')}<b>${a.boost} s</b></div>
+      ${a.glider ? '' : `<div>${tr('Boost')}<b>${a.boost} s</b></div>`}
     </div>
+    ${restriction && (own || a.glider) ? `<p>${tr(restriction)}</p>` : ''}
     ${action}
     ${own && !draft ? `<div class="pair"><button class="secondary" data-paint="${a.id}">${tr('Liveries')} · ${tr(livery(wallet.equipped).name)}</button>
       <button class="secondary" data-panel="trails">${tr('Wing trails')}</button></div>` : ''}
    </div>
-   <div id="fleet">${planes.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>${p.id === (draft?.plane ?? s.plane) ? icon('check') : unlocked(p.id, save) ? '' : icon('lock')}</button>`).join('')}</div>
+   <div id="fleet">${planes.map((p) => `<button data-select="${p.id}" class="item ${a === p ? 'selected' : ''}"><i style="color:${p.paint}">${icon('plane')}</i><span>${p.name}<small>${tr(p.type)}</small></span>${p.id === (draft?.plane ?? s.plane) ? icon('check') : !unlocked(p.id, save) || planeRestriction(p.id, s, draft) ? icon('lock') : ''}</button>`).join('')}</div>
    </div>`
+  } else if (panel === 'runResult' && selection.thermal) {
+    const { plane, points, previous, end, unranked, replay } = selection
+    const note = unranked ? 'Unranked' : points > previous ? 'New best' : ''
+    html = head('Thermal climb', fleet[plane].name) + `
+      <div class="reward">
+        <label>${tr(end)} · ${tr('Height gained')}</label>
+        <div class="runPoints"><strong>${points} <small>m</small></strong></div>
+        ${note ? `<h2>${tr(note)}</h2>` : ''}
+        <p>${tr('Previous best')} · ${previous} m</p>
+        <button class="primary" data-thermal>${icon('roll')}${tr('Fly again')}</button>
+        <div class="pair">
+          ${replay ? `<button class="secondary" data-replay="recent">${icon('film')}${tr('Instant replay')}</button>` : ''}
+          <button class="secondary" data-panel="challenges">${tr('Challenges')}</button>
+        </div>
+      </div>`
   } else if (panel === 'runResult') {
     const { points, previous, flybys, count, closest, longest, replay } = selection
     const note = selection.unranked ? tr('Unranked') : points > previous
@@ -405,7 +418,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   } else {
     const active = panel === 'tuning' ? panel : selection
     html =
-      (active === 'flight' ? '' : head('Paused', fmt(s.delivery?.elapsed ?? s.time + s.penalty))) +
+      (active === 'flight' ? '' : head('Paused', fmt(flightClock(s)))) +
       pauseMenu(s, save, active, active === 'flight' ? device : selection, hasGhost, camera)
   }
   const scroll = $('fleet')?.scrollTop

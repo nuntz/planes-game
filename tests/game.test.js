@@ -20,6 +20,7 @@ import './flightEffects.js'
 import './controls.js'
 import './dynamics.js'
 import './soaring.js'
+import './thermal.js'
 import './pause.js'
 import './input.js'
 import './racing.js'
@@ -184,7 +185,7 @@ test('campaign duration, including a conservative lower bound for a perfect run'
   console.log('Conservative flight time at boost speed:', Math.floor(min), 'seconds')
   assert.ok(min > 3600)
 })
-test('complete all 54 flights on digital controls, switching to each earned aircraft', () => {
+test('complete all 54 flights on digital controls, requesting each earned aircraft', () => {
   const save = { records: {}, visited: [] }
   let time = 0,
     plane = 0
@@ -200,8 +201,12 @@ test('complete all 54 flights on digital controls, switching to each earned airc
   assert.equal(Object.keys(save.records).length, 54)
   assert.ok(time > 3600)
 })
-test('every airframe handles every course with analog controls', () => {
-  for (let id = 0; id < 13; id++) for (const m of missions) fly(launch(m.id, id))
+test('every powered airframe handles every course and Bluebird flies for gliders', () => {
+  for (let id = 0; id < 13; id++) for (const m of missions) {
+    const s = launch(m.id, id)
+    assert.equal(s.plane, fleet[id].glider ? 2 : id)
+    fly(s)
+  }
 })
 test('fleet and region rewards are distinct and renderable', () => {
   assert.equal(new Set(fleet.map((p) => p.name)).size, 67)

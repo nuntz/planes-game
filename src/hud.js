@@ -1,10 +1,9 @@
 import { missionWeather, windExposure } from './weather.js'
-import { canTow } from './dynamics.js'
 import { lessonProgress } from './school.js'
 import { lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
 import { fleet, fleetSize, flybyGoal } from './planes.js'
-import { goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
+import { flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
 import {
   missions,
   regions,
@@ -135,7 +134,7 @@ export function setupHUD() {
  </div>
  <div id="controls" class="glass"></div>
  <div id="mouseStick" hidden><i></i></div>
- <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-i18n data-key="Space" class="glass">${icon('brake')}Brake</button><button data-i18n data-key="KeyE" class="glass">${icon('roll')}Roll</button><button data-i18n data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
+ <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-i18n data-key="Space" class="glass">${icon('brake')}Brake</button><button data-i18n data-key="KeyE" class="glass">${icon('roll')}Roll</button><button id="thrust" data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
  <div id="marker"><b><span id="ringSymbol"></span><span id="markerText"></span></b><i></i></div>
  <button id="launch" class="glass" data-go hidden><i></i><span></span></button>
  <div id="split" hidden><strong></strong><span id="refill" hidden>${icon('boost')}<span></span></span><b></b></div>
@@ -449,11 +448,12 @@ const shortcuts = {
 }
 let controlsMode
 let bindingsUntil = 0
-function showBindings(mode) {
-  if (language + mode === controlsMode) return
-  controlsMode = language + mode
+function showBindings(mode, gliding) {
+  if (language + mode + gliding === controlsMode) return
+  controlsMode = language + mode + gliding
   bindingsUntil = performance.now() + 5000
   $('controls').innerHTML = shortcuts[mode]
+    .filter(([, label]) => !gliding || label !== 'Boost')
     .map(([key, label]) => `<span><kbd>${tr(key)}</kbd> ${tr(label)}</span>`)
     .join('')
 }
@@ -465,7 +465,8 @@ function flightHint(s, m, g, climb, mode, sky) {
     const action = mode === 'keyboard' ? tr('Press {key}', { key: climb }) : climb || tr('Push up')
     return tr('{action} or boost to take off', { action })
   }
-  if (fleet[s.plane].propulsion === 'glider' && !canTow(s)) {
+  if (s.thermal) return tr('Circle with the birds to climb.')
+  if (fleet[s.plane].glider) {
     if (sky.night > 0.5) return tr('No thermals at night · Find lift on windward slopes')
     if (sky.name === 'Squall') return tr('Beware of downdraughts under rain clouds')
     if (sky.name === 'Mist') return tr('Weak thermals in mist · Try windward slopes')
@@ -590,7 +591,9 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     wheels.title = tr('Wheels up for water, down for runways')
   }
   schoolHUD(s, mode, save, ready)
-  showBindings(mode === 'touch' ? 'keyboard' : mode)
+  const glider = !!fleet[s.plane].glider
+  const gliding = glider && !s.parked && !s.takeoff
+  showBindings(mode === 'touch' ? 'keyboard' : mode, gliding)
   const launch = $('launch')
   launch.hidden = !ready || !!crash || s.parked || s.done || !!$('toast').textContent
   if (!launch.hidden)
@@ -616,6 +619,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     climb,
     s.id,
     s.run,
+    !!s.thermal,
     s.flybys?.length,
     !!s.lesson,
     s.delivery?.to,
@@ -636,9 +640,13 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   ].join('/')
   if (old !== key) {
     old = key
-    $('objective').dataset.panel = s.lesson ? 'pause' : s.delivery ? 'deliveries' : 'tour'
+    const thrust = $('thrust')
+    thrust.dataset.key = gliding ? 'KeyK' : 'ShiftLeft'
+    thrust.innerHTML = gliding ? icon('loop') + tr('Loop') : icon('boost') + tr('Boost')
+    $('objective').dataset.panel = s.lesson ? 'pause' : s.thermal ? 'challenges' : s.delivery ? 'deliveries' : 'tour'
     let title = m?.name || 'Free flight'
     if (s.run) title = 'Flyby Run'
+    if (s.thermal) title = 'Thermal climb'
     if (s.parked) title = s.afloat ? 'On water' : 'On runway'
     if (s.delivery) title = s.parked && !s.lesson ? regions[s.delivery.to].name : 'Delivery'
     if (flaring) title = 'Landing'
@@ -654,7 +662,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
             : save.nearMisses + ' / ' + flybyGoal
           : m
             ? Math.floor(s.progress) + ' / ' + m.goal
-            : save.visited.length + ' / 9'
+            : s.thermal ? '' : save.visited.length + ' / 9'
     $('hint').textContent = s.lesson
       ? tr('Sunset Keys') + ' → ' + tr('Lavender Cape')
       : flaring
@@ -681,7 +689,6 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   setText($('location'), tr(regionAt(s.x, s.z).name))
   setText($('speed'), String(Math.round(s.speed * 3.6)))
   setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
-  const glider = fleet[s.plane].propulsion === 'glider'
   const vario = $('vario')
   vario.hidden = s.parked || s.takeoff || (!glider && !s.drafting && !(s.manual && s.y < 90))
   if (!vario.hidden) {
@@ -689,13 +696,13 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     vario.classList.toggle('rising', rate > 0 || s.drafting)
     setText(vario, s.drafting ? tr('Drafting') : (rate > 0 ? '+' : '') + decimal(rate, 1) + ' m/s')
   }
-  $('power').hidden = glider && !canTow(s) && !s.parked && !s.takeoff
+  $('power').hidden = gliding
   $('fuel').style.transform = 'scaleX(' + s.charge + ')'
   $('release').hidden = !s.failed || ready || s.parked || s.takeoff || !!crash
   $('controls').classList.toggle('away', s.time > 8 && !ready && performance.now() > bindingsUntil)
   const job = s.delivery
   $('smoothness').hidden = job?.cargo !== 'Fragile'
-  $('clock').hidden = !s.run && (ready || (!m && !job?.id))
+  $('clock').hidden = !s.run && !s.thermal && (ready || (!m && !job?.id))
   $('clock').classList.toggle('late', !!job?.id && job.elapsed > job.par)
   if (job?.id) {
     const clock = $('clock')
@@ -718,6 +725,12 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
   } else {
     $('hint').classList.remove('above')
     setText($('cargo'), '')
+  }
+  if (s.thermal) {
+    const clock = $('clock')
+    setText(clock.firstChild, fmt(flightClock(s)))
+    setText(clock.lastChild, tr('Height gained') + ' · ' + s.thermal.gain + ' m')
+    clock.classList.remove('personal')
   }
   if (m) {
     const clock = $('clock')

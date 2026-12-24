@@ -4,7 +4,7 @@ import { build } from './builds.js'
 import { fleet } from './planes.js'
 import { topSpeed } from './flight.js'
 import { varioTone } from './vario.js'
-import { assistedTrim, canTow } from './dynamics.js'
+import { assistedTrim } from './dynamics.js'
 import { createMixer } from './mixer.js'
 
 let enabled = true,
@@ -317,7 +317,7 @@ export function motor(s, audible, sky, scene, call, audioVario) {
   wind.gain.setTargetAtTime(0.25 + s.speed / 95 + rush + roll * 0.85, t, 0.09)
   rain.gain.setTargetAtTime(sky.rain * 0.21 + (s.cell || 0) ** 3 * 0.68, t, 0.09)
 
-  const cue = audioVario && propulsion === 'glider' && !canTow(s) && !s.parked && !s.takeoff
+  const cue = audioVario && propulsion === 'glider' && !s.parked && !s.takeoff
     ? varioTone(s.verticalSpeed || 0)
     : null
   vario.level.setTargetAtTime(cue ? 0.19 : 0, t, 0.01)

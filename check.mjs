@@ -14,7 +14,7 @@ try {
   const p = await b.newPage(
     ipad
       ? devices['iPad Pro 11 landscape']
-      : { locale: french ? 'fr-CA' : 'en-US', viewport: { width: 1440, height: 900 }, hasTouch: ['touch', 'menus', 'free', 'tour'].some(mode => process.argv.includes(mode)) },
+      : { locale: french ? 'fr-CA' : 'en-US', viewport: { width: 1440, height: 900 }, hasTouch: ['touch', 'menus', 'free', 'tour', 'thermal'].some(mode => process.argv.includes(mode)) },
   )
   // Software rendering on a hosted runner can take seconds per full-size frame.
   if (process.env.GITHUB_ACTIONS) p.setDefaultTimeout(90000)
@@ -76,6 +76,7 @@ async function checks(p, url) {
   if (process.argv.includes('menus')) return (await import('./tests/menus-browser.js')).default(p, url)
   if (process.argv.includes('free')) return (await import('./tests/free-browser.js')).default(p)
   if (process.argv.includes('tour')) return (await import('./tests/tour-browser.js')).default(p)
+  if (process.argv.includes('thermal')) return (await import('./tests/thermal-browser.js')).default(p)
   const localShots = delivery || french || process.argv.includes('clouds')
   if (localShots) {
     const { mkdir } = await import('node:fs/promises')
