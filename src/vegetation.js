@@ -11,11 +11,11 @@ export const bladeZone = 15
 // Check the nearest point on the tile, leaving room for the next streaming
 // check and for plants scattered past the edge. Retain loaded tiles a bit
 // longer so a turn near the boundary doesn't rebuild the same forest.
-export function needsDetail(x, z, i, j, size, loaded) {
+export function needsDetail(x, z, i, j, size, loaded, range = forestRange) {
   const dx = Math.max(0, Math.abs(x - (i + 0.5) * size) - size / 2)
   const dz = Math.max(0, Math.abs(z - (j + 0.5) * size) - size / 2)
   const margin = loaded ? 320 : streamStep + 30
-  return dx * dx + dz * dz < (forestRange + margin) ** 2
+  return dx * dx + dz * dz < (Math.min(range, forestRange) + margin) ** 2
 }
 
 const pose = new T.Matrix4()

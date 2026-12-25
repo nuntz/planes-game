@@ -13,7 +13,7 @@ export const chapters = [
   ],
   [
     "Trade winds",
-    "The club has sent you east to fly with the dune pilots. The breeze is picking up just in time for your race against their champion.",
+    "The club has sent you east to fly with the dune pilots. Their champion is ready, and the breeze is picking up for your race.",
     "Stay low over the dunes. Look for the red sails of The Scarlet Gull.",
     "The dune pilots are circling. Round them up.",
     "Roll twice, then take a breather.",
@@ -23,7 +23,7 @@ export const chapters = [
   ],
   [
     "Under the canopy",
-    "When the rain hides the jungle, the squadron flies by ear. Listen for their radio signals and watch the bearing.",
+    "You’ve come to the jungle to learn how the squadron flies by ear in the rain. Listen for their radio signals and watch the bearing.",
     "Follow Kingfisher River upstream. Keep below the treetops.",
     "Follow the bearing. Faster pings mean you’re close.",
     "Roll above the treetops.",
@@ -34,7 +34,7 @@ export const chapters = [
   [
     "The stranger's wingtip",
     "The silver plane is back over the lagoon. Nobody at the club knows the pilot, and nobody has kept up for long.",
-    "The silver plane is over the lagoon again. If you see it, stay close and see where it leads.",
+    "Stay close to the silver plane and see where it leads.",
     "Skirt the outer reef.",
     "Copy the silver pilot’s rolls and loops. Let them go first.",
     "Into the clouds! Look for the white trail.",
@@ -53,7 +53,7 @@ export const chapters = [
   ],
   [
     "Relief flights",
-    "The islands need supplies, and the club is counting on you to fly them through the fog. You’ll have a route of your own.",
+    "Ash has cut off the islands, so the club is counting on you to fly supplies through the fog. You’ll have a route of your own.",
     "Stay level below 125 m. The parcels release automatically.",
     "The keepers will point the way. Follow their beams.",
     "The crews are at sea. Aim for the decks.",
@@ -63,7 +63,7 @@ export const chapters = [
   ],
   [
     "Night shift",
-    "The longest crossings come after dark. Watch for lights on the ice and flares over Polar Sound.",
+    "The night crew needs supplies too, so watch for lights on the ice and flares over Polar Sound. The longest crossings come after dark.",
     "The lights will come on as you approach. We’re counting on you.",
     "Drop supplies on the night shift.",
     "Head north. The ice arch is your way through.",
@@ -73,8 +73,8 @@ export const chapters = [
   ],
   [
     "Rebuilding the show",
-    "The club wants its airshow back, and you’re invited to fly in it. First, get the pilots together for rehearsal in the Alpine Peaks.",
-    "The show is back on, and your name is on the programme. Don't be late.",
+    "The club’s airshow is back, and you’re invited to fly. Gather the pilots for rehearsal in the Alpine Peaks.",
+    "Circle in the lift and climb to Highwind Castle. Don’t be late.",
     "Gather the champion in gold, the jungle squadron and the scout in copper.",
     "Roll, loop, Immelmann. Keep the wings level between figures.",
     "Start at the castle and dive toward the lake.",

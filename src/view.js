@@ -407,7 +407,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       for (const shot of shots.slice(shots.indexOf(intro.shot))) {
         for (let i = 0; i <= 8; i++) {
           openingCamera(camera, player, gear, pose, shotPose(shot, i / 8, pose))
-          pathAhead.push(camera.position.clone())
+          pathAhead.push({ ...camera.position, rainFront: shot.rainFront })
         }
       }
     }
@@ -657,7 +657,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     sampleFrame,
     primeOpening(frame) {
       openingCamera(camera, null, null, null, frame)
-      land.prime(camera.position)
+      land.prime(camera.position, frame.shot.rainFront)
     },
     prepareTerrain: land.work,
     reducedMotion,

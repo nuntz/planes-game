@@ -888,6 +888,7 @@ export function landscape(scene, boats) {
   const turbines = windTurbines(scene)
   const tiles = new Map()
   const lastStream = new T.Vector2(Infinity, Infinity)
+  let lastFront
   const queue = tileQueue(tile)
   const heading = new T.Vector3()
   function getTile(i, j, near) {
@@ -899,15 +900,18 @@ export function landscape(scene, boats) {
     }
     return tiles.get(key)
   }
-  // Every tile in view of a point, with the detail it needs from there.
-  function tilesAround(x, z, loaded = tiles) {
+  // Beyond the rain front even the highest terrain is fully obscured
+  // (see aerialDepth). Keep the distant mesh there and let plan queue
+  // the detailed tiles for the cut back to the clear launch sky.
+  function tilesAround(x, z, loaded = tiles, rainFront) {
+    const range = rainFront && Math.max(...rainFront) / .76
     const cx = Math.floor(x / L),
       cz = Math.floor(z / L)
     const list = []
     for (let i = cx - 5; i <= cx + 5; i++)
       for (let j = cz - 5; j <= cz + 5; j++) {
         if (Math.hypot(i - cx, j - cz) > 5.75) continue
-        list.push([i, j, needsDetail(x, z, i, j, L, loaded.has(i + '/' + j + '/true'))])
+        list.push([i, j, needsDetail(x, z, i, j, L, loaded.has(i + '/' + j + '/true'), range)])
       }
     return list
   }
@@ -927,7 +931,9 @@ export function landscape(scene, boats) {
   }
   // The first lens can be a whole island away from the menu. Start
   // those tiles in camera order while the chapter title covers the world.
-  update.prime = ({ x, z }) => queue.expect(tilesAround(x, z).filter(place => !tiles.has(place.join('/'))))
+  update.prime = ({ x, z }, rainFront) => {
+    queue.expect(tilesAround(x, z, tiles, rainFront).filter(place => !tiles.has(place.join('/'))))
+  }
   update.work = budget => {
     queue.work(budget)
     return queue.pending
@@ -937,9 +943,9 @@ export function landscape(scene, boats) {
   update.plan = (path, first) => {
     let loaded = tiles
     const wanted = []
-    for (const { x, z } of path) {
+    for (const { x, z, rainFront } of path) {
       const next = new Set()
-      for (const place of tilesAround(x, z, loaded)) {
+      for (const place of tilesAround(x, z, loaded, rainFront)) {
         const key = place.join('/')
         if (!loaded.has(key)) wanted.push(place)
         next.add(key)
@@ -1009,7 +1015,10 @@ export function landscape(scene, boats) {
       if (b.visible) b.update(weather, trafficTime)
     })
     forestCenter.value.set(x, z)
-    const moved = lastStream.distanceTo(forestCenter.value)
+    const front = intro?.shot.rainFront
+    // A cut can clear the rain without crossing a streaming boundary.
+    const moved = front === lastFront ? lastStream.distanceTo(forestCenter.value) : Infinity
+    lastFront = front
     if (moved < streamStep) return queue.work(tileBudget)
     // After a respawn there is no course yet. Go by where the camera points.
     const jumped = moved > 4 * streamStep
@@ -1018,7 +1027,7 @@ export function landscape(scene, boats) {
       : heading.set(x - lastStream.x, 0, z - lastStream.y).divideScalar(moved)
     lastStream.copy(forestCenter.value)
     const keep = new Set()
-    for (const [i, j, near] of tilesAround(x, z)) {
+    for (const [i, j, near] of tilesAround(x, z, tiles, front)) {
       keep.add(i + '/' + j + '/' + near)
       const tile = getTile(i, j, near)
       if (near) for (const part of tile.children) if (part.isInstancedMesh) trimForest(part, x, z)

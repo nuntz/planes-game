@@ -111,18 +111,27 @@ test('Tour scenes have translated captions and one fixed pose per reduced-motion
   }
 })
 
-test('the Emerald Reach scene stays locked and tells only the opening paragraph', () => {
+test('captions follow the two-sentence openings in shot order across all three languages', () => {
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    for (const chapter of [1, 2, 5, 6, 7]) {
+      const captions = openings[chapter].map(shot => text(shot.caption)).join(' ')
+      const paragraph = text(chapters[chapter][1])
+      assert.equal(paragraph.split('. ').length, 2)
+      assert.ok([' ', ', '].some(join => captions.replace('… …', join) === paragraph), paragraph)
+    }
+    assert.match(text(openings[1][1].caption), /champion|campeón/i)
+    assert.match(text(openings[7][0].caption), /invit/i)
+  }
+})
+
+test('the Emerald Reach scene stays locked until the last Sunset Keys flight', () => {
   const records = Object.fromEntries(missions.slice(0, 11).map(m => [m.id, { stars: 1 }]))
   const panel = () => tourPanel(launch(11), { records }, { region: 2, mode: 'tour', plane: 0, dayTime: 360, weatherTime: 0 })
   assert.doesNotMatch(panel(), /data-watch|Under the canopy|squadron/)
   records[11] = { stars: 1 }
   assert.match(panel(), /data-watch/)
   assert.ok(!panel().includes(closings[2]))
-  for (const lang of [null, fr, es]) {
-    const text = key => lang ? lang[key] : key
-    const captions = openings[2].map(shot => text(shot.caption)).join(' ')
-    assert.equal(captions.replace('… …', ', '), text(chapters[2][1]))
-  }
 })
 
 test('the squadron uses ordinary radio contacts even on a replay after the finale', () => {
@@ -221,18 +230,13 @@ test('only the distant sunset shot places smoke, even when replayed after the fi
   }
 })
 
-test('Mist Isles keeps the replay locked and the captions within the opening paragraph', () => {
+test('Mist Isles keeps the replay locked until the final Copper Canyon flight', () => {
   const records = Object.fromEntries(missions.slice(0, 29).map(m => [m.id, { stars: 1 }]))
   const panel = () => tourPanel(launch(29), { records }, { region: 5, mode: 'tour', plane: 0, dayTime: 400, weatherTime: 0 })
   assert.doesNotMatch(panel(), /data-watch|Relief flights|supplies|Fog Cutter/i)
   records[29] = { stars: 1 }
   assert.match(panel(), /data-watch/)
   assert.ok(!panel().includes(closings[5]))
-  for (const lang of [null, fr, es]) {
-    const text = key => lang ? lang[key] : key
-    const paragraph = text(chapters[5][1]).toLowerCase()
-    for (const shot of openings[5]) assert.ok(paragraph.includes(text(shot.caption).slice(0, -1).toLowerCase()))
-  }
 })
 
 test('Fog Cutter finishes the orbit at the parked start even on skips and stills', () => {
@@ -252,18 +256,13 @@ test('Fog Cutter finishes the orbit at the parked start even on skips and stills
   }
 })
 
-test('Polar Sound only reveals its opening after Mist Isles, with the original words in each language', () => {
+test('Polar Sound only reveals its opening after Mist Isles', () => {
   const records = Object.fromEntries(missions.slice(0, 35).map(m => [m.id, { stars: 1 }]))
   const panel = () => tourPanel(launch(35), { records }, { region: 6, mode: 'tour', plane: 0 })
   assert.doesNotMatch(panel(), /data-watch|Night shift|Ice Floes|flares|longest crossings/i)
   records[35] = { stars: 1 }
   assert.match(panel(), /data-watch/)
   assert.ok(!panel().includes(closings[6]))
-  for (const lang of [null, fr, es]) {
-    const text = key => lang ? lang[key] : key
-    const [lights, flare, plane] = openings[6].map(shot => text(shot.caption))
-    assert.equal([plane, lights, flare].join(' ').replaceAll('…', ''), text(chapters[6][1]))
-  }
 })
 
 test('Ice Floes borrows only the village light and flare, then holds the airborne launch pose', () => {
@@ -288,16 +287,11 @@ test('Ice Floes borrows only the village light and flare, then holds the airborn
 test('Alpine Peaks shows only its opening, after the last Polar Sound flight', () => {
   const records = Object.fromEntries(missions.slice(0, 41).map(m => [m.id, { stars: 1 }]))
   const panel = () => tourPanel(launch(41), { records }, { region: 7, mode: 'tour', plane: 0 })
-  assert.doesNotMatch(panel(), /data-watch|Rebuilding the show|Summit Run|airshow back|rehearsal/i)
+  assert.doesNotMatch(panel(), /data-watch|Rebuilding the show|Summit Run|airshow is back|rehearsal/i)
   records[41] = { stars: 1 }
   assert.match(panel(), /data-watch/)
   assert.ok(!panel().includes(closings[7]))
   for (const m of missions.slice(43)) assert.ok(!panel().includes(m.name))
-  for (const lang of [null, fr, es]) {
-    const text = key => lang ? lang[key] : key
-    const [pilots, rehearsal, invitation] = openings[7].map(shot => text(shot.caption))
-    assert.equal([invitation, pilots, rehearsal].join(' ').replaceAll('…', ''), text(chapters[7][1]))
-  }
 })
 
 test('the Alpine arrivals fly alone in their team colours and leave the launch clear', () => {

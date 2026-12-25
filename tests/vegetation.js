@@ -27,6 +27,13 @@ test('trees are loaded before their first visible frame, including at tile corne
   assert.equal(needsDetail(0, -3000, 0, 0, size, true), false)
 })
 
+test('rain limits detail until the clear shot, including the streaming margin', () => {
+  const range = 1400
+  assert.ok(needsDetail(0, -range - streamStep, 0, 0, 1500, false, range))
+  assert.equal(needsDetail(0, -1800, 0, 0, 1500, true, range), false)
+  assert.ok(needsDetail(0, -1800, 0, 0, 1500, false))
+})
+
 test('approaching and leaving a forest preserves the same trees, tints and collision transforms', () => {
   const group = new T.Group()
   const plants = forest(new T.MeshLambertMaterial())

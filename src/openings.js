@@ -155,22 +155,22 @@ export const openings = {
       follow: dunePilots, start: -2.3, from: [-56, 20, 22], to: [-35, 12, 28], fov: 44,
     },
     {
-      seconds: 3.2, caption: 'The breeze is picking up…',
+      seconds: 3.2, caption: 'Their champion is ready…',
       follow: champion, start: -1.6, from: [29, 7, 8], to: [20, 11, -17], fov: 39,
     },
     {
-      seconds: 4, caption: '…just in time for your race against their champion.',
+      seconds: 4, caption: '…and the breeze is picking up for your race.',
       orbit: 1.35,
     },
   ],
   2: [
     {
-      seconds: 3.6, caption: 'When the rain hides the jungle…',
+      seconds: 3.6, caption: 'You’ve come to the jungle to learn…',
       aim: [5140, 59, 4580], from: [142, 138, -242], to: [42, 51, -151], fov: 48,
       rainFront: [1050, 470],
     },
     {
-      seconds: 4, caption: '…the squadron flies by ear.',
+      seconds: 4, caption: '…how the squadron flies by ear in the rain.',
       follow: squadron, start: -4, from: [55, 18, -44], to: [-7, 14, -66], fov: 44,
       rainFront: [470, 430], radio: true,
     },
@@ -209,12 +209,12 @@ export const openings = {
   ],
   5: [
     {
-      seconds: 3.5, caption: 'The islands need supplies.',
+      seconds: 3.5, caption: 'Ash has cut off the islands…',
       aim: [-5976, 157, 283], from: [169, 91, 151], to: [80, 48, 105], fov: 44,
       fog: { x: -5900, y: 194, z: 380 },
     },
     {
-      seconds: 5, caption: 'The club is counting on you to fly them through the fog.',
+      seconds: 5, caption: '…so the club is counting on you to fly supplies through the fog.',
       aim: [-3550, 100, -2900], from: [-143, 44, 73], to: [-73, 10, 81], fov: 40,
       fog: { x: -3550, y: 137, z: -2900 },
     },
@@ -225,11 +225,11 @@ export const openings = {
   ],
   6: [
     {
-      seconds: 3.5, caption: 'Watch for lights on the ice…',
+      seconds: 3.5, caption: 'The night crew needs supplies too…',
       follow: iceLight, from: [-185, 86, 178], to: [-62, 44, 145], fov: 44,
     },
     {
-      seconds: 4.5, caption: '…and flares over Polar Sound.',
+      seconds: 4.5, caption: '…so watch for lights on the ice and flares over Polar Sound.',
       follow: flare, from: [54, -7, 62], to: [7, -12, 58], fov: 48,
     },
     {
@@ -239,17 +239,17 @@ export const openings = {
   ],
   7: [
     {
-      seconds: 3.5, caption: 'First, get the pilots together…',
+      seconds: 3.5, caption: 'The club’s airshow is back, and you’re invited to fly.',
       follow: arrival(0, 1, -820, 1420, -6230, 76), start: -1.75,
       from: [-42, 18, -36], to: [-15, 8, -25], fov: 46,
     },
     {
-      seconds: 4, caption: '…for rehearsal in the Alpine Peaks.',
+      seconds: 4, caption: 'Gather the pilots…',
       follow: arrival(5, -1, 360, 1340, -5680, 55), start: -2,
       from: [12, 5, 26], to: [34, 11, 22], fov: 44,
     },
     {
-      seconds: 5, caption: 'The club wants its airshow back, and you’re invited to fly in it.',
+      seconds: 5, caption: '…for rehearsal in the Alpine Peaks.',
       orbit: -.95,
     },
   ],
