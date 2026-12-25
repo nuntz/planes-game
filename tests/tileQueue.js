@@ -36,6 +36,19 @@ test('an early arrival finishes the tile without starting over', () => {
   assert.deepEqual(queue.take(5, 5, false), { i: 5, j: 5, near: false })
 })
 
+test('a cut can return an outgoing tile only when its detail level is needed again', () => {
+  const { log, queue } = setup()
+  const tile = {}
+  queue.expect([[1, 0, true]])
+  queue.reuse('1/0/false', tile)
+  assert.equal(queue.pending, 1)
+  queue.reuse('1/0/true', tile)
+  assert.equal(queue.pending, 0)
+  assert.equal(queue.take(1, 0, true), tile)
+  assert.deepEqual(log, [])
+  assert.notEqual(queue.take(1, 0, false), tile)
+})
+
 test('a turn reorders the queue but keeps the work done, up to a limit', () => {
   const { log, queue } = setup()
   queue.expect([[1, 0, true]])

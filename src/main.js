@@ -20,7 +20,7 @@ import { setLanguage, tr } from './i18n.js'
 import { drillStep, syllabus } from './drills.js'
 import { startLesson, lessonInput, crossing, crossingSpeed } from './school.js'
 import { migrateCourier, smoke, applySmoke, buyLivery, equipLivery, deliver, contracts, dailyContract, today } from './deliveries.js'
-import { ringHint, setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby } from './hud.js'
+import { atlas, ringHint, setupHUD, localizeHUD, updateHUD, $, icon, toast, showSplit, showFlyby } from './hud.js'
 import { cleared, flybyScore } from './flyby.js'
 import {
   launch,
@@ -501,6 +501,14 @@ function playOpening(replay) {
   $('skip').textContent = tr(device === 'touch' ? 'Tap to skip' : device === 'gamepad' ? 'Any button to skip'
     : device === 'mouse' ? 'Click to skip' : 'Any key to skip')
   painted = false
+  // Prime the scene before starting its clock. Loading the scenery must
+  // not eat into the first caption, especially on a slow device.
+  drawOpening(null, 0)
+  if (!replay) {
+    atlas()
+    // Keep the new timetable off the saved flight until the pilot starts.
+    if (!s.itineraries) opening.itineraries = view.traffic.schedule()
+  }
 }
 // Keep the scene and its audio alive for the welcome. Only a separate
 // input hands over the camera, starts the recorder and releases the clock.
@@ -534,7 +542,10 @@ function finishOpening(cancel = false) {
     last = null
     $('hud').hidden = $('world').inert = false
     focusFlight()
-    if (!cancel) go()
+    if (!cancel) {
+      if (o.itineraries) s.itineraries = o.itineraries
+      go()
+    }
   }
 }
 function drawOpening(t, dt) {
@@ -562,8 +573,10 @@ function drawOpening(t, dt) {
   const light = useRouteSky(o.frame.shot) ? o.front : o.light
   if (range) light.visibility = mix(range[0], range[1], o.frame.progress)
   // Leave the last canvas untouched. A resize redraws that same frozen pose.
-  if (!painted || (!o.hold && !still)) {
-    view.render(o.pose, elapsed + o.time, o.hold || still ? 0 : dt, light, courier.equipped, { intro: o.frame })
+  if (!painted || (o.time > 0 && !o.hold && !still)) {
+    view.render(o.pose, elapsed + o.time, o.hold || still ? 0 : dt, light, courier.equipped, {
+      intro: o.frame, shots: !painted && !o.hold ? o.shots : undefined,
+    })
     painted = true
   }
   motor(o.pose, true, light, view.soundScene)
@@ -1462,6 +1475,7 @@ addEventListener('resize', () => { painted = false })
 function frame(t) {
   let dt = last == null ? 0 : clamp((t - last) / 1000, 0, 0.2)
   last = t
+  const beforeInput = opening
   pollController(t)
   if (updates.dialog.open || opening && document.hidden) {
     if (opening) opening.last = null
@@ -1470,7 +1484,7 @@ function frame(t) {
     return
   }
   if (opening) {
-    drawOpening(t, dt)
+    if (opening === beforeInput) drawOpening(t, dt)
     requestAnimationFrame(frame)
     return
   }

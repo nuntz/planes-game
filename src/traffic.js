@@ -157,13 +157,15 @@ export function createTraffic(seed) {
     player.userData.id = s.plane
   }
 
+  const schedule = () => timetable(services, seed ?? Math.floor(Math.random() * 4294967296))
+
   function place(s, sky) {
     const runwayStart = current !== s && (s.parked || s.takeoff) && !s.landing && !s.afloat
     if (current !== s) reset(s)
     const t = s.time,
       m = courseFor(s)
     const clock = t + (s.parkedTime || 0)
-    const slots = (s.itineraries ??= timetable(services, seed ?? Math.floor(Math.random() * 4294967296)))
+    const slots = (s.itineraries ??= schedule())
     advanceSchedule(services, slots, clock)
     yieldToPilot(s, slots, services, clock, runwayStart)
     planes.forEach((p, i) => {
@@ -345,5 +347,5 @@ export function createTraffic(seed) {
     if (result === 'collision') encounters.hit.visible = false
     return result
   }
-  return { planes, roundup, leader, course, all, place, placeCourse, predict, check, reset }
+  return { planes, roundup, leader, course, all, schedule, place, placeCourse, predict, check, reset }
 }

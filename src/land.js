@@ -900,14 +900,14 @@ export function landscape(scene, boats) {
     return tiles.get(key)
   }
   // Every tile in view of a point, with the detail it needs from there.
-  function tilesAround(x, z) {
+  function tilesAround(x, z, loaded = tiles) {
     const cx = Math.floor(x / L),
       cz = Math.floor(z / L)
     const list = []
     for (let i = cx - 5; i <= cx + 5; i++)
       for (let j = cz - 5; j <= cz + 5; j++) {
         if (Math.hypot(i - cx, j - cz) > 5.75) continue
-        list.push([i, j, needsDetail(x, z, i, j, L, tiles.has(i + '/' + j + '/true'))])
+        list.push([i, j, needsDetail(x, z, i, j, L, loaded.has(i + '/' + j + '/true'))])
       }
     return list
   }
@@ -925,7 +925,27 @@ export function landscape(scene, boats) {
     }
     queue.expect(wanted)
   }
-  function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes, run) {
+  // A cut can be kilometres away in any direction. Follow the known path
+  // instead of extrapolating, including the normal detail retention margin.
+  update.plan = (path, first) => {
+    let loaded = tiles
+    const wanted = []
+    for (const { x, z } of path) {
+      const next = new Set()
+      for (const place of tilesAround(x, z, loaded)) {
+        const key = place.join('/')
+        if (!loaded.has(key)) wanted.push(place)
+        next.add(key)
+      }
+      loaded = next
+    }
+    queue.expect(wanted)
+    if (first) {
+      queue.work(Infinity)
+      transport.prepare(path)
+    }
+  }
+  function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes, run, intro) {
     const { twilight, night, cloud, mist, rain } = weather
     const { x, z } = camera.position
     const dusk = Math.max(twilight, 0.55 * clamp((x - 2400) / 2300) * clamp((3400 - z) / 1800))
@@ -1003,10 +1023,12 @@ export function landscape(scene, boats) {
       if (!keep.has(key)) {
         scene.remove(g)
         g.children.forEach((m) => (m.isInstancedMesh ? m.dispose() : m.geometry.dispose()))
+        // Release GPU buffers but keep the geometry if another shot needs it.
+        if (intro) queue.reuse(key, g)
         tiles.delete(key)
       }
     shadeUnderPlants(x, z, tiles.values())
-    prepare(x, z, course.x, course.z)
+    if (!intro) prepare(x, z, course.x, course.z)
   }
   update.clouds = cloudCover.render
   update.trains = transport.trains

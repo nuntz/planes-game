@@ -5,7 +5,7 @@ import { storyWeather, cutaway } from './storyWeather.js'
 import { demonstration, revealDuration } from './objectives.js'
 import { smoke } from './deliveries.js'
 import { vapor } from './vapor.js'
-import { openingCamera, radioWaves } from './openings.js'
+import { openingCamera, radioWaves, shotPose } from './openings.js'
 import { flyover } from './formation.js'
 import { photoPlanes } from './photoPlanes.js'
 import { ringBadges } from './ringSymbols.js'
@@ -110,6 +110,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   const formation = flyover(scene)
   let wisp
   const actors = {
+    signals: (pose, mission) => { signals(pose, mission, camera) },
     formation, roundup: traffic.roundup, leader: traffic.leader,
     // Allocating a mesh consumes randomness also used by the traffic timetable.
     // Leave earlier chapters alone until this subject is actually on camera.
@@ -272,7 +273,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       pace,
       lookHeight = 0,
       studio,
-      intro,
+      intro, shots,
     },
   ) {
     // Render stills at print resolution without paying the cost in flight.
@@ -295,7 +296,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
     if (livePlane) livePlane.visible = !replay
     if (playbackPlane) playbackPlane.visible = !!replay
     const reliefOpening = intro && s.id === 30
-    airTraffic.visible = !replay && !reliefOpening
+    const iceOpening = intro && s.id === 36
+    airTraffic.visible = !replay && !reliefOpening && !iceOpening
     const m = courseFor(s)
     challengers.visible = !!(s.run || m?.flyby)
     if (replay && challengers.visible) traffic.placeCourse(s)
@@ -396,6 +398,19 @@ export function createView(canvas, quality = 'auto', records = {}) {
       bank = reducedMotion.matches ? 0 : mix(bank, -s.bank * 0.17, 1 - Math.exp(-4 * dt))
       angle = reducedMotion.matches ? 0 : mix(angle, power * 7, 1 - Math.exp(-4 * dt))
     }
+    // Predict the terrain from the actual lenses (including portrait framing)
+    // on a scratch pose. The real camera is placed immediately afterwards.
+    let pathAhead
+    if (shots) {
+      const pose = { ...s }
+      pathAhead = []
+      for (const shot of shots.slice(shots.indexOf(intro.shot))) {
+        for (let i = 0; i <= 8; i++) {
+          openingCamera(camera, player, gear, pose, shotPose(shot, i / 8, pose))
+          pathAhead.push(camera.position.clone())
+        }
+      }
+    }
     camera.near = inside ? 0.16 : 0.32
     camera.fov = inside ? 72 : 56 + angle
     if (lens) lens.place(camera, player, gear, s, studio.time)
@@ -425,9 +440,9 @@ export function createView(canvas, quality = 'auto', records = {}) {
     weatherEffects(s, m, reducedMotion.matches, pressure, intro?.shot.rainFront)
     if (wisp) wisp.visible = false
     waves(intro, camera)
-    const station = signals(s, m, camera, studio)
+    const station = iceOpening && intro.shot.follow ? undefined : signals(s, m, camera, studio)
     if (m?.hour != null) sky = { ...sky, station, fog: intro?.shot.fog, steady: reducedMotion.matches }
-    land(camera, t, sky, s.time, trafficTime, passes, s.run)
+    land(camera, t, sky, s.time, trafficTime, passes, s.run, intro)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)
     wash(player, s, !reducedMotion.matches)
@@ -442,6 +457,14 @@ export function createView(canvas, quality = 'auto', records = {}) {
     rain(sky, dt, replay ? s.at : undefined, snow, s.cell)
     let cast
     if (!replay) {
+      // Stage the next close-up before shot one. Normal traffic placement
+      // below resets these actors before anything is drawn.
+      if (shots && intro.shot === shots[0] && shots[1].follow && !iceOpening) {
+        traffic.place(s, sky)
+        const next = shotPose(shots[1], 0, { ...s })
+        const planes = next.shot.follow.place(actors, next.time, next.focus)
+        if (planes) photos.prepare(planes, renderer)
+      }
       if (!crash && !studio) traffic.place(s, sky)
       cast = intro?.shot.follow?.place(actors, intro.time, intro.focus)
       teamGear.forEach((move, i) => move?.(show && (m.runway || m.finale && !i) ? gear.travel : 0,
@@ -584,7 +607,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const rich = sunlight.rich.value
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
     scene.traverseVisible(updateTransform)
-    photos.update(photo && camera, cast)
+    photos.update(photo && camera, cast, intro)
     if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
     shadows(player.position, exploring(s), sky.dayTime, ground, focus, player.scale.x)
     contacts(camera.position)
@@ -599,6 +622,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds, inside })
     grade.render(scene, camera, rich, lens, edge, shutter)
     if (photo || cast) photos.restore()
+    if (pathAhead) land.plan(pathAhead, intro.shot === shots[0])
     if (ready && !studio) warm(s)
     return { active: crash ? undefined : active, path: cinematic ? null : path }
   }

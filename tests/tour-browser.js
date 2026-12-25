@@ -75,7 +75,7 @@ export default async function tour(page) {
   }
 
   await page.addInitScript(key => {
-    if (!sessionStorage.tourTest) return
+    if (location.protocol === 'about:' || !sessionStorage.tourTest) return
     localStorage.setItem(key, sessionStorage.tourTest)
     delete sessionStorage.tourTest
   }, storageKey)
@@ -437,7 +437,7 @@ const seenBefore = chapter => chapter ? Array.from({ length: chapter }, (_, i) =
 // handlers run unchanged even on a renderer slower than a single caption.
 async function checkOpening(page, folder, read, desktop, phone) {
   await page.addInitScript(key => {
-    if (!sessionStorage.openingTest) return
+    if (location.protocol === 'about:' || !sessionStorage.openingTest) return
     const seed = sessionStorage.openingTest
     delete sessionStorage.openingTest
     if (seed === 'empty') localStorage.clear()
@@ -453,9 +453,17 @@ async function checkOpening(page, folder, read, desktop, phone) {
     }
   }, storageKey)
   const draw = ms => page.evaluate(ms => window.draw(ms), ms)
+  const url = page.url()
   async function load(seed) {
     await page.evaluate(seed => { sessionStorage.openingTest = seed }, seed)
-    await page.reload()
+    if (seed === 'reload') await page.reload()
+    else {
+      // Release the previous WebGL world before allocating the next one.
+      // Keep actual reloads for the saved-flight checks below.
+      await page.goto('about:blank')
+      await page.requestGC()
+      await page.goto(url)
+    }
     await page.waitForSelector('#hud', { state: 'attached' })
     await draw(0)
     await page.waitForSelector('.title [data-continue]')
@@ -488,7 +496,9 @@ async function checkOpening(page, folder, read, desktop, phone) {
 
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     let lastCaption
-    for (const size of [desktop, { width: phone.height, height: phone.width }, phone]) {
+    const sizes = [desktop, { width: phone.height, height: phone.width }, phone]
+    if (chapter === 6) sizes.splice(2, 0, { width: 320, height: 568 })
+    for (const size of sizes) {
       await page.setViewportSize(size)
       await draw(0)
       if (size === phone) await page.tap('[data-launch="' + id + '"]')

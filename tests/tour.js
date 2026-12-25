@@ -65,14 +65,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 7–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapters 8–9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 6 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 7 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id >= 6) {
+    if (id >= 7) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -102,7 +102,7 @@ test('Tour scenes have translated captions and one fixed pose per reduced-motion
       assert.ok(fr[shot.caption] && es[shot.caption])
       const early = openingShot(shots, start + .1, true, pose)
       assert.equal(early.shot, shot)
-      assert.equal(early.progress, ['3', '5'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
+      assert.equal(early.progress, ['3', '5', '6'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
       start += shot.seconds
       assert.deepEqual(openingShot(shots, start - .1, true, pose), early)
       assert.ok(openingShot(shots, start - .1, false, pose).progress > .9)
@@ -249,6 +249,39 @@ test('Fog Cutter finishes the orbit at the parked start even on skips and stills
     const hold = openingHold({ shots, frame, pose }, reduced)
     assert.equal(hold.shot, shots.at(-1))
     assert.equal(hold.progress, 1)
+    assert.deepEqual(pose, start)
+  }
+})
+
+test('Polar Sound only reveals its opening after Mist Isles, with the original words in each language', () => {
+  const records = Object.fromEntries(missions.slice(0, 35).map(m => [m.id, { stars: 1 }]))
+  const panel = () => tourPanel(launch(35), { records }, { region: 6, mode: 'tour', plane: 0 })
+  assert.doesNotMatch(panel(), /data-watch|Night shift|Ice Floes|flares|longest crossings/i)
+  records[35] = { stars: 1 }
+  assert.match(panel(), /data-watch/)
+  assert.ok(!panel().includes(closings[6]))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const [lights, flare, plane] = openings[6].map(shot => text(shot.caption))
+    assert.equal([plane, lights, flare].join(' ').replaceAll('…', ''), text(chapters[6][1]))
+  }
+})
+
+test('Ice Floes borrows only the village light and flare, then holds the airborne launch pose', () => {
+  const shots = openings[6]
+  const start = launch(36)
+  assert.ok(!start.parked)
+  assert.ok(shots.every(shot => !shot.routeSky))
+  const signals = []
+  for (const shot of shots.slice(0, 2)) {
+    const frame = shotPose(shot, .5, start)
+    shot.follow.place({ signals: (pose, m) => signals.push([m.id, pose.progress]) }, frame.time, frame.focus)
+  }
+  assert.deepEqual(signals, [[36, 2], [37, undefined]])
+  for (const reduced of [false, true]) for (const time of [0, 5, 9, 11.99]) {
+    const pose = launch(36)
+    const frame = openingShot(shots, time, reduced, pose)
+    assert.equal(openingHold({ shots, frame, pose }, reduced).progress, 1)
     assert.deepEqual(pose, start)
   }
 })

@@ -43,6 +43,10 @@ export function tileQueue(build, now = () => performance.now()) {
         }
       }
     },
+    // A cut can leave a tile that is already queued for the return trip.
+    reuse(key, tile) {
+      if (jobs.has(key)) jobs.set(key, { tile })
+    },
     // Finish at once if the camera arrives early, after a respawn for instance.
     take(i, j, near) {
       const key = keyOf(i, j, near)

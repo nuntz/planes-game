@@ -90,7 +90,7 @@ try {
           await page.click('[data-chapter="5"]')
         }
         await page.click('[data-launch="' + id + '"]')
-        if (id === 30) {
+        if (id === 30 || id === 36) {
           await page.waitForSelector('#caption')
           await press('Enter')
           await page.waitForSelector('#welcome')

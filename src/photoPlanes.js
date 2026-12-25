@@ -35,8 +35,27 @@ export function photoPlanes(scene) {
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
 
-  function update(camera, cast) {
-    if (!camera && !cast && !copies.size) return
+  function model(skin) {
+    const id = skin.userData.photoPlane
+    const colors = aircraftColors(id, skin.parent.userData.livery)
+    const key = id + '-' + colors.livery
+    if (!models.has(key)) models.set(key, buildAirplane(id, false, colors))
+    return key
+  }
+
+  // Build the next cast without attaching it to the scene. A whole
+  // squadron's geometry and paint can take hundreds of milliseconds.
+  function prepare(cast, renderer) {
+    for (const plane of cast) {
+      const key = model(plane.children[0])
+      models.get(key).traverse(part => {
+        if (part.material?.map) renderer.initTexture(part.material.map)
+      })
+    }
+  }
+
+  function update(camera, cast, intro) {
+    if (!camera && !cast && !copies.size && !models.size) return
     const visible = new Set()
     if (cast) {
       for (const plane of cast) if (plane.visible) visible.add(plane.children[0])
@@ -55,11 +74,8 @@ export function photoPlanes(scene) {
     }
     const used = new Set()
     for (const skin of visible) {
-      const id = skin.userData.photoPlane
-      const colors = aircraftColors(id, skin.parent.userData.livery)
-      const key = id + '-' + colors.livery
+      const key = model(skin)
       used.add(key)
-      if (!models.has(key)) models.set(key, buildAirplane(id, false, colors))
       if (!copies.has(skin)) copies.set(skin, photoCopy(models.get(key), skin))
       const { plane, paints } = copies.get(skin)
       for (const paint of paints.values()) {
@@ -71,7 +87,7 @@ export function photoPlanes(scene) {
       plane.updateMatrixWorld()
     }
     for (const [key, plane] of models) {
-      if (used.has(key)) continue
+      if (intro || used.has(key)) continue
       disposeAirplane(plane)
       models.delete(key)
     }
@@ -83,5 +99,5 @@ export function photoPlanes(scene) {
       skin.visible = true
     }
   }
-  return { update, restore }
+  return { prepare, update, restore }
 }

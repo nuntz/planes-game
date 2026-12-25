@@ -104,6 +104,17 @@ const wisp = {
   },
 }
 
+// Borrow an Ice Floes village light and the first Snow Geese flare.
+// Only the navigation models change. Keep the launch sky and flight.
+const iceLight = {
+  focus: () => new Vector3().copy(missions[36].route[2]).setY(101),
+  place: ({ signals }) => signals({ progress: 2 }, missions[36]),
+}
+const flare = {
+  focus: () => new Vector3().copy(missions[37].route[0]).setY(24),
+  place: ({ signals }, time, focus) => signals({ ...focus, time, drops: [] }, missions[37]),
+}
+
 // A tracked subject supplies a focus point and places its models at the
 // same time, optionally returning aircraft to draw in full detail.
 // Camera offsets are world metres. End on the normal chase camera.
@@ -196,6 +207,20 @@ export const openings = {
       orbit: 1.25,
     },
   ],
+  6: [
+    {
+      seconds: 3.5, caption: 'Watch for lights on the ice…',
+      follow: iceLight, from: [-185, 86, 178], to: [-62, 44, 145], fov: 44,
+    },
+    {
+      seconds: 4.5, caption: '…and flares over Polar Sound.',
+      follow: flare, from: [54, -7, 62], to: [7, -12, 58], fov: 48,
+    },
+    {
+      seconds: 4, caption: 'The longest crossings come after dark.',
+      orbit: 1.15,
+    },
+  ],
 }
 
 export function chapterOpening(s, save) {
@@ -207,9 +232,9 @@ export function chapterOpening(s, save) {
   return openings[chapter] ? 'scene' : 'card'
 }
 
-// A moving guide must reach its station. On the runway the camera
-// must finish turning down the centreline, even on a still or a skip.
-const finishOrbit = (shot, pose) => shot.orbit != null && (shot.follow || pose.parked)
+// Finish the turn even on a still or a skip when the guide must reach
+// its station, or the runway or first light must line up ahead.
+const finishOrbit = (shot, pose) => shot.orbit != null && (shot.follow || pose.parked || missions[pose.id].lights)
 const stillProgress = (shot, pose) => finishOrbit(shot, pose) ? 1 : .5
 
 // Keep the frame already on screen if the shot can freeze here.

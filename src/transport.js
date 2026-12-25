@@ -234,6 +234,7 @@ export function groundTransport(scene) {
     function build() {
       if (!group) {
         group = new T.Group()
+        group.visible = false
         scene.add(group)
         if (local) {
           group.userData.obstacle = route.kind === 'incline' ? 'Hill railway' : 'Road'
@@ -267,6 +268,12 @@ export function groundTransport(scene) {
   })
   return {
     trains,
+    // Keep future routes hidden (and trains silent) until position runs.
+    prepare(path) {
+      for (const camera of path) {
+        for (const line of lines) if (line.bounds.distanceToPoint(camera) < 2500) line.build()
+      }
+    },
     // Build the nearest missing village street, still hidden.
     warm(camera) {
       const away = (line) => line.bounds.distanceToPoint(camera)
