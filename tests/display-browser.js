@@ -118,11 +118,11 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('.title')
   async function skipOpening(id) {
-    if ([0, 6, 12, 18, 24, 30, 36, 42].includes(id)) {
+    if (id % 6 === 0) {
       await page.waitForSelector('#opening')
       await press('Enter')
       await page.waitForSelector('#welcome')
-    } else if (id % 6 === 0) await click('[data-intro]')
+    }
   }
   const args = process.argv.slice(2)
   if (args[0] === '--season') {

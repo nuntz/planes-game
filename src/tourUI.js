@@ -10,7 +10,6 @@ import { modeHeader, modeFooter, skyLabel, inProgress, replaces, powerNotice, pr
 import { skyOptions } from './freeFlightUI.js'
 import { shareButton } from './challenge.js'
 import { racePlace, thermalKey, flybyKey, goldTime, raceTime, modelFor, recordsFor, ringCourse, loadGhost, replayRecord } from './racing.js'
-import { openings } from './openings.js'
 import { chapters, chapterState, chapterFlights, closings, ending, nextFlight, starCount, tourPosition } from './tour.js'
 
 const number = i => String(i + 1).padStart(2, '0')
@@ -31,11 +30,8 @@ function tourStart(id, s, draft) {
   return resume('primary', icon('arrow')) + `<button class="secondary" data-launch="${id}">${tr('Restart flight')}</button>`
 }
 
-export function storyPage(index, final) {
-  if (final) return `<p class="storyCaption glass">${tr(ending)}</p><button class="primary" data-ending>${tr('Continue')} ${icon('arrow')}</button>`
-  return `<label>${chapterLabel(index)}</label>
-    <h1>${title(index)}</h1>${caption(tr(chapters[index][1]))}
-    <button class="primary" data-intro>${tr('Continue')} ${icon('arrow')}</button>`
+export function endingPage() {
+  return `<p class="storyCaption glass">${tr(ending)}</p><button class="primary" data-ending>${tr('Continue')} ${icon('arrow')}</button>`
 }
 
 export function objectiveResult(s) {
@@ -149,7 +145,7 @@ function chapterDetails(s, save, draft, next) {
   return `<article class="chapterStory">
     <h2>${reached ? title(i) : tr(regions[i].name)}</h2>
     ${reached ? caption(story) : `<p>${story}</p>`}
-    ${reached && openings[i] ? `<button class="secondary" data-watch>${icon('film')}${tr('Watch intro')}</button>` : ''}
+    ${reached ? `<button class="secondary" data-watch>${icon('film')}${tr('Watch intro')}</button>` : ''}
     ${reached && complete ? caption(tr(closings[i])) : ''}
     <div class="flightRows">${flights.map((m, j) => {
       const done = !!save.records[m.id]

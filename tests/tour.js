@@ -7,10 +7,11 @@ import { airplane } from '../src/planes.js'
 import { launch, score, target } from '../src/flight.js'
 import { createTraffic } from '../src/traffic.js'
 import { vapor } from '../src/vapor.js'
-import { conditions } from '../src/weather.js'
+import { conditions, courseSky } from '../src/weather.js'
 import { chapters, chapterState, closings, ending, nextFlight, openFlight, starCount, tourPosition } from '../src/tour.js'
 import { chapterOpening, openingHold, openingShot, openings, shotPose } from '../src/openings.js'
-import { storyPage, tourPanel, tourResult } from '../src/tourUI.js'
+import { flyover } from '../src/formation.js'
+import { tourPanel, tourResult } from '../src/tourUI.js'
 import { courseFor, missions, regions } from '../src/world.js'
 import { fr } from '../src/fr.js'
 import { es } from '../src/es.js'
@@ -24,6 +25,8 @@ test('each Tour prefix opens exactly one new flight, through the final chapter',
     for (const { id } of regions) {
       const state = chapterState(records, id)
       assert.equal(state.reached, id * 6 <= n)
+      const panel = tourPanel(launch(0), { records }, { region: id, mode: 'tour', plane: 0, dayTime: 0, weatherTime: 0 })
+      assert.equal(panel.includes('data-watch'), state.reached)
       assert.equal(state.complete, (id + 1) * 6 <= n)
       assert.equal(state.finished, Math.max(0, Math.min(6, n - id * 6)))
     }
@@ -65,18 +68,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapter 9', () => {
+test('only a first unseen Tour launch gets a scene', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 8 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), true)
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id === 8) {
-      const html = storyPage(id, false)
-      assert.ok(html.includes(chapters[id][1]))
-      assert.match(html, /data-intro/)
-    }
+    assert.ok(openings[id]?.length)
   }
 })
 
@@ -102,7 +101,7 @@ test('Tour scenes have translated captions and one fixed pose per reduced-motion
       assert.ok(fr[shot.caption] && es[shot.caption])
       const early = openingShot(shots, start + .1, true, pose)
       assert.equal(early.shot, shot)
-      assert.equal(early.progress, ['3', '5', '6', '7'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
+      assert.equal(early.progress, ['3', '5', '6', '7', '8'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
       start += shot.seconds
       assert.deepEqual(openingShot(shots, start - .1, true, pose), early)
       assert.ok(openingShot(shots, start - .1, false, pose).progress > .9)
@@ -326,6 +325,54 @@ test('the Alpine arrivals fly alone in their team colours and leave the launch c
     const frame = openingShot(shots, time, reduced, pose)
     assert.equal(openingHold({ shots, frame, pose }, reduced).progress, 1)
     assert.deepEqual(pose, start)
+  }
+})
+
+test('Lavender Cape cuts the opening paragraph without showing later flights', () => {
+  const records = Object.fromEntries(missions.slice(0, 48).map(m => [m.id, { stars: 1 }]))
+  const panel = tourPanel(launch(48), { records }, { region: 8, mode: 'tour', plane: 0 })
+  assert.match(panel, /data-watch/)
+  assert.ok(!panel.includes(ending))
+  for (const m of missions.slice(49)) assert.ok(!panel.includes('>' + m.name + '</strong>'))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const captions = openings[8].map(shot => text(shot.caption)).join(' ')
+    assert.equal(captions.replaceAll('…', ''), text(chapters[8][1]))
+  }
+})
+
+test('Lilac Laps holds the actual runway pair and flypast at flight time zero', () => {
+  const shots = openings[8]
+  const start = launch(48)
+  const sky = courseSky(missions[48], start)
+  assert.equal(sky.hour, 15)
+  assert.equal(sky.condition, 'Clear')
+  assert.ok(shots.every(shot => !shot.routeSky))
+  const scene = new Scene()
+  const formation = flyover(scene)
+  const traffic = createTraffic(23)
+  function draw(pose, reduced, frame) {
+    traffic.place(pose)
+    formation(pose, { rain: 0 }, false, true, reduced, frame)
+    frame?.shot.follow?.place({ formation }, frame.time, frame.focus)
+    assert.equal(traffic.leader.visible, false)
+    const pair = traffic.roundup.filter(p => p.visible)
+    assert.deepEqual(pair.map(p => p.userData.livery), ['crown', 'lagoon'])
+    const jets = scene.children[0]
+    const planes = jets.visible ? [...pair, ...jets.children.filter(p => p.isGroup)] : pair
+    return planes.map(p => [p.position.toArray(), p.rotation.toArray()])
+  }
+  for (const reduced of [false, true]) {
+    const direct = draw(start, reduced)
+    assert.equal(direct.length, reduced ? 2 : 5)
+    for (const time of [0, 6, 10, 13.49]) {
+      const pose = launch(48)
+      const frame = openingShot(shots, time, reduced, pose)
+      draw(pose, reduced, frame)
+      const hold = openingHold({ shots, frame, pose }, reduced)
+      assert.deepEqual(draw(pose, reduced, hold), direct)
+      for (const key of ['x', 'y', 'z', 'heading', 'speed', 'time']) assert.equal(pose[key], start[key])
+    }
   }
 })
 

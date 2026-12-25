@@ -104,12 +104,11 @@ try {
       await press('m')
       await page.click('[data-choice=tour]')
       await page.click('[data-launch="' + id + '"]')
-      if ([0, 6, 12, 18, 24, 30, 36, 42].includes(id)) {
+      if (id % 6 === 0) {
         await page.waitForSelector('#opening')
         await press('Enter')
         await page.waitForSelector('#welcome')
       } else {
-        if (id % 6 === 0) await page.click('[data-intro]')
         await page.waitForSelector('#launch')
       }
       await press('Enter')

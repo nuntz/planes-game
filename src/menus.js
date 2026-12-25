@@ -1,6 +1,6 @@
 import { openFlight, runwayEnding } from './tour.js'
 import { stars } from './stars.js'
-import { drawCourse, tourPanel, challengesPanel, storyPage, pastePanel, skyPanel, tourResult, objectiveResult } from './tourUI.js'
+import { drawCourse, tourPanel, challengesPanel, endingPage, pastePanel, skyPanel, tourResult, objectiveResult } from './tourUI.js'
 import { briefing as challengeBriefing, shareButton, verdict } from './challenge.js'
 import { credits, logbook } from './logbookUI.js'
 import { collected } from './logbook.js'
@@ -205,8 +205,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
   else if (panel === 'challenges') html = challengesPanel(s, save, draft)
   else if (panel === 'flightSky') html = skyPanel(draft)
   else if (panel === 'paste') html = pastePanel()
-  else if (panel === 'intro') html = storyPage(selection.chapter, false)
-  else if (panel === 'ending') html = storyPage(selection, true)
+  else if (panel === 'ending') html = endingPage()
   else if (panel === 'main') html = mainMenu(s, save, selection, device)
   else if (panel === 'settings') html = modeHeader('Settings') + settings(s, save, hasGhost, true) + modeFooter(panel)
   else if (panel === 'tuning' && parent === 'settings')

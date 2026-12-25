@@ -90,11 +90,11 @@ try {
           await page.click('[data-chapter="5"]')
         }
         await page.click('[data-launch="' + id + '"]')
-        if (id === 30 || id === 36) {
+        if (id % 6 === 0) {
           await page.waitForSelector('#caption')
           await press('Enter')
           await page.waitForSelector('#welcome')
-        } else if (id % 6 === 0) await page.click('[data-intro]')
+        }
       }
     }
     const start = await state()

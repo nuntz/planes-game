@@ -294,7 +294,7 @@ export default async function tour(page) {
   assert.match(await text('.chapters [data-chapter="5"]'), /Locked[\s\S]*1 \/ 6/)
   assert.match(await text('.chapterStory'), /Finish chapter 5 to open this part of the story/)
   for (const line of [...chapters[5], closings[5]]) assert.ok(!(await text('.tour')).includes(line))
-  assert.equal(await page.locator('.intro, .radio, [data-watch]').count(), 0)
+  assert.equal(await page.locator('.radio, [data-watch]').count(), 0)
   assert.equal(await page.locator('.flightRows .cleared').count(), 1)
   assert.equal(await page.locator('.flightRows .flightRow').count(), 1)
   await capture('unreached', '.chapterStory h2')
@@ -471,7 +471,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.waitForSelector('.title [data-continue]')
   }
   await checkContinue(page, load, draw, read)
-  for (const chapter of Object.keys(openings).map(Number)) {
+  for (const chapter of chapters.keys()) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await checkScene(chapter)
   }
@@ -499,8 +499,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
 
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     let lastCaption
-    const sizes = [desktop, { width: phone.height, height: phone.width }, phone]
-    if (chapter >= 6) sizes.splice(2, 0, { width: 320, height: 568 })
+    const sizes = [desktop, { width: phone.height, height: phone.width }, { width: 320, height: 568 }, phone]
     for (const size of sizes) {
       await page.setViewportSize(size)
       await draw(0)
@@ -577,7 +576,7 @@ async function checkContinue(page, load, draw, read) {
   function startState({ id, plane, x, y, z, heading, speed, parked, takeoff, parkedTime, time, trace }) {
     return { id, plane, x, y, z, heading, speed, parked, takeoff, parkedTime, time, trace }
   }
-  for (const chapter of Object.keys(openings).map(Number)) {
+  for (const chapter of chapters.keys()) {
     const progress = { records: records(chapter * 6), flight: null }
     const completed = JSON.stringify({ ...progress, tourIntros: seenBefore(chapter) })
     await load(JSON.stringify({ ...progress, tourIntros: seenBefore(chapter + 1) }))
@@ -663,8 +662,10 @@ async function checkContinue(page, load, draw, read) {
         await activate('#depart')
         await draw(0)
         assert.ok(await page.isVisible('#clock'), label)
-        // The climb reports metres gained in place of the stopwatch.
-        assert.equal(await page.innerText('#clock b'), missions[before.flight.id].climb ? '0 m' : '0:00.0', label)
+        // Style flights show lift or line offset in place of the stopwatch.
+        const mission = missions[before.flight.id]
+        const value = mission.climb ? '0 m' : mission.style && mission.runway ? '24 m' : '0:00.0'
+        assert.equal(await page.innerText('#clock b'), value, label)
         await page.keyboard.press('p')
         const after = await read()
         assert.equal(after.flight.time, 0, label)

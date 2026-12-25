@@ -16,10 +16,14 @@ export function formationPath(out, time, side, field) {
 }
 
 // Frame the middle of the stagger, just behind the lead jet.
-export const jetTeam = {
-  focus: time => formationPath(new T.Vector3(), time - .15, 0),
-  place: ({ formation }, time) => formation.track(time),
+function flypast(field) {
+  return {
+    focus: time => formationPath(new T.Vector3(), time - .15, 0, field),
+    place: ({ formation }, time) => formation.track(time, field),
+  }
 }
+export const jetTeam = flypast()
+export const capeJets = flypast(fields[8])
 
 const segments = 64
 const lifetime = 6
@@ -140,27 +144,28 @@ export function flyover(scene) {
     }
     if (sparks) sparks.visible = !!celebrate
     if (celebrate) fireworks(s.time * .54)
-    const t = intro?.offset ?? (show ? s.time - 5 : s.time)
+    // The cape flypast crosses the field five seconds into Lilac Laps.
+    const t = (intro?.offset ?? s.time) - (show ? 5 : 0)
     if (intro && intro.shot.orbit == null) hidden = true
     group.visible = !hidden && (show ? s.id === 48 && !reduced : s.id === 0) && t < 26 && sky.rain < .5
-    if (group.visible) place(t, 1 - 2 * sky.rain, show, reduced)
+    if (group.visible) place(t, 1 - 2 * sky.rain, show && field)
   }
 
-  function place(t, visibility, show, reduced) {
+  function place(t, visibility, field) {
     const opacity = (1 - T.MathUtils.smoothstep(t, 19, 26)) * visibility
     for (const { jet, plume, side, paint } of team) {
-      formationPath(jet.position, t, side, show && field)
-      formationPath(direction, t + 0.01, side, show && field).sub(jet.position).normalize()
+      formationPath(jet.position, t, side, field)
+      formationPath(direction, t + 0.01, side, field).sub(jet.position).normalize()
       jet.rotation.set(Math.asin(direction.y), Math.atan2(-direction.x, -direction.z), -0.73, 'YXZ')
       paint.opacity = opacity
-      plume.mesh.visible = t < lifetime && (!show || !reduced)
-      if (plume.mesh.visible) plume.draw(t, side, opacity * (1 - T.MathUtils.smoothstep(t, 1, lifetime)), show && field)
+      plume.mesh.visible = t < lifetime
+      if (plume.mesh.visible) plume.draw(t, side, opacity * (1 - T.MathUtils.smoothstep(t, 1, lifetime)), field)
     }
   }
 
-  draw.track = time => {
+  draw.track = (time, field) => {
     group.visible = true
-    place(time, 1, false, false)
+    place(time, 1, field)
   }
   return draw
 }

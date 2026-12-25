@@ -300,8 +300,7 @@ function holdBack() {
 }
 
 function open(name, index, departure) {
-  // All routes back to the controls close the menu here. A new departure
-  // stays pending until the pilot accepts the card, so Back keeps the save.
+  // All routes back to the controls close the menu here.
   let intro
   if (!name) {
     const flight = departure ?? s
@@ -310,10 +309,6 @@ function open(name, index, departure) {
       name = mainOrigin ? 'main' : 'tour'
     } else {
       intro = chapterOpening(flight, save)
-      if (intro === 'card') {
-        mainOrigin ||= 'continue'
-        return open('intro', { chapter: missions[flight.id].region.id, departure, back: panel })
-      }
       if (departure) commitLaunch(departure)
     }
   }
@@ -329,7 +324,7 @@ function open(name, index, departure) {
       draft = flightSetup(name, index)
       mainOrigin = name
     }
-  } else if (!['hangar', 'album', 'flightSky', 'paste', 'intro'].includes(name)) draft = null
+  } else if (!['hangar', 'album', 'flightSky', 'paste'].includes(name)) draft = null
   if (name === 'hangar') {
     if (draft) index ??= draft.plane
     else {
@@ -361,7 +356,7 @@ function open(name, index, departure) {
   if (crash && crash.owner !== s) crash = null
   if (!name && !s.lesson && !s.explore && !s.time) explore(s, save, sky)
   panel = name
-  if (intro !== 'scene') syncAudio()
+  if (!intro) syncAudio()
   selection = index ?? (name === 'album' ? 0 : s.plane)
   if (name === 'school') {
     const next = mainOrigin && syllabus.find(id => save.school?.[id] == null)
@@ -418,11 +413,12 @@ function open(name, index, departure) {
     }
   } else if (panel) {
     const keyboardMenu = mainOrigin || ['pause', 'tuning', 'complete', 'runResult', 'graduate'].includes(panel)
-    if (home || panel === 'intro' || panel === 'ending' || (panel === 'pause' && selection === 'flight') ||
+    if (home || panel === 'ending' || (panel === 'pause' && selection === 'flight') ||
         device === 'gamepad' || (device === 'keyboard' && keyboardMenu)) focusMenu($('overlay'))
-  } else if (intro === 'scene') {
+  } else if (intro) {
     // Persist the chosen flight at time zero together with the seen flag.
-    markIntro(missions[s.id].region.id)
+    save.tourIntros ??= []
+    save.tourIntros.push(missions[s.id].region.id)
     playOpening(false)
   } else focusFlight()
   persist()
@@ -464,11 +460,6 @@ function commitLaunch(flight) {
   ghost = paceGhost(id, s.courseVersion)
   ready = true
   orbit = 0
-}
-
-function markIntro(chapter) {
-  save.tourIntros ??= []
-  save.tourIntros.push(chapter)
 }
 
 function towerCall(region, line) {
@@ -867,7 +858,7 @@ document.addEventListener('click', (e) => {
   if (panel === 'title' && !b?.dataset.language) return b && 'continue' in b.dataset ? continueFlight() : open('main')
   if (!b) {
     if (e.target === $('overlay') && (panel === 'modeChange' || panel === 'free')) return togglePause()
-    if (e.target === $('overlay') && !['main', 'intro', 'ending'].includes(panel)) open(backPanel())
+    if (e.target === $('overlay') && !['main', 'ending'].includes(panel)) open(backPanel())
     return
   }
   const data = b.dataset
@@ -881,11 +872,6 @@ document.addEventListener('click', (e) => {
     return open(choice)
   }
   if ('watch' in data) return playOpening(true)
-  if ('intro' in data) {
-    markIntro(selection.chapter)
-    if (selection.departure) return open('', undefined, selection.departure)
-    return continueFlight()
-  }
   if ('ending' in data) {
     delete s.ending
     return open('complete')
@@ -1383,7 +1369,6 @@ function togglePause(back = true) {
   if (panel === 'modeChange') return finishModeChange(false)
   if (panel === 'free' && draft.fromHangar) return returnToHangar()
   if (parentMenu) return open(parentMenu)
-  if (panel === 'intro') return open(selection.back === 'title' ? 'title' : backPanel())
   if (panel === 'ending') return $('overlay').querySelector('.primary').click()
   if (panel === 'main') return open('title')
   if (mainOrigin) return open(backPanel())

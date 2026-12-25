@@ -167,7 +167,7 @@ export function audioMode(on, music, panel) {
   enabled = on
   const takingControl = inOpening && !panel && on && music
   inOpening = panel === 'opening'
-  const browsing = ['title', 'main', 'free', 'flightSky', 'tour', 'challenges', 'intro', 'opening', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
+  const browsing = ['title', 'main', 'free', 'flightSky', 'tour', 'challenges', 'opening', 'hangar', 'album', 'paint', 'deliveries', 'school'].includes(panel)
   const finished = ['complete', 'delivered', 'graduate', 'runResult'].includes(panel)
   track = on && music ? (panel === 'ending' ? panel : finished ? 'finish' : browsing ? 'menu' : null) : null
   if (!ctx) return

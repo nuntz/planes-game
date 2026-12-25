@@ -1,7 +1,7 @@
 import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
 import { advance, freeFlight, launch } from '../src/flight.js'
-import { fields } from '../src/world.js'
+import { fields, missions } from '../src/world.js'
 import { fishingGrounds } from '../src/shipping.js'
 import { plungePools } from '../src/watersheds.js'
 import { landmarks } from '../src/explore.js'
@@ -215,11 +215,12 @@ export default async function audio(page) {
 
   // The cutscene and the welcome share one uninterrupted track. Only the
   // separate input to fly should start the longer fade into engine sound.
-  for (const id of [0, 6, 12, 18, 24, 30, 36, 42]) {
+  for (let id = 0; id < missions.length; id += 6) {
     const records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
     await page.evaluate(records => sessionStorage.setItem('audioTest', JSON.stringify({ records, quality: 'low' })), records)
     await page.reload()
     await page.waitForSelector('.title [data-continue]')
+    await page.waitForSelector('#loading', { state: 'detached' })
     await page.keyboard.press('Enter')
     await page.waitForSelector('#chapterTitle')
     assert.deepEqual(await page.evaluate(() => window.musicStops), [])
@@ -231,12 +232,12 @@ export default async function audio(page) {
     await page.keyboard.press('Enter')
     await page.waitForSelector('#clock')
     // Canopy Run hits the riverbank in four seconds without input.
-    // Climb clear there and start the engine on Fog Cutter’s runway.
-    if (id === 12 || id === 30) await page.keyboard.down('w')
+    // Climb clear there and start the engine on runway departures.
+    if (id === 12 || missions[id].runway) await page.keyboard.down('w')
     const stops = await page.evaluate(() => window.musicStops)
     assert.ok(stops.length && stops.every(delay => delay > 4))
     await page.waitForFunction(() => window.music.size === 0)
     assert.ok((await sample('Flying after the opening')).rms > 0.002)
-    if (id === 12 || id === 30) await page.keyboard.up('w')
+    if (id === 12 || missions[id].runway) await page.keyboard.up('w')
   }
 }

@@ -1,7 +1,7 @@
 import { Color, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three'
 import { mainVent } from './caldera.js'
 import { chaseView } from './camera.js'
-import { jetTeam } from './formation.js'
+import { capeJets, jetTeam } from './formation.js'
 import { guidePose } from './objectives.js'
 import { chapterFlights } from './tour.js'
 import { missions, mix } from './world.js'
@@ -253,6 +253,20 @@ export const openings = {
       orbit: -.95,
     },
   ],
+  8: [
+    {
+      seconds: 4.5, caption: 'Six flights over the cape…',
+      follow: capeJets, start: -18.5, from: [62, 28, -55], to: [66, 14, -15], fov: 44,
+    },
+    {
+      seconds: 3.5, caption: '…to give the crowd a show.',
+      aim: [7046, 19.4, -4821], from: [4, 2.2, 19], to: [3, .7, 8], fov: 45,
+    },
+    {
+      seconds: 5.5, caption: 'By the last pass, every pilot you’ve met will be on your wing.',
+      orbit: -.62,
+    },
+  ],
 }
 
 export function chapterOpening(s, save) {
@@ -261,7 +275,7 @@ export function chapterOpening(s, save) {
   if (s.id !== chapterFlights[chapter][0].id || save.tourIntros?.includes(chapter)) return
   // A launch can be parked. A trace can start before the clock ticks.
   if (s.time !== 0 || s.progress || s.penalty || s.crashes || s.done || s.takeoff || s.parkedTime || s.trace?.frames?.length) return
-  return openings[chapter] ? 'scene' : 'card'
+  return true
 }
 
 // Finish the turn even on a still or a skip when the guide must reach
