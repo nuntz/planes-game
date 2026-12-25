@@ -87,7 +87,7 @@ export default async function weather(page, shot) {
   await page.waitForSelector('#hint:text("windward slopes")')
   await choose('Squall')
   await page.waitForSelector('#hint:text("downdraughts")')
-  for (const [id, name] of [[12, 'Showers'], [18, 'Squall'], [24, 'Breeze']]) {
+  for (const [id, name] of [[12, 'Showers'], [18, 'Squall'], [24, 'Breeze'], [30, 'Mist']]) {
     await page.addInitScript(({ key, id }) => {
       const save = JSON.parse(localStorage.getItem(key))
       save.records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
@@ -103,10 +103,15 @@ export default async function weather(page, shot) {
     await page.waitForSelector(`#weather:text("${name}")`)
     if (id === 12) assert.match(await page.innerText('#hint'), /Below \d+ m/)
     else if (id === 24) assert.match(await page.innerText('#hint'), /Aim into the wind/)
-    else await page.waitForSelector(`#hint:text("${missions[id].description}")`)
+    else if (id === 30) {
+      assert.equal(await page.innerText('#localTime'), '06:00')
+      assert.match(await page.innerText('#hint'), /boost to take off/)
+    } else await page.waitForSelector(`#hint:text("${missions[id].description}")`)
     await check('mission-' + name)
+    if (id === 24) {
+      await choose('Clear')
+      await page.keyboard.press('Shift+r')
+      await page.waitForSelector('#weather:text("Clear")')
+    }
   }
-  await choose('Clear')
-  await page.keyboard.press('Shift+r')
-  await page.waitForSelector('#weather:text("Clear")')
 }

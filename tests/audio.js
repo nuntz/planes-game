@@ -212,7 +212,7 @@ export default async function audio(page) {
 
   // The cutscene and the welcome share one uninterrupted track. Only the
   // separate input to fly should start the longer fade into engine sound.
-  for (const id of [0, 6, 12, 18, 24]) {
+  for (const id of [0, 6, 12, 18, 24, 30]) {
     const records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
     await page.evaluate(records => sessionStorage.setItem('audioTest', JSON.stringify({ records, quality: 'low' })), records)
     await page.reload()
@@ -226,12 +226,12 @@ export default async function audio(page) {
     await page.keyboard.press('Enter')
     await page.waitForSelector('#clock')
     // Canopy Run hits the riverbank in four seconds without input.
-    // Climb clear so the post-fade sample measures the engine.
-    if (id === 12) await page.keyboard.down('w')
+    // Climb clear there and start the engine on Fog Cutter’s runway.
+    if (id === 12 || id === 30) await page.keyboard.down('w')
     const stops = await page.evaluate(() => window.musicStops)
     assert.ok(stops.length && stops.every(delay => delay > 4))
     await page.waitForFunction(() => window.music.size === 0)
     assert.ok((await sample('Flying after the opening')).rms > 0.002)
-    if (id === 12) await page.keyboard.up('w')
+    if (id === 12 || id === 30) await page.keyboard.up('w')
   }
 }

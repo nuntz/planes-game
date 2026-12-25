@@ -180,6 +180,22 @@ export const openings = {
       orbit: -.95,
     },
   ],
+  5: [
+    {
+      seconds: 3.5, caption: 'The islands need supplies.',
+      aim: [-5976, 157, 283], from: [169, 91, 151], to: [80, 48, 105], fov: 44,
+      fog: { x: -5900, y: 194, z: 380 },
+    },
+    {
+      seconds: 5, caption: 'The club is counting on you to fly them through the fog.',
+      aim: [-3550, 100, -2900], from: [-143, 44, 73], to: [-73, 10, 81], fov: 40,
+      fog: { x: -3550, y: 137, z: -2900 },
+    },
+    {
+      seconds: 3.5, caption: 'You’ll have a route of your own.',
+      orbit: 1.25,
+    },
+  ],
 }
 
 export function chapterOpening(s, save) {
@@ -191,21 +207,22 @@ export function chapterOpening(s, save) {
   return openings[chapter] ? 'scene' : 'card'
 }
 
-// For a moving guide the still must already be the flight's start frame.
-const stillProgress = shot => shot.orbit != null && shot.follow ? 1 : .5
+// A moving guide must reach its station. On the runway the camera
+// must finish turning down the centreline, even on a still or a skip.
+const finishOrbit = (shot, pose) => shot.orbit != null && (shot.follow || pose.parked)
+const stillProgress = (shot, pose) => finishOrbit(shot, pose) ? 1 : .5
 
-// Freeze the last frame unless the player skipped an earlier shot or
-// the guide still has ground to cover before the pursuit starts.
+// Keep the frame already on screen if the shot can freeze here.
 export function openingHold({ shots, frame, pose }, reduced) {
   const last = shots.at(-1)
-  if (frame?.shot === last && (!last.follow || frame.progress === 1)) return frame
-  return shotPose(last, reduced ? stillProgress(last) : 1, pose)
+  if (frame?.shot === last && (frame.progress === 1 || !finishOrbit(last, pose))) return frame
+  return shotPose(last, reduced ? stillProgress(last, pose) : 1, pose)
 }
 
 // Sample the same pose on every draw of a still, including after rotation.
 export function openingShot(shots, time, reduced, pose) {
   for (const shot of shots) {
-    if (time < shot.seconds) return shotPose(shot, reduced ? stillProgress(shot) : time / shot.seconds, pose)
+    if (time < shot.seconds) return shotPose(shot, reduced ? stillProgress(shot, pose) : time / shot.seconds, pose)
     time -= shot.seconds
   }
 }

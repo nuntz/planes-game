@@ -294,7 +294,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
     let player = replay ? playbackPlane : livePlane
     if (livePlane) livePlane.visible = !replay
     if (playbackPlane) playbackPlane.visible = !!replay
-    airTraffic.visible = !replay
+    const reliefOpening = intro && s.id === 30
+    airTraffic.visible = !replay && !reliefOpening
     const m = courseFor(s)
     challengers.visible = !!(s.run || m?.flyby)
     if (replay && challengers.visible) traffic.placeCourse(s)
@@ -416,7 +417,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
     // Even at zero pressure the real rim has smoking vents and molten rock.
-    const dormant = !!intro && s.id === 24
+    const dormant = !!intro && (s.id === 24 || reliefOpening)
     scene.userData.lava(!dormant)
     const pressure = plumeStrength(records, s, reducedMotion.matches)
     scene.userData.volcano(pressure, reducedMotion.matches, t, dormant)
@@ -425,7 +426,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     if (wisp) wisp.visible = false
     waves(intro, camera)
     const station = signals(s, m, camera, studio)
-    if (m?.hour != null) sky = { ...sky, station, steady: reducedMotion.matches }
+    if (m?.hour != null) sky = { ...sky, station, fog: intro?.shot.fog, steady: reducedMotion.matches }
     land(camera, t, sky, s.time, trafficTime, passes, s.run)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)

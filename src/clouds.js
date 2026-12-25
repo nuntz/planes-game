@@ -61,6 +61,7 @@ function rainShafts(scene) {
 
 export function cloudLayer(scene) {
   const banks = skyBanks()
+  const valley = banks.find(bank => bank.fog)
   const { sample } = cloudShapes()
   const box = new T.BoxGeometry(extent.x, extent.y, extent.z).translate(half.x, half.y, half.z)
   const cells = new T.InstancedBufferAttribute(new Float32Array(banks.length * 4), 4)
@@ -81,7 +82,10 @@ export function cloudLayer(scene) {
     let opacity = 0
     visible.length = shafts.count = 0
     for (const [i, bank] of banks.entries()) {
-      const { position: p, basis, matrix, inverse, offset, fog } = bank
+      const { basis, matrix, inverse, offset, fog } = bank
+      // Reposition one valley bank for the shot without moving the
+      // flight's clouds or changing the wind that drives them.
+      const p = bank === valley && weather.fog || bank.position
       // Rain fronts broaden and lower the cloud base. Use exactly the
       // same stretch in the world-to-density transform below.
       const rain = fog ? 0 : weather.rain

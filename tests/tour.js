@@ -65,14 +65,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 6–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapters 7–9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 5 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 6 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id >= 5) {
+    if (id >= 6) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -102,7 +102,7 @@ test('Tour scenes have translated captions and one fixed pose per reduced-motion
       assert.ok(fr[shot.caption] && es[shot.caption])
       const early = openingShot(shots, start + .1, true, pose)
       assert.equal(early.shot, shot)
-      assert.equal(early.progress, chapter === '3' && shot === shots.at(-1) ? 1 : .5)
+      assert.equal(early.progress, ['3', '5'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
       start += shot.seconds
       assert.deepEqual(openingShot(shots, start - .1, true, pose), early)
       assert.ok(openingShot(shots, start - .1, false, pose).progress > .9)
@@ -219,6 +219,37 @@ test('only the distant sunset shot places smoke, even when replayed after the fi
     assert.equal(!!shot.routeSky, i < 2)
     assert.equal(plumeStrength(records, pose, false), 0)
     assert.ok(!traffic.all.some(p => p.visible && p.userData.livery === 'silver'))
+  }
+})
+
+test('Mist Isles keeps the replay locked and the captions within the opening paragraph', () => {
+  const records = Object.fromEntries(missions.slice(0, 29).map(m => [m.id, { stars: 1 }]))
+  const panel = () => tourPanel(launch(29), { records }, { region: 5, mode: 'tour', plane: 0, dayTime: 400, weatherTime: 0 })
+  assert.doesNotMatch(panel(), /data-watch|Relief flights|supplies|Fog Cutter/i)
+  records[29] = { stars: 1 }
+  assert.match(panel(), /data-watch/)
+  assert.ok(!panel().includes(closings[5]))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const paragraph = text(chapters[5][1]).toLowerCase()
+    for (const shot of openings[5]) assert.ok(paragraph.includes(text(shot.caption).slice(0, -1).toLowerCase()))
+  }
+})
+
+test('Fog Cutter finishes the orbit at the parked start even on skips and stills', () => {
+  const shots = openings[5]
+  assert.ok(shots[0].fog && shots[1].fog && !shots[2].fog)
+  assert.ok(shots.every(shot => !shot.follow))
+  const start = launch(30)
+  assert.ok(start.parked)
+  assert.equal(chapterOpening({ ...start, parkedTime: .1 }, { records: {} }), undefined)
+  for (const reduced of [false, true]) for (const time of [1, 6, 9, 11.9]) {
+    const pose = launch(30)
+    const frame = openingShot(shots, time, reduced, pose)
+    const hold = openingHold({ shots, frame, pose }, reduced)
+    assert.equal(hold.shot, shots.at(-1))
+    assert.equal(hold.progress, 1)
+    assert.deepEqual(pose, start)
   }
 })
 

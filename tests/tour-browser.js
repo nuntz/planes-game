@@ -294,7 +294,7 @@ export default async function tour(page) {
   assert.match(await text('.chapters [data-chapter="5"]'), /Locked[\s\S]*1 \/ 6/)
   assert.match(await text('.chapterStory'), /Finish chapter 5 to open this part of the story/)
   for (const line of [...chapters[5], closings[5]]) assert.ok(!(await text('.tour')).includes(line))
-  assert.equal(await page.locator('.intro, .radio').count(), 0)
+  assert.equal(await page.locator('.intro, .radio, [data-watch]').count(), 0)
   assert.equal(await page.locator('.flightRows .cleared').count(), 1)
   assert.equal(await page.locator('.flightRows .flightRow').count(), 1)
   await capture('unreached', '.chapterStory h2')
@@ -543,8 +543,8 @@ async function checkContinue(page, load, draw, read) {
   await page.setViewportSize({ width: 640, height: 360 })
   // Pause on the first controllable frame, before a single physics tick.
   // Compare the actual saved flight, never the disposable camera pose.
-  function startState({ id, plane, x, y, z, heading, speed, time, trace }) {
-    return { id, plane, x, y, z, heading, speed, time, trace }
+  function startState({ id, plane, x, y, z, heading, speed, parked, takeoff, parkedTime, time, trace }) {
+    return { id, plane, x, y, z, heading, speed, parked, takeoff, parkedTime, time, trace }
   }
   for (const chapter of Object.keys(openings).map(Number)) {
     const progress = { records: records(chapter * 6), flight: null }
@@ -552,9 +552,15 @@ async function checkContinue(page, load, draw, read) {
     await load(JSON.stringify({ ...progress, tourIntros: seenBefore(chapter + 1) }))
     await page.keyboard.press('Enter')
     await draw(0)
-    assert.ok(await page.isVisible('#launch'))
-    await page.keyboard.press('Enter')
-    await draw(0)
+    // Continue gives a parked pilot control immediately, without a launch prompt.
+    if (missions[chapter * 6].runway) {
+      assert.ok(await page.isHidden('#launch'))
+      assert.ok((await read()).flight.parked)
+    } else {
+      assert.ok(await page.isVisible('#launch'))
+      await page.keyboard.press('Enter')
+      await draw(0)
+    }
     assert.ok(await page.isVisible('#clock'))
     await page.keyboard.press('p')
     const direct = startState((await read()).flight)
