@@ -925,6 +925,13 @@ export function landscape(scene, boats) {
     }
     queue.expect(wanted)
   }
+  // The first lens can be a whole island away from the menu. Start
+  // those tiles in camera order while the chapter title covers the world.
+  update.prime = ({ x, z }) => queue.expect(tilesAround(x, z).filter(place => !tiles.has(place.join('/'))))
+  update.work = budget => {
+    queue.work(budget)
+    return queue.pending
+  }
   // A cut can be kilometres away in any direction. Follow the known path
   // instead of extrapolating, including the normal detail retention margin.
   update.plan = (path, first) => {
@@ -940,10 +947,7 @@ export function landscape(scene, boats) {
       loaded = next
     }
     queue.expect(wanted)
-    if (first) {
-      queue.work(Infinity)
-      transport.prepare(path)
-    }
+    if (first) transport.prepare(path)
   }
   function update(camera, t, weather, flightTime = t, trafficTime = flightTime, passes, run, intro) {
     const { twilight, night, cloud, mist, rain } = weather

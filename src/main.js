@@ -484,7 +484,7 @@ function playOpening(replay) {
   const pose = replay ? launch(chapterFlights[chapter][0].id, draft.plane) : launch(s.id, s.plane, s.courseVersion)
   const light = replay ? conditions({ ...save, ...draft }, {}, pinnedSky(pose, draft)) : sky
   const shots = openings[chapter]
-  opening = { shots, pose, light, replay, time: 0 }
+  opening = { shots, pose, light, replay, time: 0, preparing: true }
   // Stage the establishing shots in their route weather. Cut back to
   // the pilot's actual sky for the run-in, including on a manual replay.
   if (shots.some(useRouteSky)) {
@@ -500,16 +500,43 @@ function playOpening(replay) {
   $('opening').focus({ preventScroll: true })
   $('skip').textContent = tr(device === 'touch' ? 'Tap to skip' : device === 'gamepad' ? 'Any button to skip'
     : device === 'mouse' ? 'Click to skip' : 'Any key to skip')
+  $('chapterTitle').firstChild.textContent = tr('Chapter {n}', { n: chapter + 1 })
+  $('chapterTitle').lastChild.textContent = tr(chapters[chapter][0])
+  $('opening').className = 'titling'
   painted = false
-  // Prime the scene before starting its clock. Loading the scenery must
-  // not eat into the first caption, especially on a slow device.
-  drawOpening(null, 0)
-  if (!replay) {
-    atlas()
-    // Keep the new timetable off the saved flight until the pilot starts.
-    if (!s.itineraries) opening.itineraries = view.traffic.schedule()
-  }
 }
+
+const titleDuration = 1500
+function prepareOpening(o, t, still) {
+  // Give the title a paint before asking WebGL for a new island.
+  if (o.titleStart == null) {
+    o.titleStart = t
+    return
+  }
+  const age = t - o.titleStart
+  if (!o.frame) {
+    o.frame = openingShot(o.shots, 0, still, o.pose)
+    view.primeOpening(o.frame)
+  }
+  // Work in batches so a skip can interrupt terrain generation. After
+  // three seconds stream any remaining distant cuts during playback.
+  if (!painted) {
+    if (age < titleDuration && view.prepareTerrain(40)) return
+    o.firstLight = renderOpening(o, 0, still)
+    return
+  }
+  if (age < 3000 && view.prepareTerrain(40)) return
+  if (age < titleDuration) {
+    if (!o.replay) atlas(12)
+    return
+  }
+  o.preparing = false
+  $('opening').className = 'revealing'
+  $('caption').textContent = tr(o.frame.shot.caption)
+  o.last = t
+  motor(o.pose, true, o.firstLight, view.soundScene)
+}
+
 // Keep the scene and its audio alive for the welcome. Only a separate
 // input hands over the camera, starts the recorder and releases the clock.
 function finishOpening(cancel = false) {
@@ -520,7 +547,7 @@ function finishOpening(cancel = false) {
     if (frame !== o.frame) painted = false
     o.frame = frame
     o.hold = true
-    $('opening').classList.add('waiting')
+    $('opening').className = 'waiting'
     const region = missions[s.id].region
     $('welcome').textContent = towerCall(region, chapters[region.id][2])
     $('depart').lastChild.textContent = tr(device === 'gamepad' ? 'Press A to start' : device === 'touch' ? 'Tap to start'
@@ -529,7 +556,7 @@ function finishOpening(cancel = false) {
   }
   opening = null
   $('opening').hidden = true
-  $('opening').classList.remove('waiting')
+  $('opening').className = ''
   $('caption').textContent = ''
   painted = false
   syncAudio()
@@ -551,6 +578,7 @@ function finishOpening(cancel = false) {
 function drawOpening(t, dt) {
   const o = opening
   const still = view.reducedMotion.matches
+  if (!o.hold && o.preparing) return prepareOpening(o, t, still)
   if (!o.hold) {
     const time = o.time + (o.last == null ? 0 : Math.max(0, t - o.last) / 1000)
     o.last = t
@@ -569,6 +597,15 @@ function drawOpening(t, dt) {
       o.frame = intro
     }
   }
+  const light = renderOpening(o, dt, still)
+  motor(o.pose, true, light, view.soundScene)
+  // Finish the title's backlog during shot one, even on a still. Later
+  // cuts refresh the tile queue and need the normal streaming budget.
+  const budget = Math.min(24, dt * 500)
+  if (!o.hold && o.frame.shot === o.shots[0] && view.prepareTerrain(budget)) return
+  if (!o.replay) atlas(o.hold ? Infinity : budget)
+}
+function renderOpening(o, dt, still) {
   const range = o.frame.shot.rainFront
   const light = useRouteSky(o.frame.shot) ? o.front : o.light
   if (range) light.visibility = mix(range[0], range[1], o.frame.progress)
@@ -577,9 +614,11 @@ function drawOpening(t, dt) {
     view.render(o.pose, elapsed + o.time, o.hold || still ? 0 : dt, light, courier.equipped, {
       intro: o.frame, shots: !painted && !o.hold ? o.shots : undefined,
     })
+    // Keep the timetable off the saved flight until the pilot starts.
+    if (!o.replay && !o.itineraries && !s.itineraries) o.itineraries = view.traffic.schedule()
     painted = true
   }
-  motor(o.pose, true, light, view.soundScene)
+  return light
 }
 function dispatchJob(offer, target) {
   if (!canCarry(poweredPlane(s.plane), offer)) return open('deliveries', offer)

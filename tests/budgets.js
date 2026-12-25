@@ -43,6 +43,8 @@ try {
         const caption = document.getElementById('caption').textContent
         if (caption) window.captions.add(caption)
       }
+      // Start the eleven samples with the first shot, after the title.
+      if (window.openingTime != null && !window.captions.size) return
       // Ignore the poster paint. Creating a WebGL context here would also
       // override the renderer's own context options during startup.
       if (document.querySelector('#loading:not(.ready)')) return

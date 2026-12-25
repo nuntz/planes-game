@@ -111,7 +111,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   let wisp
   const actors = {
     signals: (pose, mission) => { signals(pose, mission, camera) },
-    formation, roundup: traffic.roundup, leader: traffic.leader,
+    formation, teamPilot: traffic.teamPilot, roundup: traffic.roundup, leader: traffic.leader,
     // Allocating a mesh consumes randomness also used by the traffic timetable.
     // Leave earlier chapters alone until this subject is actually on camera.
     get smoke() {
@@ -432,7 +432,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     camera.updateMatrixWorld()
     const trafficTime = s.time + (s.parkedTime || 0)
     // Even at zero pressure the real rim has smoking vents and molten rock.
-    const dormant = !!intro && (s.id === 24 || reliefOpening)
+    const dormant = !!intro && (s.id === 24 || reliefOpening || s.id === 42)
     scene.userData.lava(!dormant)
     const pressure = plumeStrength(records, s, reducedMotion.matches)
     scene.userData.volcano(pressure, reducedMotion.matches, t, dormant)
@@ -655,6 +655,11 @@ export function createView(canvas, quality = 'auto', records = {}) {
     render,
     setQuality,
     sampleFrame,
+    primeOpening(frame) {
+      openingCamera(camera, null, null, null, frame)
+      land.prime(camera.position)
+    },
+    prepareTerrain: land.work,
     reducedMotion,
     get autoHigh() {
       return auto.high

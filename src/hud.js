@@ -153,6 +153,7 @@ export function setupHUD() {
  </div>
  <div id="overlay" hidden></div>
  <div id="opening" tabindex="-1" hidden>
+   <p id="chapterTitle" class="storyCaption glass" role="status"><span></span><br><span></span></p>
    <p id="caption" class="storyCaption glass" role="status"></p><button id="skip"></button>
    <p id="welcome" class="storyCaption glass" role="status"></p>
    <button id="depart" class="glass"><i></i><span></span></button>
@@ -174,15 +175,28 @@ export function setupHUD() {
   }
   localizeHUD()
 }
+// The radar needs the whole chart only at hand-over. Bake a few rows
+// between frames, finishing on demand if a menu needs the chart sooner.
 let map
-export function atlas() {
+const chart = drawChart()
+export function atlas(budget = Infinity) {
   if (map) return map
-  map = document.createElement('canvas')
+  const end = performance.now() + budget
+  do {
+    const row = chart.next()
+    if (row.done) {
+      map = row.value
+      return map
+    }
+  } while (performance.now() < end)
+}
+function* drawChart() {
+  const map = document.createElement('canvas')
   const size = 864
   map.width = map.height = size
   let ctx = map.getContext('2d')
   const img = ctx.createImageData(size, size)
-  for (let j = 0; j < size; j++)
+  for (let j = 0; j < size; j++) {
     for (let i = 0; i < size; i++) {
       let x = (i / size - 0.5) * 20000,
         z = (j / size - 0.5) * 20000
@@ -192,6 +206,8 @@ export function atlas() {
       let l = (h < 0 ? 0.78 : 0.95) * 255
       img.data.set([c.r * l, c.g * l, c.b * l, 255], (j * size + i) * 4)
     }
+    yield
+  }
   ctx.putImageData(img, 0, 0)
   // Bake the routes into the shared chart once, below all flight markers.
   ctx.translate(size / 2, size / 2)

@@ -65,14 +65,14 @@ test('every chapter has a translated title, opening, closing and six calls, with
   }
 })
 
-test('only a first unseen Tour launch gets an opening, with a card for chapters 8–9', () => {
+test('only a first unseen Tour launch gets an opening, with a card for chapter 9', () => {
   for (const { id } of regions) {
     const first = chapterState({}, id).flights[0].id
     const save = { records: {} }
-    assert.equal(chapterOpening(launch(first), save), id < 7 ? 'scene' : 'card')
+    assert.equal(chapterOpening(launch(first), save), id < 8 ? 'scene' : 'card')
     assert.equal(chapterOpening(launch(first), { ...save, tourIntros: [id] }), undefined)
     assert.equal(chapterOpening(launch(first + 1), save), undefined)
-    if (id >= 7) {
+    if (id === 8) {
       const html = storyPage(id, false)
       assert.ok(html.includes(chapters[id][1]))
       assert.match(html, /data-intro/)
@@ -102,7 +102,7 @@ test('Tour scenes have translated captions and one fixed pose per reduced-motion
       assert.ok(fr[shot.caption] && es[shot.caption])
       const early = openingShot(shots, start + .1, true, pose)
       assert.equal(early.shot, shot)
-      assert.equal(early.progress, ['3', '5', '6'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
+      assert.equal(early.progress, ['3', '5', '6', '7'].includes(chapter) && shot === shots.at(-1) ? 1 : .5)
       start += shot.seconds
       assert.deepEqual(openingShot(shots, start - .1, true, pose), early)
       assert.ok(openingShot(shots, start - .1, false, pose).progress > .9)
@@ -280,6 +280,49 @@ test('Ice Floes borrows only the village light and flare, then holds the airborn
   assert.deepEqual(signals, [[36, 2], [37, undefined]])
   for (const reduced of [false, true]) for (const time of [0, 5, 9, 11.99]) {
     const pose = launch(36)
+    const frame = openingShot(shots, time, reduced, pose)
+    assert.equal(openingHold({ shots, frame, pose }, reduced).progress, 1)
+    assert.deepEqual(pose, start)
+  }
+})
+
+test('Alpine Peaks shows only its opening, after the last Polar Sound flight', () => {
+  const records = Object.fromEntries(missions.slice(0, 41).map(m => [m.id, { stars: 1 }]))
+  const panel = () => tourPanel(launch(41), { records }, { region: 7, mode: 'tour', plane: 0 })
+  assert.doesNotMatch(panel(), /data-watch|Rebuilding the show|Summit Run|airshow back|rehearsal/i)
+  records[41] = { stars: 1 }
+  assert.match(panel(), /data-watch/)
+  assert.ok(!panel().includes(closings[7]))
+  for (const m of missions.slice(43)) assert.ok(!panel().includes(m.name))
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const [pilots, rehearsal, invitation] = openings[7].map(shot => text(shot.caption))
+    assert.equal([invitation, pilots, rehearsal].join(' ').replaceAll('…', ''), text(chapters[7][1]))
+  }
+})
+
+test('the Alpine arrivals fly alone in their team colours and leave the launch clear', () => {
+  const traffic = createTraffic(23)
+  const shots = openings[7]
+  const start = launch(42)
+  assert.ok(shots.every(shot => !shot.routeSky))
+  traffic.place(launch(43))
+  const cast = () => traffic.roundup.filter(p => p.visible).map(p => [p.userData.id, p.userData.livery])
+  const team = cast()
+  for (const [i, slot] of [0, 5].entries()) {
+    const shot = shots[i]
+    const pose = launch(42)
+    traffic.place(pose)
+    const frame = shotPose(shot, .5, pose)
+    shot.follow.place(traffic, frame.time, frame.focus)
+    assert.deepEqual(cast(), [team[slot]])
+    assert.equal(traffic.leader.visible, false)
+    assert.notEqual(team[slot][1], 'silver')
+  }
+  traffic.place(launch(42))
+  assert.deepEqual(cast(), [])
+  for (const reduced of [false, true]) for (const time of [0, 5, 9, 12.49]) {
+    const pose = launch(42)
     const frame = openingShot(shots, time, reduced, pose)
     assert.equal(openingHold({ shots, frame, pose }, reduced).progress, 1)
     assert.deepEqual(pose, start)

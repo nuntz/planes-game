@@ -332,6 +332,23 @@ section.flightSky { min-height: 0; padding: 12px }
   gap: 12px;
   padding: 0 max(16px, env(safe-area-inset-right)) max(5dvh, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
+/* Paint the title before any scenery work. Reveal the already rendered
+   first frame through the same blue, including on a slow first visit. */
+#opening::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 115%, #206da1, #0b3052 65%, #071d39);
+}
+#opening.titling::before { opacity: 1 }
+#chapterTitle { max-width: calc(100% - 32px); position: absolute; top: 50%; translate: 0 -50% }
+#chapterTitle span:first-child { font-size: .85em; color: #dfefff }
+#opening:not(.titling) #chapterTitle { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  #opening.revealing::before { transition: opacity .32s ease-out }
+}
 #skip {
   color: #dfefff;
   font-size: 13px;
@@ -357,6 +374,13 @@ section.flightSky { min-height: 0; padding: 12px }
 @media (max-height: 540px) {
   #opening { --action-height: 40px; gap: 7px; padding-bottom: max(10px, env(safe-area-inset-bottom)) }
   #depart { font-size: 18px; padding: 4px 15px }
+}
+/* On narrow phones a fourth line of dialogue can reach the tail.
+   Let the space below Start give way first, keeping the safe inset. */
+@media (max-width: 360px) and (min-height: 541px) {
+  #opening.waiting { gap: 0; padding-top: 69.5dvh; padding-bottom: 0 }
+  #depart { margin-top: 12px }
+  #opening.waiting::after { content: ""; height: 5dvh; min-height: max(8px, env(safe-area-inset-bottom)) }
 }
 #opening, #overlay:has(.ending) { background: linear-gradient(transparent 55%, #031b3699) }
 #overlay:has(.ending) {

@@ -215,12 +215,14 @@ export default async function audio(page) {
 
   // The cutscene and the welcome share one uninterrupted track. Only the
   // separate input to fly should start the longer fade into engine sound.
-  for (const id of [0, 6, 12, 18, 24, 30, 36]) {
+  for (const id of [0, 6, 12, 18, 24, 30, 36, 42]) {
     const records = Object.fromEntries(Array.from({ length: id }, (_, i) => [i, { stars: 1 }]))
     await page.evaluate(records => sessionStorage.setItem('audioTest', JSON.stringify({ records, quality: 'low' })), records)
     await page.reload()
     await page.waitForSelector('.title [data-continue]')
     await page.keyboard.press('Enter')
+    await page.waitForSelector('#chapterTitle')
+    assert.deepEqual(await page.evaluate(() => window.musicStops), [])
     await page.waitForSelector('#welcome')
     await page.waitForFunction(() => window.music.size > 0)
     await page.waitForTimeout(1200)

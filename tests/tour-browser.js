@@ -397,6 +397,8 @@ export default async function tour(page) {
       await page.tap('.flightSky .primary')
     }
     await page.tap('[data-launch="12"]')
+    await visible('#chapterTitle')
+    assert.equal(await text('#chapterTitle'), lang['Chapter {n}'].replace('{n}', 3) + '\n' + lang[chapters[2][0]])
     await visible('#caption')
     assert.equal(await text('#caption'), lang[openings[2][0].caption])
     await page.tap('#opening')
@@ -487,6 +489,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     const checkpoint = await read()
     await page.click('[data-watch]')
     await draw(0)
+    await firstShot(page, draw, chapter, fr)
     const still = await page.screenshot()
     await draw(2000)
     assert.ok(still.equals(await page.screenshot()), 'the reduced-motion frame moved')
@@ -497,7 +500,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     let lastCaption
     const sizes = [desktop, { width: phone.height, height: phone.width }, phone]
-    if (chapter === 6) sizes.splice(2, 0, { width: 320, height: 568 })
+    if (chapter >= 6) sizes.splice(2, 0, { width: 320, height: 568 })
     for (const size of sizes) {
       await page.setViewportSize(size)
       await draw(0)
@@ -508,6 +511,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
       assert.equal(before.flight.time, 0)
       assert.equal(before.flight.trace, undefined)
       assert.equal(await page.innerText('#skip'), fr[size === phone ? 'Tap to skip' : 'Click to skip'])
+      await firstShot(page, draw, chapter, fr, folder + '/' + prefix + 'title-' + size.width + 'x' + size.height + '.png')
       let step = 0
       for (const [i, shot] of openings[chapter].entries()) {
         await draw(step + shot.seconds * 500)
@@ -516,7 +520,7 @@ async function checkOpening(page, folder, read, desktop, phone) {
         assert.equal(await page.innerText('#caption'), fr[shot.caption])
         const box = await page.locator('#caption').boundingBox()
         assert.ok(box.x >= 0 && box.x + box.width <= size.width && box.y > size.height * .67)
-        await page.screenshot({ path: folder + '/' + prefix + (i + 1) + '-' + size.width + 'x' + size.height + '.png' })
+        await page.screenshot({ path: folder + '/' + prefix + (i + 1) + '-' + size.width + 'x' + size.height + '.png', animations: 'disabled' })
       }
       assert.deepEqual(await read(), before)
       lastCaption = await captionStyle(page, '#caption')
@@ -547,6 +551,23 @@ async function checkOpening(page, folder, read, desktop, phone) {
   }
 }
 
+// Pin the animation clock, allowing a full draw for the first frame
+// behind the title even on software WebGL.
+async function firstShot(page, draw, chapter, lang, path) {
+  const number = (lang?.['Chapter {n}'] ?? 'Chapter {n}').replace('{n}', chapter + 1)
+  const title = chapters[chapter][0]
+  assert.equal(await page.innerText('#chapterTitle'), number + '\n' + (lang ? lang[title] : title))
+  assert.ok(await page.isHidden('#caption'))
+  await draw(1000)
+  assert.ok(await page.isVisible('#chapterTitle'))
+  if (path) await page.screenshot({ path })
+  await draw(2100)
+  await draw(0)
+  assert.ok(await page.isHidden('#chapterTitle'))
+  const caption = openings[chapter][0].caption
+  assert.equal(await page.innerText('#caption'), lang ? lang[caption] : caption)
+}
+
 // Inspect the first activation separately. A second Enter would skip the
 // opening and make a direct jump to the controls look like a passing test.
 async function checkContinue(page, load, draw, read) {
@@ -562,6 +583,8 @@ async function checkContinue(page, load, draw, read) {
     await load(JSON.stringify({ ...progress, tourIntros: seenBefore(chapter + 1) }))
     await page.keyboard.press('Enter')
     await draw(0)
+    assert.ok(await page.isHidden('#chapterTitle'))
+    assert.ok(await page.isHidden('#opening'))
     // Continue gives a parked pilot control immediately, without a launch prompt.
     if (missions[chapter * 6].runway) {
       assert.ok(await page.isHidden('#launch'))
@@ -614,9 +637,11 @@ async function checkContinue(page, load, draw, read) {
         assert.equal(before.flight.time, 0, label)
         assert.equal(before.flight.trace, undefined, label)
         assert.deepEqual(before.tourIntros, seenBefore(chapter + 1), label)
-        assert.equal(await page.innerText('#caption'), openings[chapter][0].caption, label)
+        assert.ok(await page.isVisible('#chapterTitle'), label)
+        assert.ok(await page.isHidden('#caption'), label)
         if (main) await activate('#opening')
         else {
+          await firstShot(page, draw, chapter)
           // Draw each shot, including the run-in that moves the scene plane.
           for (const shot of openings[chapter]) {
             await draw(shot.seconds * 500)
@@ -638,7 +663,8 @@ async function checkContinue(page, load, draw, read) {
         await activate('#depart')
         await draw(0)
         assert.ok(await page.isVisible('#clock'), label)
-        assert.equal(await page.innerText('#clock b'), '0:00.0', label)
+        // The climb reports metres gained in place of the stopwatch.
+        assert.equal(await page.innerText('#clock b'), missions[before.flight.id].climb ? '0 m' : '0:00.0', label)
         await page.keyboard.press('p')
         const after = await read()
         assert.equal(after.flight.time, 0, label)
@@ -653,7 +679,7 @@ async function checkContinue(page, load, draw, read) {
   await load('reload')
   await page.keyboard.press('Enter')
   await draw(0)
-  assert.ok(await page.isVisible('#caption'))
+  await firstShot(page, draw, 0)
   await load('reload')
   await page.keyboard.press('Enter')
   await draw(0)

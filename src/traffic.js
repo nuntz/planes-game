@@ -142,7 +142,9 @@ export function createTraffic(seed) {
   )
   const leader = airplane(3, true)
   const finishes = { factory: leader.children[0].geometry, silver: airplane(3, true, 'silver').children[0].geometry }
-  const original = roundup.map(p => p.children[0].geometry)
+  // A solo close-up borrows its team colours again after every traffic
+  // update. Keep the geometry so we only build each finish once.
+  const paints = roundup.map(p => ({ factory: p.children[0].geometry }))
   const course = lanes.map((_, i) => airplane([0, 2, 3, 7, 1, 5, 8, 9, 11][i], true))
   const all = [...planes, ...roundup, leader, ...course]
   const encounters = new Encounters()
@@ -158,6 +160,16 @@ export function createTraffic(seed) {
   }
 
   const schedule = () => timetable(services, seed ?? Math.floor(Math.random() * 4294967296))
+
+  function paintPilot(i, paint) {
+    const p = roundup[i]
+    if (p.userData.livery !== paint) {
+      p.userData.livery = paint
+      p.children[0].geometry = paints[i][paint] ??= airplane(p.userData.id, true, paint).children[0].geometry
+    }
+    return p
+  }
+  const teamPilot = i => paintPilot(i, team[i])
 
   function place(s, sky) {
     const runwayStart = current !== s && (s.parked || s.takeoff) && !s.landing && !s.afloat
@@ -253,10 +265,7 @@ export function createTraffic(seed) {
       if (racing) p.visible = !s.done && i < missions[43].goal
       const paint = (!i && formation && m.id === 53) || joining ? 'silver'
         : (show || m?.team) && p.visible ? team[i - Number(!!m.finale)] ?? 'factory' : 'factory'
-      if (p.userData.livery !== paint) {
-        p.userData.livery = paint
-        p.children[0].geometry = paint === 'factory' ? original[i] : airplane(p.userData.id, true, paint).children[0].geometry
-      }
+      paintPilot(i, paint)
       // Wingmen in a display mirror the pilot and can neither cause
       // collisions nor supply an endless stream of near misses.
       p.userData.ghost = !!formation || !!racing || m?.event === 'regroup'
@@ -347,5 +356,5 @@ export function createTraffic(seed) {
     if (result === 'collision') encounters.hit.visible = false
     return result
   }
-  return { planes, roundup, leader, course, all, schedule, place, placeCourse, predict, check, reset }
+  return { planes, roundup, teamPilot, leader, course, all, schedule, place, placeCourse, predict, check, reset }
 }

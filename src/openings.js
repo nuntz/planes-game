@@ -115,6 +115,22 @@ const flare = {
   place: ({ signals }, time, focus) => signals({ ...focus, time, drops: [] }, missions[37]),
 }
 
+// Two solo arrivals from opposite sides of the summit. The team slots
+// supply the same aircraft and paint as the Alpine reunion.
+function arrival(slot, side, x, y, z, speed) {
+  const turn = speed / 640
+  return {
+    focus: t => new Vector3(x + side * 640 * Math.sin(turn * t), y + 5 * t, z - 640 * (1 - Math.cos(turn * t))),
+    place({ teamPilot }, t, focus) {
+      const plane = teamPilot(slot)
+      plane.visible = true
+      plane.position.copy(focus)
+      plane.rotation.set(Math.atan(5 / speed), side * (turn * t - Math.PI / 2), side * Math.atan(speed * turn / 9.81), 'YXZ')
+      return [plane]
+    },
+  }
+}
+
 // A tracked subject supplies a focus point and places its models at the
 // same time, optionally returning aircraft to draw in full detail.
 // Camera offsets are world metres. End on the normal chase camera.
@@ -221,6 +237,22 @@ export const openings = {
       orbit: 1.15,
     },
   ],
+  7: [
+    {
+      seconds: 3.5, caption: 'First, get the pilots together…',
+      follow: arrival(0, 1, -820, 1420, -6230, 76), start: -1.75,
+      from: [-42, 18, -36], to: [-15, 8, -25], fov: 46,
+    },
+    {
+      seconds: 4, caption: '…for rehearsal in the Alpine Peaks.',
+      follow: arrival(5, -1, 360, 1340, -5680, 55), start: -2,
+      from: [12, 5, 26], to: [34, 11, 22], fov: 44,
+    },
+    {
+      seconds: 5, caption: 'The club wants its airshow back, and you’re invited to fly in it.',
+      orbit: -.95,
+    },
+  ],
 }
 
 export function chapterOpening(s, save) {
@@ -233,8 +265,8 @@ export function chapterOpening(s, save) {
 }
 
 // Finish the turn even on a still or a skip when the guide must reach
-// its station, or the runway or first light must line up ahead.
-const finishOrbit = (shot, pose) => shot.orbit != null && (shot.follow || pose.parked || missions[pose.id].lights)
+// its station, or the runway, first light or climb must line up ahead.
+const finishOrbit = (shot, pose) => shot.orbit != null && (shot.follow || pose.parked || missions[pose.id].lights || missions[pose.id].climb)
 const stillProgress = (shot, pose) => finishOrbit(shot, pose) ? 1 : .5
 
 // Keep the frame already on screen if the shot can freeze here.

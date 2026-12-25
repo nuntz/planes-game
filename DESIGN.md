@@ -240,7 +240,7 @@ These belong to flight. They colour ring markers and feedback, and stay out of m
 - **Title** (800 italic, 30px, 1): panel headings, flight names and plane names. It drops to 23px at 800px wide and below.
 - **Numeral** (800 italic, 43px, 1): speed and altitude. The same style runs smaller for split times and chapter numbers.
 - **Body** (600, 15px, 1.5): paragraphs, 13px at 800px wide and below.
-- **Story caption** (700, 1.4) uses white Figtree for narration and radio dialogue. Use `.storyCaption` on menu panels and add `.glass` over the world. Keep the lower edge fixed as Skip changes to Start, letting longer translations wrap upward. In flight, use the HUD’s message position to clear the controls.
+- **Story caption** (700, 1.4) uses white Figtree for narration and radio dialogue. Use `.storyCaption` on menu panels and add `.glass` over the world. For the opening scenes in chapters 1 to 8, centre the chapter number above the translated title on one shared caption. Show it immediately on a deep blue background for at least 1.5 seconds while the first view loads. Keep Skip available throughout. Fade the background away only when the view is ready. With reduced motion, cut directly to each still. Keep the lower edge of the narration fixed as Skip changes to Start, letting longer translations wrap upward. In flight, use the HUD’s message position to clear the controls.
 - **Control** (800, 15px): rows and secondary buttons. Primary buttons use 17px.
 - **Detail** (700, 13px): the second line or right-hand value of a row.
 - **Label** (900, 13px, 0.12em, uppercase): the small gold heading above a title. HUD gauge labels use 11px in pale blue.
