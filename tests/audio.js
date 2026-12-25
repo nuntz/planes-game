@@ -75,7 +75,8 @@ export default async function audio(page) {
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.meter?.context.state === 'running', null, { timeout: 15000 })
 
-  async function sample(label) {
+  async function sample(label, frames = 8192) {
+    await page.evaluate(n => { window.meter.fftSize = n }, frames)
     await page.waitForTimeout(1100)
     const stats = await page.evaluate(() => {
       const meter = window.meter
@@ -200,7 +201,9 @@ export default async function audio(page) {
   for (const choice of ['settings', 'logbook']) {
     await page.click(`[data-choice="${choice}"]`)
     await page.waitForFunction(() => window.music.size > 0)
-    assert.ok((await sample('Main menu, ' + choice)).rms > 0.002)
+    // Measure across several notes. A single short window can fall in
+    // the quiet tail of a note even when playback never stopped.
+    assert.ok((await sample('Main menu, ' + choice, 32768)).rms > 0.002)
     if (choice === 'settings') {
       await page.click('[data-music="off"]')
       assert.ok((await sample('Music switched off')).rms < 0.0001)
