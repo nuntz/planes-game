@@ -225,15 +225,15 @@ export const openings = {
   ],
   6: [
     {
-      seconds: 3.5, caption: 'The night crew needs supplies too…',
+      seconds: 3.5, caption: 'The night crew needs supplies too.',
       follow: iceLight, from: [-185, 86, 178], to: [-62, 44, 145], fov: 44,
     },
     {
-      seconds: 4.5, caption: '…so watch for lights on the ice and flares over Polar Sound.',
+      seconds: 4.5, caption: 'Watch for lights on the ice and flares over Polar Sound…',
       follow: flare, from: [54, -7, 62], to: [7, -12, 58], fov: 48,
     },
     {
-      seconds: 4, caption: 'The longest crossings come after dark.',
+      seconds: 4, caption: '…where the longest crossings come after dark.',
       orbit: 1.15,
     },
   ],

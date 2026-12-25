@@ -63,7 +63,7 @@ export const chapters = [
   ],
   [
     "Night shift",
-    "The night crew needs supplies too, so watch for lights on the ice and flares over Polar Sound. The longest crossings come after dark.",
+    "The night crew needs supplies too. Watch for lights on the ice and flares over Polar Sound, where the longest crossings come after dark.",
     "The lights will come on as you approach. We’re counting on you.",
     "Drop supplies on the night shift.",
     "Head north. The ice arch is your way through.",

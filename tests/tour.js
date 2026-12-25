@@ -265,6 +265,17 @@ test('Polar Sound only reveals its opening after Mist Isles', () => {
   assert.ok(!panel().includes(closings[6]))
 })
 
+test('Polar Sound separates the supply request from the navigation cues', () => {
+  for (const lang of [null, fr, es]) {
+    const text = key => lang ? lang[key] : key
+    const [crew, signals, crossing] = openings[6].map(shot => text(shot.caption))
+    assert.match(crew, /(?:supplies too|vivres|suministros)\.$/)
+    assert.match(signals, /^(?:Watch|Guettez|Busca).*?(?:flares|fusées|bengalas).*…$/)
+    assert.match(crossing, /^…(?:where|où|donde) /)
+    assert.equal(text(chapters[6][1]), crew + ' ' + signals.slice(0, -1) + ', ' + crossing.slice(1))
+  }
+})
+
 test('Ice Floes borrows only the village light and flare, then holds the airborne launch pose', () => {
   const shots = openings[6]
   const start = launch(36)
