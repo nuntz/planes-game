@@ -6,7 +6,7 @@ import { lessonName } from './drills.js'
 import { lessonProgress } from './school.js'
 import { lessonKey, lessonPrompt } from './schoolUI.js'
 import { language, tr, decimal } from './i18n.js'
-import { fleet, fleetSize, flybyGoal } from './planes.js'
+import { fleet, flybyGoal } from './planes.js'
 import { target, levelWings, flightClock, goldTime, landingStatus, rotationSpeed, touchdownAge } from './flight.js'
 import {
   courseFor,
@@ -102,40 +102,47 @@ export function setupHUD() {
     'beforeend',
     `
  <div id="hud">
- <div class="corner">
- ${brand}
- <button id="objective" class="glass" data-panel="tour">
- <div class="row"><i>${icon('flag')}</i><strong id="title"></strong><b id="count"></b></div>
- <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
- </button>
- <button id="school" class="glass" data-panel="school" aria-keyshortcuts="L" title="Flight school (L)" hidden>
-   <i>${icon('school')}</i><span><b data-i18n>Flight school</b><small data-i18n>8 lessons</small></span>${icon('arrow')}
- </button>
- <div id="clock" class="glass"><b></b><span></span></div></div><div id="aim"><i></i></div><div id="ping"></div>
+ <div class="flightHeader">
+   <div class="corner">
+     <div id="mission" class="glass">
+       <button id="objective" data-panel="tour">
+         <div class="row"><strong id="title"></strong><b id="count"></b></div>
+         <div id="hint"></div><div id="cargo"></div><progress id="smoothness" max="100" hidden></progress><div id="segments"></div>
+       </button>
+       <div id="clock"><b></b><span></span></div>
+     </div>
+     <button id="school" class="glass" data-panel="school" aria-keyshortcuts="L" title="Flight school (L)" hidden>
+       ${icon('school')}<span data-i18n>Flight school</span>${icon('arrow')}
+     </button>
+   </div>
+   <div class="flightTools">
+     <nav class="glass">
+       <button data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span data-i18n>Hangar</span></button>
+       <button data-panel="tour" aria-label="Map" title="Tour (M)">${icon('map')}<span data-i18n>Map</span></button>
+       <button id="sound" aria-label="Sound" title="Toggle sound (F)">${icon('sound')}</button>
+       <button data-panel="pause" aria-label="Pause" title="Pause (Esc)">${icon('pause')}</button>
+     </nav>
+     <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
+     <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span data-i18n>Postcards</span><b></b></button>
+     <button id="wheels" class="glass" hidden><kbd></kbd><span></span></button>
+     <div class="instruments glass">
+       <div class="gauges">
+         <div><label data-i18n>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
+         <div><label data-i18n>${icon('altitude')} Altitude</label><strong id="alt">280</strong><small>m</small></div>
+       </div>
+       <div id="vario" hidden></div>
+       <div class="power" id="power">${icon('boost')}<div><div id="fuel"></div></div><span id="release" hidden data-i18n>Release boost</span></div>
+     </div>
+   </div>
+ </div>
+ <div id="aim"><i></i></div><div id="ping"></div>
  <svg id="correction" aria-hidden="true" hidden><path/></svg>
  <svg id="flightPath" aria-hidden="true" hidden viewBox="0 0 36 24">
    <path id="vector" d="M23 13a5 5 0 1 0-10 0 5 5 0 1 0 10 0M3 13h10m10 0h10M18 8V3"/>
    <use href="#vector"/>
  </svg>
  <canvas id="compass" width="680" height="118"></canvas>
- <nav>
- <button class="glass" data-panel="hangar" aria-label="Hangar" title="Hangar (H)">${icon('plane')}<span data-i18n>Hangar</span><b id="total"></b></button>
- <button class="glass" data-panel="tour" aria-label="Map" title="Tour (M)">${icon('map')}<span data-i18n>Map</span></button>
- <button class="glass" id="sound" aria-label="Sound" title="Toggle sound (F)">${icon('sound')}</button>
- <button class="glass" data-panel="pause" aria-label="Pause" title="Pause (Esc)">${icon('pause')}</button>
- </nav>
- <button id="conditions" class="glass" data-panel="pause" aria-label="Time and weather" title="Time and weather · Arrow shows wind drift"><b id="localTime"></b><span id="weather"></span><span id="wind"><i>${icon('arrow')}</i><span></span></span></button>
- <button id="album" hidden class="glass" data-panel="album" title="Postcards (J)">${icon('postcard')}<span data-i18n>Postcards</span><b></b></button>
- <button id="wheels" class="glass" hidden><kbd></kbd><span></span></button>
  <button id="radar" data-panel="tour" aria-label="Tour"><canvas id="mini" width="400" height="400"></canvas><span class="glass">${icon('pin')}<b id="location"></b></span></button>
- <div class="instruments glass">
- <div class="gauges">
- <div><label data-i18n>${icon('speed')} Speed</label><strong id="speed">223</strong><small>km/h</small></div>
- <div><label data-i18n>${icon('altitude')} Altitude</label><strong id="alt">280</strong><small>m</small></div>
- </div>
- <div id="vario" hidden></div>
- <div class="power" id="power">${icon('boost')}<div><div id="fuel"></div></div><span id="release" hidden data-i18n>Release boost</span></div>
- </div>
  <div id="controls" class="glass"></div>
  <div id="mouseStick" hidden><i></i></div>
  <div id="touch"><div id="stick"><i></i></div><div class="touchButtons"><button data-i18n data-key="Space" class="glass">${icon('brake')}Brake</button><button data-i18n data-key="KeyE" class="glass">${icon('roll')}Roll</button><button id="thrust" data-key="ShiftLeft" class="glass">${icon('boost')}Boost</button></div></div>
@@ -705,7 +712,6 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     const thrust = $('thrust')
     thrust.dataset.key = gliding ? 'KeyK' : 'ShiftLeft'
     thrust.innerHTML = gliding ? icon('loop') + tr('Loop') : icon('boost') + tr('Boost')
-    $('objective').classList.toggle('navigation', m?.hour != null)
     $('hud').classList.toggle('displayFlight', !!m?.style)
     $('objective').dataset.panel = s.lesson ? 'pause' : s.thermal ? 'challenges' : s.delivery ? 'deliveries' : 'tour'
     let title = m?.name || 'Free flight'
@@ -719,7 +725,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     $('title').textContent = tr(s.lesson?.drill ? lessonName(s) : title)
     $('count').textContent =
       (s.lesson && !m) || s.delivery || s.unloading
-        ? '✈'
+        ? ''
         : s.run
           ? save.nearMisses >= flybyGoal
             ? run.count + ' / ' + lanes.length
@@ -753,7 +759,6 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       clock.classList.toggle('personal', points > (save[flybyKey(save)] ?? 0))
     }
   }
-  setText($('total'), fleetSize(save) + ' / ' + fleet.length)
   setText($('location'), tr(regionAt(s.x, s.z).name))
   setText($('speed'), String(Math.round(s.speed * 3.6)))
   setText($('alt'), String(Math.round(s.gear?.altitude ?? s.y)))
@@ -907,7 +912,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     // from the edge of the panel until there is room above the aircraft.
     let beside = false
     if (guidance && x < 430 && y < 310) {
-      const box = $('objective').getBoundingClientRect()
+      const box = $('mission').getBoundingClientRect()
       beside = x < box.right + edge && y < box.bottom + 46
       if (beside) x = Math.min(innerWidth - edge, box.right + edge)
     }

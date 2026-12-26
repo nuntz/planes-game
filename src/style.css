@@ -117,10 +117,30 @@ svg {
 button.glass:hover {
   background-color: #092341;
 }
-.corner {
+.flightHeader {
   position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
   left: max(var(--edge), env(safe-area-inset-left));
-  top: max(calc(var(--edge) - 6px), env(safe-area-inset-top));
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.corner,
+.flightTools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.corner {
+  width: clamp(248px, 19vw, 300px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.flightTools {
+  position: relative;
+  align-items: flex-end;
 }
 .brand {
   display: flex;
@@ -148,17 +168,15 @@ button.glass:hover {
 }
 .brand svg,
 .brand span,
-.power svg,
-#objective i,
-nav b {
+.power svg {
   color: var(--gold);
 }
 #objective {
-  margin-top: 17px;
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
   text-align: left;
-  min-width: 248px;
-  max-width: 300px;
-  padding: 15px 17px 16px;
+  border-radius: inherit;
 }
 .row,
 nav,
@@ -175,10 +193,7 @@ label,
 #objective .row {
   gap: 10px;
 }
-#objective i svg {
-  width: 18px;
-  height: 18px;
-}
+#count:empty { display: none; }
 #title {
   font: italic 800 24px/1 var(--display);
   text-transform: uppercase;
@@ -193,7 +208,7 @@ label,
 }
 #hint {
   text-wrap: balance;
-  margin: 9px 0 0;
+  margin: 8px 0 0;
   color: #f2faff;
   font-size: 14px;
   font-weight: 600;
@@ -201,7 +216,7 @@ label,
 #segments {
   display: flex;
   gap: 4px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 #segments i {
   background: #ebf7ff4a;
@@ -231,34 +246,27 @@ label,
   left: 50%;
   transform: translateX(-50%);
 }
-nav {
-  position: absolute;
-  right: max(var(--edge), env(safe-area-inset-right));
-  top: max(var(--edge), env(safe-area-inset-top));
-  gap: 10px;
-}
 nav button {
-  height: 46px;
+  min-height: 44px;
   min-width: 46px;
-  padding: 0 15px;
+  padding: 0 14px;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   font-size: 15px;
-  border-radius: 13px !important;
+  border-radius: inherit;
   font-weight: 800;
 }
 nav button:first-child svg {
   transform: rotate(36deg);
 }
-nav b {
-  font-weight: 900;
-  font-size: 13px;
-  border-left: 1px solid #fff4;
-  padding: 2px 0 2px 11px;
-  margin-left: 2px;
-}
 nav button:nth-child(n + 3) {
   padding: 0;
+}
+#objective:hover, nav button:hover {
+  background: #ffffff14;
+}
+nav button:focus-visible {
+  outline-offset: -3px;
 }
 #radar {
   position: absolute;
@@ -291,7 +299,7 @@ nav button:nth-child(n + 3) {
   color: var(--gold);
 }
 .instruments {
-  position: absolute;
+  position: fixed;
   right: max(var(--edge), env(safe-area-inset-right));
   bottom: var(--edge);
   padding: 16px 21px 13px;
@@ -465,11 +473,6 @@ kbd:last-of-type {
   #compass {
     width: 22vw;
   }
-  nav button {
-    height: 41px;
-    min-width: 41px;
-    padding: 0 10px;
-  }
   .instruments {
     padding: 13px 15px;
   }
@@ -486,10 +489,11 @@ kbd:last-of-type {
   nav span {
     display: none;
   }
-  .corner {
-    transform: scale(0.82);
-    transform-origin: top left;
-  }
+  nav button { padding: 0; }
+  .corner { width: 224px; }
+  #objective { padding: 12px; }
+  #title { font-size: 21px; }
+  #hint { font-size: 13px; }
   .instruments {
     transform: scale(0.8);
     transform-origin: bottom right;
@@ -579,12 +583,6 @@ kbd:last-of-type {
     font-size: 9px;
     padding: 4px 7px;
   }
-  nav {
-    gap: 5px;
-  }
-  nav b {
-    display: none;
-  }
   #compass {
     display: none;
   }
@@ -593,37 +591,23 @@ kbd:last-of-type {
   :root {
     --edge: 11px;
   }
-  .corner {
-    transform: scale(0.68);
-  }
-  .brand {
-    font-size: 40px;
-  }
-  .brand svg {
-    width: 50px;
-  }
+  .corner,
+  .flightTools { gap: 6px; }
+  .corner { width: 196px; }
   nav button {
-    height: 36px;
-    min-width: 36px;
-    padding: 0;
+    min-height: 40px;
+    min-width: 40px;
   }
-  nav svg {
-    width: 17px;
-  }
-  #objective {
-    margin-top: 10px;
-    min-width: 200px;
-    max-width: min(300px, 72vw);
-  }
-  #objective.navigation #hint {
-    font-size: 18px;
-    font-weight: 750;
-  }
+  nav svg { width: 18px; }
+  #objective { padding: 10px 12px; }
+  #objective .row { gap: 6px; }
+  #title { font-size: 18px; }
+  #count { font-size: 12px; }
+  #hint { margin-top: 6px; font-size: 12px; }
+  #segments { margin-top: 8px; gap: 3px; }
+  #segments i { height: 4px; }
   #radar {
     display: none;
-  }
-  .instruments {
-    transform: scale(0.55);
   }
   #marker b {
     font-size: 12px;
@@ -1069,20 +1053,24 @@ body[data-input='gamepad'] #touch {
   }
 }
 #clock {
-  position: absolute;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  white-space: nowrap;
-  top: calc(100% + 9px);
-  left: 0;
+  justify-content: space-between;
+  gap: 4px 8px;
+  border-top: 1px solid #fff3;
   font-variant-numeric: tabular-nums;
   font-size: 14px;
-  padding: 7px 13px;
-  border-radius: 10px;
+  padding: 8px 16px;
 }
 #clock span {
-  margin-left: 9px;
   color: var(--gold);
+}
+@media (max-width: 1000px), (max-height: 650px) {
+  #clock { padding: 8px 12px; font-size: 13px; }
+}
+@media (max-width: 620px), (max-height: 500px) {
+  #clock { padding-block: 6px; font-size: 12px; }
 }
 #aim {
   position: absolute;
@@ -1148,9 +1136,6 @@ body[data-input='gamepad'] #touch {
   font-variant-numeric: tabular-nums;
 }
 #conditions {
-  position: absolute;
-  top: calc(max(var(--edge), env(safe-area-inset-top)) + 55px);
-  right: max(var(--edge), env(safe-area-inset-right));
   border-radius: 11px;
   padding: 7px 12px;
   font-size: 14px;
@@ -1215,7 +1200,6 @@ body[data-input='gamepad'] #touch {
     font-size: 11px;
     gap: 6px;
     padding: 4px 7px;
-    top: calc(max(var(--edge), env(safe-area-inset-top)) + 42px);
   }
   #localTime {
     padding-right: 5px;
@@ -1235,9 +1219,6 @@ body[data-input='gamepad'] #touch {
 }
 
 #wheels {
-  position: absolute;
-  top: calc(max(var(--edge), env(safe-area-inset-top)) + 99px);
-  right: max(var(--edge), env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1245,9 +1226,6 @@ body[data-input='gamepad'] #touch {
   padding: 7px 12px;
   border-radius: 11px;
   font-size: 14px;
-}
-#album:not([hidden]) + #wheels {
-  margin-top: 44px;
 }
 #wheels kbd:empty { display: none; }
 #wheels.warning {
@@ -1257,21 +1235,13 @@ body[data-input='gamepad'] #touch {
 #wheels:disabled { cursor: default; }
 @media (max-width: 620px), (max-height: 500px) {
   #wheels {
-    top: calc(max(var(--edge), env(safe-area-inset-top)) + 73px);
     font-size: 12px;
     padding: 5px 8px;
   }
-  #album:not([hidden]) + #wheels { margin-top: 35px; }
-}
-@media (max-width: 510px) {
-  #wheels { top: calc(max(var(--edge), env(safe-area-inset-top)) + 96px); }
 }
 #album {
   display: flex;
   align-items: center;
-  position: absolute;
-  top: calc(max(var(--edge), env(safe-area-inset-top)) + 99px);
-  right: max(var(--edge), env(safe-area-inset-right));
   gap: 8px;
   padding: 7px 12px;
   font-size: 14px;
@@ -1389,7 +1359,6 @@ button.postcard:hover {
 }
 @media (max-width: 620px), (max-height: 500px) {
   #album {
-    top: calc(max(var(--edge), env(safe-area-inset-top)) + 74px);
     font-size: 11px;
     gap: 5px;
     padding: 5px 8px;
@@ -1404,9 +1373,6 @@ button.postcard:hover {
   }
   .print {
     width: 90px;
-  }
-  #album {
-    top: calc(max(var(--edge), env(safe-area-inset-top)) + 96px);
   }
 }
 
@@ -1515,7 +1481,7 @@ button.postcard:hover {
   #launch,
   #split,
   #recover {
-    bottom: 23.5%;
+    bottom: max(23.5%, 196px);
     font-size: 14px;
   }
   #launch { font-size: 20px; min-height: 42px; padding: 0 19px; }
@@ -1536,31 +1502,44 @@ button.postcard:hover {
     font-size: 12px;
   }
   #notice {
-    bottom: 23.5%;
+    bottom: max(23.5%, 196px);
   }
   #toast {
     bottom: auto;
     top: 19%;
   }
 }
-@media (max-width: 720px) and (min-height: 521px) and (max-height: 819px) {
+@media (max-width: 720px), (max-height: 500px) {
   .instruments {
-    bottom: 96px;
-    transform: scale(0.48);
-    transform-origin: bottom right;
+    transform: none;
+    padding: 6px 10px;
+    border-radius: 11px;
   }
-  .touchButtons {
-    bottom: max(20px, env(safe-area-inset-bottom));
-  }
+  .gauges > div { min-width: 60px; }
+  .gauges > div + div { margin-left: 8px; padding-left: 8px; }
+  .gauges label { font-size: 10px; letter-spacing: .04em; }
+  .gauges label svg { display: none; }
+  .gauges strong { font-size: 24px; }
+  .gauges small { font-size: 10px; margin-left: 3px; }
+  .power { margin-top: 4px; gap: 4px; }
+  .power svg { width: 12px; height: 12px; }
+  .power > div { height: 6px; }
+  #vario, #release { font-size: 11px; }
+}
+@media (max-width: 720px) and (min-height: 521px) and (max-height: 819px) {
+  /* Keep the gauges above the boost button, including the home indicator inset. */
+  #hud { --thumb-edge: max(18px, env(safe-area-inset-bottom)); }
+  .instruments { bottom: calc(var(--thumb-edge) + 82px); }
+  .touchButtons { bottom: var(--thumb-edge); }
   #launch,
   #split,
   #recover,
   #notice {
-    bottom: 160px;
+    bottom: calc(var(--thumb-edge) + 156px);
     min-height: 36px;
   }
 }
-@media (max-width: 720px) and (max-height: 660px) and (min-height: 521px) {
+@media (max-width: 720px) and (max-height: 720px) and (min-height: 521px) {
   #stick {
     bottom: max(12px, env(safe-area-inset-bottom));
   }
@@ -1571,10 +1550,14 @@ button.postcard:hover {
     bottom: max(124px, 22%);
   }
 }
-@media (max-width: 360px) {
-  .corner {
-    transform: scale(0.59);
-  }
+@media (max-width: 380px) {
+  .corner { gap: 4px; }
+  #hint, #segments { margin-top: 4px; }
+  nav button { min-width: 36px; }
+  #objective { padding: 6px 8px; }
+  #title { font-size: 16px; }
+  #clock { padding-inline: 8px; }
+  #launch { font-size: 17px; padding-inline: 12px; }
 }
 @media (min-width: 721px) and (min-height: 521px) and (max-height: 690px) {
   #launch { bottom: 13%; min-height: 42px; font-size: 21px; }
@@ -1599,6 +1582,18 @@ button.postcard:hover {
   #marker i {
     height: 10px;
     width: 19px;
+  }
+}
+@media (min-width: 560px) and (max-height: 520px) {
+  /* Fit short messages between the stick and the three action buttons. */
+  #hud:not(.cockpit) #toast:not(.storyCaption) {
+    left: calc(max(26px, env(safe-area-inset-left)) + 124px);
+    right: calc(max(25px, env(safe-area-inset-right)) + 220px);
+    bottom: max(4%, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    width: fit-content;
+    transform: none;
+    padding: 8px 12px;
   }
 }
 
@@ -1829,30 +1824,14 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
 #school {
   display: flex;
   align-items: center;
-  gap: 11px;
-  margin-top: 9px;
+  gap: 8px;
+  min-height: 44px;
   text-align: left;
-  padding: 9px 15px 9px 12px;
-  width: 100%;
+  padding: 8px 16px;
+  font-size: 15px;
 }
-
-#school b {
-  color: var(--gold);
-  font: italic 800 20px/1 var(--display);
-  text-transform: uppercase;
-}
-#school small {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
-}
-#school i {
-  border-radius: 50%;
-  color: var(--gold);
-  background: #ffce321c;
-  padding: 8px;
-}
-#school > svg { margin-left: auto; }
+#school svg:first-child { color: var(--gold); }
+#school svg:last-child { margin-left: auto; width: 16px; }
 .graduate { max-width: 496px; }
 .graduate p { margin: 12px 0; }
 .ticket {
@@ -1951,14 +1930,25 @@ body[data-input='gamepad'] :is(#overlay, #update) button:focus {
   #coach { bottom: 5%; padding: 10px 15px; width: min(380px, 48vw); }
   #coach .cue { font-size: 22px; }
   #coach .tip { font-size: 13px; }
-  #hud:has(#coach:not([hidden])) .instruments { bottom: auto; top: calc(116px + env(safe-area-inset-top)); transform-origin: top right; }
+  #hud:has(#coach:not([hidden])) .instruments {
+    position: absolute;
+    top: calc(100% + 8px);
+    bottom: auto;
+    right: 0;
+    transform-origin: top right;
+  }
 }
 @media (max-width: 740px) {
   #coach { bottom: max(145px, 20%); width: min(390px, 95vw); }
   #coach .steps b { font-size: 10px; }
-  #hud:has(#coach:not([hidden])) .instruments { top: calc(85px + env(safe-area-inset-top)); }
-  #hud:has(#coach:not([hidden])) #objective { max-width: 225px; }
-  #school { padding: 10px; gap: 7px; }
+}
+@media (max-width: 740px), (max-height: 500px) {
+  #school { padding: 6px 10px; gap: 6px; min-height: 38px; font-size: 13px; }
+  #school svg:last-child { display: none; }
+}
+@media (max-width: 380px) {
+  #school { min-height: 34px; padding: 4px 8px; font-size: 12px; }
+  #school svg:first-child { width: 16px; }
 }
 @media (max-height: 790px) {
   .graduate { padding-block: 16px; }

@@ -257,7 +257,7 @@ Clocks, distances and scores that update use tabular numerals.
 
 ## Layout
 
-**In flight**, information keeps to the corners: brand and objective top left, navigation top right, minimap bottom left, gauges bottom right, compass top centre. The launch button and feedback sit low in the centre. The middle of the view belongs to the flight. Screen edges use the fluid edge margin (clamp(18px, 2.25vw, 40px), 11px on small screens) and always respect the device's safe areas.
+**In flight**, the objective, progress and timer share the top left corner. Navigation sits in one strip at the top right, with the weather beneath it. The minimap sits at the bottom left, gauges at the bottom right and the compass at the top centre. The wordmark stays on the title screen and main menu. The launch button and feedback sit low in the centre. The middle of the view belongs to the flight. Screen edges use the fluid edge margin (clamp(18px, 2.25vw, 40px), 11px on small screens) and always respect the device's safe areas.
 
 **The title and main menu** are full-bleed. The title centres its wordmark above and two stacked actions below, leaving the racer clear between them. The main menu lists its rows down the left and places one summary panel at the lower right. At 730px wide or less the summary goes away and the rows take its space. The title footer holds the three languages as buttons, with the current one underlined in mint.
 

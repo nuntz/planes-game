@@ -470,8 +470,10 @@ body[data-input='gamepad'] #studio :is(button, input):focus {
 }
 @media (max-aspect-ratio: 4/5) {
   #hud.cockpit .instruments {
-    top: calc(max(92px, 12vh) + env(safe-area-inset-top));
+    position: absolute;
+    top: calc(100% + 8px);
     bottom: auto;
+    right: 0;
     transform-origin: top right;
   }
   #hud.cockpit :is(#launch, #recover, #split) {

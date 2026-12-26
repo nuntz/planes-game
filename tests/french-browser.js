@@ -23,6 +23,14 @@ export default async function french(page, shot) {
   }
   // A French browser starts in French before the save has a preference.
   assert.equal(await text('#title'), 'Premier vol')
+  const desktop = page.viewportSize()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => document.querySelector('#marker').getBoundingClientRect().right <= innerWidth)
+  const school = await page.locator('#school').boundingBox()
+  const marker = await page.locator('#marker').boundingBox()
+  assert.ok(school.y + school.height < marker.y, 'Flight school must clear the first ring marker')
+  await page.setViewportSize(desktop)
   await pause()
   const checkHome = async (name) => {
     await checkPanel('pause')

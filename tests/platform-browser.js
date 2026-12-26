@@ -101,10 +101,11 @@ export default async function platform(page, shot) {
     resolve()
     await page.waitForLoadState()
     await page.unroute(assets)
+    assert.equal(await page.textContent('.title .brand'), 'Azure Air Club')
     await continueFlight(page)
     await page.waitForSelector('#marker[data-symbol=ring] svg')
     await page.waitForSelector('#loading', { state: 'detached' })
-    assert.equal(await page.textContent('.brand'), 'Azure Air Club')
+    assert.equal(await page.locator('#hud .brand').count(), 0)
     await page.evaluate(async () => {
       for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
     })

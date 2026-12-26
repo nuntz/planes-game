@@ -292,7 +292,6 @@ export const fr = {
   'Stars': 'Étoiles',
   'New': 'Nouveau',
   'Lessons': 'Leçons',
-  '8 lessons': '8 leçons',
   'All four centered. Now try one clean run.': 'Quatre passages parfaits. Essayez maintenant sans reprise.',
   'Too fast. Brake sooner.': 'Trop vite. Freinez plus tôt.',
   'Distance from center': 'Écart au centre',

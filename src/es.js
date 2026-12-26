@@ -291,7 +291,6 @@ export const es = {
   'Stars': 'Estrellas',
   'New': 'Nuevo',
   'Lessons': 'Lecciones',
-  '8 lessons': '8 lecciones',
   'All four centered. Now try one clean run.': 'Cuatro pasos perfectos. Ahora inténtalo sin reintentos.',
   'Too fast. Brake sooner.': 'Demasiado rápido. Frena antes.',
   'Distance from center': 'Distancia al centro',

@@ -1,6 +1,6 @@
 import { reloadFlight } from './launch-browser.js'
 import assert from 'node:assert/strict'
-import { flybyPrize } from '../src/planes.js'
+import { fleetSize, flybyPrize } from '../src/planes.js'
 
 export default async function (page, shot) {
   const key = 'planes.airclub.v1'
@@ -40,7 +40,6 @@ export default async function (page, shot) {
     watch()
   })
   await page.keyboard.press('Enter')
-  await page.waitForSelector('#total:text("4 / 67")', { state: 'attached' })
   await page.waitForSelector('#notice:text("Midair collision")', { timeout: 60000 })
   await page.waitForSelector('.pause')
   const hideMenu = await page.addStyleTag({ content: '#overlay { visibility: hidden }' })
@@ -56,6 +55,7 @@ export default async function (page, shot) {
   await page.keyboard.press('h')
   const save = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
   assert.equal(save.nearMisses, 5)
+  assert.equal(fleetSize(save), 4)
   assert.equal(save.flight.crashes, 1)
   assert.ok(save.flight.time > 10)
   await page.click('[data-select="' + flybyPrize + '"]')
