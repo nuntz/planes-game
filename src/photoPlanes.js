@@ -64,7 +64,10 @@ export function photoPlanes(scene) {
       // Include the edges of the longest shutter exposure.
       for (const plane of frustum.planes) plane.constant += 5
       scene.traverseVisible((part) => {
-        if (part.userData.photoPlane !== undefined && frustum.intersectsObject(part)) visible.add(part)
+        if (part.userData.photoPlane === undefined) return
+        // The rest of the scene updates after the replacements are attached.
+        part.updateWorldMatrix(true, false)
+        if (frustum.intersectsObject(part)) visible.add(part)
       })
     }
     for (const [skin, { paints }] of copies) {

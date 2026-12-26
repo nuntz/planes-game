@@ -7,6 +7,7 @@ const ipad = process.argv.includes('ipad')
 const fps = process.argv.includes('fps')
 const hardware = fps || process.argv.includes('gpu')
 const args = hardware ? ['--enable-gpu'] : ['--enable-unsafe-swiftshader']
+if (fps && process.argv.includes('--uncapped')) args.push('--disable-frame-rate-limit', '--disable-gpu-vsync')
 if (hardware && process.platform === 'linux')
   args.push('--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface')
 const b = ipad ? await webkit.launch() : await chromium.launch({ args })

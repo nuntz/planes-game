@@ -3,6 +3,7 @@ import { banks } from '../src/cloudBanks.js'
 import { cloudLayer } from '../src/clouds.js'
 import { lightPalette, sunlight } from '../src/lighting.js'
 import { coastLayer } from '../src/reflections.js'
+import { renderLayers } from '../src/renderLayers.js'
 
 // A thin bank of valley fog crosses the silhouette of a peak. Adding a
 // bright cloud on the far side must change only pixels outside the peak.
@@ -32,10 +33,13 @@ export default function occlusion() {
     scene.add(peak)
     const original = banks.splice(0, banks.length, ...layout)
     const cover = cloudLayer(scene)
+    const { layers, updateLayers } = renderLayers()
     banks.splice(0, banks.length, ...original)
     return () => {
       cover(camera.position, 0, { rain: 0, driftX: 0, driftZ: 0 })
-      cover.render(renderer, camera, 15)
+      camera.updateMatrixWorld()
+      updateLayers(scene)
+      cover.render(renderer, camera, 15, layers)
       renderer.render(scene, camera)
       const pixels = new Uint8Array(width * height * 4)
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)

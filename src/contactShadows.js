@@ -44,9 +44,9 @@ export function contactShadows(scene) {
   const center = new T.Vector3(),
     matrix = new T.Matrix4(),
     size = new T.Vector3()
-  return (eye) => {
+  return (eye, footprints) => {
     shadows.count = 0
-    scene.traverseVisible((body) => {
+    function project(body) {
       const mark = body.userData.footprint
       if (!mark || shadows.count === shadows.instanceMatrix.count) return
       if (center.setFromMatrixPosition(body.matrixWorld).distanceToSquared(eye) >= range * range) return
@@ -70,7 +70,9 @@ export function contactShadows(scene) {
       }
       matrix.scale(size.set(width, 1, length))
       shadows.setMatrixAt(shadows.count++, matrix)
-    })
+    }
+    if (footprints) footprints.forEach(project)
+    else scene.traverseVisible(project)
     shadows.visible = shadows.count > 0
     if (shadows.visible) shadows.instanceMatrix.needsUpdate = true
   }

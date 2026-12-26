@@ -4,6 +4,9 @@ import * as T from 'three'
 // Horizontal distance keeps the forest intact when looking straight down.
 export const forestCenter = { value: new T.Vector2() }
 export const forestRange = 2550
+// Keep the streaming cutoff in step with the fade in both vertex shaders.
+const heightBonus = 390, tintBonus = 170
+const reachSpan = heightBonus + tintBonus
 export const streamStep = 100
 export const coverZone = 13
 export const bladeZone = 15
@@ -26,12 +29,22 @@ const tint = new T.Color()
 export function trimForest(mesh, x, z) {
   if (!mesh.boundingSphere) mesh.computeBoundingSphere()
   const data = mesh.instanceMatrix.array
+  const colors = mesh.instanceColor.array
   let count = 0
   let changed = false
   for (let i = 0; i < mesh.instanceMatrix.count; i++) {
     const dx = data[16 * i + 12] - x
     const dz = data[16 * i + 14] - z
-    if (dx * dx + dz * dz > (forestRange + streamStep) ** 2) continue
+    const distance2 = dx * dx + dz * dz
+    if (distance2 > (forestRange + streamStep) ** 2) continue
+    // At full fade the vertex shader collapses the entire tree to its root.
+    // Match its reach, allowing a metre for GPU rounding at the boundary.
+    if (distance2 > (forestRange - reachSpan + streamStep) ** 2) {
+      const height = data[16 * i + 5]
+      const variation = T.MathUtils.clamp((colors[3 * i] - 0.78) / 0.38, 0, 1)
+      const reach = forestRange - reachSpan + heightBonus * T.MathUtils.smoothstep(height, 5, 33) + tintBonus * variation
+      if (distance2 > (reach + streamStep + 1) ** 2) continue
+    }
     if (i !== count) {
       mesh.getMatrixAt(i, pose)
       mesh.getColorAt(i, tint)
@@ -63,7 +76,7 @@ export function vegetationShader(shader, lighting) {
         float range = distance(forestCenter, instanceMatrix[3].xz);
         float height = instanceMatrix[1].y;
         float variation = clamp((instanceColor.r - .78) / .38, 0., 1.);
-        float reach = ${forestRange}. - 560. + 390.*smoothstep(5.,33.,height) + 170.*variation;
+        float reach = ${forestRange}. - ${reachSpan}. + ${heightBonus}.*smoothstep(5.,33.,height) + ${tintBonus}.*variation;
         float fade = smoothstep(reach - 1050., reach, range);
         // Sway in world wind, converted back to each tree's local axes.
         // The base stays fixed and neighbouring crowns ride the same gust.

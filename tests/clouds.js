@@ -3,7 +3,58 @@ import test from 'node:test'
 import * as T from 'three'
 import { cloudShapes, extent, origin } from '../src/cloudShapes.js'
 import { cloudLayer } from '../src/clouds.js'
+import { cloudPass } from '../src/cloudMaterial.js'
+import { coastLayer } from '../src/reflections.js'
 import { sunlight } from '../src/lighting.js'
+
+test('cloud depth omits low scenery only when all sampled rays point above the horizon', () => {
+  const camera = new T.PerspectiveCamera(56, 16 / 9, 0.32, 11500)
+  camera.position.y = 300
+  camera.rotation.z = 0.5
+  camera.updateMatrixWorld()
+  const clouds = new T.InstancedMesh(undefined, new T.ShaderMaterial(), 1)
+  clouds.material.uniforms = { terrain: {}, clearRadius: {}, imageSize: { value: new T.Vector2() } }
+  const render = cloudPass(new T.Scene(), clouds)
+  const world = new T.Scene()
+  const low = new T.Mesh(new T.BoxGeometry(5, 5, 5))
+  const peak = new T.Mesh(new T.BoxGeometry(5, 750, 5))
+  for (const part of [low, peak]) {
+    part.layers.enable(coastLayer)
+    part.position.z = -1200
+    world.add(part)
+  }
+  world.updateMatrixWorld()
+  let drawn
+  const renderer = {
+    sortObjects: true,
+    getDrawingBufferSize: size => size.set(1920, 1080),
+    setRenderTarget() {},
+    getClearAlpha: () => 1,
+    setClearAlpha() {},
+    render(scene) {
+      if (scene.overrideMaterial) drawn = scene.children.slice()
+    },
+  }
+  const rich = sunlight.rich.value, night = sunlight.night.value
+  function draw(height, darkness = 0) {
+    sunlight.night.value = darkness
+    clouds.setMatrixAt(0, new T.Matrix4().makeTranslation(0, height, -1500))
+    render(renderer, camera, 15, world)
+    assert.ok(renderer.sortObjects && camera.layers.mask === 1 && !world.overrideMaterial)
+    return drawn
+  }
+  try {
+    sunlight.rich.value = true
+    assert.deepEqual(draw(800), [peak])
+    assert.deepEqual(draw(250), [low, peak])
+    assert.deepEqual(draw(340), [low, peak])
+    assert.deepEqual(draw(800, 1), [low, peak])
+    assert.deepEqual(draw(800), [peak])
+  } finally {
+    sunlight.rich.value = rich
+    sunlight.night.value = night
+  }
+})
 
 test('every cloud has a dense core and a clear border on all six faces of its texture cell', () => {
   const { sample, texture } = cloudShapes()

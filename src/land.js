@@ -890,6 +890,7 @@ export function landscape(scene, boats) {
   const lastStream = new T.Vector2(Infinity, Infinity)
   let lastFront
   const queue = tileQueue(tile)
+  const prepareAhead = () => queue.work(tileBudget)
   const heading = new T.Vector3()
   function getTile(i, j, near) {
     const key = i + '/' + j + '/' + near
@@ -1019,7 +1020,7 @@ export function landscape(scene, boats) {
     // A cut can clear the rain without crossing a streaming boundary.
     const moved = front === lastFront ? lastStream.distanceTo(forestCenter.value) : Infinity
     lastFront = front
-    if (moved < streamStep) return queue.work(tileBudget)
+    if (moved < streamStep) return prepareAhead
     // After a respawn there is no course yet. Go by where the camera points.
     const jumped = moved > 4 * streamStep
     const course = jumped

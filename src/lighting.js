@@ -389,7 +389,14 @@ function depthMap(camera, size, depth, matrix) {
     camera.updateMatrixWorld()
     matrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     renderer.setRenderTarget(target)
-    renderer.render(scene, camera)
+    const sort = renderer.sortObjects
+    // Only the nearest depth survives. Keep instanced casters together.
+    try {
+      renderer.sortObjects = false
+      renderer.render(scene, camera)
+    } finally {
+      renderer.sortObjects = sort
+    }
   }
   return { draw, dispose: () => target.dispose() }
 }

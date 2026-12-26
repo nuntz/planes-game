@@ -18,7 +18,7 @@ export default async function benchmark(page, url) {
   // Fly low over the mixed woodland beside the Azure Bay railway.
   if (process.argv.includes('--forest')) Object.assign(flight, { x: 605, y: 145, z: 518, heading: -0.2 })
   await page.addInitScript(({ key, flight }) => {
-    localStorage.setItem(key, JSON.stringify({ flight, quality: 'high', audio: false }))
+    localStorage.setItem(key, JSON.stringify({ flight, tourIntros: [0], quality: 'high', audio: false }))
     // Step the same flight independently of the monitor and the time spent
     // rendering. Read one pixel before presentation to wait for GPU completion.
     const queue = []
@@ -27,16 +27,39 @@ export default async function benchmark(page, url) {
     // Allow the loading screen to paint before taking control of the simulation.
     const request = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (fn) => document.getElementById('hud') ? queue.push(fn) : request(fn)
+    function advance() {
+      if (!queue.length) throw new Error('Flight loop stopped')
+      if (!frame) {
+        // Title-screen traffic is separate from the saved flight.
+        let seed = 1
+        Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+      }
+      // Start at zero so load time cannot change the first propeller angle.
+      for (const callback of queue.splice(0)) callback(frame * (1000 / 60))
+      frame++
+    }
+    window.flyUncapped = async (warmup, samples) => {
+      const frames = []
+      await new Promise(request)
+      let previous = performance.now()
+      for (let i = 0; i < warmup + samples; i++) {
+        advance()
+        await new Promise(request)
+        const now = performance.now()
+        if (i >= warmup) frames.push(now - previous)
+        previous = now
+      }
+      if (document.querySelector('#world').getContext('webgl2').getError()) throw new Error('WebGL error')
+      return frames
+    }
     window.stepFlight = (capture) => {
       const canvas = document.querySelector('#world')
       const gl = canvas.getContext('webgl2')
-      if (!queue.length) throw new Error('Flight loop stopped')
       const start = performance.now()
-      for (const callback of queue.splice(0)) callback(1000 + frame * (1000 / 60))
+      advance()
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
       const duration = performance.now() - start
       if (gl.getError()) throw new Error('WebGL error')
-      frame++
       return { duration, image: capture ? canvas.toDataURL() : null }
     }
   }, { key: storageKey, flight })
@@ -51,15 +74,20 @@ export default async function benchmark(page, url) {
   })
   console.log(renderer)
   assert.ok(renderer && !/swiftshader|llvmpipe|software/i.test(renderer), 'Hardware WebGL required')
+  // Leave the title screen before warming up at the launch prompt.
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => window.stepFlight())
+  assert.ok(await page.locator('#count').isVisible(), 'Flight should be ready')
   // The short route never leaves the first landscape tiles. A longer flight
   // shows whether building the world ahead holds up any single frame.
   const journey = process.argv.includes('--journey')
   // A pilot takes a few seconds to start, which is when the scenery warms up.
   if (journey) await page.evaluate(() => { for (let i = 0; i < 300; i++) window.stepFlight() })
   await page.keyboard.press('Enter')
-  const frames = []
+  const uncapped = process.argv.includes('--uncapped')
   const warmup = 30, samples = journey ? 5400 : 180
-  for (let i = 1; i <= warmup + samples; i++) {
+  const frames = uncapped ? await page.evaluate(([w, n]) => window.flyUncapped(w, n), [warmup, samples]) : []
+  for (let i = 1; !uncapped && i <= warmup + samples; i++) {
     const capture = i === warmup || i === warmup + samples
     const { duration, image } = await page.evaluate((save) => window.stepFlight(save), capture)
     if (image) console.log('Frame', i, createHash('sha256').update(image).digest('hex'))
@@ -70,7 +98,7 @@ export default async function benchmark(page, url) {
   frames.sort((a, b) => a - b)
   const median = (frames[samples / 2 - 1] + frames[samples / 2]) / 2
   const p90 = frames[Math.ceil(samples * 0.9) - 1]
-  console.log(`1080p High · ${samples} synchronized frames`)
+  console.log(`1080p High · ${samples} ${uncapped ? 'uncapped' : 'synchronized'} frames`)
   console.log(`${(1000 / mean).toFixed(1)} frames/s · median ${median.toFixed(2)} ms · p90 ${p90.toFixed(2)} ms`)
   const slow = frames.filter((ms) => ms > 1000 / 60)
   const lost = slow.reduce((sum, ms) => sum + ms - 1000 / 60, 0)

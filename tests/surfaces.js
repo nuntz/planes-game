@@ -5,6 +5,7 @@ import { launch } from '../src/flight.js'
 import { surfaceContact } from '../src/clearance.js'
 import { airfield } from '../src/airfield.js'
 import { photoPlanes } from '../src/photoPlanes.js'
+import { renderLayers } from '../src/renderLayers.js'
 import { airplane, attachSurfaces, fleet } from '../src/planes.js'
 import { build } from '../src/builds.js'
 import { regatta, sailingRoutes } from '../src/marine.js'
@@ -62,6 +63,7 @@ test('photo mode shows detailed traffic and parked planes, then restores the ori
   camera.position.z += 60
   camera.updateMatrixWorld()
   const photos = photoPlanes(scene)
+  const { layers, updateLayers } = renderLayers()
   const skin = airliner.children[0]
   // A tracking shot should detail only its subjects, even on the first frame.
   photos.update(null, [leader])
@@ -78,6 +80,9 @@ test('photo mode shows detailed traffic and parked planes, then restores the ori
   assert.ok(detailed.matrixWorld.equals(airliner.matrixWorld))
   assert.ok(apron.position.equals(parked.position))
   assert.ok(apron.getObjectByName('tire'))
+  updateLayers(scene)
+  assert.ok(!layers.children.includes(parked))
+  assert.ok(layers.children.includes(apron.getObjectByName('skin')))
   assert.ok(!apron.getObjectByName('core').visible)
   const paint = detailed.getObjectByName('skin').material.map
   assert.ok(paint && paint === apron.getObjectByName('skin').material.map)
@@ -87,6 +92,9 @@ test('photo mode shows detailed traffic and parked planes, then restores the ori
   })
   photos.restore()
   assert.ok(parked.visible && skin.visible)
+  updateLayers(scene)
+  assert.ok(layers.children.includes(parked))
+  assert.ok(!layers.children.includes(apron.getObjectByName('skin')))
   assert.equal(airliner.children.length, 1)
   assert.equal(base.getObjectByName('canopy'), undefined)
   photos.update(camera)

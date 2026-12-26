@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { contactShadows, footprint } from '../src/contactShadows.js'
+import { renderLayers } from '../src/renderLayers.js'
+import { coastLayer } from '../src/reflections.js'
 import { lighthouses } from '../src/airfield.js'
 import { lighthouseBeam } from '../src/beacon.js'
 import {
@@ -298,6 +300,38 @@ test('Light skips close draws and switching back to High restores the sampler', 
   } finally {
     sunlight.rich.value = rich
   }
+})
+
+test('secondary views share visible branches without reparenting or duplicating nested meshes', () => {
+  const scene = new T.Scene(), parent = new T.Group()
+  const hull = new T.Mesh(), child = new T.Mesh(), trees = new T.InstancedMesh(undefined, undefined, 1)
+  scene.matrixWorldAutoUpdate = false
+  scene.add(trees, parent, new T.Mesh())
+  parent.add(hull)
+  hull.add(child)
+  parent.position.x = 100
+  child.position.x = 2
+  trees.layers.enable(sceneryLayer)
+  hull.layers.enable(sceneryLayer)
+  child.layers.enable(coastLayer)
+  footprint(child, 2, 3)
+  const { layers, footprints, updateLayers } = renderLayers()
+  updateLayers(scene)
+  assert.deepEqual(layers.children, [hull, trees])
+  assert.deepEqual(footprints, [child])
+  assert.equal(child.matrixWorld.elements[12], 102)
+  assert.equal(hull.parent, parent)
+  parent.visible = false
+  updateLayers(scene)
+  assert.deepEqual(layers.children, [trees])
+  assert.equal(footprints.length, 0)
+  parent.visible = true
+  parent.position.x = 200
+  hull.layers.disable(sceneryLayer)
+  scene.remove(trees)
+  updateLayers(scene)
+  assert.deepEqual(layers.children, [child])
+  assert.equal(child.matrixWorld.elements[12], 202)
 })
 
 test('contact shadows follow visible nearby bodies and keep rolling hulls on the water', () => {

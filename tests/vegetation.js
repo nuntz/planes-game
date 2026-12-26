@@ -40,6 +40,7 @@ test('approaching and leaving a forest preserves the same trees, tints and colli
   const limit = forestRange + streamStep
   for (const [i, x] of [limit + 1, limit, limit - 350, limit + 390].entries())
     plants.plant(x, 100, 0, 12 + i, 0, i / 4, 'pine')
+  plants.plant(limit, 100, 0, 34, 0, 1, 'pine')
   plants.addTo(group, () => false)
   const [mesh] = group.children
   const snapshot = () =>
@@ -49,13 +50,24 @@ test('approaching and leaving a forest preserves the same trees, tints and colli
       mesh.getMatrixAt(i, matrix)
       mesh.getColorAt(i, color)
       return { matrix, color, x: matrix.elements[12] }
-    }).sort((a, b) => a.x - b.x)
+    }).sort((a, b) => a.x - b.x || a.color.r - b.color.r)
   const trees = snapshot()
-  for (const x of [-500, 0, 100, 500, 0, -500]) {
+  for (const x of [-500, 0, 100, 500, 1000, 0, -500]) {
     trimForest(mesh, x, 0)
     assert.deepEqual(snapshot(), trees)
-    assert.equal(mesh.count, trees.filter((tree) => tree.x - x <= limit).length)
-    for (let i = 0; i < mesh.count; i++) assert.ok(mesh.instanceMatrix.array[i * 16 + 12] - x <= limit)
+    for (let i = 0; i < trees.length; i++) {
+      const distance = mesh.instanceMatrix.array[i * 16 + 12] - x
+      const height = mesh.instanceMatrix.array[i * 16 + 5]
+      const tint = (mesh.instanceColor.array[i * 3] - 0.78) / 0.38
+      const fadeEnd = 1990 + 390 * T.MathUtils.smoothstep(height, 5, 33) + 170 * tint
+      if (i < mesh.count) {
+        assert.ok(distance <= limit)
+        assert.ok(distance <= fadeEnd + streamStep + 1.001)
+      } else {
+        // Even at the next streaming boundary the tree must be fully faded.
+        assert.ok(distance - streamStep >= fadeEnd - 0.001)
+      }
+    }
     for (const tree of trees) assert.ok(mesh.boundingSphere.containsPoint(new T.Vector3(tree.x, 100, 0)))
   }
 })

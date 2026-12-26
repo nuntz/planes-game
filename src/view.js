@@ -38,10 +38,7 @@ import { fields, courseFor, dist, clamp, mix, flightSurface } from './world.js'
 import { target, runway, touchdownAge } from './flight.js'
 import { aimAtGate, hasRings, sweetSpot } from './racing.js'
 import { warmup } from './warmup.js'
-
-function updateTransform(object) {
-  object.updateWorldMatrix(false, false)
-}
+import { renderLayers } from './renderLayers.js'
 
 // A free camera can inspect the gear and blades far from the pilot.
 function showHardware(plane, pilot, photo) {
@@ -235,8 +232,9 @@ export function createView(canvas, quality = 'auto', records = {}) {
   scene.add(rival)
   const stream = slipstream(scene)
   const contacts = contactShadows(scene)
-  const shadows = shadowPass(renderer, scene, land.projector)
-  const reflectSea = seaReflections(renderer, scene)
+  const { layers, footprints, updateLayers } = renderLayers()
+  const shadows = shadowPass(renderer, layers, land.projector)
+  const reflectSea = seaReflections(renderer, layers)
   const finishes = new WeakMap()
   const warm = warmup(renderer, scene, camera, [
     (s) => sights.warm(s),
@@ -449,7 +447,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       ? intro.shot.follow.place(actors, intro.time, intro.focus)
       : signals(s, m, camera, studio)
     if (m?.hour != null) sky = { ...sky, station, fog: intro?.shot.fog, steady: reducedMotion.matches }
-    land(camera, t, sky, s.time, trafficTime, passes, s.run, intro)
+    const prepareAhead = land(camera, t, sky, s.time, trafficTime, passes, s.run, intro)
     updateLandingLights(player, camera, altitude)
     cone(player, s, sky, !inside && !reducedMotion.matches)
     wash(player, s, !reducedMotion.matches)
@@ -619,14 +617,17 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const focus = lens?.mode === 'Free' ? camera.position : player.position
     const rich = sunlight.rich.value
     const ground = rich ? flightSurface(focus.x, focus.z) : 0
-    scene.traverseVisible(updateTransform)
+    // Include the high-detail photo models in every secondary view.
     photos.update(photo && camera, cast, intro)
+    updateLayers(scene)
     if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
     // Include the staggered wingmen in the runway shadow map.
     shadows(player.position, exploring(s), sky.dayTime, ground, focus, runwayTeam ? 2.3 : player.scale.x)
-    contacts(camera.position)
+    contacts(camera.position, footprints)
     reflectSea(camera, t, !!studio)
-    const clouds = land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))
+    const clouds = land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)), layers)
+    // Let the GPU start the depth and cloud passes while Three prepares the colour pass.
+    renderer.getContext().flush()
     const motion = !reducedMotion.matches && !crash
     const edge =
       rich && motion && blurEdges && !cinematic && !studio && !inside && !ready ? edgeBlur(s, altitude - ground) : 0
@@ -635,6 +636,9 @@ export function createView(canvas, quality = 'auto', records = {}) {
     const optics = rich && (quality === 'high' || auto.optics)
     grade.update(camera, player, s, sky, dt, { enabled: optics, motion, studio, snow, clouds, inside })
     grade.render(scene, camera, rich, lens, edge, shutter)
+    // Only speculative work can overlap the draw. Required tiles are already in the scene.
+    renderer.getContext().flush()
+    prepareAhead?.()
     if (photo || cast) photos.restore()
     if (pathAhead) land.plan(pathAhead, intro.shot === shots[0])
     if (ready && !studio) warm(s)

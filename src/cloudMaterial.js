@@ -187,6 +187,47 @@ export function cloudMaterial() {
   })
 }
 
+// In daylight the compositor reads terrain only under cloud pixels. When
+// every visible cloud is above the horizon, geometry below the eye cannot
+// contribute. Keep the entire depth pass for moonbeams and low fog.
+function cloudOccluders(clouds) {
+  const above = new T.Scene()
+  above.matrixWorldAutoUpdate = false
+  const frustum = new T.Frustum()
+  const matrix = new T.Matrix4()
+  const box = new T.Box3()
+  const bank = new T.Box3(extent.clone().multiplyScalar(-0.5), extent.clone().multiplyScalar(0.5))
+  const sphere = new T.Sphere()
+  return (world, camera, image) => {
+    above.children.length = 0
+    if (sunlight.rich.value && sunlight.night.value > 0.5) return world
+    // Expand by three integration pixels at the far plane. This covers
+    // bilinear taps, the extra offset and neighbouring reconstruction rays.
+    const projection = camera.projectionMatrix.elements
+    const margin = 6 * camera.far * Math.max(1 / (projection[0] * image.width), 1 / (projection[5] * image.height))
+    const y = camera.position.y
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    for (let i = 0; i < clouds.count; i++) {
+      clouds.getMatrixAt(i, matrix)
+      if (matrix.elements[13] - matrix.elements[5] * extent.y * 0.5 > y + margin) continue
+      if (frustum.intersectsBox(box.copy(bank).applyMatrix4(matrix).expandByScalar(1))) return world
+    }
+    for (const mesh of world.children) {
+      if (!mesh.children.length) {
+        if (!mesh.layers.isEnabled(coastLayer)) continue
+        const g = mesh.geometry
+        if (mesh.frustumCulled && g && !mesh.isInstancedMesh) {
+          if (!g.boundingSphere) g.computeBoundingSphere()
+          sphere.copy(g.boundingSphere).applyMatrix4(mesh.matrixWorld)
+          if (sphere.center.y + sphere.radius < y - 1) continue
+        }
+      }
+      above.children.push(mesh)
+    }
+    return above
+  }
+}
+
 // Keep the expensive 3D integration independent of device pixel ratio.
 // The full-resolution pass below restores the first cloud depth so even a
 // narrow treetop, propeller or wing in front of a bank stays sharp.
@@ -291,7 +332,8 @@ export function cloudPass(scene, clouds) {
   sheet.renderOrder = -1
   scene.add(sheet)
   const pixels = new T.Vector2()
-  return (renderer, camera, playerDistance) => {
+  const occluders = cloudOccluders(clouds)
+  return (renderer, camera, playerDistance, world = scene) => {
     // Portrait framing pulls the camera further back. Start behind the
     // aircraft in every camera mode, including the outer tips of its wings.
     clouds.material.uniforms.clearRadius.value = Math.max(38, playerDistance + 10)
@@ -304,15 +346,19 @@ export function cloudPass(scene, clouds) {
     // Use the same opaque silhouettes as the sea mirror, viewed from
     // the flight camera, including its current projection and roll.
     terrain.setSize(pixels.x, pixels.y)
+    if (world !== scene) world = occluders(world, camera, image)
     const mask = camera.layers.mask
-    const previous = scene.overrideMaterial
+    const previous = world.overrideMaterial
+    const sort = renderer.sortObjects
     try {
+      renderer.sortObjects = false
       camera.layers.set(coastLayer)
-      scene.overrideMaterial = depth
+      world.overrideMaterial = depth
       renderer.setRenderTarget(terrain)
-      renderer.render(scene, camera)
+      renderer.render(world, camera)
     } finally {
-      scene.overrideMaterial = previous
+      renderer.sortObjects = sort
+      world.overrideMaterial = previous
       camera.layers.mask = mask
     }
     const alpha = renderer.getClearAlpha()
