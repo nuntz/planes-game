@@ -417,7 +417,11 @@ In **Manual**, press **G**, press **D-pad down** or tap the wheels button to cha
 
 ![The Azure Bay steam train crossing the viaduct after dark, with its headlight shining along the rails](docs/azure-bay-express.jpg)
 
-In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a middle stop and reverse at the end stations. Watch the white headlights switch to red as the other cab takes the lead. Each line has a footpath from one platform to a road. Follow delivery trucks through the forks in Azure Bay and Lavender Cape, or look for cars rounding the turning circles in Emerald Reach and Polar Sound. Headlights and lit carriage windows stand out after sunset.
+**Station spotting.** Follow the steam train to the copper dome in Azure Bay. All four faces of the clock tower show the game’s time. At dusk, look for the row of lights under the curved canopy. In Copper Canyon, the yellow gantry crane marks the freight depot.
+
+![A steam train beside the water tower and vaulted platform at Azure Bay station](docs/azure-bay-station.jpg)
+
+In Sunset Keys, Lavender Cape and Mist Isles, three-car diesel trains call at a middle stop and reverse at the end stations. Look for the sail canopies in Sunset Keys, purple awnings in Lavender Cape and red signal boxes in the Mist Isles. Watch the white headlights switch to red as the other cab takes the lead. Each line has a footpath from one platform to a road. Follow delivery trucks through the forks in Azure Bay and Lavender Cape, or look for cars rounding the turning circles in Emerald Reach and Polar Sound. Headlights and lit carriage windows stand out after sunset.
 
 **Low passes.** The altimeter reads height above sea level. When you skim the water or cross a ridge, leave room for the lowest part of the plane. Banking lowers one wingtip, and a propeller or extended wheel can touch before the fuselage does.
 

@@ -16,7 +16,8 @@ import { height, fields, dist, turn } from '../src/world.js'
 import { automobile, train, localTrain } from '../src/vehicles.js'
 import { sunlight } from '../src/lighting.js'
 import { driverRadius } from '../src/trains.js'
-import { rightOfWay, localStop } from '../src/ways.js'
+import { rightOfWay } from '../src/ways.js'
+import { station, localStop } from '../src/stations.js'
 import { groundTransport } from '../src/transport.js'
 import { timetable, shuttle, diversion, returnTrip } from '../src/services.js'
 import { createObstacles } from '../src/obstacles.js'
@@ -66,6 +67,51 @@ test('rail heads and boarding edges follow the grades at every regional stop', (
       }
     }
   }
+})
+
+test('platform roofs, gantry and water spout leave the trains visible along every bend', () => {
+  for (const route of [...routes.filter((r) => r.kind !== 'road'), ...regionals]) {
+    const root = new Scene()
+    const stops = route.service ? shuttle(route).stops : [timetable(route).platform]
+    for (const d of stops) {
+      if (route.service) localStop(root, route, d)
+      else station(root, route, d)
+    }
+    root.updateMatrixWorld()
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+    for (const d of stops) {
+      const half = route.service ? 32 : route.kind === 'steam' ? 42 : 56
+      for (let k = -half; k <= half; k += 2) {
+        for (const x of [-1.7, 0, 1.7]) {
+          const p = route.at(d + k, x)
+          ray.ray.origin.set(p.x, p.y + 40, p.z)
+          assert.equal(ray.intersectObject(root).length, 0, route.kind + ' at ' + (d + k))
+        }
+      }
+    }
+  }
+})
+
+test('all four faces of the Azure Bay clock show the selected time while the train is stopped', () => {
+  const scene = new Scene()
+  const transport = groundTransport(scene)
+  const bay = routes[0].at(timetable(routes[0]).platform)
+  const setHour = (hour) => transport.update(bay, 99, { hour, windX: 0, windZ: 0 })
+  setHour(0)
+  const hands = scene.getObjectsByProperty('name', 'Hour hand')
+  assert.equal(hands.length, 4)
+  const tip = (hand) => new Vector3(0, 1, 0).applyQuaternion(hand.quaternion)
+  for (const hand of hands) assert.ok(tip(hand).y > 0.99)
+  setHour(3.5)
+  const centre = hands.reduce((v, h) => v.add(h.position), new Vector3()).multiplyScalar(0.25)
+  for (const hand of hands) {
+    const normal = hand.position.clone().sub(centre).normalize()
+    const right = new Vector3(0, 1, 0).cross(normal)
+    assert.ok(tip(hand).dot(right) > 0.96)
+  }
+  const minutes = scene.getObjectsByProperty('name', 'Minute hand')
+  assert.equal(minutes.length, 4)
+  for (const hand of minutes) assert.ok(tip(hand).y < -0.99)
 })
 
 test('the rails and road shoulders clear the terrain without cutting through airfields', () => {

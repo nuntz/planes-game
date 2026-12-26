@@ -396,9 +396,9 @@ export const roads = [
   ),
 ]
 // The station on each local line that shares a forecourt with a road.
-regionals[0].service = { color: 0x753691, middle: 670, road: roads[4], side: -1 }
-regionals[1].service = { color: 0x007b87, middle: 700, road: roads[0], side: 1 }
-regionals[2].service = { color: 0xba3c2c, middle: 1040, road: roads[1], side: -1 }
+regionals[0].service = { style: 'cape', color: 0x753691, middle: 670, road: roads[4], side: -1 }
+regionals[1].service = { style: 'keys', color: 0x007b87, middle: 700, road: roads[0], side: 1 }
+regionals[2].service = { style: 'mist', color: 0xba3c2c, middle: 1040, road: roads[1], side: -1 }
 
 export const network = [...routes, ...branches, ...regionals, ...roads]
 

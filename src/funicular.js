@@ -1,4 +1,5 @@
 import { model, pedestrian, cream, ink, gold, coral, teal } from './models.js'
+import { stationClock } from './stationClock.js'
 import { wheelLine, railHead } from './routes.js'
 import { windowColor } from './lighting.js'
 import { clamp } from './world.js'
@@ -7,8 +8,7 @@ const offset = 1.95,
   stop = 8,
   axle = 3.14
 const steel = 0x425470,
-  timber = 0x884730,
-  ivory = 0xfff7de
+  timber = 0x884730
 
 // Round observation cabins can pivot through the entire climb without
 // striking the next cabin. The curved windscreens wrap up onto the roof.
@@ -103,6 +103,40 @@ function place(car, way, d, lane) {
   for (const child of car.children) if (child.isGroup) child.rotation.x = pitch
 }
 
+// A glazed lantern breaks the ridge of each shelter. Its profile echoes
+// the landmark at the head of the line, visible even on a steep overflight.
+function roofLantern(m, x, ridge, region, roof, paint) {
+  const y = ridge + 0.78
+  if (region === 4) {
+    // Paired vents in the launch range's chequered paint.
+    for (const z of [-2.3, 2.3]) {
+      m.drum(ink, x, ridge, z, 0.94, 1.17, 0.78, 12)
+      m.drum(windowColor, x, y, z, 0.8, 0.8, 0.92, 12)
+      m.panels(12, 2, (u, v) => [x + Math.cos(u * 2 * Math.PI), y + 0.41 + v * 0.7,
+        z + Math.sin(u * 2 * Math.PI)], (i, j) => (i + j) % 2 ? cream : paint)
+      m.drum(paint, x, y + 1.73, z, 0.14, 1.03, 1.26, 12)
+      m.oval('*ff4433', x, y + 2.38, z, 0.14, 0.16, 0.14)
+    }
+    return
+  }
+  m.box(cream, x, ridge, 0, 1.96, 1.24, 2.25)
+  m.box(windowColor, x, y + 0.36, 0, 1.76, 1.26, 2.02)
+  for (const s of [-1, 1])
+    for (const k of [-1, 1]) m.box(paint, x + s * 0.86, y + 0.34, k, 0.18, 1.44, 0.18)
+  if (region === 7) {
+    m.box(timber, x, y + 1, 0, 2.42, 0.32, 2.58)
+    for (const s of [-1, 1]) {
+      m.box(paint, x + s * 0.66, y + 1.82, 0, 2.25, 0.28, 2.94, -s * 0.86)
+      m.box(0xf3fcff, x + s * 0.66, y + 2.06, 0, 2.23, 0.15, 3, -s * 0.86)
+    }
+    m.box(timber, x, y + 2.06, 0, 0.23, 2.15, 0.23)
+  } else {
+    m.box(gold, x, y + 0.89, 0, 2.47, 0.22, 2.47)
+    m.turn(roof, x, y, 0, [[1, 0], [1, 2.04], [1.36, 1.09], [2.46, 0.25]], 8)
+    m.oval(gold, x, y + 2.52, 0, 0.29, 0.37, 0.29)
+  }
+}
+
 // The two platforms leave the cars visible from overhead. Stairs face the
 // access road at the foot of the line and the landmark at the top.
 function station(root, way, end, paint, region) {
@@ -146,7 +180,17 @@ function station(root, way, end, paint, region) {
       m.box(cream, 7.21 * s, 1.96, side * 2.3, 0.13, 0.13, 4.43)
       m.box(trim, 7.21 * s, 1.53, side * 2.3, 0.11, 0.09, 4.43)
     }
-    m.box(paint, x, 4.83 + 2.38 * Math.tan(pitch), 0, 0.3, 0.29, 10.84)
+    const ridge = 4.83 + 2.38 * Math.tan(pitch)
+    m.box(paint, x, ridge, 0, 0.3, 0.29, 10.84)
+    roofLantern(m, x, ridge, region, roof, paint)
+    for (const k of [-1, 1]) {
+      m.box(trim, x, 4.59, k * 5.16, 4.77, 0.19, 0.23)
+      m.box(paint, x, 4.6 + (ridge - 4.6) / 2, k * 5.16, 0.2, ridge - 4.6, 0.2)
+      if (k === end) continue
+      m.box(cream, x, 4.28, k * 5.14, 0.16, 0.57, 0.16)
+      m.drum(windowColor, x, 3.93, k * 5.14, 0.31, 0.23, 0.48, 8)
+      m.drum(trim, x, 4.22, k * 5.14, 0.13, 0.4, 0.23, 8)
+    }
     m.box(timber, s * 6.57, 1.63, -end * 2.24, 0.74, 0.18, 3.1)
     m.box(timber, s * 6.91, 1.99, -end * 2.24, 0.14, 0.77, 3.1)
     for (const z of [-1, 1]) m.box(ink, s * 6.57, 1.34, -end * 2.24 + z, 0.43, 0.54, 0.26)
@@ -172,14 +216,10 @@ function station(root, way, end, paint, region) {
   // Double-faced station clock above the tracks.
   m.box(trim, 0, 5.12, end * 4.5, 8.14, 0.54, 0.38)
   m.box(paint, 0, 5.44, end * 4.5, 8.38, 0.15, 0.46)
-  m.drum(ink, 0, 5.22, end * 4.5, 1.16, 1.16, 0.62, 28, 0, Math.PI / 2)
-  m.drum(gold, 0, 5.22, end * 4.5, 1.04, 1.04, 0.67, 28, 0, Math.PI / 2)
-  m.drum(ivory, 0, 5.22, end * 4.5, 0.91, 0.91, 0.71, 28, 0, Math.PI / 2)
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6
-    m.box(ink, 0.74 * Math.sin(a), 5.22 + 0.74 * Math.cos(a), end * 4.5, 0.07, 0.18, 0.75, -a)
-  }
-  m.drum(coral, 0, 5.22, end * 4.5, 0.13, 0.13, 0.83, 10, 0, Math.PI / 2)
+  for (const s of [-1, 1])
+    for (let j = 0; j < 3; j++)
+      m.box(j ? cream : gold, s * (2.2 - 0.24 * j), 5.89 - j * 0.19, end * 4.5, 2.74 - j * 0.5, 0.17, 0.29)
+  const setClock = stationClock(m, 0, 5.22, end * 4.5, 1, 0.23)
 
   if (top) {
     // The haul rope returns around the bullwheel below the diesel house.
@@ -196,20 +236,8 @@ function station(root, way, end, paint, region) {
     m.drum(ink, -1, 3.99, stop + 0.72, 0.22, 0.28, 1.4, 10)
     m.drum(steel, -1, 4.62, stop + 0.72, 0.34, 0.34, 0.17, 10)
   }
-  const frame = m.finish(true)
-  // The two faces turn in opposite directions in station coordinates.
-  function hand(length, side) {
-    const h = model(frame, 0, 5.22, end * 4.5 + side * 0.39)
-    h.box(ink, 0, length / 2, 0, 0.105, length, 0.05)
-    return h.finish()
-  }
-  const faces = [-1, 1].map((side) => ({ side, short: hand(0.48, side), long: hand(0.73, side) }))
-  return (hour) => {
-    for (const { side, short, long } of faces) {
-      short.rotation.z = (-side * hour * Math.PI) / 6
-      long.rotation.z = -side * hour * 2 * Math.PI
-    }
-  }
+  m.finish(true)
+  return setClock
 }
 
 // The same offsets along the track normal work on the platforms and on

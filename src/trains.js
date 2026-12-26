@@ -76,7 +76,7 @@ function chassis(m, length, axles, drivers = false) {
 }
 
 // A winged roundel shared by the island railways.
-function wings(m, x, y, z, color) {
+export function wings(m, x, y, z, color) {
   for (const s of sides) {
     for (let i = 0; i < 3; i++)
       m.box(

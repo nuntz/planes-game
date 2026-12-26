@@ -39,7 +39,7 @@ import { airfield, lighthouses } from './airfield.js'
 import { lighthouseBeam } from './beacon.js'
 import { windTurbines } from './windTurbines.js'
 import { nearRoute } from './routes.js'
-import { groundTransport } from './transport.js'
+import { groundTransport, stationClearings } from './transport.js'
 import { tileQueue } from './tileQueue.js'
 
 const sand = new T.Color('#ffdf9b'),
@@ -838,6 +838,8 @@ function* tile(ix, iz, near) {
     root.add(mesh)
   }
   yield
+  const stops = stationClearings.filter(({ x, z }) =>
+    Math.abs(x - (ix + 0.5) * L) < L / 2 + 100 && Math.abs(z - (iz + 0.5) * L) < L / 2 + 100)
   trees.addTo(
     root,
     (x, z) =>
@@ -848,6 +850,7 @@ function* tile(ix, iz, near) {
       Math.hypot(x - volcano.x, z - volcano.z) < 704 ||
       nearRoute(x, z, 21) ||
       nearStreet(x, z, 12) ||
+      stops.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < p.radius ** 2) ||
       lots.some((p) => p.water && (p.x - x) ** 2 + (p.z - z) ** 2 < 19 ** 2),
   )
   const sea = new T.BufferGeometry()

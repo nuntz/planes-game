@@ -3,12 +3,22 @@ import * as T from 'three'
 import { routes, nearRoute, roads, regionals, laneWidth } from './routes.js'
 import { streetScene } from './streets.js'
 import { settlements, nearStreet } from './world.js'
-import { rightOfWay, station, localStop } from './ways.js'
+import { rightOfWay } from './ways.js'
+import { station, localStop } from './stations.js'
 import { automobile, vehicleLength } from './vehicles.js'
 import { train, localTrain, stackHeight, driverRadius } from './trains.js'
 import { diversion, returnTrip, shuttle, timetable } from './services.js'
 import { sunlight } from './lighting.js'
 import { cream, gold, coral, blue, teal } from './models.js'
+
+// Give approaching pilots a view of each platform between the trees.
+// Use the timetable locations so a relocated stop keeps its clearing.
+export const stationClearings = [
+  ...routes.filter((r) => r.kind !== 'road').map((r) => ({ ...r.at(timetable(r).platform), radius: 59 })),
+  ...regionals.flatMap((r) => shuttle(r).stops.map((d) => ({ ...r.at(d), radius: 53 }))),
+  ...settlements.streets.filter((r) => r.kind === 'incline').flatMap((r) =>
+    [0, r.length].map((d) => ({ ...r.at(d), radius: 28 }))),
+]
 
 // Keep the pool on the pavement through grades and bends. Only the small
 // grid under the headlight changes, and only while the lamps are on.
@@ -154,9 +164,10 @@ function railway(root, route, trains) {
   const steam = route.kind === 'steam'
   const local = route.service
   const schedule = local ? shuttle(route) : timetable(route)
+  let clock
   if (local) {
     for (const stop of schedule.stops) localStop(root, route, stop)
-  } else station(root, route, schedule.platform)
+  } else clock = station(root, route, schedule.platform)
   const cars = local ? localTrain(root, local.color) : train(root, steam)
   trains.push({ root, steam, position: cars[0].body.position })
   const plume = steam && steamTrail(root, schedule)
@@ -176,6 +187,7 @@ function railway(root, route, trains) {
       drive?.(distance, sign)
     }
     if (sky) {
+      if (sky.hour != null) clock?.(sky.hour)
       lamp(d, way, sign)
       beam(sign)
       if (plume) plume(time, sky)
