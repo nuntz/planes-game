@@ -1,4 +1,5 @@
 import { navigationLights } from './navigationLights.js'
+import { displayPose } from './display.js'
 import { wingStation } from './navigation.js'
 import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
@@ -96,7 +97,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
     burst = createBurst(scene)
   const waves = radioWaves(scene)
   const weatherEffects = storyWeather(scene)
-  const signals = navigationLights(scene)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const signals = navigationLights(scene, reducedMotion)
   const trafficPaint = sunlit(traffic.all[0].children[0].material.clone())
   for (const plane of traffic.all) plane.children[0].material = trafficPaint
   const airTraffic = new T.Group()
@@ -110,7 +112,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
   const formation = flyover(scene)
   let wisp
   const actors = {
-    signals: (pose, mission) => { signals(pose, mission, camera) },
+    signals: (pose, mission) => signals(pose, mission, camera),
     formation, teamPilot: traffic.teamPilot, roundup: traffic.roundup, leader: traffic.leader,
     // Allocating a mesh consumes randomness also used by the traffic timetable.
     // Leave earlier chapters alone until this subject is actually on camera.
@@ -125,7 +127,6 @@ export function createView(canvas, quality = 'auto', records = {}) {
   const photos = photoPlanes(scene)
   const sparks = gateSparks(effects)
   const mist = touchdownMist(effects)
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const sights = createSights(scene, boats)
   const rain = rainCurtain(scene)
   const regions = regionalWeather(scene)
@@ -328,6 +329,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     // Move in for the example only in level flight. Give the pilot the
     // regular view back for every response and any evasive manoeuvre.
     const show = !!(m?.style && m.region.id === 8 && !replay)
+    const runwayTeam = show && (m.runway || m.finale && s.phase === 'final') && s.y < 48
     const curtain = m?.finale && s.done && !studio
     const example = m?.figures && !m.judged && !ready && !s.done && !s.spin && !s.arc &&
       Math.abs(s.bank) < .3 && Math.abs(s.pitch) < .2 && s.y > 450 &&
@@ -417,11 +419,13 @@ export function createView(canvas, quality = 'auto', records = {}) {
     else if (intro) openingCamera(camera, player, gear, s, intro)
     else if (curtain) {
       // A static two-shot leaves the lower third for the last radio call.
-      const sign = Math.cos(s.heading), x = s.x - 9.5 * sign
+      // Look from Silver's side so the lead wing clears its wheels.
+      const silver = displayPose(s, m, 0)
+      const sign = Math.cos(s.heading), x = (s.x + silver.x) / 2
       const distance = Math.max(29, 45 / camera.aspect)
       camera.fov = 43
-      camera.position.set(x + .39 * distance * sign, 21 + .19 * distance, s.z - distance * sign)
-      camera.lookAt(x, 21 - distance * .12, s.z + 3 * sign)
+      camera.position.set(x - .39 * distance * sign, 21 + .19 * distance, s.z - distance * sign)
+      camera.lookAt(x, 21 - distance * .12, (s.z + silver.z) / 2)
     }
     else if (cinematic) cutaway(camera, s)
     else if (inside) pilotView(camera, player, orbit, lookHeight)
@@ -440,7 +444,10 @@ export function createView(canvas, quality = 'auto', records = {}) {
     weatherEffects(s, m, reducedMotion.matches, pressure, intro?.shot.rainFront)
     if (wisp) wisp.visible = false
     waves(intro, camera)
-    const station = iceOpening && intro.shot.follow ? undefined : signals(s, m, camera, studio)
+    // Place the borrowed night signals before the landscape aims its projector.
+    const station = iceOpening && intro.shot.follow
+      ? intro.shot.follow.place(actors, intro.time, intro.focus)
+      : signals(s, m, camera, studio)
     if (m?.hour != null) sky = { ...sky, station, fog: intro?.shot.fog, steady: reducedMotion.matches }
     land(camera, t, sky, s.time, trafficTime, passes, s.run, intro)
     updateLandingLights(player, camera, altitude)
@@ -466,9 +473,14 @@ export function createView(canvas, quality = 'auto', records = {}) {
         if (planes) photos.prepare(planes, renderer)
       }
       if (!crash && !studio) traffic.place(s, sky)
-      cast = intro?.shot.follow?.place(actors, intro.time, intro.focus)
-      teamGear.forEach((move, i) => move?.(show && (m.runway || m.finale && !i) ? gear.travel : 0,
-        gear.time, s.speed, s.parked || s.takeoff))
+      if (!iceOpening) cast = intro?.shot.follow?.place(actors, intro.time, intro.focus)
+      teamGear.forEach((move, i) => {
+        const beside = show && (m.runway || m.finale && !i)
+        const hull = traffic.roundup[i].children[0]
+        if (beside && runwayTeam) hull.layers.enable(aircraftLayer)
+        else hull.layers.disable(aircraftLayer)
+        move?.(beside ? gear.travel : 0, gear.time, s.speed, s.parked || s.takeoff)
+      })
       for (const fade of crossings) fade(photo ? camera.position : s)
       for (const update of arrivals) update(trafficTime, s, photo)
       if (!studio) playerWash(player, s.afloat ? s.speed : 0, trafficTime, s.waterLevel)
@@ -512,7 +524,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
     lowGates.forEach((r, i) => {
       const point = m?.style && m.lowPass && (m.runway || s.phase === 'pass')
         ? m.lowPass.markers[s.progress - (m.runway ? 0 : m.route.length) + i] : job?.leg?.markers[job.gate + i]
-      r.visible = !studio && !!point
+      r.visible = !studio && !intro && !!point
       if (point) {
         r.position.copy(point)
         r.scale.set(108, 65, 1)
@@ -609,7 +621,8 @@ export function createView(canvas, quality = 'auto', records = {}) {
     scene.traverseVisible(updateTransform)
     photos.update(photo && camera, cast, intro)
     if (!replay && !studio) contrails.forEach((fn, i) => fn(traffic.planes[i], sky))
-    shadows(player.position, exploring(s), sky.dayTime, ground, focus, player.scale.x)
+    // Include the staggered wingmen in the runway shadow map.
+    shadows(player.position, exploring(s), sky.dayTime, ground, focus, runwayTeam ? 2.3 : player.scale.x)
     contacts(camera.position)
     reflectSea(camera, t, !!studio)
     const clouds = land.clouds(renderer, camera, Math.min(80, camera.position.distanceTo(player.position)))

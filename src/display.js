@@ -1,4 +1,4 @@
-import { clamp, turn, mix, dist, height } from './world.js'
+import { clamp, turn, mix, dist, height, fields, runwaySize } from './world.js'
 import { lowPassGate } from './contracts.js'
 import { release } from './navigation.js'
 
@@ -49,11 +49,22 @@ export function displayPose(s, m, i) {
   const approach = final ? clamp((150 - s.y) / 110) : 0
   const departure = m.runway ? clamp((48 - s.y) / 27) : 0
   const peel = i && final ? clamp((s.time - s.phaseStart - row * .5) / 7) : 0
-  const side = sign * ((m.exchange ? 21 : row * 19) + drift * 13 + peel * peel * 160)
-  const aft = (m.exchange ? 12 : row * 6) + drift * 21 - peel * 110
+  // The white sidelines are only 16 m from centre. Stagger the two
+  // departing aircraft and Silver on landing to clear the lead's wings.
+  const runway = Math.max(departure, !i ? approach : 0)
+  const side = sign * mix((m.exchange ? 21 : row * 19) + drift * 13 + peel * peel * 160, 9, runway)
+  const aft = mix((m.exchange ? 12 : row * 6) + drift * 21 - peel * 110, final ? 14 : 10, runway)
   const angle = s.heading + (s.arc?.twist ?? 0) * Math.PI
   const sin = Math.sin(angle), cos = Math.cos(angle)
-  const x = s.x + cos * side - sin * aft
+  let x = s.x + cos * side - sin * aft
+  if (runway && fields[s.field]) {
+    // A manual touchdown can be off centre. Keep the wingtip inside
+    // the paint even if Silver has to follow directly behind the lead.
+    const centre = fields[s.field].x
+    const infield = clamp(x, centre - 10, centre + 10)
+    const near = clamp(2 - Math.abs(s.x - centre) / (runwaySize.width / 2))
+    x = mix(x, infield, runway * near)
+  }
   const z = s.z + sin * side + cos * aft
   const wheels = Math.max(departure, approach)
   const altitude = s.parked && s.speed ? s.gear?.altitude ?? s.y : s.y

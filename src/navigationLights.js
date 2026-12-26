@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { trafficLights } from './atmosphere.js'
+import { supplyDrop, supplyModels, pontoon, distressFlare } from './airdrop.js'
+import { model, enamel, gold as yellow, ink, cream } from './models.js'
 import { halo } from './beacon.js'
 import { lighthouses } from './airfield.js'
 import { trawler } from './shipping.js'
@@ -55,87 +57,121 @@ function fleet(root) {
   }
 }
 
-function depot(root, i) {
-  const group = new T.Group(), barge = new T.Group(), boatGroup = new T.Group()
-  root.add(group, boatGroup)
-  group.add(barge)
-  let boat, trail
-  const course = boatCourse(i)
-  const box = (w, h, d, color, x, y, z) => solid(barge, new T.BoxGeometry(w, h, d), color, x, y, z)
-  box(40, 2, 31, 0x193653, 0, .8, 0)
-  for (const side of [-1, 1]) {
-    box(40, .4, 2, gold, 0, 2, side * 14)
-    for (const x of [-16, 16]) box(5, 3, 6, 0xd77832, x, 3, side * 8)
+function depot(root, m, i, supplies) {
+  const group = new T.Group()
+  root.add(group)
+  let boat, trail, course
+  if (m.boats) {
+    const base = new T.Group()
+    base.position.set(m.route[i].x, 0, m.route[i].z)
+    root.add(base)
+    course = boatCourse(i)
+    boat = trawler(base, 0xe54e32)
+    trail = wake(base)
+  } else {
+    group.add(supplies.deck.clone())
   }
-  box(20, .2, 5, 0xffffff, 0, 2, 0)
-  box(5, .3, 20, 0xffffff, 0, 2, 0)
-  const beacon = lamp(group)
-  const flare = solid(group, new T.CylinderGeometry(.5, 3, 28), 0xff7040, 0, 16)
-  const load = new T.Group()
-  root.add(load)
-  solid(load, new T.BoxGeometry(4, 4, 4), gold)
-  solid(load, new T.BoxGeometry(1, 4.1, 4.1), 0xffffff)
-  for (const side of [-1, 1]) {
-    const cord = solid(load, new T.CylinderGeometry(.06, .06, 6.5), 0xffffff, side * 2.5, 4)
-    cord.rotation.z = -side * .81
-  }
-  const chute = solid(load, new T.SphereGeometry(5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xff8042, 0, 6)
-  return (s, m, camera) => {
+  const beacon = lamp(group, m.flares ? 0xfff6bd : gold)
+  const flare = m.flares && distressFlare(group)
+  let load
+  return (s, camera, still) => {
     const g = dropSite(m, i, s.time)
     const drop = s.drops.find(d => d.i === i)
-    const age = drop && (s.time - drop.time) / drop.duration
     group.position.set(g.x, 0, g.z)
-    boatGroup.visible = !!m.boats
-    barge.visible = !m.boats
-    flare.visible = !!m.flares && !drop
-    if (m.boats) {
-      boat ??= trawler(boatGroup, 0xe54e32)
-      trail ??= wake(boatGroup)
+    if (boat) {
       const p = pose(course, s.time)
-      boatGroup.position.set(m.route[i].x, 0, m.route[i].z)
       boat.position.set(p.x, 0, p.z)
       boat.rotation.y = p.yaw
       updateWake(trail, course, s.time, p, 23, 8.6)
     }
-    const size = clamp(dist(s, g) * .007, 2.2, 23)
-    beacon(camera, { x: 0, y: m.flares ? 32 : 20, z: 0 }, drop ? 0 : size, m.flares ? 2 : 1)
-    load.visible = !!drop && age <= 1.5
-    if (load.visible) {
-      load.position.lerpVectors(drop.start, drop.end, 1 - (1 - clamp(age)) ** 5)
-      load.position.y = drop.start.y + (drop.end.y - drop.start.y) * clamp(age) ** 1.35 + 1
-      chute.visible = age < 1
-    }
+    const size = drop ? 0 : clamp(dist(s, g) * .007, flare ? 1.25 : 2.2, 23)
+    if (flare) flare(still ? 0 : s.time, size)
+    beacon(camera, { x: 0, y: flare ? 32 : 20, z: 0 }, flare ? size * .48 : size, flare ? 2 : 1)
+    if (drop && !load) load = supplyDrop(root, supplies.models ??= supplyModels())
+    load?.(drop, s.time, still)
   }
 }
 
-// Temporary stations use the landscape's single shadow projector. Aim
-// the active lens along the incoming leg instead of sweeping the horizon.
+// A portable searchlight on splayed legs. The yoke pans around the
+// vertical axis, while the barrel tilts on its two side bearings.
+function searchlight(root, site, pivot, incoming) {
+  const stand = model(root, pivot.x, pivot.y - 11, pivot.z)
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    stand.box(ink, 3 * x, .22, 3 * z, 1.6, .65, 1.6)
+    stand.beam(yellow, [3 * x, .45, 3 * z], [x, 6.2, z], .32)
+    stand.beam(cream, [2.6 * x, 1.55, 2.6 * z], [-x, 6, z], .12)
+  }
+  stand.box(ink, 0, 1.2, 0, 4, 2.4, 3)
+  stand.drum(ink, 0, 6.3, 0, 2, 2.5, .8)
+  stand.drum(yellow, 0, 6.9, 0, 1.9, 1.9, .45)
+  stand.finish(false, enamel)
+
+  const yoke = model(stand.group, 0, 11, 0)
+  yoke.box(yellow, 0, -3.7, 0, 7, .7, 1)
+  for (const side of [-1, 1]) {
+    yoke.box(yellow, side * 3.25, -1.8, 0, .55, 4.2, 1)
+    yoke.drum(ink, side * 3.1, 0, 0, .84, .84, 1.3, 16, Math.PI / 2)
+    yoke.drum(cream, side * 3.8, 0, 0, .49, .49, .2, 16, Math.PI / 2)
+  }
+  yoke.finish(false, enamel)
+  const barrel = model(yoke.group)
+  barrel.drum(ink, 0, 0, 0, 2.8, 2.45, 5, 24, 0, Math.PI / 2)
+  barrel.drum(yellow, 0, 0, -1.7, 2.62, 2.62, .65, 24, 0, Math.PI / 2)
+  barrel.drum(cream, 0, 0, 2.45, 2.94, 2.94, .55, 24, 0, Math.PI / 2)
+  barrel.drum(0x6095ab, 0, 0, 2.74, 2.54, 2.54, .08, 24, 0, Math.PI / 2)
+  barrel.finish(false, enamel)
+  const glass = solid(site, new T.CircleGeometry(2.52, 32), 0xfff7cf)
+  const glow = halo()
+  site.add(glow)
+  const origin = new T.Vector3()
+  const direction = new T.Vector3()
+  const station = { origin, direction, searchlight: true }
+  const yaw = Math.atan2(incoming.x, incoming.z)
+  const elevation = Math.asin(incoming.y)
+  yoke.group.rotation.y = yaw
+  barrel.group.rotation.x = -elevation
+  return (camera, sweep = 0) => {
+    const tilt = elevation + sweep * .46
+    yoke.group.rotation.y = yaw + sweep
+    barrel.group.rotation.x = -tilt
+    glass.rotation.set(-tilt, yaw + sweep, 0, 'YXZ')
+    direction.set(0, 0, 1).applyQuaternion(glass.quaternion)
+    origin.copy(pivot).addScaledVector(direction, 2.8)
+    glass.position.copy(origin)
+    glow.position.copy(origin).addScaledVector(direction, .15)
+    glow.quaternion.copy(camera.quaternion)
+    glow.scale.setScalar(Math.max(9, (camera.position.distanceTo(origin) - 260) * .065))
+    glow.material.uniforms.intensity.value = 1.25
+    return station
+  }
+}
+
+// Aim along the incoming leg in flight. Only the village close-up pans.
 function stations(root, m) {
   const tower = lighthouses()[0]
   const lamps = m.route.map((g, i) => {
     const site = new T.Group()
     root.add(site)
-    const light = lamp(site)
     const village = m.lights && i > 0 && i < m.route.length - 1
     const x = g.x + (m.beams ? 96 * Math.cos(g.heading) : 0)
     const z = g.z + (m.beams ? 96 * Math.sin(g.heading) : 0)
     const y = flightSurface(x, z)
-    if (!village) {
-      const model = tower.clone()
-      model.position.set(x, y, z)
-      model.scale.setScalar(1)
-      root.add(model)
-      solid(root, new T.CylinderGeometry(17, 28, 18, 12), 0x47596a, x, y, z)
-    }
-    const origin = new T.Vector3(x, y + (village ? 28 : 68), z)
+    const origin = new T.Vector3(x, y + (village ? 11 : 68), z)
     const before = m.route[i - 1] ?? m.start
     const direction = new T.Vector3().copy(before).sub(origin).normalize()
-    return { site, origin, direction, light }
+    if (village) return { site, aim: searchlight(root, site, origin, direction) }
+    const model = tower.clone()
+    model.scale.setScalar(1)
+    model.position.set(x, y, z)
+    root.add(model)
+    solid(root, new T.CylinderGeometry(17, 28, 18, 12), 0x47596a, x, y, z)
+    return { site, origin, direction, light: lamp(site) }
   })
   return (s, camera) => {
     const active = lamps[s.progress]
     for (const l of lamps) l.site.visible = l === active
     if (!active) return
+    if (active.aim) return active.aim(camera, s.sweep)
     const d = camera.position.distanceTo(active.origin)
     active.light(camera, active.origin, Math.max(5, d * .009), 2)
     return active
@@ -155,7 +191,8 @@ function wingLights(root) {
   }
 }
 
-export function navigationLights(scene) {
+export function navigationLights(scene, reducedMotion) {
+  const supplies = {}
   const groups = new Map()
   const fix = new T.Group()
   scene.add(fix)
@@ -169,7 +206,9 @@ export function navigationLights(scene) {
     if (!groups.has(m)) {
       const root = new T.Group()
       scene.add(root)
-      groups.set(m, { root, depots: m.finale ? [depot(root, 5)] : m.drops && m.route.map((_, i) => depot(root, i)),
+      if ((m.drops || m.finale) && !m.boats) supplies.deck ??= pontoon(new T.Group())
+      const depots = m.finale ? [depot(root, m, 5, supplies)] : m.drops && m.route.map((_, i) => depot(root, m, i, supplies))
+      groups.set(m, { root, depots,
         convoy: m.convoy && fleet(root), lights: (m.lights || m.beams) && stations(root, m),
         tips: m.guide === 'lights' ? wingLights(root) : undefined })
     }
@@ -177,7 +216,7 @@ export function navigationLights(scene) {
     group.root.visible = true
     group.convoy?.(s, m)
     group.tips?.(s, m, camera)
-    if (group.depots) for (const draw of group.depots) draw(s, m, camera)
+    if (group.depots) for (const draw of group.depots) draw(s, camera, reducedMotion.matches)
     return group.lights?.(s, camera)
   }
 }

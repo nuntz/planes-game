@@ -46,6 +46,22 @@ test('a straight assisted takeoff clears the crowd line but a precise pass score
   assert.equal(score(fly(launch(48))).stars, 3)
 })
 
+test('the runway team stays inside the sidelines and trails the lead, even on an offset landing', () => {
+  const traffic = createTraffic(1)
+  const start = launch(48)
+  const end = fly(launch(53))
+  for (const s of [start, end, { ...end, x: start.x - 12 }, { ...end, x: start.x + 12, heading: Math.PI }]) {
+    traffic.place(s)
+    const team = traffic.roundup.filter(p => p.visible)
+    assert.equal(team.length, s.done ? 1 : 2)
+    for (const p of team) {
+      assert.ok(Math.abs(p.position.x - start.x) + p.userData.span < 16)
+      assert.ok((p.position.z - s.z) * Math.cos(s.heading) >= 10)
+      assert.equal(p.position.y, s.y)
+    }
+  }
+})
+
 test('steep banks visibly separate the formation, smooth flight brings the wings back', () => {
   for (const id of [47, 50, 52, 53]) {
     const s = launch(id), m = missions[id]

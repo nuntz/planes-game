@@ -108,7 +108,7 @@ const wisp = {
 // Only the navigation models change. Keep the launch sky and flight.
 const iceLight = {
   focus: () => new Vector3().copy(missions[36].route[2]).setY(101),
-  place: ({ signals }) => signals({ progress: 2 }, missions[36]),
+  place: ({ signals }, time) => signals({ progress: 2, sweep: .58 + .32 * Math.sin(time - 1.5) }, missions[36]),
 }
 const flare = {
   focus: () => new Vector3().copy(missions[37].route[0]).setY(24),

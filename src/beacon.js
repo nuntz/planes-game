@@ -6,6 +6,7 @@ import { TAU, clamp } from './world.js'
 // the glass. The near plane clears the lantern room and its gallery.
 const focus = 36,
   near = 45,
+  searchFocus = 24,
   far = 1320,
   slope = 0.097
 const layers = 8
@@ -18,8 +19,8 @@ function shaft() {
   for (let i = 0; i < layers; i++) {
     const y = (2 * i + 1) / layers - 1
     const edge = (x, d) => [x * slope * d, y * slope * d, -d]
-    const a = edge(-1, near),
-      b = edge(1, near),
+    const a = edge(-1, searchFocus),
+      b = edge(1, searchFocus),
       c = edge(1, far),
       d = edge(-1, far)
     vertices.push(...a, ...b, ...c, ...a, ...c, ...d)
@@ -155,14 +156,23 @@ export function lighthouseBeam(scene, towers) {
     sunlight.beaconRange.value = far - 690 * weather.mist
     if (weather.station) {
       closest = weather.station
-      sunlight.beaconPower.value = 2.8
+      // Keep the snow visible through a nearby searchlight. From the
+      // incoming flight path the signal still reaches full brightness.
+      const fade = closest.searchlight ? T.MathUtils.smoothstep(camera.position.distanceTo(closest.origin), 540, 1050) : 1
+      sunlight.beaconPower.value = .85 + 1.95 * fade
       sunlight.beaconRange.value = 1150
     }
     beam.visible = sunlight.beaconPower.value > 0
     if (!beam.visible) return
     const { origin, direction } = closest
     sunlight.lantern.value.copy(origin)
-    projector.position.copy(origin).addScaledVector(direction, -focus)
+    // A searchlight has a smaller lens and no gallery to clear.
+    const start = closest.searchlight ? searchFocus : near
+    if (projector.near !== start) {
+      projector.near = start
+      projector.updateProjectionMatrix()
+    }
+    projector.position.copy(origin).addScaledVector(direction, closest.searchlight ? -searchFocus : -focus)
     projector.lookAt(origin)
     projector.worldToLocal(local.copy(camera.position))
     beam.position.copy(projector.position)

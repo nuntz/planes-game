@@ -16,6 +16,8 @@ const server = await createServer({
     name: 'tour-test-pilot',
     enforce: 'pre',
     transform(code, id) {
+      if (id.endsWith('/src/view.js'))
+        return code.replace('scene.add(...lowGates)', 'scene.add(...lowGates); window.lowGates = lowGates')
       if (!id.endsWith('/src/main.js')) return
       return "import { control } from '/tests/pilot.js'\n" + code
         .replace('function frame(t) {', `window.loadFlight = data => {
@@ -120,8 +122,13 @@ try {
   async function skipOpening(id) {
     if (id % 6 === 0) {
       await page.waitForSelector('#opening')
+      if (id === 48) {
+        await page.waitForSelector('#caption')
+        assert.ok(await page.evaluate(() => window.lowGates.every(gate => !gate.visible)))
+      }
       await press('Enter')
       await page.waitForSelector('#welcome')
+      if (id === 48) assert.ok(await page.evaluate(() => window.lowGates.every(gate => !gate.visible)))
     }
   }
   const args = process.argv.slice(2)
@@ -199,6 +206,7 @@ try {
     await press('Enter')
     await page.waitForFunction(id => window.flight().s.id === id && !window.flight().ready, id)
     await page.evaluate(() => new Promise(requestAnimationFrame))
+    if (id === 48) assert.ok(await page.evaluate(() => window.lowGates.every(gate => gate.visible)))
     console.log('start',arg, (await state()).s.id, await page.innerText('#hint'))
     if (id < 42) {
       const now = await step(320)

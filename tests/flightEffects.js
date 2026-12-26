@@ -6,6 +6,47 @@ import { chaseView } from '../src/camera.js'
 import { trail, gateSparks } from '../src/flightEffects.js'
 import { coastLayer, mirrorView, seaMirror, seaReflections } from '../src/reflections.js'
 import { aircraftLayer } from '../src/lighting.js'
+import { supplyModels, supplyDrop, distressFlare } from '../src/airdrop.js'
+
+test('the parachute opens after release and clears the crate at deck height, including on replay', () => {
+  const scene = new T.Group()
+  const drop = { time: 10, duration: 4, start: { x: 10, y: 76, z: 0 }, end: { x: 30, y: 2, z: 10 } }
+  const draw = supplyDrop(scene, supplyModels())
+  const [load] = scene.children
+  const rig = load.children.at(-1)
+  draw(drop, 10)
+  assert.ok(load.visible && !rig.visible)
+  draw(drop, 12)
+  assert.ok(rig.visible && load.rotation.z)
+  const halfway = load.position.clone()
+  draw(drop, 14)
+  assert.ok(!rig.visible && load.visible)
+  assert.equal(load.position.x, drop.end.x)
+  assert.equal(load.position.z, drop.end.z)
+  load.updateMatrixWorld()
+  const base = new T.Box3().setFromObject(load.children[0]).min.y
+  assert.ok(Math.abs(base - drop.end.y) < .01)
+  draw(drop, 12, true)
+  assert.ok(load.position.equals(halfway) && rig.visible && !load.rotation.z)
+  draw(null, 0)
+  assert.ok(!load.visible)
+})
+
+test('a flare clears when served and samples the same smoke and sparks when rewound', () => {
+  const scene = new T.Group()
+  const draw = distressFlare(scene)
+  const [plume] = scene.children
+  const points = plume.geometry.attributes.centerRadius.array
+  draw(2, 1)
+  const before = points.slice()
+  draw(3, 1)
+  assert.notDeepEqual(points, before)
+  draw(4, 0)
+  assert.ok(!plume.visible)
+  draw(2, 1)
+  assert.ok(plume.visible)
+  assert.deepEqual(points, before)
+})
 
 test('a banked mirror sees the same sea-level point as a reflection of the coast', () => {
   const camera = new T.PerspectiveCamera(61, 1.76, 0.32, 11500)

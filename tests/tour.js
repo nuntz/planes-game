@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
+import { navigationLights } from '../src/navigationLights.js'
 import { parseChallengeLink, shareButton } from '../src/challenge.js'
 import { eruption, plumeStrength } from '../src/eruption.js'
 import { airplane } from '../src/planes.js'
@@ -273,6 +274,29 @@ test('Polar Sound separates the supply request from the navigation cues', () => 
     assert.match(signals, /^(?:Watch|Guettez|Busca).*?(?:flares|fusées|bengalas).*…$/)
     assert.match(crossing, /^…(?:where|où|donde) /)
     assert.equal(text(chapters[6][1]), crew + ' ' + signals.slice(0, -1) + ', ' + crossing.slice(1))
+  }
+})
+
+test('village searchlights sweep in the opening and point up the incoming leg in flight', () => {
+  const camera = new PerspectiveCamera()
+  const draw = navigationLights(new Scene(), { matches: false })
+  const signals = (s, m) => draw(s, m, camera)
+  const mission = missions[36]
+  const pose = launch(36)
+  function aim(time, still) {
+    const frame = openingShot(openings[6], time, still, pose)
+    const lamp = frame.shot.follow.place({ signals }, frame.time, frame.focus)
+    assert.ok(lamp.searchlight && lamp.direction.y > 0)
+    return lamp.direction.clone()
+  }
+  assert.ok(aim(0, false).angleTo(aim(3, false)) > .3)
+  assert.deepEqual(aim(0, true), aim(3, true))
+  for (const [progress] of mission.route.entries()) {
+    const lamp = signals({ progress }, mission)
+    const village = progress > 0 && progress < mission.route.length - 1
+    assert.equal(!!lamp.searchlight, village)
+    const from = new Vector3().copy(mission.route[progress - 1] ?? mission.start)
+    assert.ok(lamp.direction.angleTo(from.sub(lamp.origin)) < .001)
   }
 })
 
