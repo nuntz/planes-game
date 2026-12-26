@@ -1,5 +1,38 @@
 import { valleys } from './watersheds.js'
-import { mix } from './math.js'
+import { bearing, dist, mix } from './math.js'
+
+// The fourth edition keeps the river approach, then breaks the line of
+// rings for a radio intercept. Calls belong to the leg about to start.
+export function canopyRun() {
+  const start = { x: 5120, z: 3790, y: 58 }
+  const coast = 'Lead Pip around the coast'
+  const towers = 'Fly between the limestone towers'
+  const route = [
+    [5220, 4280, 58, 'Fly low over Kingfisher River', 'Tower · Pip’s missing. Look for orange wings near the falls.'],
+    [5160, 4960, 355, 'Climb over the falls', 'Tower · Pull up! We lose the signal below the ridge.'],
+    [3900, 5650, 360, 'Find Pip · Faster pings mean you’re close', 'Pip · Can you hear me? I’m circling over the sea.'],
+    [3490, 4900, 245, coast, 'Pip · I see you! My compass is stuck. Lead me home.'],
+    [3950, 4120, 140, coast, 'Pip · Easy on the turns. That’s how I lost the others.'],
+    [4800, 3780, 110, coast],
+    [5660, 4070, 190, 'Turn inland with Pip', 'Pip · There’s the river again. I flew right past it!'],
+    [6110, 4630, 330, towers, 'Tower · Take the gap between the towers.'],
+    [6290, 5280, 274, towers],
+    [6660, 5750, 225, 'Line up with the runway'],
+    [6950, 6250, 175, 'Line up with the runway'],
+    [7000, 6970, 78, 'Fly low over the runway', 'Pip · Runway in sight! I’ll take it from here.'],
+  ].map(([x, z, y, hint, call]) => ({ x, z, y, hint, call }))
+  const radioAt = 2
+  route[radioAt].contact = true
+  let length = 0, previous = start
+  for (const [i, p] of route.entries()) {
+    p.heading = bearing(previous, route[i + 1] ?? p)
+    length += dist(previous, p)
+    previous = p
+  }
+  return { start, hd: bearing(start, route[0]), route, length, goal: route.length,
+    kind: 0, rescue: true, radioAt, radius: 58, type: 'Rescue', unit: 'Markers',
+    description: 'Find Pip by radio and lead the way home' }
+}
 
 // The clear midday core southwest of Highwind Castle. Two climbing
 // turns leave on a tangent towards the keep.

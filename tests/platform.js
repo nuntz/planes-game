@@ -4,12 +4,12 @@ import { adaptiveQuality } from '../src/quality.js'
 import { exportBackup, parseBackup, restoreBackup, storageKey } from '../src/backup.js'
 import { dayLength, forecast, weatherLength } from '../src/weather.js'
 import { defaults } from '../src/controls.js'
-import { advance, launch, flybyRun, freeFlight, startDelivery, thermalClimb, migrateGliders } from '../src/flight.js'
+import { advance, launch, target, flybyRun, freeFlight, startDelivery, thermalClimb, migrateGliders } from '../src/flight.js'
 import { drillStep } from '../src/drills.js'
 import { startLesson, lessonInput, lessonCue } from '../src/school.js'
 import { contracts, dailyContract, applySmoke } from '../src/deliveries.js'
 import { pilotLog } from '../src/logbook.js'
-import { finishMission, thermalKey, timingRecord, modelFor, loadGhost, ghostKey, recordPose, saveGhost } from '../src/racing.js'
+import { finishMission, thermalKey, timingRecord, modelFor, loadGhost, ghostKey, recordPose, replayRecord, saveGhost } from '../src/racing.js'
 import { services } from '../src/traffic.js'
 import { timetable } from '../src/itinerary.js'
 import { missions } from '../src/world.js'
@@ -415,6 +415,37 @@ test('v2 records, checkpoints and ghosts survive a v3 finish and backup restore'
   assert.deepEqual(loadGhost(6, record.previous, restored), s.trace.frames)
   assert.equal(backup.save.flight.progress, 15.7)
   save.flight.phase = 'chase'
+  assert.throws(() => parseBackup(exportBackup(save, storage)))
+})
+
+test('Canopy Run keeps the old ghost and short river time separate from the rescue after a restore', () => {
+  const save = pilot(), storage = memory()
+  const finish = (s, time, stars) => finishMission(s, save, { time, stars, model: s.model, courseVersion: s.courseVersion })
+  const circuit = launch(12, 0, 2), river = launch(12, 0, 3), rescue = launch(12)
+  recordPose(circuit)
+  circuit.time = 145
+  recordPose(circuit)
+  saveGhost(circuit, storage)
+  finish(circuit, circuit.time, 3)
+  finish(river, 11, 2)
+  assert.ok(finish(rescue, 165, 1))
+  assert.ok(finish(rescue, 160, 2))
+  assert.ok(!finish(river, 9, 3))
+  save.flight = launch(12)
+  save.flight.progress = missions[12].radioAt
+  Object.assign(save.flight, target(save.flight))
+  advance(save.flight, {}, 1 / 60)
+  const backup = parseBackup(exportBackup(save, storage))
+  const restored = memory()
+  restoreBackup(backup, restored)
+  const record = backup.save.records[12]
+  assert.equal(record.time, 160)
+  assert.equal(record.stars, 3)
+  assert.equal(record.previous.time, 11)
+  assert.deepEqual(loadGhost(12, replayRecord(record), restored), circuit.trace.frames)
+  assert.ok(backup.save.flight.formation)
+  assert.deepEqual(backup.save.flight.swap, save.flight.swap)
+  delete save.flight.formation
   assert.throws(() => parseBackup(exportBackup(save, storage)))
 })
 

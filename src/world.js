@@ -1,6 +1,6 @@
 import { trainingCourses } from './training.js'
 import { lanes } from './flyby.js'
-import { chart, stories, lowRoute } from './courses.js'
+import { canopyRun, chart, stories, lowRoute } from './courses.js'
 import { carve, caldera, volcano, reach } from './watersheds.js'
 import { cascadeLevel } from './cascades.js'
 import { highlands } from './highlands.js'
@@ -181,6 +181,8 @@ const titles = [
 ]
 function mission(region, slot, courseVersion) {
   const i = region.id, id = i * 6 + slot
+  if (courseVersion === 4 && id === 12)
+    return { id, region, name: titles[i][slot], courseVersion, ...canopyRun() }
   const story = courseVersion === 3 && stories[id]
   // Open destinations have no intermediate gates or prescribed turns.
   if (story?.sites) {
@@ -355,16 +357,20 @@ function mission(region, slot, courseVersion) {
   }
 }
 
-export const missions = regions.flatMap(r => titles[r.id].map((_, slot) => mission(r, slot, stories[r.id * 6 + slot] ? 3 : r.id ? 2 : undefined)))
+export const missions = regions.flatMap(r => titles[r.id].map((_, slot) => {
+  const id = r.id * 6 + slot
+  return mission(r, slot, id === 12 ? 4 : stories[id] ? 3 : r.id ? 2 : undefined)
+}))
 
 // Old checkpoints, replays and shared times still refer to the original
 // course. Only build its terrain envelope when someone actually flies it.
-const original = [], second = []
+const original = [], second = [], third = []
 export const training = trainingCourses(regions)
 export function courseFor({ id, courseVersion, lesson }) {
   if (lesson?.drill && Object.hasOwn(training, lesson.drill)) return training[lesson.drill]
   const current = missions[id]
   if (!current?.courseVersion || courseVersion === current.courseVersion) return current
+  if (courseVersion === 3 && current.courseVersion > 3) return third[id] ??= mission(current.region, id % 6, 3)
   if (courseVersion === 2) return second[id] ??= mission(current.region, id % 6, 2)
   return original[id] ??= mission(current.region, id % 6)
 }

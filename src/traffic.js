@@ -224,6 +224,13 @@ export function createTraffic(seed) {
     let lead
     if (!s.done && (m?.kind === 3 || s.phase === 'chase')) lead = target(s)
     if (s.phase === 'lead') lead = joinPose(s, m)
+    if (m?.rescue && !s.done) {
+      if (s.formation) lead = joinPose(s, m)
+      else if (m.route[s.progress].contact) {
+        const pip = target(s)
+        if (dist(s, pip) < 360) lead = pip
+      }
+    }
     if (!s.done && m?.relief && s.swapTime != null && t - s.swapTime < 6) lead = joinPose(s, m, true)
     if (!s.done && m?.rival && !m.team && !s.phase) {
       lead = racePose(m, s.rivalTime || 0)
@@ -250,9 +257,9 @@ export function createTraffic(seed) {
     }
     if (!s.done && s.phase !== 'final' && m?.guide !== 'lights' && (m?.guide || m?.figures && !m.judged)) lead = guidePose(s, m)
     leader.visible = !!lead
-    leader.userData.ghost = !!(m?.exchange || m?.relief || m?.wing || m?.peel || m?.pacer || m?.observer || m?.guide || m?.figures)
+    leader.userData.ghost = !!(m?.rescue || m?.exchange || m?.relief || m?.wing || m?.peel || m?.pacer || m?.observer || m?.guide || m?.figures)
     if (leader.visible) {
-      leader.userData.livery = m.relief ? team[0] : m.region.id >= 2 && m.guide !== 'scout' ? 'silver' : 'factory'
+      leader.userData.livery = m.rescue ? 'mango' : m.relief ? team[0] : m.region.id >= 2 && m.guide !== 'scout' ? 'silver' : 'factory'
       leader.children[0].geometry = finishes[leader.userData.livery] ??= airplane(3, true, leader.userData.livery).children[0].geometry
       pose(leader, lead)
     }

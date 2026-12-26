@@ -1,6 +1,6 @@
 import { grade, programme } from './display.js'
 import { fogBanks, remaining, wingStation } from './navigation.js'
-import { demonstration, lineCeiling, phaseCall, revealDuration, signal } from './objectives.js'
+import { demonstration, lineCeiling, phaseCall, radioTarget, revealDuration, signal } from './objectives.js'
 import { missionWeather, windExposure } from './weather.js'
 import { lessonName } from './drills.js'
 import { lessonProgress } from './school.js'
@@ -307,15 +307,15 @@ function radar(s, g, traffic, cards) {
     c.moveTo(0, 0)
     // A distant radio contact supplies a bearing, never a map position.
     const range = Math.hypot(x(g), y(g))
-    const radio = m?.radio || m?.finale && s.progress === 2
+    const radio = radioTarget(s, m)
     const a = radio && range > 30 ? 162 / range : Math.min(1, 162 / range)
     c.lineTo(x(g) * (radio ? a : 1), y(g) * (radio ? a : 1))
     if (s.delivery?.leg && s.delivery.gate === 0) {
       const next = s.delivery.leg.markers[1]
       c.lineTo(x(next), y(next))
     }
-    const upcoming = m && !s.phase && (!m.sites || m.style && !m.finale) && !m.radio && !m.corridor && !m.flyby && m.kind !== 3
-      ? m.route.slice(s.progress + 1, s.progress + 6) : []
+    const upcoming = m && !s.phase && (!m.sites || m.style && !m.finale) && !radio && !m.corridor && !m.flyby && m.kind !== 3
+      ? m.route.slice(s.progress + 1, m.rescue && !s.formation ? m.radioAt : s.progress + 6) : []
     for (const p of upcoming) c.lineTo(x(p), y(p))
     if (m?.corridor) for (const p of m.route)
       if (p.along > s.progress * m.length / 100 + m.corridor * 1.65) c.lineTo(x(p), y(p))
@@ -555,6 +555,7 @@ function flightHint(s, m, g, climb, mode, sky) {
   if (s.phase === 'farewell' || s.phase === 'regroup') return tr(phaseCall[s.phase])
   if (s.phase === 'lead') return tr(phaseCall.lead)
   if (s.phase === 'pass') return tr(m.call ?? phaseCall.pass)
+  if (m?.rescue) return tr(m.route[s.progress]?.hint ?? m.description)
   if (m?.wing || m?.sites) return tr(m.description)
   if (m?.corridor || m?.radio) return tr(m.description)
   if (s.run) return tr('Skim past within 10 m · Boost for more')
@@ -713,6 +714,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     thrust.dataset.key = gliding ? 'KeyK' : 'ShiftLeft'
     thrust.innerHTML = gliding ? icon('loop') + tr('Loop') : icon('boost') + tr('Boost')
     $('hud').classList.toggle('displayFlight', !!m?.style)
+    $('hud').classList.toggle('rescueFlight', !!m?.rescue)
     $('objective').dataset.panel = s.lesson ? 'pause' : s.thermal ? 'challenges' : s.delivery ? 'deliveries' : 'tour'
     let title = m?.name || 'Free flight'
     if (s.run) title = 'Flyby Run'
@@ -873,11 +875,19 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       station.behind < -30 ? 'Ease back · Let the leader catch up' : m.description))
     setText($('count'), Math.floor(s.held) + ' / ' + m.goal + ' s')
   }
+  if (m?.rescue && !s.done && !s.parked && !s.takeoff) {
+    setText($('hint'), tr(s.miss || m.route[s.progress].hint))
+    $('hint').classList.toggle('above', !!s.miss)
+  }
   if (m?.flyby && !ready) setText($('count'), flybyScore(s.flybys).points + ' pts')
   if (s.phase === 'chase') setText($('count'), Math.min(10, Math.floor(s.follow)) + ' / 10 s')
   compass(s)
   radar(s, g, traffic, save.cards)
-  const status = landingStatus(s, sky)
+  // The river and runway are flyovers. Keep landing prompts for an
+  // actual descent to the surface, below the marked route.
+  const flyover = m?.rescue && (!s.progress || s.progress === m.goal - 1)
+  const clearance = s.y - flightSurface(s.x, s.z)
+  const status = flyover && clearance > 12 ? undefined : landingStatus(s, sky)
   let vector = !m && path
   const marker = $('marker')
   marker.hidden = !active || s.parked || s.takeoff
@@ -888,13 +898,14 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     let { pos, radius, d } = active
     let angle = turn(bearing(s, g) - s.heading)
     const action = g.action
-    const symbol = (!s.phase || s.phase === 'eruption') && hasRings(m) ? action || 'ring' : ''
+    const radio = radioTarget(s, m)
+    const symbol = !radio && (!s.phase || s.phase === 'eruption') && hasRings(m) ? action || 'ring' : ''
     if (marker.dataset.symbol !== symbol) {
       marker.dataset.symbol = symbol
       $('ringSymbol').innerHTML = symbol ? icon(symbol) : ''
     }
     const danger = active.approach === 'danger'
-    const edge = action || danger || m?.radio || m?.corridor ? 88 : g.region !== undefined || symbol ? 60 : 48
+    const edge = action || danger || radio || m?.corridor ? 88 : g.region !== undefined || symbol ? 60 : 48
     const outside =
       !pos || pos.x < edge || pos.x > innerWidth - edge || pos.y < 25 || pos.y > innerHeight - 42
     // Keep visible mission targets clear. Allow the flight path marker
@@ -903,7 +914,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     if (!outside) correction = active.correction
     let x = clamp(pos?.x ?? (angle < 0 ? 0 : innerWidth), edge, innerWidth - edge)
     // Leave the objective panel clear on narrow portrait screens.
-    const guidance = m?.sites || m?.wing || m?.radio || m?.corridor || s.phase
+    const guidance = m?.sites || m?.wing || radio || m?.corridor || s.phase
     const top = innerHeight <= 520 ? 54 : (symbol || guidance) && innerWidth < 620 ? 165 : 109
     const y = outside
       ? clamp(pos?.y ?? innerHeight * 0.48, Math.max(top, 120), innerHeight - 130)
@@ -916,7 +927,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       beside = x < box.right + edge && y < box.bottom + 46
       if (beside) x = Math.min(innerWidth - edge, box.right + edge)
     }
-    marker.hidden = !outside && d < (s.run || m?.flyby ? 45 : 130) && !m?.corridor && !m?.radio && !s.phase && m?.kind !== 3 && !action
+    marker.hidden = !outside && d < (s.run || m?.flyby ? 45 : 130) && !m?.corridor && !radio && !s.phase && m?.kind !== 3 && !action
     if (m?.guide && m.guide !== 'opposite' && !s.phase && !outside && !s.miss) marker.hidden = true
     if (m?.arch && d > 720 && Math.abs(angle) < .6) marker.hidden = true
     if (m?.lights && !outside && Math.abs(angle) < .32) marker.hidden = true
@@ -930,7 +941,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
       m?.arch && d > 720 ? degrees(bearing(s, g)) + '°' :
       m?.lights ? tr('Lights') :
       m?.wing ? tr('Formation') :
-      m?.radio || m?.finale && s.progress === 2 ? '▮'.repeat(1 + Math.round(4 * signal(d))) + ' · ' +
+      radio ? '▮'.repeat(1 + Math.round(4 * signal(d))) + ' · ' +
         Math.round((bearing(s, g) / TAU + 1) * 360) % 360 + '°' :
       m?.corridor && !s.phase ? tr(s.miss || 'On course') :
       (danger ? tr('Dodge') + ' · ' : active.approach === 'close' ? '✓ ' : '') +
@@ -971,7 +982,7 @@ export function updateHUD(s, { active, path }, save, ready, crash, traffic, sky,
     $('aim').style.top = active.aim.y + 'px'
     $('aim').style.left = active.aim.x + 'px'
   }
-  if (m?.corridor || m?.arch || m?.drops ? s.y - flightSurface(s.x, s.z) < 12 : s.y - flightSurface(s.x, s.z) < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
+  if (m?.corridor || m?.arch || m?.drops || flyover ? clearance < 12 : clearance < 55 || s.y < 45) alert = tr('Pull up') + (climb ? ' · ' + climb : '')
   const landing = landingHints[status]
   wheels.classList.toggle('warning', status === 'wheelsDown' || status === 'wheelsUp')
   if (landing !== undefined) alert = tr(landing)

@@ -32,19 +32,25 @@ const champion = {
   },
 }
 
-// The three radio contacts bank upstream into the rain at the bend.
-const squadron = {
-  focus: t => new Vector3(5135 + 330 * (1 - Math.cos(.18 * t)), 85 + 12 * t, 4560 + 330 * Math.sin(.18 * t)),
-  place({ roundup }, t, focus) {
-    const planes = roundup.slice(0, 3)
-    for (const [i, plane] of planes.entries()) {
-      const side = [0, -1, 1][i]
-      plane.visible = true
-      plane.rotation.set(.2, Math.PI + .18 * t, .37, 'YXZ')
-      plane.position.set(side * 13, -side * 2, side ? 12 : 0).applyEuler(plane.rotation).add(focus)
-    }
-    return planes
-  },
+// The same orange delta the player will find beyond the ridge trails
+// the other three into the rain. Its slot is empty on the way back.
+function squadron(returning) {
+  const dir = returning ? -1 : 1
+  return {
+    focus: t => new Vector3(5135 + 330 * (1 - Math.cos(.18 * t)), 85 + dir * 12 * t, 4560 + dir * 330 * Math.sin(.18 * t)),
+    place({ roundup, teamPilot }, t, focus) {
+      const planes = roundup.slice(0, 3)
+      if (!returning) planes.push(teamPilot(6))
+      for (const [i, plane] of planes.entries()) {
+        const side = [0, -1, 1, 0][i]
+        plane.visible = true
+        plane.rotation.set(dir * .2, (returning ? 0 : Math.PI) + dir * .18 * t, dir * .37, 'YXZ')
+        plane.position.set(side * 13, i === 3 ? -4 : -side * 2, i === 3 ? 27 : side ? 12 : 0)
+          .applyEuler(plane.rotation).add(focus)
+      }
+      return planes
+    },
+  }
 }
 
 // Borrow Coral Circuit's actual guide over the reef.
@@ -165,18 +171,18 @@ export const openings = {
   ],
   2: [
     {
-      seconds: 3.6, caption: 'You’ve come to the jungle to learn…',
-      aim: [5140, 59, 4580], from: [142, 138, -242], to: [42, 51, -151], fov: 48,
+      seconds: 3.6, caption: 'Four pilots flew into the rain…',
+      follow: squadron(false), start: -3.6, from: [68, 52, -102], to: [25, 33, -89], fov: 45,
       rainFront: [1050, 470],
     },
     {
-      seconds: 4, caption: '…how the squadron flies by ear in the rain.',
-      follow: squadron, start: -4, from: [55, 18, -44], to: [-7, 14, -66], fov: 44,
+      seconds: 4, caption: '…but only three came back.',
+      follow: squadron(true), from: [47, 16, -63], to: [-5, 13, -72], fov: 44,
       rainFront: [470, 430], radio: true,
     },
     {
-      seconds: 4.4, caption: 'Listen for their radio signals and watch the bearing.',
-      orbit: .55, radio: [5205, 30, 4380],
+      seconds: 4.4, caption: 'Pip’s last call came from the falls.',
+      orbit: .55, radio: [5198, 176, 4790],
     },
   ],
   3: [
@@ -272,6 +278,7 @@ export const openings = {
 export function chapterOpening(s, save) {
   const chapter = missions[s.id]?.region.id
   if (chapter == null || s.lesson || s.attack || s.targetTime || save.records[s.id]) return
+  if (missions[s.id].rescue && s.courseVersion !== missions[s.id].courseVersion) return
   if (s.id !== chapterFlights[chapter][0].id || save.tourIntros?.includes(chapter)) return
   // A launch can be parked. A trace can start before the clock ticks.
   if (s.time !== 0 || s.progress || s.penalty || s.crashes || s.done || s.takeoff || s.parkedTime || s.trace?.frames?.length) return
@@ -338,7 +345,7 @@ export function radioWaves(scene) {
     waves.quaternion.copy(camera.quaternion)
     waves.children.forEach((wave, i) => {
       const age = frame.pulse % 1 - (i % 3) * .16
-      wave.scale.setScalar((frame.focus ? 5 : 18) * (1 + age))
+      wave.scale.setScalar((frame.focus ? 5 : 32) * (1 + age))
       wave.material.opacity = age > 0 && age < .68 ? Math.sin(Math.PI * age / .68) * .88 : 0
     })
   }

@@ -48,7 +48,7 @@ function check(ok) {
 }
 
 function version(id, v) {
-  return v === undefined || (v === 2 || v === 3) && v <= missions[id]?.courseVersion
+  return v === undefined || Number.isInteger(v) && v >= 2 && v <= missions[id]?.courseVersion
 }
 
 function checkTarget(target) {
@@ -108,14 +108,16 @@ function checkFlight(s, lesson) {
   check(s.time >= 0 && s.time < 1e8 && s.progress >= 0 && s.progress < (m?.goal ?? 1) + Number(!!s.ending))
   check(m?.kind === 3 ? index(s.leg, m.route) : m?.corridor || count(s.progress))
   if (s.ending != null) check(s.ending === true && m?.finale && s.done && s.parked && !s.speed && s.progress === m.goal)
-  if (m?.style && m.escorts && !m.runway || s.phase === 'lead') {
+  const escort = m?.rescue && s.progress > m.radioAt
+  if (m?.rescue) check(!!s.formation === escort)
+  if (m?.style && m.escorts && !m.runway || s.phase === 'lead' || escort) {
     const f = s.formation
     check(object(f) && numbers(f, ['elapsed', 'held', 'drift']) && f.held >= 0 && f.held <= f.elapsed + .001 &&
       f.elapsed <= s.time + .001 && f.drift >= 0 && f.drift <= 1)
   }
   if (m?.climb) check(Number.isFinite(s.liftGain) && s.liftGain >= 0)
-  if (m?.relief && s.progress >= 3) check(Number.isFinite(s.swapTime) && s.swapTime >= 0 && s.swapTime <= s.time)
-  if (s.phase === 'lead') check(object(s.swap) && numbers(s.swap, ['side','ahead','rise','yaw','pitch','bank']))
+  if (m?.relief && s.progress >= 3 || escort) check(Number.isFinite(s.swapTime) && s.swapTime >= 0 && s.swapTime <= s.time)
+  if (s.phase === 'lead' || escort) check(object(s.swap) && numbers(s.swap, ['side','ahead','rise','yaw','pitch','bank']))
   if (m?.judged) {
     check(Array.isArray(s.marks) && s.marks.length === s.progress && s.marks.every(v => Number.isFinite(v) && v >= 0 && v <= 1))
     if (s.copy) check(Number.isFinite(s.entry))
@@ -311,9 +313,10 @@ function checkRecords(records, ghosts, manual, save, current = {}) {
     if (record.grade != null) check(record.courseVersion === 3 && missions[id].style && count(record.grade) && record.grade <= 100)
     if (record.matched != null)
       check(record.courseVersion === 3 && count(record.matched) && record.matched <= missions[id].figures?.length)
-    if (record.previous != null) {
-      const old = record.previous
-      check(record.courseVersion === 3 && rating(old) && (old.courseVersion === undefined || old.courseVersion === 2))
+    for (let newer = record; newer.previous != null; newer = newer.previous) {
+      const old = newer.previous
+      check(newer.courseVersion >= 3 && rating(old) && version(id, old.courseVersion) &&
+        (old.courseVersion ?? 1) < newer.courseVersion)
       if (old.splits) check(Array.isArray(old.splits) && old.splits.every(v => v === null || Number.isFinite(v)))
     }
     const manualModel = record.model === 6 || record.model === modelFor(true)

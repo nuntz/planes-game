@@ -5,7 +5,7 @@ import './pause.css'
 import './home.css'
 import './freeFlight.css'
 import './tour.css'
-import { phaseCall, signal } from './objectives.js'
+import { phaseCall, radioTarget, signal } from './objectives.js'
 import { chapterOpening, openings, openingShot, openingHold } from './openings.js'
 import { chapters, chapterFlights, runwayEnding, nextFlight, openFlight, tourPosition } from './tour.js'
 import { raceRegions, selectRace } from './tourUI.js'
@@ -709,6 +709,8 @@ function go() {
     if (s.gear) recorder.record(s, sky, elapsed, courier.equipped)
     recordPose(s)
     $('toast').textContent = ''
+    const m = courseFor(s)
+    if (m?.rescue && !s.time) toast(tr(m.route[0].call), 4800, 'radio')
     beep([440, 660])
     holdBack()
   }
@@ -1688,7 +1690,10 @@ function frame(t) {
           view.pass(s)
           buzz(45, s.streak ? 0.18 : 0.11)
           if (save.audio) gateSound(s)
-          showSplit(s, timingRecord(s.id, save, ghost, courseFor(s)))
+          const m = courseFor(s)
+          const call = m.rescue && m.route[s.progress]?.call
+          if (call) toast(tr(call), 4800, 'radio')
+          else showSplit(s, timingRecord(s.id, save, ghost, m))
           persist()
         } else if (event === 'crash' || event === 'collision') {
           if (s.lesson) {
@@ -1784,7 +1789,7 @@ function frame(t) {
     if (!ready && !crash) recorder.record(s, sky, elapsed, courier.equipped, passes)
     if (live && !s.lesson && notifications.length && !$('toast').textContent)
       toast('★ ' + tr(notifications.shift()) + ' · ' + tr('Logbook'), 3500)
-    if (live && !s.done && (courseFor(s)?.radio || courseFor(s)?.finale && s.progress === 2) && !s.phase && t >= pingAt) {
+    if (live && !s.done && radioTarget(s, courseFor(s)) && !s.phase && t >= pingAt) {
       const strength = signal(dist(s, target(s)))
       radioPing()
       pingAt = t + 1200 - 950 * strength

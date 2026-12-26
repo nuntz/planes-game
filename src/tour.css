@@ -402,8 +402,38 @@ section.ending {
   section.ending { flex-direction: row; justify-content: center }
   .ending button { flex: none }
 }
+#hud.rescueFlight #toast.storyCaption { bottom: 18% }
 @media (max-width: 720px) and (min-height: 521px) {
   #hud.displayFlight #toast { top: max(194px, 22%); bottom: auto }
+  #hud.rescueFlight #toast.storyCaption {
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 124px);
+    bottom: auto;
+    font-size: 14px;
+    max-width: 92vw;
+    padding: 6px 12px;
+  }
+}
+/* Shorter portrait screens need the space above the ring for the bearing.
+   Put the radio call beside the gauges, just above the stick. */
+@media (max-width: 720px) and (min-height: 521px) and (max-height: 759px) {
+  #hud.rescueFlight #toast.storyCaption {
+    top: auto;
+    bottom: calc(max(24px, env(safe-area-inset-bottom)) + min(31vw, 124px));
+    left: var(--edge);
+    transform: none;
+    max-width: calc(100vw - 180px);
+    font-size: 12px;
+    line-height: 1.25;
+    padding: 4px 6px;
+  }
+}
+@media (max-height: 520px) {
+  #hud.rescueFlight #toast.storyCaption {
+    bottom: max(2px, env(safe-area-inset-bottom));
+    max-width: 96vw;
+    font-size: 12px;
+    padding: 2px 8px;
+  }
 }
 
 .hangar .campaign {

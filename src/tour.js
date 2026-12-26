@@ -23,9 +23,9 @@ export const chapters = [
   ],
   [
     "Under the canopy",
-    "You’ve come to the jungle to learn how the squadron flies by ear in the rain. Listen for their radio signals and watch the bearing.",
-    "Follow Kingfisher River upstream. Keep below the treetops.",
-    "Follow the bearing. Faster pings mean you’re close.",
+    "Four pilots flew into the rain, but only three came back. Pip’s last call came from the falls.",
+    "Fly low up Kingfisher River, then climb over the falls. Bring Pip home.",
+    "Pip’s got a game for you. Find the squadron by radio.",
     "Roll above the treetops.",
     "A clear stretch ahead. Take the gold rings.",
     "Climb early for the southern ridge.",

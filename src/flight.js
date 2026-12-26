@@ -152,12 +152,13 @@ export function target(s, index = s.progress) {
     return pose
   }
   const g = m.route[index]
-  if (m.kind !== 1 || !g) return g
+  if (!g || m.kind !== 1 && !g.contact) return g
   // Circle the rendezvous point in a shallow climbing and descending turn.
   const radius = 54,
     rate = 0.47
   const angle = s.time * rate + index + g.heading
   return {
+    contact: g.contact,
     x: g.x + Math.cos(angle) * radius,
     z: g.z + Math.sin(angle) * radius,
     y: g.y + 10 * Math.sin(angle),
@@ -530,13 +531,13 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     if (m?.judged && (input.loop || input.immelmann) && !s.arc)
       s.speed = Math.max(s.speed, 44, p.stall + 13)
     if (s.phase === 'final' && !s.joining) input = guideFinal(s, input, sky)
-    if (((m?.sites || m?.lake) && s.phase !== 'final') || s.joining) {
+    if (((m?.sites || m?.lake || m?.rescue) && s.phase !== 'final') || s.joining) {
       const g = target(s)
       const distance = dist(s, g)
       if (!s.arc && !s.spin && Math.abs(input.lift || 0) < .16 &&
           Math.abs(turn(bearing(s, g) - s.heading)) < .85) {
         const aim = m.arch ? g.y + Math.max(0, distance - 600) * .09 : g.y
-        input = { ...input, lift: clamp(2 * (aim - s.y) / Math.max(125, distance), -.55, .55) }
+        input = { ...input, lift: clamp(2 * (aim - s.y) / Math.max(125, distance), -.55, m.rescue ? .8 : .55) }
       }
     }
     if (m?.wing && !s.arc && !s.spin && !input.boost) {
@@ -827,6 +828,7 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     return
   }
   let passed = false
+  const rendezvous = m.kind === 1 || g.contact
   if (m.kind === 3) {
     s.near = d < 180 && (s.phase !== 'dive' || s.y < g.y + 60)
     if (s.phase === 'lead' && s.time - s.phaseStart >= 6) {
@@ -835,13 +837,13 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     }
     if (s.near || s.phase === 'lead') s.progress += dt
     if (m.exchange && !s.phase && s.progress >= m.at) handover(s, g)
-  } else if (m.kind === 1 ? d < m.radius : d < m.radius + s.speed * dt + 1) {
+  } else if (rendezvous ? d < m.radius : d < m.radius + s.speed * dt + 1) {
     // Measure precision exactly at the ring plane, even during a fast dive.
     const side = (x, z) => (x - g.x) * Math.sin(g.heading) - (z - g.z) * Math.cos(g.heading)
     const from = side(x0, z0),
       to = side(s.x, s.z)
-    if (m.kind !== 1 && (from * to > 0 || from === to)) return
-    const t = m.kind === 1 ? 1 : from / (from - to)
+    if (!rendezvous && (from * to > 0 || from === to)) return
+    const t = rendezvous ? 1 : from / (from - to)
     const dx = mix(x0, s.x, t) - g.x, dy = mix(y0, s.y, t) - g.y
     const offset = Math.hypot(dx, dy, mix(z0, s.z, t) - g.z)
     if (offset >= m.radius) return
@@ -849,6 +851,10 @@ function stepFlight(s, input, dt, traffic, sky, obstacles) {
     else if (g.action === 'roll' && !s.rollReady) s.miss = 'Roll required'
     else if (g.action === 'boost' && !s.boost) s.miss = 'Boost required'
     else {
+      if (g.contact) {
+        handover(s, g)
+        s.swapTime = s.time
+      }
       if (s.lesson?.drill) s.lesson.hits.push({ dx, dy })
       checkpoint(s, offset)
       passed = true

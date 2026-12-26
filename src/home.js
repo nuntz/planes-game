@@ -114,6 +114,7 @@ export function menuHint(s, input, paused = false) {
   const call = s.phase === 'pass' && mission?.lake ? mission.call : showCall && phaseCall[s.phase]
   if (call) return tr(call)
   if (mission) {
+    if (mission.rescue && !s.done) return tr(mission.route[s.progress].hint)
     const action = mission.kind === 2 ? 'roll' : mission.kind === 4 ? 'boost' : ''
     if (action && mission.description === types[mission.kind][1])
       return `<span data-ring-hint="${action}">${ringHint(action, input || 'keyboard')}</span>`

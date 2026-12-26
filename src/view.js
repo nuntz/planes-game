@@ -3,7 +3,7 @@ import { displayPose } from './display.js'
 import { wingStation } from './navigation.js'
 import { plumeStrength } from './eruption.js'
 import { storyWeather, cutaway } from './storyWeather.js'
-import { demonstration, revealDuration } from './objectives.js'
+import { demonstration, radioTarget, revealDuration } from './objectives.js'
 import { smoke } from './deliveries.js'
 import { vapor } from './vapor.js'
 import { openingCamera, radioWaves, shotPose } from './openings.js'
@@ -543,7 +543,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
       }
     }
     const opening = m?.finale && !s.progress
-    const guidance = !opening && m?.sites || m?.wing || m?.figures || s.phase === 'pass' || m?.corridor || m?.radio || s.phase === 'chase' || s.phase === 'final'
+    const guidance = !opening && m?.sites || m?.wing || m?.figures || s.phase === 'pass' || m?.corridor || radioTarget(s, m) || s.phase === 'chase' || s.phase === 'final'
     if (guidance && !m.figures && s.phase !== 'regroup' && !cinematic && !studio && !s.done) {
       const g = m.wing ? wingStation(s, target(s)).aim : target(s)
       active = { pos: project(g), radius: 26, g, d: dist(s, g) }
@@ -568,6 +568,7 @@ export function createView(canvas, quality = 'auto', records = {}) {
         return
       }
       if (opening && j) return
+      if (m.rescue && !s.formation && s.progress + j >= m.radioAt) return
       if (j) row[0].children[0].material.opacity = 0.79 - j * 0.16
       const chase = m.kind === 3,
         tag = m.kind === 1

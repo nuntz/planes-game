@@ -115,6 +115,7 @@ export function guideFinal(s, input, sky) {
 }
 
 export const signal = distance => clamp(1 - (distance - 78) / 900)
+export const radioTarget = (s, m) => m?.radio || m?.finale && s.progress === 2 || m?.rescue && m.route[s.progress]?.contact
 export const phaseCall = {
   lead: 'Your lead · Fly smoothly',
   cargo: 'Parcel away',

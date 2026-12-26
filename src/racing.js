@@ -7,7 +7,7 @@ import { fleet } from './planes.js'
 // Mixed flights can show gold gates without scheduling a ghost past the
 // change of objective. School drills also have gates but no numbered kind.
 export const hasRings = m => m && !m.sites && !m.figures && !m.corridor && !m.flyby && m.kind !== 1 && m.kind !== 3
-export const ringCourse = m => hasRings(m) && !m.event
+export const ringCourse = m => hasRings(m) && !m.event && !m.rescue
 // Weather changes both paths. Keep separate ghost namespaces, including legacy v5/v6.
 export const flightModel = 8
 export const modelFor = (manual) => manual ? flightModel : 7
@@ -132,7 +132,9 @@ export function checkpoint(s, offset) {
   s.splits ??= []
   s.splits[s.progress] = s.time + s.penalty
   if (!hasRings(m)) return
-  const perfect = offset <= m.radius * sweetSpot
+  // Joining a moving plane already requires a close pass. Reward the
+  // intercept without asking the pilot to fly through the other plane.
+  const perfect = m.route[s.progress]?.contact || offset <= m.radius * sweetSpot
   s.streak = perfect ? (s.streak || 0) + 1 : 0
   s.longest = Math.max(s.longest || 0, s.streak)
   s.perfect = (s.perfect || 0) + Number(perfect)
@@ -212,8 +214,8 @@ export function finishMission(s, save, result) {
   if ((previous?.courseVersion ?? 1) > (s.courseVersion ?? 1)) s.unranked = true
   // Mixed and ringless courses have no pace ghost. Keep the prior time and
   // splits with its recording, including across subsequent improvements.
-  if (s.courseVersion === 3 && previous?.time != null)
-    result.previous = previous.courseVersion === 3 ? previous.previous : previous
+  if (!s.unranked && s.courseVersion >= 3 && previous?.time != null)
+    result.previous = previous.courseVersion === s.courseVersion ? previous.previous : previous
   const faster = !s.unranked && finishRace(s, records, result)
   const progress = save.records[s.id] ??= {}
   progress.stars = Math.max(progress.stars ?? 0, result.stars)
@@ -307,7 +309,10 @@ export function saveGhost(s, storage) {
   }
 }
 
-export const replayRecord = record => record?.previous ?? record
+export function replayRecord(record) {
+  while (record?.previous) record = record.previous
+  return record
+}
 export function loadGhost(id, record, storage) {
   if (![modelFor(false), flightModel].includes(record?.model) || !ringCourse(courseFor({ id, courseVersion: record.courseVersion }))) return
   try {

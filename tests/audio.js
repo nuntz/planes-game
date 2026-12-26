@@ -231,8 +231,7 @@ export default async function audio(page) {
     assert.ok((await sample('Waiting for chapter ' + (id / 6 + 1))).rms > 0.002)
     await page.keyboard.press('Enter')
     await page.waitForSelector('#clock')
-    // Canopy Run hits the riverbank in four seconds without input.
-    // Climb clear there and start the engine on runway departures.
+    // Stay clear of the riverbank and start the engine on runway departures.
     if (id === 12 || missions[id].runway) await page.keyboard.down('w')
     const stops = await page.evaluate(() => window.musicStops)
     assert.ok(stops.length && stops.every(delay => delay > 4))

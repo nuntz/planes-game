@@ -411,7 +411,7 @@ export function menu(panel, s, save, selection, earned, hasGhost, fromMain, came
       head(
         finale
           ? 'Tour complete'
-          : s.longest === m.goal
+          : s.longest === m.goal && (!m.rescue || !s.penalty)
             ? 'Perfect flight'
             : 'Flight complete',
         ownedPlanes(save),

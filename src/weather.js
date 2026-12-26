@@ -145,7 +145,7 @@ export function pinnedSky(s, save) {
   if (fixed) return fixed
   // Hold the story front while it is selected. Keep the sun moving and
   // respect a different forecast chosen in the sky picker or Pause.
-  if (s.courseVersion === 3 && missionWeather[s.id] && save.weatherTime === weatherStart(missionWeather[s.id]))
+  if (s.courseVersion >= 3 && missionWeather[s.id] && save.weatherTime === weatherStart(missionWeather[s.id]))
     return { hold: true, elapsed: s.time }
   if (s.lesson?.drill) return {
     id: 'school', condition: 'Clear', wind: {}, elapsed: s.time,

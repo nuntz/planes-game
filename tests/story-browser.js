@@ -82,7 +82,7 @@ try {
     const id = Number(arg)
     const old = id < 0, n = Math.abs(id)
     const records = Object.fromEntries(missions.slice(0, n).map(m => [m.id, { stars: 1 }]))
-    const flight = launch(n, 0, old ? 2 : 3)
+    const flight = launch(n, 0, old ? 2 : missions[n].courseVersion)
     if (old) {
       records[n] = { stars: 2, time: 200, model: 7, courseVersion: 2 }
       flight.progress = 1
@@ -115,7 +115,7 @@ try {
     }
     const m = missions[n]
     const started = await state()
-    assert.equal(started.s.courseVersion, old ? 2 : 3)
+    assert.equal(started.s.courseVersion, old ? 2 : m.courseVersion)
     if (old) {
       assert.equal((await read()).records[n].courseVersion, 2)
       assert.equal((await step(12)).s.progress, 2)
@@ -134,7 +134,7 @@ try {
     await page.waitForSelector('#launch')
     assert.equal((await state()).s.penalty, failed.s.penalty + 4)
     await press('Enter')
-    const duration = { 6: 38, 9: 32, 10: 22, 11: 231, 12: 5, 13: 40, 15: 50.5, 17: 184,
+    const duration = { 6: 38, 9: 32, 10: 22, 11: 231, 12: 26, 13: 40, 15: 50.5, 17: 184,
       18: 32, 20: 8.1, 21: 35, 23: 259, 24: 43, 25: 13, 26: 79, 27: 31, 28: 75, 29: 175 }[id]
     if (id === 29) {
       await step(27)
@@ -143,6 +143,16 @@ try {
     let now = await step(id === 29 ? duration - 27 : duration)
     console.log(m.name, 'checkpoint', now.s.progress, now.s.phase, now.s.time, now.s.crashes)
     assert.ok(!now.s.done && now.s.progress > 0 && !now.crash)
+    if (id === 12) {
+      assert.equal(now.s.progress, m.radioAt)
+      assert.match(await page.textContent('#markerText'), /°/)
+      assert.match(await page.textContent('#hint'), /Find Pip/)
+      now = await step(28)
+      assert.ok(now.s.formation && !now.crash)
+      assert.doesNotMatch(await page.textContent('#markerText'), /°/)
+      assert.match(await page.textContent('#hint'), /Pip/)
+      await page.screenshot({ path: folder + '/pip.png' })
+    }
     if (m.event && !m.radio && !now.s.phase) now = await step(6)
     if (m.event && !m.radio) assert.equal(now.s.phase, m.event)
     if (id === 15) await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -173,6 +183,7 @@ try {
     assert.equal(restored.phase, saved.flight.phase)
     assert.equal(restored.reveal, saved.flight.reveal)
     assert.deepEqual(restored.matches, saved.flight.matches)
+    if (id === 12) assert.deepEqual(restored.formation, saved.flight.formation)
     if (id === 24) {
       const after = await step(6)
       assert.ok(after.s.reveal >= 5 && !after.crash)
@@ -188,13 +199,18 @@ try {
     if (m.flyby) assert.ok(now.s.flybys.some(Boolean))
     if (m.event === 'final') assert.ok(now.s.parked && now.s.speed === 0)
     assert.equal(now.panel, 'complete', m.name)
+    if (id === 12) {
+      const result = await page.innerText('.complete')
+      assert.match(result, /All four pilots are safe/)
+      assert.match(result, /In formation \d+%/)
+    }
     if (id === 18) assert.ok((await read()).cards.includes('turtle'))
     if (m.figures) assert.ok(now.s.matches.every(Boolean))
     if (id === 24) {
       await page.setViewportSize({ width: 480, height: 270 })
       await page.emulateMedia({ reducedMotion: 'reduce' })
     }
-    assert.equal((await read()).records[n].courseVersion, 3)
+    assert.equal((await read()).records[n].courseVersion, m.courseVersion)
     assert.deepEqual(errors, [])
   }
 } finally {

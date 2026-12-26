@@ -372,6 +372,7 @@ The story picks up at the first unfinished flight. Older saves keep every plane,
 - **Grand tour** — Chain gold, pink and blue rings together.
 - **Airdrop** — Approach the marker below 125 m with level wings. Supplies release automatically. On older routes, level your wings through the green parcel rings.
 - **Navigation** — Follow the lights, steer by compass heading or plot a path past obstacles.
+- **Rescue** — Fly through the gold rings until you pick up a radio signal. Follow the bearing and close in on the circling plane. Once it joins you, lead it through the rings with gentle turns. You lose half a second for each second the pilot falls out of formation.
 - **Formation** — Hold the indicated position. When leading, turn and pitch gently. Watch your wingmen drift wide in a sharp turn and catch up when you straighten out.
 - **Low flight** — Follow the line on the radar. Stay below the height shown to earn low metres. Flying too high or wide costs time. If you lose the line, **Retry leg** returns you to it.
 - **Flyby Run** — Pass within 10 m of the oncoming pilots. Close passes and streaks improve your time.

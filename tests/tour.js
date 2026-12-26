@@ -135,7 +135,7 @@ test('the Emerald Reach scene stays locked until the last Sunset Keys flight', (
   assert.ok(!panel().includes(closings[2]))
 })
 
-test('the squadron uses ordinary radio contacts even on a replay after the finale', () => {
+test('Pip trails the squadron into the rain and is missing on the return, even after the finale', () => {
   const traffic = createTraffic(12)
   traffic.place(launch(53))
   assert.equal(traffic.roundup[0].userData.livery, 'silver')
@@ -144,7 +144,8 @@ test('the squadron uses ordinary radio contacts even on a replay after the final
     const still = openingShot([shot], 0, true, pose)
     traffic.place(pose)
     shot.follow?.place(traffic, still.time, still.focus)
-    assert.equal(traffic.roundup.filter(p => p.visible).length, i === 1 ? 3 : 0)
+    assert.equal(traffic.roundup.filter(p => p.visible).length, [4, 3, 0][i])
+    assert.equal(traffic.roundup.some(p => p.visible && p.userData.livery === 'mango'), i === 0)
     assert.ok(!traffic.all.some(p => p.visible && p.userData.livery === 'silver'))
     assert.equal(still.pulse != null, i > 0)
   }

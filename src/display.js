@@ -1,4 +1,5 @@
 import { clamp, turn, mix, dist, height, fields, runwaySize } from './world.js'
+import { fleet } from './planes.js'
 import { lowPassGate } from './contracts.js'
 import { release } from './navigation.js'
 
@@ -26,6 +27,10 @@ const spread = (drift, row) => drift * (1 + .18 * (row - 1))
 export function trackFormation(s, m, before, dt) {
   const f = s.formation
   if (!f || !dt || s.phase === 'final') return
+  if (m.rescue && (s.time - s.swapTime < 6 || s.progress === m.goal - 1)) {
+    f.drift *= Math.exp(-dt)
+    return
+  }
   // A called aerobatic arc is coordinated, including the half-roll reversal.
   const arc = s.arc || before.arc
   const yaw = arc ? 0 : turn(s.heading - before.heading) / dt
@@ -39,21 +44,27 @@ export function trackFormation(s, m, before, dt) {
   for (let i = 0; i < count; i++)
     if (spread(f.drift, 1 + (i >> 1)) < .33) inPlace++
   f.held += dt * inPlace / count
+  if (m.rescue) {
+    s.miss = inPlace ? '' : 'Turn gently to keep Pip close'
+    if (!inPlace) s.penalty += dt * .5
+  }
 }
 
 export function displayPose(s, m, i) {
   const row = 1 + (i >> 1), sign = i % 2 ? 1 : -1
   const final = s.phase === 'final'
   const settle = final ? clamp((s.time - s.phaseStart) / 5) : 0
-  const drift = spread(s.formation?.drift || 0, row) * (1 - settle)
+  // Pip stays closer than a display team, even when slipping out of position.
+  const drift = spread(s.formation?.drift || 0, row) * (1 - settle) * (m.rescue ? .32 : 1)
   const approach = final ? clamp((150 - s.y) / 110) : 0
   const departure = m.runway ? clamp((48 - s.y) / 27) : 0
   const peel = i && final ? clamp((s.time - s.phaseStart - row * .5) / 7) : 0
   // The white sidelines are only 16 m from centre. Stagger the two
   // departing aircraft and Silver on landing to clear the lead's wings.
   const runway = Math.max(departure, !i ? approach : 0)
-  const side = sign * mix((m.exchange ? 21 : row * 19) + drift * 13 + peel * peel * 160, 9, runway)
-  const aft = mix((m.exchange ? 12 : row * 6) + drift * 21 - peel * 110, final ? 14 : 10, runway)
+  const spacing = m.rescue ? 16 * fleet[s.plane].modelScale : m.exchange ? 21 : row * 19
+  const side = sign * mix(spacing + drift * 13 + peel * peel * 160, 9, runway)
+  const aft = mix((m.exchange ? 12 : m.rescue ? 3 : row * 6) + drift * 21 - peel * 110, final ? 14 : 10, runway)
   const angle = s.heading + (s.arc?.twist ?? 0) * Math.PI
   const sin = Math.sin(angle), cos = Math.cos(angle)
   let x = s.x + cos * side - sin * aft
@@ -71,11 +82,13 @@ export function displayPose(s, m, i) {
   const y = mix(s.y + row * 1.5 + drift * 6 + peel * peel * 95, altitude, wheels)
   return { x, z, y: Math.max(y, height(x, z) + 2), heading: s.heading + sign * peel * .9,
     pitch: mix(s.pitch, s.parked && !s.speed ? 0 : s.gear?.pitch ?? s.pitch, wheels) + peel * .26,
-    bank: s.bank + s.roll - sign * peel * .7 }
+    // Traffic uses mesh rotations. Follow the leader's bank in the
+    // rescue, but don't ask a lost pilot to copy aerobatics.
+    bank: m.rescue ? -clamp(s.bank, -.65, .65) : s.bank + s.roll - sign * peel * .7 }
 }
 
-// Save the point where the chase ended in pilot coordinates so silver
-// eases back from its actual position, including after an interruption.
+// Store the contact in pilot coordinates so the joining plane eases
+// back from its actual position, including after an interruption.
 export function handover(s, g) {
   const sin = Math.sin(s.heading), cos = Math.cos(s.heading)
   s.formation = { elapsed: 0, held: 0, drift: 0 }
@@ -86,6 +99,17 @@ export function handover(s, g) {
 
 export function joinPose(s, m, leaving = false) {
   const g = displayPose(s, m, 0)
+  if (m.rescue && s.progress === m.goal - 1) {
+    // With the strip in sight, Pip rocks the wings and slips ahead.
+    // Pace the wave by distance so it plays on every approach.
+    const u = clamp((s.z - m.route.at(-2).z) / 520)
+    const ahead = 85 * u * u * (3 - 2 * u)
+    g.x += ahead * Math.sin(s.heading)
+    g.z -= ahead * Math.cos(s.heading)
+    g.y = Math.max(height(g.x, g.z) + 15, g.y - .25 * ahead)
+    g.bank += .55 * Math.sin(4 * Math.PI * u) * Math.sin(Math.PI * u)
+    return g
+  }
   const age = s.time - (s.swapTime ?? s.phaseStart)
   const u = clamp((age - (m.relief ? 2 : 0)) / 6)
   const blend = u * u * (3 - 2 * u)

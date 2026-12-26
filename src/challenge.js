@@ -6,7 +6,7 @@ import { tr } from './i18n.js'
 // Links contain only a course number or UTC day and an integer clock reading.
 // Resolve the whole route locally. Never accept a payout, save or label from a URL.
 export function parseChallenge(hash) {
-  const match = /^#challenge=(flight|daily)-(\d{1,5})-(\d{1,8})(-manual)?(?:-v([23]))?$/.exec(hash)
+  const match = /^#challenge=(flight|daily)-(\d{1,5})-(\d{1,8})(-manual)?(?:-v([234]))?$/.exec(hash)
   if (!match || !+match[3]) return
   const [, type, id, target] = match
   if (type === 'flight' ? !missions[+id] : +id > today()) return

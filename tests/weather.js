@@ -101,10 +101,11 @@ export default async function weather(page, shot) {
     if (id === 24) assert.equal((await read()).dayTime, dayLength * 17 / 24)
     await press(page.locator('#depart'))
     await page.waitForSelector(`#weather:text("${name}")`)
-    if (id === 12) assert.match(await page.innerText('#hint'), /Below \d+ m/)
+    if (id === 12) assert.match(await page.innerText('#hint'), /Kingfisher River/)
     else if (id === 24) assert.match(await page.innerText('#hint'), /Aim into the wind/)
     else if (missions[id].runway) {
-      assert.equal(await page.innerText('#localTime'), id === 30 ? '06:00' : '15:00')
+      // A clear sky can also match the HUD from before the chapter opening.
+      await page.waitForSelector(`#localTime:text-is("${id === 30 ? '06:00' : '15:00'}")`)
       assert.match(await page.innerText('#hint'), /boost to take off/)
     } else await page.waitForSelector(`#hint:text("${missions[id].description}")`)
     await check('mission-' + name)

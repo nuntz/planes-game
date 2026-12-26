@@ -9,7 +9,7 @@ import { explore, landmarks } from '../src/explore.js'
 import { plumeStrength } from '../src/eruption.js'
 import { lessonKey } from '../src/schoolUI.js'
 import { lowPassGate } from '../src/contracts.js'
-import { ashBanks, guidePose, lineCeiling, revealDuration, beginPhase, linePoint, phaseCall, signal, skim } from '../src/objectives.js'
+import { ashBanks, guidePose, lineCeiling, revealDuration, beginPhase, linePoint, phaseCall, radioTarget, signal, skim } from '../src/objectives.js'
 import { missionWeather, pinnedSky, tickWeather, weatherStart } from '../src/weather.js'
 import { chapters, closings } from '../src/tour.js'
 import { fr } from '../src/fr.js'
@@ -19,7 +19,8 @@ import { control } from './pilot.js'
 const changed = [6, 9, 10, 11, 12, 13, 15, 17, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 51, 52, 53]
 const dt = 1 / 60
 test('only the revised story flights change edition, including in manual and assisted links', () => {
-  assert.deepEqual(missions.filter(m => m.courseVersion === 3).map(m => m.id), changed)
+  assert.deepEqual(missions.filter(m => m.courseVersion >= 3).map(m => m.id), changed)
+  assert.deepEqual(missions.filter(m => m.courseVersion === 4).map(m => m.id), [12])
   for (const m of missions) {
     if (!changed.includes(m.id)) {
       assert.equal(m.courseVersion, m.id < 6 ? undefined : 2)
@@ -27,7 +28,7 @@ test('only the revised story flights change edition, including in manual and ass
       continue
     }
     assert.equal(ringCourse(m), m.id === 31 || m.id === 40 || m.id === 46)
-    for (const version of [1, 2, 3]) for (const manual of [true, false]) {
+    for (let version = 1; version <= m.courseVersion; version++) for (const manual of [true, false]) {
       const hash = shareButton('flight', m.id, 70, manual, version).match(/data-share="([^"]+)"/)[1]
       const link = parseChallenge(hash)
       assert.equal(link.courseVersion ?? 1, version)
@@ -42,7 +43,7 @@ test('only the revised story flights change edition, including in manual and ass
 
 test('low routes score forward distance once, penalize height and misses, and recover on the line', () => {
   for (const id of [6, 12]) {
-    const m = missions[id], s = launch(id)
+    const s = launch(id, 0, 3), m = courseFor(s)
     assert.ok(m.route.every(p => !p.action))
     const first = linePoint(m, 25)
     Object.assign(s, first)
@@ -66,7 +67,98 @@ test('low routes score forward distance once, penalize height and misses, and re
     assert.equal(s.miss, '')
   }
   assert.ok(missions[6].route.some(p => Math.hypot(p.x - 8020, p.z + 1320) < 180))
-  for (const p of missions[12].route) assert.ok(Math.abs(p.y - waterLevel(p.x, p.z) - 21) < 0.1)
+  for (const p of courseFor({ id: 12, courseVersion: 3 }).route)
+    assert.ok(Math.abs(p.y - waterLevel(p.x, p.z) - 21) < 0.1)
+})
+
+test('Canopy Run clears the falls, finds a moving contact and escorts Pip through the gap to the runway', () => {
+  const m = missions[12], traffic = createTraffic(12)
+  assert.ok(m.length > 8000)
+  for (const manual of [false, true]) {
+    const clock = { dayTime: 360, weatherTime: weatherStart('Showers') }, sky = {}
+    let s = { ...launch(12), manual }
+    const flyTo = progress => {
+      while (s.progress < progress && s.time < 220)
+        advance(s, control(s), dt, null, tickWeather(clock, dt, sky, pinnedSky(s, clock)))
+      assert.equal(s.progress, progress)
+      assert.equal(s.crashes, 0)
+    }
+    assert.ok(!radioTarget(s, m))
+    flyTo(m.radioAt)
+    assert.ok(s.z > 4848 && s.y > 239 && !s.done && radioTarget(s, m))
+    assert.ok(dist(target(s), target({ ...s, time: s.time + 1 })) > 20)
+    traffic.place(s)
+    assert.ok(!traffic.leader.visible)
+    while (dist(s, target(s)) > 220 && s.time < 65)
+      advance(s, control(s), dt, null, tickWeather(clock, dt, sky, pinnedSky(s, clock)))
+    traffic.place(s)
+    assert.ok(traffic.leader.visible && traffic.leader.userData.ghost)
+    assert.equal(traffic.leader.userData.livery, 'mango')
+    assert.ok(dist(traffic.leader.position, target(s)) < .01)
+    flyTo(m.radioAt + 1)
+    assert.ok(!radioTarget(s, m) && s.formation)
+    assert.ok(s.centers.includes(m.radioAt), 'an intercept preserves a perfect streak')
+    const joined = { ...s, progress: m.radioAt }
+    traffic.place(s)
+    assert.ok(dist(traffic.leader.position, target(joined)) < .01)
+    s = JSON.parse(JSON.stringify(s))
+    flyTo(8)
+    resetLeg(s)
+    flyTo(9)
+    assert.ok(s.x > 6200 && s.x < 6400 && s.y < 350)
+    assert.ok(s.formation.held > 30 && s.formation.held < s.formation.elapsed)
+    flyTo(m.goal - 1)
+    const { elapsed, held } = s.formation
+    assert.ok(Math.abs(s.penalty - 4 - .5 * (elapsed - held)) < .001)
+    while (s.z < 6850 && s.time < 220)
+      advance(s, control(s), dt, null, tickWeather(clock, dt, sky, pinnedSky(s, clock)))
+    traffic.place(s)
+    assert.ok(traffic.leader.position.z > s.z + 60, 'Pip breaks ahead once the runway is in sight')
+    flyTo(m.goal)
+    assert.equal(s.formation.elapsed, elapsed)
+    assert.ok(s.done && s.time > 100 && Math.abs(s.x - fields[2].x) < 58 && s.y < 140)
+  }
+})
+
+test('gentle turns let the starter plane earn gold without losing Pip in showers', () => {
+  const s = launch(12), clock = { dayTime: 360, weatherTime: weatherStart('Showers') }, sky = {}
+  while (!s.done && s.time < 150) {
+    const controls = control(s)
+    // Let Assisted handle the climb. Ease the stick back as Pip joins.
+    if (s.formation && s.time - s.swapTime > 5)
+      controls.steer = Math.max(-.35, Math.min(.35, controls.steer))
+    advance(s, { steer: controls.steer, boost: s.charge > .64 }, dt, null, tickWeather(clock, dt, sky, pinnedSky(s, clock)))
+  }
+  assert.ok(s.done && s.formation.held === s.formation.elapsed)
+  assert.equal(s.penalty, 0)
+  assert.equal(s.longest, missions[12].goal)
+  assert.equal(score(s).stars, 3)
+})
+
+test('Pip follows the turn, clears the airliner and waits until joined before scoring formation', () => {
+  const s = launch(12, 7), traffic = createTraffic(12)
+  while (!s.formation && s.time < 60) advance(s, control(s), dt)
+  assert.ok(s.formation)
+  for (let i = 0; i < 300; i++) advance(s, control(s), dt)
+  assert.equal(s.formation.elapsed, 0)
+  assert.equal(s.penalty, 0)
+  for (let i = 0; i < 120; i++) advance(s, control(s), dt)
+  s.bank = .4
+  traffic.place(s)
+  assert.ok(traffic.leader.rotation.z < 0)
+  assert.ok(dist(s, traffic.leader.position) > 25)
+})
+
+test('Canopy Run has translated instructions for every leg and keeps short runs on the old course', () => {
+  const m = missions[12]
+  for (const lang of [fr, es]) {
+    for (const key of ['Pip’s back! All four pilots are safe.', 'Turn gently to keep Pip close',
+      ...m.route.flatMap(g => g.call ? [g.hint, g.call] : [g.hint])]) assert.ok(lang[key], key)
+  }
+  const old = launch(12, 0, 3)
+  while (!old.done && old.time < 20) advance(old, control(old), dt)
+  assert.ok(old.done && !old.formation)
+  assert.ok(!parseChallenge('#challenge=flight-13-10000-v4'))
 })
 
 test('the champion dives even if the pilot falls behind and high passes stop earning formation time', () => {

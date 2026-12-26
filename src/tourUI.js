@@ -36,12 +36,13 @@ export function endingPage() {
 
 export function objectiveResult(s) {
   const m = courseFor(s)
+  const f = s.formation
+  const held = f ? tr('In formation') + ' ' + Math.round(100 * f.held / (f.elapsed || 1)) + '%' : ''
+  if (m?.rescue && f) return tr('Pip’s back! All four pilots are safe.') + '<br>' + held
   if (m?.team && m.rival) return '<p>' + tr('Race position') + ' · ' + racePlace(s, m) + '</p>'
   if (m?.style) {
     const marks = s.marks ? '<p>' + s.marks.map((v, i) => tr(['Roll','Loop','Immelmann'][i]) + ' ' + Math.round(100 * v) + '%').join(' · ') + '</p>' : ''
-    const f = s.formation
-    const held = f ? ' · ' + tr('In formation') + ' ' + Math.round(100 * f.held / (f.elapsed || 1)) + '%' : ''
-    return tr('Style') + ' · ' + grade(s, m) + '%' + held + marks
+    return tr('Style') + ' · ' + grade(s, m) + '%' + (f ? ' · ' + held : '') + marks
   }
   if (s.drops) return tr('Landing error') + ' · ' + s.drops.map(d => Math.round(d.error) + ' m').join(' / ')
   if (s.held != null) return tr('In formation') + ' · ' + Math.floor(s.held) + ' s'
@@ -107,7 +108,11 @@ export function drawCourse(canvas) {
   c.drawImage(atlas(), x({ x: -10000 }), y({ z: -10000 }), 20000 * scale, 20000 * scale)
   c.lineJoin = 'round'
   c.beginPath()
-  if (!m.radio && !m.anyOrder && !m.survey && !m.arch) for (const p of points) c.lineTo(x(p), y(p))
+  if (!m.radio && !m.anyOrder && !m.survey && !m.arch) for (const [i, p] of points.entries()) {
+    if (p.contact) continue
+    if (points[i - 1]?.contact) c.moveTo(x(p), y(p))
+    else c.lineTo(x(p), y(p))
+  }
   for (const [width, color] of [[10, '#12324f'], [5, '#ffdc46']]) {
     c.lineWidth = width
     c.strokeStyle = color
@@ -126,7 +131,7 @@ export function drawCourse(canvas) {
 }
 
 function preview(m) {
-  if (m.sites || m.hour != null || m.figures || m.diversion || m.lowPass || m.event === 'chase') return tr(m.description)
+  if (m.rescue || m.sites || m.hour != null || m.figures || m.diversion || m.lowPass || m.event === 'chase') return tr(m.description)
   const distance = decimal(m.length / 1000, 1) + ' km'
   if (m.corridor) return distance
   const count = tr(m.unit) + ' · ' + (m.event === 'final' || m.event === 'regroup' ? m.route.length : m.goal)
